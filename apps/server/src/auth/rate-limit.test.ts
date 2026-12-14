@@ -105,6 +105,32 @@ describe("rate limit", () => {
     expect([v6a.status, v6b.status, v6c.status]).toEqual([200, 200, 429]);
   });
 
+  it("attack: fresh IPv6 addresses out of one /64 share one rate-limit bucket (#180)", async () => {
+    const setup = await signInSetup({ rateLimit: 2 });
+    const statuses: number[] = [];
+    for (const ip of [
+      "2001:db8:1:2::1",
+      "2001:db8:1:2::2",
+      "2001:db8:1:2:a:b:c:d",
+      "2001:db8:1:3::1",
+    ])
+      statuses.push(
+        (await setup.request("/auth/login-key/challenge", { body: { accountId: "x" }, ip })).status,
+      );
+    expect(statuses).toEqual([200, 200, 429, 200]);
+    const answers: number[] = [];
+    for (const ip of ["2001:db8:9:9::1", "2001:db8:9:9::2", "2001:db8:9:9::3"])
+      answers.push(
+        (
+          await setup.request("/auth/login-key/verify", {
+            body: { challengeId: "nichts", signature: "A".repeat(87) },
+            ip,
+          })
+        ).status,
+      );
+    expect(answers).toEqual([401, 401, 429]);
+  });
+
   it("limits accepting invitations as well", async () => {
     const setup = await signInSetup({ rateLimit: 2 });
     const statuses: number[] = [];

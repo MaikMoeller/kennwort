@@ -38,7 +38,7 @@ danach wechselt Kennwort den Tresor-Schlüssel und setzt alles, was die Person l
 ## Nachvollziehen und prüfen
 
 - **Audit-Log**: wer wann was getan hat, als Hash-Kette, die sich nicht stellenweise ändern lässt;
-  Exporte, Einmal-Links und Wiederherstellungen stehen darin, ebenso die Sperre eines Kontos nach
+  Exporte, Einmal-Links und Wiederherstellungen stehen darin, ebenso die Sperre einer Herkunft nach
   einer Serie falscher Anmeldungen (`sign-in-locked`, höchstens ein Eintrag je Konto in 15 Minuten).
 - **Neues Gerät**: Meldet sich ein Gerät an, das ein Konto noch nicht kannte, bekommt die Person
   eine [Mitteilung](mitteilungen.md) mit Link zu ihrer Geräteliste.
@@ -167,8 +167,8 @@ Der Server schreibt für jeden Angriffsversuch auf eine Anmeldung eine eigene Lo
 | `event` | Wann |
 | --- | --- |
 | `sign-in-failed` | eine Anmeldung mit falscher Passphrase oder falschem Recovery Key, auch die falsche Passphrase beim Löschen des Kontos |
-| `sign-in-locked` | der Fehlversuch, der das Konto sperrt (fünf in 15 Minuten); dazu ein Eintrag im Audit-Log, höchstens einer je Konto in 15 Minuten |
-| `sign-in-while-locked` | ein weiterer Versuch auf ein gesperrtes Konto |
+| `sign-in-locked` | der Fehlversuch, der diese Herkunft an diesem Konto sperrt (fünf in 15 Minuten); dazu ein Eintrag im Audit-Log, höchstens einer je Konto in 15 Minuten |
+| `sign-in-while-locked` | ein weiterer Versuch aus einer gesperrten Herkunft |
 | `rate-limited` | eine Adresse hat das Limit einer Anmelde-Route erreicht (Antwort 429), mit `path` |
 
 ```json
@@ -198,7 +198,8 @@ Sicherheitszeile beginnt (im Journal stehen Rechner und Unit davor), nie auf den
 mitten in einer anderen Zeile. Er zählt mit Absicht nur `sign-in-failed`, denn die beiden anderen
 Zeilen entstehen auch bei Unbeteiligten, und die würden mit ausgesperrt:
 
-- `sign-in-while-locked` schreibt auch die Person selbst, wenn ein Fremder ihr Konto gesperrt hat.
+- `sign-in-while-locked` schreibt auch die Person selbst auf einem neuen Gerät ohne Sitzung, wenn
+  jemand dieselbe Adresse (etwa im selben Büronetz oder /64) gesperrt hat.
 - `rate-limited` kann eine fremde Webseite auslösen: Sie lässt den Browser ihrer Besucher Anfragen
   an deinen Server schicken, und die kommen von deren Adresse. Einen Fehlversuch bringt sie so
   nicht zustande; die Anmeldung nimmt nur JSON an, und das schickt ein Browser nicht ungefragt an

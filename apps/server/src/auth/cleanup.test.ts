@@ -40,7 +40,8 @@ describe("sweeping the sign-in tables (#181)", () => {
         (await setup.request("/auth/login-key/challenge", { body: { accountId: `konto-${i}` } }))
           .status,
       ).toBe(200);
-    for (let i = 0; i < 30; i++) recordFailure(setup.db, `konto-${i % 3}`, setup.clock.now());
+    for (let i = 0; i < 30; i++)
+      recordFailure(setup.db, `konto-${i % 3}`, "address:test", setup.clock.now());
     expect(setup.db.select().from(loginChallenges).all()).toHaveLength(30);
     expect(setup.db.select().from(loginFailures).all()).toHaveLength(30);
     pass(DAY);
@@ -54,7 +55,7 @@ describe("sweeping the sign-in tables (#181)", () => {
     startSignInSweep({ db: setup.db, now: setup.clock.now }, timers);
     for (const day of [1, 2, 3]) {
       await setup.request("/auth/login-key/challenge", { body: { accountId: `tag-${day}` } });
-      recordFailure(setup.db, "anna", setup.clock.now());
+      recordFailure(setup.db, "anna", "address:test", setup.clock.now());
       pass(DAY);
       expect(setup.db.select().from(loginChallenges).all()).toEqual([]);
       expect(setup.db.select().from(loginFailures).all()).toEqual([]);
@@ -66,7 +67,8 @@ describe("sweeping the sign-in tables (#181)", () => {
     const setup = await signInSetup();
     const asked = await setup.request("/auth/login-key/challenge", { body: { accountId: "anna" } });
     const { challengeId } = (await asked.json()) as { challengeId: string };
-    for (let i = 0; i < LOCKOUT.failures; i++) recordFailure(setup.db, "anna", setup.clock.now());
+    for (let i = 0; i < LOCKOUT.failures; i++)
+      recordFailure(setup.db, "anna", "address:test", setup.clock.now());
     setup.clock.advance(60_000);
     expect(sweepSignIn(setup.db, setup.clock.now())).toEqual({ challenges: 0, failures: 0 });
     expect(
@@ -76,10 +78,10 @@ describe("sweeping the sign-in tables (#181)", () => {
         .all()
         .map((c) => c.id),
     ).toEqual([challengeId]);
-    expect(isLocked(setup.db, "anna", setup.clock.now())).toBe(true);
+    expect(isLocked(setup.db, "anna", "address:test", setup.clock.now())).toBe(true);
     // Once the lockout window has passed the rows no longer count, and go
     setup.clock.advance(LOCKOUT.windowMs);
-    expect(isLocked(setup.db, "anna", setup.clock.now())).toBe(false);
+    expect(isLocked(setup.db, "anna", "address:test", setup.clock.now())).toBe(false);
     expect(sweepSignIn(setup.db, setup.clock.now())).toEqual({
       challenges: 1,
       failures: LOCKOUT.failures,

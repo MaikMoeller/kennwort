@@ -61,10 +61,10 @@ describe("a series of failed sign-ins (#196)", () => {
   it("writes a line, but no second audit event, for each try while the account is locked", async () => {
     const w = await weber();
     for (let attempt = 0; attempt < LOCKOUT.failures; attempt++) await w.guess();
-    expect(await w.guess("203.0.113.8")).toEqual({ ok: false, error: "locked" });
+    expect(await w.guess()).toEqual({ ok: false, error: "locked" });
     expect(w.security().at(-1)).toMatchObject({
       event: "sign-in-while-locked",
-      address: "203.0.113.8",
+      address: ATTACKER,
       account: w.accountId,
     });
     const events = (await w.audit()).events;

@@ -14,10 +14,17 @@ import { and, eq, gt } from "drizzle-orm";
 import { type Context, Hono } from "hono";
 import { z } from "zod";
 import type { ClientAddress, ClientEnv } from "../auth/client-address.ts";
-import { clearFailures, isLocked, recordFailure } from "../auth/limits.ts";
+import {
+  clearFailures,
+  failedSignIn,
+  isLocked,
+  knownDeviceOrigin,
+  sessionOrigin,
+} from "../auth/limits.ts";
 import { noSecurityEvents, type SecurityEvents } from "../auth/security-events.ts";
 import type { Db } from "../db/database.ts";
 import { accounts, loginChallenges, loginKeys, vaults } from "../db/schema.ts";
+import type { Notify } from "../notifications/notify.ts";
 import { membersOf, storedEntries } from "../sync/vault-chain.ts";
 import type { TenantEnv } from "../tenancy/routes.ts";
 import { eraseAccount, eraseCompany, eraseVault } from "./erase.ts";
@@ -30,6 +37,7 @@ export type DeletionDeps = {
   db: Db;
   now: () => number;
   random: (length: number) => Uint8Array;
+  notify: Notify;
   address: ClientAddress;
   /** A wrong confirmation counts for the sign-in's lock, and shows like a failed sign-in (#196) */
   security?: SecurityEvents | undefined;
@@ -112,17 +120,21 @@ const deleteAccount = (deps: DeletionDeps) => async (c: Context<TenantEnv>) => {
   const { accountId, companyId } = session;
   const challenge = takeChallenge(db, parsed.data.challengeId, accountId, at);
   if (!challenge) return c.json({ error: "unknown-challenge" }, 401);
+  // Counted like a failed sign-in, for this device or session only (#180); every session Better
+  // Auth makes has an ID, the account stands in only for an Authenticate that names none
+  const origin =
+    knownDeviceOrigin(db, accountId, c.req.raw) ?? sessionOrigin(session.sessionId ?? accountId);
   const attempt = { accountId, address: deps.address(c.req.raw, c.env as ClientEnv) };
-  if (isLocked(db, accountId, at)) {
+  if (isLocked(db, accountId, origin, at)) {
     security.signInWhileLocked(attempt);
     return c.json({ error: "locked" }, 423);
   }
   if (!confirmed(db, accountId, challenge.challenge, parsed.data.signature)) {
-    recordFailure(db, accountId, at);
-    security.signInFailed({ ...attempt, way: challenge.way, at });
+    const locked = failedSignIn(deps, accountId, origin, at);
+    security.signInFailed({ ...attempt, way: challenge.way, at, locked });
     return c.json({ error: "denied" }, 401);
   }
-  clearFailures(db, accountId);
+  clearFailures(db, accountId, origin);
   const plan = planFor(db, companyId, accountId, at);
   const refused = refusal(plan);
   if (refused) return c.json({ error: refused, vaults: plan.vaults["sole-manager"] }, 409);

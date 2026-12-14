@@ -107,16 +107,18 @@ const mountSignIn = (
     log,
     notify,
     signIn,
+    authenticate,
     security,
   }: {
     db: Db;
     log: Log;
     notify: ReturnType<typeof createNotifier>;
     signIn: SignIn;
+    authenticate: Authenticate;
     security: SecurityEvents;
   },
 ) => {
-  const deps = { db, ...signIn, notify, security };
+  const deps = { db, ...signIn, notify, authenticate, security };
   // A reached limit on any sign-in route, Better Auth's own included, is a line in the security
   // log (issue #196); here, so a route added later cannot forget it
   app.use("/auth/*", async (c, next) => {
@@ -281,7 +283,7 @@ export const createApp = ({
   );
   if (signIn) {
     const security = createSecurityEvents({ db, log, logAddresses });
-    mountSignIn(app, api, { db, log, notify, signIn, security });
+    mountSignIn(app, api, { db, log, notify, signIn, authenticate, security });
   }
   app.route("/api", api);
   if (webRoot) app.on(["GET", "HEAD"], "*", webFiles(webRoot, secure));

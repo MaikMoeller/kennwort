@@ -16,7 +16,7 @@ import { recordAudit } from "../audit/store.ts";
 import type { Db } from "../db/database.ts";
 import { accounts, auditEvents } from "../db/schema.ts";
 import { type Log, pathForLog } from "../log.ts";
-import { LOCKOUT, recentFailures } from "./limits.ts";
+import { LOCKOUT } from "./limits.ts";
 
 export type SecurityEvent =
   | "sign-in-failed"
@@ -28,7 +28,7 @@ type Attempt = { accountId: string; address: string };
 
 export type SecurityEvents = {
   /** A sign-in with a wrong key, after its failure was counted; `way` is how it was tried */
-  signInFailed: (attempt: Attempt & { way: string; at: number }) => void;
+  signInFailed: (attempt: Attempt & { way: string; at: number; locked: boolean }) => void;
   /** A try on an account that is locked */
   signInWhileLocked: (attempt: Attempt) => void;
   /** A route answered 429 */
@@ -78,12 +78,12 @@ export const createSecurityEvents = (deps: {
       .limit(1)
       .get() !== undefined;
   return {
-    signInFailed: ({ accountId, address, way, at }) => {
+    signInFailed: ({ accountId, address, way, at, locked }) => {
       const account = known(accountId);
       const named = account ? { account: account.id } : {};
       line("sign-in-failed", address, named);
-      // The failure that locks; while the account is locked no further one is counted
-      if (recentFailures(db, accountId, at) !== LOCKOUT.failures) return;
+      // The failure that locks; while the origin is locked no further one is counted
+      if (!locked) return;
       line("sign-in-locked", address, named);
       if (account && !auditedLately(account, at))
         recordAudit(db, {

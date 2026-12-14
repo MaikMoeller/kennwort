@@ -133,6 +133,7 @@ describe("notificationText", () => {
       "backup-failed": "/notifications",
       "backup-old": "/notifications",
       "new-device": "/settings#settings-devices",
+      "sign-in-failed": "/settings",
     });
     expect(notificationText(note({ kind: "vault-added", subject: null }), names).href).toBe(
       "/vaults",

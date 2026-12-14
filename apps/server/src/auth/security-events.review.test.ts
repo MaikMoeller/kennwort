@@ -34,18 +34,20 @@ const weber = async (more: Parameters<typeof ownerWithKeys>[4] = {}) => {
 };
 
 describe("whom the fail2ban filter bans (#196)", () => {
-  it("attack: a stranger locks the account; the person's own tries then count against nobody", async () => {
+  it("attack: a stranger on the same /64 locks the origin; the person's own tries then count against nobody", async () => {
     const w = await weber();
+    const stranger = "2001:db8:abcd:1::7";
+    const jonas = "2001:db8:abcd:1::50";
     for (let attempt = 0; attempt < LOCKOUT.failures; attempt++)
-      await w.signIn(STRANGER, "falsch geraten");
-    // Jonas, with the right passphrase, is kept out by the lock, as often as he tries
+      await w.signIn(stranger, "falsch geraten");
+    // Jonas on the same /64, with the right passphrase, is kept out by the origin lock
     for (let attempt = 0; attempt < 12; attempt++)
-      expect(await w.signIn(JONAS_AT_HOME, PASSPHRASE)).toEqual({ ok: false, error: "locked" });
+      expect(await w.signIn(jonas, PASSPHRASE)).toEqual({ ok: false, error: "locked" });
     // The operator still sees each of his tries ...
-    expect(w.security().filter((line) => line.address === JONAS_AT_HOME)).toHaveLength(12);
+    expect(w.security().filter((line) => line.address === jonas)).toHaveLength(12);
     // ... but the lines fail2ban counts are the stranger's alone
-    expect(new Set(countedInFile(w.lines))).toEqual(new Set([STRANGER]));
-    expect(new Set(countedInJournal(w.lines))).toEqual(new Set([STRANGER]));
+    expect(new Set(countedInFile(w.lines))).toEqual(new Set([stranger]));
+    expect(new Set(countedInJournal(w.lines))).toEqual(new Set([stranger]));
   });
 
   it("attack: a security line spelled out behind other text of a line counts against nobody", () => {

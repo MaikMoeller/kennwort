@@ -158,6 +158,45 @@ describe("deleting one's own account (K-607, P-28)", () => {
     expect((await w.o.setup.request("/api/vaults", { token: w.annaToken })).status).toBe(200);
   });
 
+  it("attack: a stranger's failed sign-ins do not keep the person from deleting (#180)", async () => {
+    const w = await withAnnaLogin();
+    const setup = w.o.setup;
+    const statuses: number[] = [];
+    for (let attempt = 0; attempt < 6; attempt++) {
+      const from = { ip: "203.0.113.66" };
+      const login = await setup.request("/auth/login-key/challenge", {
+        body: { accountId: annaId(w) },
+        ...from,
+      });
+      const { challengeId } = (await login.json()) as { challengeId: string };
+      const answer = await setup.request("/auth/login-key/verify", {
+        body: { challengeId, signature: "A".repeat(87) },
+        ...from,
+      });
+      statuses.push(answer.status);
+    }
+    expect(statuses).toEqual([401, 401, 401, 401, 401, 423]);
+    expect((await annaDeletes(w)).status).toBe(200);
+  });
+
+  it("brakes guessing the confirmation: five wrong answers lock this session and tell the person", async () => {
+    const w = await withAnnaLogin();
+    const wrong = ed25519KeyPair(new Uint8Array(32).fill(0x2b)).secretKey;
+    const statuses: number[] = [];
+    for (let attempt = 0; attempt < 6; attempt++)
+      statuses.push((await annaDeletes(w, wrong)).status);
+    expect(statuses).toEqual([401, 401, 401, 401, 401, 423]);
+    expect((await annaDeletes(w)).status).toBe(423);
+    expect(
+      w.o.setup.db
+        .select()
+        .from(notifications)
+        .where(eq(notifications.kind, "sign-in-failed"))
+        .all()
+        .map((row) => row.accountId),
+    ).toEqual([annaId(w)]);
+  });
+
   it("takes a challenge once, only from the same account and only for a deletion", async () => {
     const w = await withAnnaLogin();
     const setup = w.o.setup;

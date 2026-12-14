@@ -218,6 +218,13 @@
       "when": 1797071751658,
       "tag": "0030_known_devices",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "6",
+      "when": 1797237207933,
+      "tag": "0031_modern_molecule_man",
+      "breakpoints": true
     }
   ]
 }

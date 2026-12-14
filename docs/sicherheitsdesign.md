@@ -641,10 +641,43 @@ Geheimtexten.
   (`KENNWORT_BEHIND_PROXY=true`) zählt der letzte Eintrag in `X-Forwarded-For` nur, wenn die
   Verbindung aus einem Loopback- oder privaten Proxy-Netz kommt (genau ein Proxy). IPv4- und
   IPv6-Adressen werden kanonisch normalisiert, sodass abweichende Schreibweisen keinen neuen Zähler
-  bekommen. Ändernde `/api`-Anfragen mit Cookie-Kopfzeile prüft der Server zusätzlich gegen seinen
-  eigenen Origin (`Sec-Fetch-Site`, `Origin`, `Referer`).
-- Nach fünf Fehlversuchen in 15 Minuten ist das Konto 15 Minuten gesperrt, auch für den richtigen
-  Schlüssel. Ein unbekanntes Konto bekommt eine Herausforderung mit einem gleichbleibenden
+  bekommen. Herausforderung und Antwort zählen IPv6 je /64, weil jeder Anschluss mindestens so
+  viele Adressen hat (RFC 6177). Ändernde `/api`-Anfragen mit Cookie-Kopfzeile prüft der Server
+  zusätzlich gegen seinen eigenen Origin (`Sec-Fetch-Site`, `Origin`, `Referer`).
+- **Sperre je Konto und Herkunft**: Nach fünf Fehlversuchen in 15 Minuten ist die Anmeldung an
+  diesem Konto für diese Herkunft gesperrt, bis der älteste der fünf 15 Minuten her ist, auch für
+  den richtigen Schlüssel. Das Konto selbst sperrt niemand: Wer nur die Konto-ID kennt (alle
+  Kollegen sehen sie), verbraucht seine eigene Herkunft und hält weder die Person noch ihre Recovery
+  auf. Die Herkunft ist, in dieser Reihenfolge:
+    1. ein **bekanntes Gerät**: Die Anfrage nennt eine Geräte-ID ([P-04](#p-04-neues-gerat)), mit
+       der sich dieses Konto angemeldet hat und die seither nicht abgemeldet wurde. Die ID kennen
+       das Gerät, der Server und der Datenexport des Kontos selbst (P-28);
+    2. eine **gültige Sitzung** dieses Kontos, die die Anfrage mitbringt;
+    3. sonst die **Adresse** wie bei den Rate-Limits (nie ein `X-Forwarded-For`, das nicht der
+       eigene Proxy angehängt hat; IPv6 je /64). Der Server speichert von ihr nur einen HMAC mit
+       seinem Geheimnis.
+
+  Ein bekanntes Gerät und eine Sitzung zählen für sich: Wer dieselbe Adresse hat (NAT im Büro, ein
+  /64, ein Proxy vor allen), sperrt sie nicht aus, und eine erfundene Geräte-ID oder die Sitzung
+  eines anderen Kontos führt nicht aus der eigenen Adresse heraus. Eine gelungene Anmeldung löscht
+  nur die Fehlversuche ihrer eigenen Herkunft. Erreicht eine Herkunft die Grenze, bekommt das Konto
+  die Mitteilung `sign-in-failed` ([P-24](#p-24-mitteilungen-und-web-push)). Die Bestätigung beim
+  Löschen des Kontos ([P-28](#p-28-konto-loschen-und-daten-herunterladen)) zählt genauso, für ihr
+  Gerät oder ihre Sitzung. Die Tabelle der Fehlversuche bleibt begrenzt: Zeilen, die älter als 15
+  Minuten sind, gehen beim nächsten Fehlversuch, und über 50 000 Zeilen hinaus die ältesten.
+
+  **Restrisiko:** Die Sperre bremst je Herkunft, nicht je Konto, und das Fenster gleitet: Mehr als
+  fünf Antworten in 15 Minuten prüft der Server für eine Herkunft nie, aber wer darunter bleibt
+  (vier in 15 Minuten), wird nie gesperrt und löst keine Mitteilung aus. Wer viele Adressen hat,
+  bekommt je Adresse fünf Versuche in 15 Minuten; das Raten scheitert am Schlüssel aus `anmelden`,
+  der ohne den Secret Key (128 Bit) nicht zu raten ist. Eine Obergrenze je Konto gibt es bewusst
+  nicht: Sie wäre wieder eine Sperre, die Dritte auslösen. Ein neues Gerät ohne Sitzung kann weiter
+  aussperren, wer seine Adresse teilt, für 15 Minuten; hinter einem Proxy, den
+  `KENNWORT_BEHIND_PROXY` nicht nennt, teilen alle eine Adresse. Wer eine Geräte-ID erfährt (vom
+  Gerät selbst, aus der Datenbank oder aus einem Datenexport des Kontos), bekommt deren fünf
+  Versuche dazu und kann dieses Gerät für 15 Minuten aussperren. Und wer über 50 000 Fehlversuche in
+  15 Minuten aufbringt, verdrängt die ältesten Zähler; die Rate-Limits je Adresse halten das teuer.
+- Ein unbekanntes Konto bekommt eine Herausforderung mit einem gleichbleibenden
   Schein-Salt, sodass sich Konten nicht erfragen lassen. Auch eine Einladung verrät nichts über
   Konten: Erst das gültige Token, dann die Frage, ob die Konto-ID schon vergeben ist.
 - Eine Herausforderung bekommt jeder, auch ohne Konto, und jeder Fehlversuch hinterlässt eine
@@ -652,7 +685,7 @@ Geheimtexten.
   löscht der Server deshalb beim Start und danach jede Stunde (`auth/cleanup.ts`); der Zähler im
   Speicher vergisst Adressen, die ein Fenster lang nicht mehr angefragt haben.
 - **Sichtbar** für den Betreiber: Jeder Fehlversuch (`sign-in-failed`), die Sperre
-  (`sign-in-locked`), jeder Versuch auf ein gesperrtes Konto (`sign-in-while-locked`) und jedes
+  (`sign-in-locked`), jeder Versuch aus einer gesperrten Herkunft (`sign-in-while-locked`) und jedes
   erreichte Limit einer Route unter `/auth` (`rate-limited`, auch Better Auths eigenes) ist eine
   Log-Zeile `security` mit dieser Adresse, für fail2ban
   ([Verwaltung](verwaltung.md#sicherheits-log)); `KENNWORT_LOG_ADDRESSES=false` lässt die Adresse
@@ -3170,7 +3203,7 @@ eingeschobene Zeile.
 
 Ein Ereignis ist `enc("kennwort/audit-event/v1", firma, nr, zeit, wer, was, worum, signatur)`; die
 Kette beginnt bei 32 Null-Bytes und hat je Firma eigene Nummern ab 0. Der Server schreibt selbst:
-Anmeldung (jede neue Sitzung), die Sperre eines Kontos nach einer Serie falscher Anmeldungen
+Anmeldung (jede neue Sitzung), die Sperre einer Herkunft nach einer Serie falscher Anmeldungen
 (`sign-in-locked`; `wer` ist das Konto, `worum` der Weg: `passphrase`, `recovery` oder `delete`),
 Einladung erstellt und angenommen, Tresor angelegt und gelöscht (`vault-deleted`, wenn er das
 signierte `löschen` eines Verwalters speichert, P-06), eine geänderte Passphrase
@@ -3375,7 +3408,7 @@ braucht den Server wie zuvor.
 Restrisiko:
 
 - Wer das Gerät hat, hat die Kopie und den Secret Key; er muss weiter die Passphrase raten, und das
-  offline, ohne die Sperre des Servers nach fünf Fehlversuchen. Argon2id (F-05) bremst ihn. Das ist
+  offline, ohne die Sperre des Servers nach fünf Fehlversuchen (P-02). Argon2id (F-05) bremst ihn. Das ist
   dasselbe wie bei 1Password und Bitwarden, die ihre Daten ebenso verschlüsselt auf dem Gerät halten.
 - Was die Kopie zeigt, ist der Stand des letzten Abgleichs: Ein Eintrag, den jemand seitdem geändert
   hat, oder ein Zugriff, den ein Verwalter seitdem entzogen hat, ist auf diesem Gerät bis zum
@@ -3386,8 +3419,8 @@ Restrisiko:
 - Hat sich die Passphrase auf einem anderen Gerät geändert, passt der Anmelde-Schlüssel aus der
   alten Kopie nicht mehr: Die App bleibt offline, bis man sperrt und mit der neuen Passphrase
   entsperrt. Nach der ersten Ablehnung überschreibt sie den Anmelde-Schlüssel und versucht es nicht
-  weiter, sonst sperrten ihre Versuche alle 30 Sekunden das Konto nach fünf Fehlversuchen für alle
-  Geräte.
+  weiter, sonst verbrauchten ihre Versuche alle 30 Sekunden die fünf Fehlversuche dieses Geräts
+  (P-02) und schrieben der Person eine Mitteilung.
 
 Umgesetzt in `apps/web/src/offline/` (Kopie in IndexedDB, `fetch` mit der Kopie dahinter, Hinweis,
 erneuter Versuch), `apps/web/src/session/offline-unlock.ts`, `packages/client/src/entries/entry-store.ts`
@@ -3501,6 +3534,7 @@ ohnehin bearbeitet, und nur mit dem, was er ohnehin weiß:
 | `update-available` | Inhaber und Admins jeder Firma auf dem Server, einmal je Release | – | – |
 | `backup-failed`, `backup-old` | Inhaber und Admins jeder Firma auf dem Server, einmal je Störung: das automatische Backup ist gescheitert oder das letzte älter als die Frist | – | – |
 | `new-device` | die Person selbst, einmal je Gerät, das ihr Konto noch nicht kannte ([P-04](#p-04-neues-gerat)) | – | – |
+| `sign-in-failed` | das Konto, an dem eine Herkunft die Grenze der Fehlversuche erreicht hat ([P-02](#p-02-anmelden)); keine neue, solange eine ungelesen ist | – | – |
 
 Eine Mitteilung ist eine Zeile mit Art, Betreff-ID, Auslöser-ID, Zeit und „gelesen“. Namen von
 Tresoren und Einträgen kennt der Server nicht (sie sind verschlüsselt, P-15), und auch Namen, die er
@@ -3509,7 +3543,8 @@ dem ein, was er selbst geladen und geprüft hat; eine ID, die er nicht kennt, bl
 („Jemand“, „einen Tresor“). Ein Konto, das die Firma verlassen hat, ein Konto einer anderen Firma
 und wer das Ereignis selbst ausgelöst hat, bekommen nichts. Jedes Konto behält die neuesten 200;
 damit niemand mit Wiederholungen ältere Zeilen verdrängt, etwa eine Bitte um Notfallzugriff, die in
-der Wartezeit gesehen werden muss, schreibt eine wiederholte Zugriffsanfrage keine neue Zeile.
+der Wartezeit gesehen werden muss, schreibt eine wiederholte Zugriffsanfrage keine neue Zeile, und
+von `sign-in-failed`, die jeder Fremde auslösen kann, gibt es höchstens eine ungelesene.
 „Zum Ändern“ rechnet nur das Gerät aus (K-306 Teil 5); davon erfährt der Server nichts, also auch
 keine Mitteilung.
 

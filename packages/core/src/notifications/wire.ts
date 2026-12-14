@@ -34,6 +34,8 @@ export const NOTIFICATION_KINDS = Object.freeze([
   "backup-old",
   // To the person: a device their account has not seen signed in (issue #196)
   "new-device",
+  // To the account itself: an origin used up its failed sign-ins (#180, P-02)
+  "sign-in-failed",
 ] as const);
 export const NotificationKind = z.enum(NOTIFICATION_KINDS);
 export type NotificationKind = z.infer<typeof NotificationKind>;

@@ -251,7 +251,7 @@ Code und Endgeräten, nicht in den Algorithmen.
 | Mitarbeiter verlässt Firma | neuer Tresor-Schlüssel, Passwörter zum Ändern markiert | kopierte Passwörter bis zur Änderung |
 | Malware auf dem Gerät | automatisches Sperren, Schlüssel nur im Speicher | hoch, außerhalb des Modells |
 | Passwort bleibt am Handy in der Zwischenablage | Kopieren nur auf Tipp; native App leert die Zwischenablage nach 30 s und markiert sie als sensibel | Die PWA liest die Zwischenablage nie und darf ohne Klick nicht schreiben: Sie leert nach 30 s oder mit dem ersten Klick in Kennwort danach, auch eine inzwischen fremde Kopie; ohne Rückkehr bleibt die Kopie liegen |
-| Anmeldung durchprobieren | Rate-Limits, Sperre nach Fehlversuchen; die Passphrase kommt nie zum Server | gering |
+| Anmeldung durchprobieren | Rate-Limits, Sperre nach Fehlversuchen je Konto und Herkunft, Mitteilung an die Person; die Passphrase kommt nie zum Server | gering |
 | Datenleck-Prüfung verrät Passwörter | nur die ersten 5 Hex-Zeichen von SHA-1 gehen über den eigenen Server hinaus, mit Polsterung; Vergleich auf dem Gerät; aus, bis die Person sie einschaltet | gering: Server und Dienst sehen, welche Präfixe ein Konto abfragt |
 
 ## Projektstruktur

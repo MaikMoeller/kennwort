@@ -219,6 +219,12 @@ Kryptografie.
   Kontos zeigen, also dessen früheren signierten Namen oder die frühere Rolle, nie den Namen eines
   anderen Kontos ([P-07](sicherheitsdesign.md#p-07-firmen-wurzelschlussel-und-zertifikate),
   Restrisiken).
+- **Anmeldung mit Passphrase bremst je Herkunft:** Nach fünf Fehlversuchen in 15 Minuten wartet
+  nur, wer sie gemacht hat (seine Adresse, bei IPv6 sein /64), nicht das Konto. Wer viele Adressen
+  hat, bekommt entsprechend mehr Versuche; raten lässt sich der Anmelde-Schlüssel ohne den Secret
+  Key (128 Bit) trotzdem nicht. Ein neues Gerät kann für 15 Minuten aussperren, wer dessen Adresse
+  teilt, etwa im selben Büronetz; ein Gerät, das schon angemeldet war, nicht
+  ([P-02](sicherheitsdesign.md#p-02-anmelden)).
 - **Außerhalb des Modells:** Schadsoftware auf dem entsperrten Gerät, ein Angreifer mit dem
   entsperrten Gerät in der Hand, ein kompromittierter Browser oder ein kompromittiertes
   Betriebssystem ([Bedrohungsmodell](sicherheitsdesign.md#bedrohungsmodell)).

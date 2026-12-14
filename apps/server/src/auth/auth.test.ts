@@ -173,7 +173,7 @@ describe("sign-in with the passphrase (P-02)", () => {
     });
   });
 
-  it("locks the account after five failures, also for the right passphrase, until the window passed", async () => {
+  it("locks the address for the account after five failures, also for the right passphrase, until the window passed", async () => {
     const setup = await signInSetup();
     const accountId = await enrolled(setup);
     for (let attempt = 0; attempt < LOCKOUT.failures; attempt++)

@@ -144,8 +144,8 @@ const reconnect = async (
   if (!current?.loginKey) return Boolean(current?.token);
   const signedIn = await deps.api.signInWithLoginKey(current.accountId, current.loginKey);
   if (!signedIn.ok && signedIn.error === "denied" && opened() === current) {
-    // The passphrase changed elsewhere: trying again every half minute would lock the account on
-    // the server after five denials (LOCKOUT), for every device. Offline until unlocked anew.
+    // The passphrase changed elsewhere: trying again every half minute would only use up this
+    // device's failed sign-ins on the server (LOCKOUT). Offline until unlocked anew.
     const { loginKey, ...rest } = current;
     setOpened(rest);
     loginKey.fill(0);

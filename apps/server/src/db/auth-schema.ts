@@ -127,15 +127,22 @@ export const loginChallenges = sqliteTable("login_challenges", {
   expiresAt: integer("expires_at").notNull(),
 });
 
-/** Failed sign-ins per account, for the lockout */
+/**
+ * Failed sign-ins per account and origin (the address, a device the account knows or a session of
+ * it), for the lock (#180); rows older than the window and beyond the table's cap go on write
+ */
 export const loginFailures = sqliteTable(
   "login_failures",
   {
     id: integer("id").primaryKey({ autoIncrement: true }),
     accountId: text("account_id").notNull(),
+    origin: text("origin").notNull().default(""),
     at: integer("at").notNull(),
   },
-  (table) => [index("login_failures_account").on(table.accountId, table.at)],
+  (table) => [
+    index("login_failures_origin").on(table.accountId, table.origin, table.at),
+    index("login_failures_at").on(table.at),
+  ],
 );
 
 /** Invitation links (P-08); the server keeps only a hash of the token, never the link's secret */

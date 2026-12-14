@@ -15,10 +15,18 @@ import { z } from "zod";
 import type { Db } from "../db/database.ts";
 import { loginChallenges, loginKeys } from "../db/schema.ts";
 import type { Notify } from "../notifications/notify.ts";
+import type { Authenticate } from "../tenancy/session.ts";
 import type { Auth } from "./better-auth.ts";
-import type { ClientAddress, ClientEnv } from "./client-address.ts";
+import { addressKey, type ClientAddress, type ClientEnv } from "./client-address.ts";
 import { startSession } from "./devices.ts";
-import { clearFailures, isLocked, recordFailure } from "./limits.ts";
+import {
+  addressOrigin,
+  clearFailures,
+  failedSignIn,
+  isLocked,
+  knownDeviceOrigin,
+  sessionOrigin,
+} from "./limits.ts";
 import { noSecurityEvents, type SecurityEvents } from "./security-events.ts";
 
 const CHALLENGE_MS = 2 * 60 * 1000;
@@ -56,9 +64,30 @@ export type LoginKeyDeps = {
   random: (length: number) => Uint8Array;
   allow: (key: string) => boolean;
   address: ClientAddress;
-  notify?: Notify | undefined;
+  /** Tells a request that carries a session of the account (#180) */
+  authenticate: Authenticate;
+  notify: Notify;
   /** Failures and locks, for the operator's log and the audit log (issue #196) */
   security?: SecurityEvents | undefined;
+};
+
+/**
+ * Whose count a failed answer goes to (#180): a device the account knows, else a session of the
+ * account the request carries, else the client address. What a stranger can send (a made-up device
+ * ID, another account's session, a forwarded header) never moves them out of their address.
+ */
+const originOf = async (
+  { db, secret, address, authenticate }: LoginKeyDeps,
+  accountId: string,
+  request: Request,
+  env: ClientEnv,
+) => {
+  const device = knownDeviceOrigin(db, accountId, request);
+  if (device) return device;
+  const session = await authenticate(request);
+  return session?.accountId === accountId && session.sessionId
+    ? sessionOrigin(session.sessionId)
+    : addressOrigin(secret, address(request, env));
 };
 
 export const loginKeyRoutes = (deps: LoginKeyDeps) => {
@@ -69,7 +98,7 @@ export const loginKeyRoutes = (deps: LoginKeyDeps) => {
     );
   return new Hono()
     .post("/challenge", async (c) => {
-      if (!allow(`challenge:${address(c.req.raw, c.env as ClientEnv)}`))
+      if (!allow(`challenge:${addressKey(address(c.req.raw, c.env as ClientEnv))}`))
         return c.json({ error: "too-many-requests" }, 429);
       const parsed = ChallengeRequest.safeParse(await jsonBody(c));
       if (!parsed.success) return c.json({ error: "invalid" }, 400);
@@ -95,7 +124,7 @@ export const loginKeyRoutes = (deps: LoginKeyDeps) => {
       return c.json({ challengeId: id, challenge, accountSalt });
     })
     .post("/verify", async (c) => {
-      if (!allow(`verify:${address(c.req.raw, c.env as ClientEnv)}`))
+      if (!allow(`verify:${addressKey(address(c.req.raw, c.env as ClientEnv))}`))
         return c.json({ error: "too-many-requests" }, 429);
       const parsed = VerifyRequest.safeParse(await jsonBody(c));
       if (!parsed.success) return c.json({ error: "invalid" }, 400);
@@ -111,8 +140,9 @@ export const loginKeyRoutes = (deps: LoginKeyDeps) => {
       if (!challenge || challenge.way === "delete")
         return c.json({ error: "unknown-challenge" }, 401);
       const { accountId } = challenge;
+      const origin = await originOf(deps, accountId, c.req.raw, c.env as ClientEnv);
       const attempt = { accountId, address: address(c.req.raw, c.env as ClientEnv) };
-      if (isLocked(db, accountId, at)) {
+      if (isLocked(db, accountId, origin, at)) {
         security.signInWhileLocked(attempt);
         return c.json({ error: "locked" }, 423);
       }
@@ -129,11 +159,11 @@ export const loginKeyRoutes = (deps: LoginKeyDeps) => {
           bytes(32).parse(challenge.challenge),
         );
       if (!signed) {
-        recordFailure(db, accountId, at);
-        security.signInFailed({ ...attempt, way: challenge.way, at });
+        const locked = failedSignIn(deps, accountId, origin, at);
+        security.signInFailed({ ...attempt, way: challenge.way, at, locked });
         return c.json({ error: "denied" }, 401);
       }
-      clearFailures(db, accountId);
+      clearFailures(db, accountId, origin);
       const session = await startSession(deps, accountId, c.req.raw);
       return session ? c.json({ token: session.token }) : c.json({ error: "internal" }, 500);
     });
