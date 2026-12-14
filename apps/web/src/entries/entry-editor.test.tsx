@@ -44,6 +44,35 @@ describe("EntryEditor", () => {
   });
 });
 
+describe("EntryEditor at a limit of the server (#181)", () => {
+  it.each([
+    ["storage", "Speicher"],
+    ["versions", "Versionen"],
+    ["too-large", "zu groß"],
+  ] as const)("says why nothing was saved: %s", async (error, word) => {
+    setLocale("de", { reload: false });
+    const root = document.createElement("div");
+    document.body.append(root);
+    dispose = render(
+      () => (
+        <EntryEditor
+          title="Neuer Eintrag"
+          initial={{ ...newInput("login"), title: "DATEV" }}
+          vaults={[{ idText: "v-office", name: "Büro" }]}
+          onSave={async () => ({ ok: false as const, error })}
+          onClose={() => {}}
+        />
+      ),
+      root,
+    );
+    flush();
+    root.querySelector("form")?.requestSubmit();
+    await new Promise((resolve) => setTimeout(resolve));
+    flush();
+    expect(root.querySelector('[role="alert"]')?.textContent).toContain(word);
+  });
+});
+
 describe("EntryEditor inline", () => {
   type Check = (proceed: () => void) => boolean;
   const mount = () => {

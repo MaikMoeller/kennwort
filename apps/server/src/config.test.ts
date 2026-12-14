@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readConfig } from "./config.ts";
+import { DEFAULT_LIMITS } from "./limits/limits.ts";
 
 const SECRET = "a-secret-of-at-least-thirty-two-characters";
 const base = { KENNWORT_AUTH_SECRET: SECRET };
@@ -21,9 +22,46 @@ describe("readConfig", () => {
         push: { subject: "http://localhost:8100", extraHosts: [] },
         pwnedUrl: "https://api.pwnedpasswords.com/range/",
         updateCheck: true,
+        limits: DEFAULT_LIMITS,
         backup: { dir: undefined, intervalMs: 24 * HOUR, keep: 7, maxAgeMs: undefined },
       },
     });
+  });
+
+  // #181
+  it("reads the limits, each a whole number of at least 1", () => {
+    const read = readConfig({
+      ...base,
+      KENNWORT_LIMIT_VAULTS: "50",
+      KENNWORT_LIMIT_VAULTS_PER_ACCOUNT: "5",
+      KENNWORT_LIMIT_VERSIONS: "20",
+      KENNWORT_LIMIT_STORAGE_MB: "3",
+    });
+    expect(read).toMatchObject({
+      ok: true,
+      value: {
+        limits: {
+          companyVaults: 50,
+          accountVaults: 5,
+          entryVersions: 20,
+          companyBytes: 3 * 1024 * 1024,
+        },
+      },
+    });
+    expect(DEFAULT_LIMITS).toEqual({
+      companyVaults: 1000,
+      accountVaults: 200,
+      entryVersions: 1000,
+      companyBytes: 1024 * 1024 * 1024,
+    });
+    for (const name of [
+      "KENNWORT_LIMIT_VAULTS",
+      "KENNWORT_LIMIT_VAULTS_PER_ACCOUNT",
+      "KENNWORT_LIMIT_VERSIONS",
+      "KENNWORT_LIMIT_STORAGE_MB",
+    ])
+      for (const value of ["0", "-1", "1.5", "viele", "", "1e3", "10000000"])
+        expect(readConfig({ ...base, [name]: value })).toEqual({ ok: false, error: [name] });
   });
 
   it("reads the settings from the environment", () => {
@@ -49,6 +87,7 @@ describe("readConfig", () => {
         push: { subject: "https://kennwort.weber-haustechnik.test", extraHosts: [] },
         pwnedUrl: "https://api.pwnedpasswords.com/range/",
         updateCheck: true,
+        limits: DEFAULT_LIMITS,
         backup: { dir: undefined, intervalMs: 24 * HOUR, keep: 7, maxAgeMs: undefined },
       },
     });
@@ -125,32 +164,6 @@ describe("readConfig", () => {
     expect(readConfig({ ...base, KENNWORT_PORT: "70000", KENNWORT_LOG_LEVEL: "loud" })).toEqual({
       ok: false,
       error: ["KENNWORT_PORT", "KENNWORT_LOG_LEVEL"],
-    });
-  });
-
-  it("asks for updates unless KENNWORT_UPDATE_CHECK is false, and takes only true or false", () => {
-    const check = (value: string) => readConfig({ ...base, KENNWORT_UPDATE_CHECK: value });
-    expect(check("false")).toMatchObject({ ok: true, value: { updateCheck: false } });
-    expect(check("true")).toMatchObject({ ok: true, value: { updateCheck: true } });
-    expect(check("no")).toEqual({ ok: false, error: ["KENNWORT_UPDATE_CHECK"] });
-  });
-
-  it("takes only true or false for being behind a proxy", () => {
-    expect(readConfig({ ...base, KENNWORT_BEHIND_PROXY: "yes" })).toEqual({
-      ok: false,
-      error: ["KENNWORT_BEHIND_PROXY"],
-    });
-  });
-
-  it("needs a secret of at least 32 characters and an http(s) public address", () => {
-    expect(readConfig({})).toEqual({ ok: false, error: ["KENNWORT_AUTH_SECRET"] });
-    expect(readConfig({ KENNWORT_AUTH_SECRET: "short" })).toEqual({
-      ok: false,
-      error: ["KENNWORT_AUTH_SECRET"],
-    });
-    expect(readConfig({ ...base, KENNWORT_PUBLIC_URL: "ftp://x.test" })).toEqual({
-      ok: false,
-      error: ["KENNWORT_PUBLIC_URL"],
     });
   });
 

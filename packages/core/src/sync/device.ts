@@ -8,7 +8,7 @@ import type { LogState, Trust } from "../membership/verify-log.ts";
 import { idKey } from "../membership/verify-log.ts";
 import { markForChange, marksOf, settleMarks, withMarks } from "./change-marks.ts";
 import { type EntryContent, mergeContent } from "./content.ts";
-import type { SyncServer } from "./memory-server.ts";
+import type { PushRefusal, SyncServer } from "./memory-server.ts";
 import {
   type AcceptError,
   type Author,
@@ -169,7 +169,13 @@ export const rekey = (device: Device, entryId: Uint8Array): Device => {
  * says why nothing was pushed: the key in hand is not the current epoch's, or someone left and
  * the rotation is still due, so whoever left holds the current key (P-11, E-26)
  */
-export type Pulled = { device: Device; refused: Refused[]; blocked?: "stale-key" | "rotation-due" };
+export type Pulled = {
+  device: Device;
+  refused: Refused[];
+  blocked?: "stale-key" | "rotation-due";
+  /** A limit of the server kept a change queued (#181): the first one it named */
+  limit?: PushRefusal;
+};
 
 /** The key a record of this epoch was sealed under, if the device holds it; else the current one */
 export const ringOf = (ctx: SyncContext, epoch: number) =>
@@ -340,10 +346,13 @@ const pushChange = async (
     if (isSettled(op, current)) return { state, done: true };
     const version = Math.max(current?.version ?? 0, refusedAbove(state.refused, op.entryId)) + 1;
     const next = nextVersion(op, ctx, current, version);
-    if ((await server.push(next.record)).ok) {
+    const pushed = await server.push(next.record);
+    if (pushed.ok) {
       const known = new Map(state.device.known).set(idKey(op.entryId), next.known);
       return { state: { ...state, device: { ...state.device, known } }, done: true };
     }
+    // No conflict to pull and merge: the server takes no such record, whatever its version
+    if ("refused" in pushed) return { state, done: false, limit: pushed.refused };
     state = await pull(state.device, server, ctx);
     seen.push(state.refused);
   }
@@ -363,10 +372,17 @@ export const sync = async (
   if (ctx.log.rotationDue) return { ...state, blocked: "rotation-due" };
   const seen = [state.refused];
   const left: Pending[] = [];
+  const limits: PushRefusal[] = [];
   for (const op of state.device.queue) {
     const result = await pushChange(state, op, server, ctx, seen);
     state = result.state;
     if (!result.done) left.push(op);
+    if (result.limit) limits.push(result.limit);
   }
-  return { device: { ...state.device, queue: left }, refused: allRefused(seen) };
+  const [limit] = limits;
+  return {
+    device: { ...state.device, queue: left },
+    refused: allRefused(seen),
+    ...(limit ? { limit } : {}),
+  };
 };

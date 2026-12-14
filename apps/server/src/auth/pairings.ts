@@ -160,9 +160,7 @@ const recoveryRefusal = (
   if (scope.account(session.accountId)?.role !== "owner")
     return { error: "forbidden", status: 403 };
   const subject = `${accountId}/${pairingId}`;
-  const signed = scope
-    .auditLog()
-    .some((e) => e.action === "recovery" && e.subject === subject && e.actor === session.accountId);
+  const signed = scope.auditHas("recovery", subject, session.accountId);
   return signed ? undefined : { error: "not-signed", status: 409 };
 };
 

@@ -9,6 +9,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { appHeaders } from "@kennwort/core/headers";
 import { describe, expect, it } from "vitest";
+import { MAX_BODY_BYTES } from "../limits/limits.ts";
 
 const root = join(import.meta.dirname, "..", "..", "..", "..");
 const read = (path: string) => readFileSync(join(root, path), "utf8");
@@ -56,6 +57,44 @@ describe("Caddyfile (Caddy in front of the server)", () => {
   it("passes nothing under /operator on: the status is asked on the server itself (#197)", () => {
     expect(caddyfile).toContain("@operator path /operator /operator/*");
     expect(caddyfile).toContain("respond @operator 404");
+  });
+});
+
+// #181: Caddy refuses a body over the server's limit before it reaches the server
+describe("the body limit in front of the server", () => {
+  it.each(["docker/Caddyfile", "docker/Caddyfile.static"])("%s caps request bodies", (file) => {
+    const caddyfile = withoutComments(read(file));
+    const size = /^\trequest_body \{\n\t\tmax_size (\d+)MiB\n\t\}$/m.exec(caddyfile)?.[1];
+    expect(Number(size) * 1024 * 1024).toBe(MAX_BODY_BYTES);
+    // Before the proxy, for every path
+    expect(caddyfile.indexOf("request_body")).toBeLessThan(caddyfile.indexOf("reverse_proxy"));
+  });
+});
+
+// #181, "Limits stehen in docs/verwaltung.md"
+describe("the limits in the documentation", () => {
+  const limits = settings().filter((name) => name?.startsWith("KENNWORT_LIMIT_"));
+  const config = read("apps/server/src/config.ts");
+  /** A number as the docs write it: 1 000 with a narrow gap, or plain */
+  const written = (n: number) => [String(n), n.toLocaleString("de-DE").replace(/\./g, " ")];
+
+  it("docs/verwaltung.md names every limit with its setting and default", () => {
+    const docs = read("docs/verwaltung.md");
+    expect(limits).toHaveLength(4);
+    for (const name of limits) {
+      const value = new RegExp(`${name}: limit\\((\\d[\\d_]*)`).exec(config)?.[1];
+      const row = docs.split("\n").find((line) => line.includes(`\`${name}\``)) ?? "";
+      expect([name, row !== ""]).toEqual([name, true]);
+      const standard = Number(value?.replace(/_/g, ""));
+      expect([name, written(standard).some((text) => row.includes(text))]).toEqual([name, true]);
+    }
+    expect(docs).toContain("2 MiB");
+    expect(docs).toContain("1 MiB");
+  });
+
+  it("docs/installation.md lists them among the settings", () => {
+    const docs = read("docs/installation.md");
+    for (const name of limits) expect([name, docs.includes(`\`${name}\``)]).toEqual([name, true]);
   });
 });
 

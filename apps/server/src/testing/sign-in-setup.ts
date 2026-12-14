@@ -6,6 +6,7 @@ import { clientAddress } from "../auth/client-address.ts";
 import { rateLimiter } from "../auth/limits.ts";
 import { migrate, openDatabase } from "../db/database.ts";
 import { accounts, companies } from "../db/schema.ts";
+import { DEFAULT_LIMITS, type Limits } from "../limits/limits.ts";
 import { createLog, type Log } from "../log.ts";
 import type { PushDeps } from "../notifications/push.ts";
 import type { Provider } from "../oidc/provider.ts";
@@ -35,6 +36,8 @@ export const signInSetup = async (
     push?: PushDeps;
     /** Sign-in with OpenID Connect against a provider such as testing/fake-idp.ts (K-604) */
     oidc?: (now: () => number) => Provider;
+    /** Limits other than the defaults (#181) */
+    limits?: Partial<Limits>;
   } = {},
 ) => {
   const db = openDatabase(":memory:");
@@ -66,6 +69,7 @@ export const signInSetup = async (
     authenticate: authenticateWith(auth),
     signIn,
     push: options.push,
+    limits: { ...DEFAULT_LIMITS, ...options.limits },
     ...(options.logAddresses === undefined ? {} : { logAddresses: options.logAddresses }),
     ...(options.apiClock ? { now: clock.now } : {}),
   });

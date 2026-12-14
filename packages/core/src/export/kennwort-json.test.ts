@@ -28,6 +28,15 @@ describe("writeKennwortExport", () => {
   }, 30_000);
 });
 
+// #181: a file is no request; a field of the sync ends at 1 MiB, an export does not
+describe("a large export", () => {
+  it("of some MiB is still read as an export, without deriving a key", () => {
+    const data = encodeBytes(new Uint8Array(3 * 1024 * 1024).fill(0xa5));
+    const file = utf8(JSON.stringify({ kennwort: "export", version: 1, data }));
+    expect(checkKennwortExport(file)).toEqual({ ok: false, error: "encrypted" });
+  });
+});
+
 // Round trip: the fixture is the writer's output under the fixtures' password (v1 parameters)
 describe("Kennwort export round trip", () => {
   it("brings back every vault's entries exactly, the vault's name as folder", async () => {

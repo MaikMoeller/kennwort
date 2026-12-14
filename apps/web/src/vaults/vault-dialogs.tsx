@@ -11,7 +11,11 @@ import { displayName, firstNameOf, inputDateOf } from "./vault-access.ts";
 import type { VaultMember } from "./vault-members.ts";
 
 const createText = (error: CreateError) =>
-  error === "uncertified" ? m.vaults_create_uncertified() : m.vaults_create_failed();
+  error === "uncertified"
+    ? m.vaults_create_uncertified()
+    : error === "limit"
+      ? m.vaults_create_limit()
+      : m.vaults_create_failed();
 
 export const RemoveMemberDialog = (props: {
   member: VaultMember | undefined;

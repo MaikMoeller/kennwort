@@ -5,7 +5,7 @@
  */
 import type { Vault } from "@kennwort/client/vaults/vaults.ts";
 import { type Certificate, idKey, type MemberView, type VaultRole } from "@kennwort/core";
-import { Badge, cn, Icon, Menu, m } from "@kennwort/ui";
+import { Badge, cn, Icon, limitText, Menu, m } from "@kennwort/ui";
 import {
   ChevronLeft,
   Ellipsis,
@@ -45,7 +45,7 @@ const errorText = (error: ExitError) => {
   if (error === "past") return m.vault_members_past();
   if (error === "uncertified-member") return m.vault_members_uncertified();
   if (error === "not-saved" || error === "rotation-due") return m.vault_members_rewrite_failed();
-  return m.vault_members_failed();
+  return limitText(error) ?? m.vault_members_failed();
 };
 
 const MemberRow = (props: {

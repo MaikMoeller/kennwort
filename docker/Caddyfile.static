@@ -7,6 +7,10 @@
 # Run the server without KENNWORT_WEB_ROOT, and mount the web build (/app/web in the image, or
 # apps/web/dist) at /srv/kennwort-web.
 {$KENNWORT_DOMAIN} {
+	# No request is larger than the server takes (docs/verwaltung.md, "Grenzen")
+	request_body {
+		max_size 2MiB
+	}
 	@server path /api /api/* /auth /auth/* /health
 	handle @server {
 		reverse_proxy kennwort:8100

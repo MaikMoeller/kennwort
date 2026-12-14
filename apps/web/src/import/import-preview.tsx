@@ -9,7 +9,7 @@
 import type { ImportWrite } from "@kennwort/client/entries/entry-import.ts";
 import { typeLabel } from "@kennwort/client/entries/entry-types.ts";
 import type { ImportedEntry } from "@kennwort/core";
-import { Button, Checkbox, m, panelClass, panelTitleClass } from "@kennwort/ui";
+import { Button, Checkbox, limitText, m, panelClass, panelTitleClass } from "@kennwort/ui";
 import { createMemo, createSignal, createUniqueId, For, Show } from "solid-js";
 import { Choice } from "../entries/choice.tsx";
 import { Link } from "../frame/link.tsx";
@@ -158,7 +158,7 @@ const stoppedText = (outcome: ImportOutcome) =>
       ? m.import_stopped_rotation()
       : outcome.error === "read-only"
         ? m.import_stopped_read_only()
-        : m.import_stopped_failed();
+        : (limitText(outcome.error) ?? m.import_stopped_failed());
 
 export const DoneStep = (props: {
   nav: Navigation;

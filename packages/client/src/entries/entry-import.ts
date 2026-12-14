@@ -16,12 +16,13 @@ import {
   edit,
   encodeBytes,
   idKey,
+  type PushRefusal,
 } from "@kennwort/core";
 import { randomBytes } from "@kennwort/crypto";
 import type { SaveError, SyncEntries, VaultState } from "./entry-store.ts";
 
-/** The IDs of the entries stored, and how many were not */
-export type Imported = { saved: string[]; unsaved: number };
+/** The IDs of the entries stored, how many were not, and the server's limit that kept them out (#181) */
+export type Imported = { saved: string[]; unsaved: number; limit?: PushRefusal };
 
 /** A new entry, or a code for the field „Einmalcode“ of a login of the vault */
 export type ImportWrite =
@@ -93,10 +94,14 @@ export const entryImport = (
       update(vaultIdText, (s) => queuedAsBefore(s, before, entryIds));
       return done;
     }
-    const { unsaved } = done.value;
+    const { unsaved, limit } = done.value;
     if (unsaved.length > 0) update(vaultIdText, (s) => queuedAsBefore(s, before, unsaved));
     const left = new Set(unsaved.map(idKey));
     const saved = written.filter((id) => !left.has(idKey(id))).map(encodeBytes);
-    return { ok: true, value: { saved, unsaved: writes.length - saved.length } };
+    const notSaved = writes.length - saved.length;
+    return {
+      ok: true,
+      value: { saved, unsaved: notSaved, ...(limit && notSaved > 0 ? { limit } : {}) },
+    };
   },
 });

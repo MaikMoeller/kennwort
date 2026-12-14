@@ -7,7 +7,12 @@
 import { idKey } from "../membership/verify-log.ts";
 import { type EntryRecord, isTombstone } from "./record.ts";
 
-export type PushResult = { ok: true } | { ok: false; current: EntryRecord | undefined };
+/** Why the server takes no such record however often it is sent: its size or a limit (#181) */
+export type PushRefusal = "too-large" | "versions" | "storage";
+export type PushResult =
+  | { ok: true }
+  | { ok: false; current: EntryRecord | undefined }
+  | { ok: false; refused: PushRefusal };
 /** What a device needs from a server: the memory stand-in answers at once, HTTP later (K-204) */
 export type SyncServer = {
   push: (record: EntryRecord) => PushResult | Promise<PushResult>;
@@ -16,7 +21,7 @@ export type SyncServer = {
   versions?: (entryId: Uint8Array) => EntryRecord[] | Promise<EntryRecord[]>;
 };
 type MemoryServer = {
-  push: (record: EntryRecord) => PushResult;
+  push: (record: EntryRecord) => { ok: true } | { ok: false; current: EntryRecord | undefined };
   pull: () => EntryRecord[];
   versions: (entryId: Uint8Array) => EntryRecord[];
 };

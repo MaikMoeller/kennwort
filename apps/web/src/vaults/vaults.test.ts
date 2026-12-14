@@ -128,4 +128,12 @@ describe("newVault and loadVaults", () => {
       error: "unreachable",
     });
   });
+
+  // #181
+  it("says when the server's limit for vaults is reached", async () => {
+    const { c, api } = await jonasWithVaults();
+    expect(
+      await newVault({ ...api, newVault: async () => "limit" as const }, c.session, "Büro"),
+    ).toEqual({ ok: false, error: "limit" });
+  });
 });

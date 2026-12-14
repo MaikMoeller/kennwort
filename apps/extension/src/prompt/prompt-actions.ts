@@ -7,7 +7,7 @@
  */
 import type { ShownEntry } from "@kennwort/client/entries/entries.ts";
 import type { EntryStore, SaveError } from "@kennwort/client/entries/entry-store.ts";
-import { m } from "@kennwort/ui";
+import { limitText, m } from "@kennwort/ui";
 import { createSignal } from "solid-js";
 import type { PopupAccount } from "../account/popup-account.ts";
 import type { VisibilityGuard } from "../menu/visibility.ts";
@@ -20,7 +20,7 @@ const errorText = (error: SaveError) =>
     ? m.save_prompt_read_only()
     : error === "rotation-due"
       ? m.save_prompt_rotation_due()
-      : m.save_prompt_failed();
+      : (limitText(error) ?? m.save_prompt_failed());
 
 export type PromptActionDeps = {
   account: PopupAccount;

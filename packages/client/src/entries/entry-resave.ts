@@ -33,7 +33,8 @@ const syncAll = async (
 ): Promise<ResaveDone> => {
   const done = await syncDevice(state, change);
   if (typeof done === "string") return { ok: false, error: done };
-  return done.synced.device.queue.length > 0 ? { ok: false, error: "not-saved" } : { ok: true };
+  const { device, limit } = done.synced;
+  return device.queue.length > 0 ? { ok: false, error: limit ?? "not-saved" } : { ok: true };
 };
 
 export const entryResave = ({ current, pullNow, syncDevice, serverNow }: Deps) => ({

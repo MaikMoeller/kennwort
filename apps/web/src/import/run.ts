@@ -29,6 +29,9 @@ export const runImport = async (
     const saved = await save(batch);
     if (!saved.ok) return { imported, unsaved: contents.length - imported, error: saved.error };
     imported += saved.value.saved.length;
+    // A limit of the server (#181): the next batch would meet it too
+    if (saved.value.limit)
+      return { imported, unsaved: contents.length - imported, error: saved.value.limit };
     unsaved += saved.value.unsaved;
     onProgress(start + batch.length);
   }

@@ -1,10 +1,20 @@
 /** The server's settings from the environment, parsed with Zod like every other boundary */
 import { isAbsolute, resolve } from "node:path";
 import { z } from "zod";
+import type { Limits } from "./limits/limits.ts";
 import { type OidcSettings, readOidcSettings } from "./oidc/settings.ts";
 import type { BackupSettings } from "./operations/auto-backup.ts";
 
+const MIB = 1024 * 1024;
 const HOUR_MS = 60 * 60 * 1000;
+
+/** A limit (#181): a whole number from 1 to 9 999 999, with the default the server ships with */
+const limit = (standard: number) =>
+  z
+    .string()
+    .regex(/^[1-9]\d{0,6}$/)
+    .transform(Number)
+    .default(standard);
 
 /** A whole number from the environment within the given bounds */
 const whole = (min: number, max: number) =>
@@ -53,6 +63,13 @@ const Config = z.object({
   // The update notice (K-703): once a day a plain GET to GitHub's API for the newest release;
   // "false" and the server never asks (docs/plan.md, Entscheidungen: "Update-Hinweis")
   KENNWORT_UPDATE_CHECK: z.enum(["true", "false"]).default("true"),
+  // What a company and an account may store (#181, docs/verwaltung.md, "Grenzen"): vaults per
+  // company and per account that created them, versions per entry, MiB of entry records per
+  // company
+  KENNWORT_LIMIT_VAULTS: limit(1000),
+  KENNWORT_LIMIT_VAULTS_PER_ACCOUNT: limit(200),
+  KENNWORT_LIMIT_VERSIONS: limit(1000),
+  KENNWORT_LIMIT_STORAGE_MB: limit(1024),
   // Automatic backups (#188): the directory the server writes them into, an absolute path it
   // may write to, best on another volume or disk; without it the server makes none
   KENNWORT_BACKUP_DIR: z
@@ -97,6 +114,8 @@ export type Config = {
   operatorToken: string | undefined;
   /** Sign-in with OpenID Connect (K-604), undefined without an issuer */
   oidc: OidcSettings | undefined;
+  /** What a company and an account may store (#181) */
+  limits: Limits;
 };
 
 /** Without a limit of its own a backup is old after three intervals, where the server makes them */
@@ -171,6 +190,12 @@ export const readConfig = (env: Record<string, string | undefined>) => {
     ),
     operatorToken: data.KENNWORT_OPERATOR_TOKEN,
     oidc: oidc.value,
+    limits: {
+      companyVaults: data.KENNWORT_LIMIT_VAULTS,
+      accountVaults: data.KENNWORT_LIMIT_VAULTS_PER_ACCOUNT,
+      entryVersions: data.KENNWORT_LIMIT_VERSIONS,
+      companyBytes: data.KENNWORT_LIMIT_STORAGE_MB * MIB,
+    },
   };
   return { ok: true as const, value };
 };

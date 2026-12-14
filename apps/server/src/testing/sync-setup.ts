@@ -15,6 +15,7 @@ import {
 import { createApp } from "../app.ts";
 import { migrate, openDatabase } from "../db/database.ts";
 import { accountKeys, accounts, companies } from "../db/schema.ts";
+import { DEFAULT_LIMITS, type Limits } from "../limits/limits.ts";
 import { createLog } from "../log.ts";
 import type { Session } from "../tenancy/session.ts";
 
@@ -27,7 +28,10 @@ export const ids = {
 };
 export const vaultId = encodeBytes(contextFor(jonas).ring.vaultId);
 
-export const syncSetup = (options: { keepAliveMs?: number } = {}) => {
+type Db = ReturnType<typeof openDatabase>;
+
+/** Both companies with their accounts and the keys of Weber's people */
+const filled = () => {
   const db = openDatabase(":memory:");
   migrate(db);
   db.insert(companies)
@@ -63,6 +67,19 @@ export const syncSetup = (options: { keepAliveMs?: number } = {}) => {
       })),
     )
     .run();
+  return db;
+};
+
+export const syncSetup = (
+  options: {
+    keepAliveMs?: number;
+    /** Limits other than the defaults (#181) */
+    limits?: Partial<Limits>;
+    /** Another server's database: a restart */
+    db?: Db;
+  } = {},
+) => {
+  const db = options.db ?? filled();
   const sessions: Record<string, Session> = {
     "t-jonas": { accountId: ids.jonas, companyId: "weber" },
     "t-anna": { accountId: ids.anna, companyId: "weber" },
@@ -78,6 +95,7 @@ export const syncSetup = (options: { keepAliveMs?: number } = {}) => {
     log: createLog("error", () => {}),
     authenticate,
     now: () => time++,
+    limits: { ...DEFAULT_LIMITS, ...options.limits },
     ...(options.keepAliveMs ? { keepAliveMs: options.keepAliveMs } : {}),
   });
   const request = (path: string, token: string, init: { method?: string; body?: unknown } = {}) =>
@@ -97,5 +115,9 @@ export const syncSetup = (options: { keepAliveMs?: number } = {}) => {
       });
     return created.status;
   };
-  return { app, db, request, openBuero };
+  /** Moves the server's clock on */
+  const advance = (ms: number) => {
+    time += ms;
+  };
+  return { app, db, request, openBuero, advance };
 };

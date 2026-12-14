@@ -31,7 +31,7 @@ const code = (entryIdText: string, totp = DATEV): ImportWrite => ({
 const totpOf = (content: EntryContent | undefined) =>
   content?.fields.filter((f) => f.kind === "totp").map((f) => f.value);
 
-type Faults = { down?: boolean; refuse?: boolean };
+type Faults = { down?: boolean; refuse?: boolean; full?: boolean };
 /** One memory server per vault; `down` fails every request, `refuse` turns away one entry */
 const servers = (faults: Faults = {}) => {
   const byVault = new Map<string, SyncServer>();
@@ -51,6 +51,8 @@ const servers = (faults: Faults = {}) => {
         if (!pushed.includes(id)) pushed.push(id);
         // The second entry ever pushed is turned away, however often it is tried
         if (faults.refuse && pushed[1] === id) return { ok: false, current: undefined };
+        // The company's storage is full from the second entry on (#181)
+        if (faults.full && pushed[0] !== id) return { ok: false, refused: "storage" };
         return real.push(record);
       },
     };
@@ -116,6 +118,23 @@ describe("saving imported entries", () => {
     const server = [...byVault.values()][0];
     // A, C and D: B was turned away and is not sent again by a later save
     expect((await server?.pull())?.length).toBe(3);
+  });
+
+  // #181
+  it("names the server's limit that kept entries out, and leaves none of them queued", async () => {
+    const w = await buero();
+    const faults: Faults = { full: true };
+    const { serverFor, byVault } = servers(faults);
+    const store = createEntryStore(serverFor, w.c.session);
+    await store.load(w.loaded.vaults, w.loaded.trust);
+    const saved = await store.saveImport(w.vaultIdText, [fresh("A"), fresh("B"), fresh("C")]);
+    if (!saved.ok) throw new Error(saved.error);
+    expect(saved.value).toMatchObject({ unsaved: 2, limit: "storage" });
+    expect(saved.value.saved).toHaveLength(1);
+    faults.full = false;
+    expect((await store.save(w.vaultIdText, login("D"))).ok).toBe(true);
+    // A and D: what the limit kept out is not sent later behind the person's back
+    expect((await [...byVault.values()][0]?.pull())?.length).toBe(2);
   });
 
   it("writes nothing while a rotation is due", async () => {

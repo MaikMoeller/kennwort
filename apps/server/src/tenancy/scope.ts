@@ -3,9 +3,9 @@
  * filters by that company, so no route can read another company's rows by forgetting a condition.
  */
 
-import type { AuditFields } from "@kennwort/core";
+import type { AuditEvent, AuditFields } from "@kennwort/core";
 import { and, asc, eq } from "drizzle-orm";
-import { auditLog, recordAudit } from "../audit/store.ts";
+import { auditCount, auditHas, auditPage, recordAudit } from "../audit/store.ts";
 import type { Db } from "../db/database.ts";
 import { accounts, companies, rootChanges } from "../db/schema.ts";
 import { syncScope } from "../sync/scope.ts";
@@ -17,7 +17,11 @@ export const companyScope = (db: Db, companyId: string) => ({
   /** Appends to the company's audit chain (P-20) */
   audit: (fields: Omit<AuditFields, "seq" | "companyId">) =>
     recordAudit(db, { ...fields, companyId }),
-  auditLog: () => auditLog(db, companyId),
+  auditPage: (from: number, limit: number) => auditPage(db, companyId, from, limit),
+  auditHas: (action: AuditEvent["action"], subject: string, actor?: string) =>
+    auditHas(db, companyId, action, subject, actor),
+  auditCount: (actor: string, actions: readonly AuditEvent["action"][], since: number) =>
+    auditCount(db, companyId, actor, actions, since),
   company: () => db.select().from(companies).where(eq(companies.id, companyId)).get(),
   /** The changes of the company root, oldest first (K-307 part f, F-14), as stored JSON */
   rootChanges: () =>

@@ -39,6 +39,22 @@ describe("runImport", () => {
     expect(done).toEqual({ imported: 5, unsaved: 0 });
   });
 
+  // #181
+  it("stops at a limit of the server, counts what the batch still saved and names the limit", async () => {
+    const sizes: number[] = [];
+    const save: SaveBatch = async (batch) => {
+      sizes.push(batch.length);
+      return sizes.length < 2
+        ? savingAll(batch)
+        : { ok: true, value: { saved: ["id-x"], unsaved: 1, limit: "storage" } };
+    };
+    const progress: number[] = [];
+    const done = await runImport(save, contents(7), (n) => progress.push(n), 2);
+    expect(sizes).toEqual([2, 2]);
+    expect(progress).toEqual([2]);
+    expect(done).toEqual({ imported: 3, unsaved: 4, error: "storage" });
+  });
+
   it("stops at a refused batch and says how many were imported before it", async () => {
     let calls = 0;
     const save: SaveBatch = async (batch) => {

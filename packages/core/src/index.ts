@@ -223,7 +223,7 @@ export { isRangePrefix, parseRange } from "./leaks/range.ts";
 export * from "./links/index.ts";
 export * from "./membership/index.ts";
 export * from "./notifications/index.ts";
-export { bytes, encodeBytes } from "./sync/bytes.ts";
+export { bytes, bytesUpTo, encodeBytes, MAX_FIELD_BYTES } from "./sync/bytes.ts";
 export {
   ChangeMark,
   markForChange,
@@ -258,7 +258,12 @@ export {
   sync,
 } from "./sync/device.ts";
 export { type Connection, httpServer, type LiveEvent, watchVault } from "./sync/http.ts";
-export { memoryServer, type PushResult, type SyncServer } from "./sync/memory-server.ts";
+export {
+  memoryServer,
+  type PushRefusal,
+  type PushResult,
+  type SyncServer,
+} from "./sync/memory-server.ts";
 export { leaving, moveIn } from "./sync/move.ts";
 export {
   type AcceptError,

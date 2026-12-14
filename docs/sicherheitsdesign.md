@@ -647,6 +647,10 @@ Geheimtexten.
   Schlüssel. Ein unbekanntes Konto bekommt eine Herausforderung mit einem gleichbleibenden
   Schein-Salt, sodass sich Konten nicht erfragen lassen. Auch eine Einladung verrät nichts über
   Konten: Erst das gültige Token, dann die Frage, ob die Konto-ID schon vergeben ist.
+- Eine Herausforderung bekommt jeder, auch ohne Konto, und jeder Fehlversuch hinterlässt eine
+  Zeile. Abgelaufene Herausforderungen und Fehlversuche, die für die Sperre nicht mehr zählen,
+  löscht der Server deshalb beim Start und danach jede Stunde (`auth/cleanup.ts`); der Zähler im
+  Speicher vergisst Adressen, die ein Fenster lang nicht mehr angefragt haben.
 - **Sichtbar** für den Betreiber: Jeder Fehlversuch (`sign-in-failed`), die Sperre
   (`sign-in-locked`), jeder Versuch auf ein gesperrtes Konto (`sign-in-while-locked`) und jedes
   erreichte Limit einer Route unter `/auth` (`rate-limited`, auch Better Auths eigenes) ist eine
@@ -3189,8 +3193,11 @@ Handlung. Weil der Server kein Geheimnis kennt, könnte er die ganze Kette neu b
 hilft der Stand, den sich ein Client gemerkt hat: Ist die Kette kürzer, ist sie gekürzt, steht an
 seiner Stelle ein anderer Hash, ist sie umgeschrieben.
 
-`GET /api/audit` gibt Inhabern und Admins die Kette ihrer Firma als Export für Prüfer,
-`POST /api/audit` nimmt eine signierte Handlung eines Clients an.
+`GET /api/audit` gibt Inhabern und Admins die Kette ihrer Firma als Export für Prüfer, in Seiten
+von höchstens 500 Ereignissen: `?from=<Folgenummer>` nennt den Anfang, `?limit=` eine kleinere
+Seite, und `next` in der Antwort die Folgenummer der nächsten Seite (`null` nach der letzten). Wer
+die Kette prüft, liest alle Seiten und prüft sie am Stück. `POST /api/audit` nimmt eine signierte
+Handlung eines Clients an, je Konto höchstens 1 000 in 24 Stunden (danach `429`).
 
 Umgesetzt in `packages/core/src/audit/chain.ts` (Kette, Signatur, Prüfung; Mutation-Tests bei
 100 %) und `apps/server/src/audit/` (Tabelle `audit_events`, Routen).
@@ -3258,12 +3265,25 @@ holt sie alle.
 Der Server prüft nur, was er ohne Schlüssel prüfen kann: die Firma, Mitgliedschaft und Rolle nach
 dem gespeicherten Log, die Epoche, die nächste Versionsnummer, dass der Autor eines Eintrags die
 angemeldete Person ist, dass auf einen Grabstein nur ein Grabstein folgt, und höchstens 1 MiB je
-Eintrag. Weil er auf einen Grabstein hin löscht, prüft er an ihm auch die Signatur, mit dem
-öffentlichen Schlüssel, den er für das Konto des Autors hält (403 sonst): Eine Sitzung allein, etwa
-ein gestohlenes Token ohne die Schlüssel des Kontos, löscht nichts. Die Signatur jeder anderen
-Version prüfen weiter nur die Clients. Ein Ereignis
-sagt nur, dass es Neues gibt; der Client holt den Eintrag und prüft ihn wie jeden anderen. Ein
-Test liest die Datenbank und findet keinen Klartext.
+Eintrag (die Anfrage, wie sie übertragen wird, der verschlüsselte Inhalt also rund 780 KB; darüber
+`413`). Jedes Feld aus Bytes ist begrenzt, ohne eigene Länge auf 1 MiB, und keine Anfrage an
+irgendeine Route ist größer als 2 MiB. Weil er auf einen Grabstein hin löscht, prüft er an ihm auch
+die Signatur, mit dem öffentlichen Schlüssel, den er für das Konto des Autors hält (403 sonst): Eine
+Sitzung allein, etwa ein gestohlenes Token ohne die Schlüssel des Kontos, löscht nichts. Die
+Signatur jeder anderen Version prüfen weiter nur die Clients. Was eine Firma und ein Konto speichern
+dürfen, hat Obergrenzen ([Grenzen](verwaltung.md#grenzen)): Tresore je Firma und je Konto, Versionen
+je Eintrag und der Speicher aller Einträge der Firma. Über einer Obergrenze antwortet der Server mit
+`403` und `{"error": "limit", "limit": …}` (`vaults`, `account-vaults`, `versions`, `storage`); der
+Client lässt die Änderung in der Warteschlange und nennt der Person die Grenze. Sicherheit geht vor
+Kontingent: Die erste Version eines Eintrags in einer neueren Epoche, also das Neuschreiben nach
+einem Schlüsselwechsel (P-11), nimmt der Server über beide Grenzen hinaus an, einmal je Eintrag und
+Epoche, und zählt sie mit. Sonst bliebe ein Eintrag mit dem Schlüssel lesbar, den eine
+ausgeschiedene Person noch hält. Weil ein Verwalter beliebig viele Epochen beginnen kann, hat die
+Ausnahme eine Decke: das Doppelte der Speicher-Grenze der Firma, darüber `storage` wie sonst. Auch
+das endgültige Löschen eines bestehenden Eintrags (Grabstein) blockieren diese Grenzen nicht, weil
+dabei frühere Versionen wegfallen und Platz frei wird. Ein Ereignis sagt nur, dass es Neues gibt;
+der Client holt den Eintrag und prüft ihn wie jeden anderen. Ein Test liest die Datenbank und findet
+keinen Klartext.
 
 Umgesetzt in `packages/core/src/sync/` (Zod-Schemas für Einträge, Log-Einträge und Zertifikate,
 Warteschlange, Zusammenführen, Server-Ersatz im Speicher, HTTP und SSE), mit Mutation-Tests bei

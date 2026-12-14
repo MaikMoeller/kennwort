@@ -11,7 +11,7 @@ import type { SaveError } from "@kennwort/client/entries/entry-store.ts";
 import { type EntryType, typeChoices, typeLabel } from "@kennwort/client/entries/entry-types.ts";
 import { encodeBytes } from "@kennwort/core";
 import { randomBytes } from "@kennwort/crypto";
-import { Badge, Button, cn, Icon, Input, m } from "@kennwort/ui";
+import { Badge, Button, cn, Icon, Input, limitText, m } from "@kennwort/ui";
 import { Plus } from "@kennwort/ui/icons";
 import { createEffect, createSignal, createUniqueId, For, onSettled, Show } from "solid-js";
 import { paneGridClass, paneMainClass, sectionTitleClass } from "../frame/pane-layout.ts";
@@ -33,7 +33,7 @@ const errorText = (error: SaveError) =>
       ? m.entry_editor_rotation_due()
       : error === "unreachable"
         ? m.entry_editor_unreachable()
-        : m.entry_editor_failed();
+        : (limitText(error) ?? m.entry_editor_failed());
 
 const newOwnField = (): InputField => ({
   id: `c-${encodeBytes(randomBytes(9))}`,

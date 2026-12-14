@@ -114,6 +114,63 @@ describe("httpServer", () => {
     await expect(failing.pull()).rejects.toEqual(new Error("pull: 503"));
     await expect(failing.push(record())).rejects.toEqual(new Error("push: 503"));
   });
+
+  // #181: the server's limits are answers of their own, so the app can say why nothing was saved
+  it("reads a record the server finds too large, and its limits, as refusals", async () => {
+    const pushed = (status: number, body: unknown) =>
+      httpServer(
+        answering(() => Response.json(body, { status })),
+        vaultId,
+      ).push(record());
+    expect(await pushed(413, { error: "too-large" })).toEqual({ ok: false, refused: "too-large" });
+    // A proxy in front answers 413 in its own words
+    expect(
+      await httpServer(
+        answering(() => new Response("<html>", { status: 413 })),
+        vaultId,
+      ).push(record()),
+    ).toEqual({ ok: false, refused: "too-large" });
+    expect(await pushed(403, { error: "limit", limit: "versions" })).toEqual({
+      ok: false,
+      refused: "versions",
+    });
+    expect(await pushed(403, { error: "limit", limit: "storage" })).toEqual({
+      ok: false,
+      refused: "storage",
+    });
+  });
+
+  it("rejects on a 403 that names no limit it knows", async () => {
+    const pushed = (body: BodyInit) =>
+      httpServer(
+        answering(() => new Response(body, { status: 403 })),
+        vaultId,
+      ).push(record());
+    await expect(pushed(JSON.stringify({ error: "forbidden" }))).rejects.toEqual(
+      new Error("push: 403"),
+    );
+    await expect(pushed(JSON.stringify({ error: "limit", limit: "vaults" }))).rejects.toEqual(
+      new Error("push: 403"),
+    );
+    await expect(pushed(JSON.stringify({ error: "other", limit: "storage" }))).rejects.toEqual(
+      new Error("push: 403"),
+    );
+    await expect(pushed("{")).rejects.toEqual(new Error("push: 403"));
+    // Only a 403 names a limit: the same body under another status is no refusal
+    await expect(
+      httpServer(
+        answering(() => Response.json({ error: "limit", limit: "storage" }, { status: 500 })),
+        vaultId,
+      ).push(record()),
+    ).rejects.toEqual(new Error("push: 500"));
+  });
+
+  it("sends a record of 1 MiB without failing on its size", async () => {
+    const { connection, memory } = fakeServer();
+    const big = { ...record(), content: new Uint8Array(1024 * 1024).fill(7) };
+    expect(await httpServer(connection, vaultId).push(big)).toEqual({ ok: true });
+    expect(memory.pull()).toEqual([big]);
+  });
 });
 
 const stream = (chunks: string[], fail?: Error) =>

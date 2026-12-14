@@ -38,6 +38,22 @@ const buero = async () => {
 };
 
 describe("entry store", () => {
+  // #181: the server's limits reach the page as errors of their own, not as "unreachable"
+  it.each(["too-large", "versions", "storage"] as const)(
+    "says that the server refused an entry as %s, and keeps it queued",
+    async (refused) => {
+      const w = await buero();
+      const full: ServerFor = () => ({
+        ...memoryServer(),
+        push: () => ({ ok: false, refused }),
+      });
+      const store = createEntryStore(full, w.c.session);
+      await store.load(w.loaded.vaults, w.loaded.trust);
+      const saved = await store.save(w.vaultIdText, loginContent(sparkasse, names));
+      expect(saved).toEqual({ ok: false, error: refused });
+    },
+  );
+
   it("saves a login and shows it, trimmed, to a second device of the same account", async () => {
     const w = await buero();
     const { serverFor } = servers();

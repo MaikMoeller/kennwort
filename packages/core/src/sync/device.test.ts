@@ -62,6 +62,53 @@ describe("sync", () => {
     expect(result.device.known.size).toBe(0);
   });
 
+  // #181: a limit of the server is no conflict: asking again changes nothing
+  it("leaves a change the server refuses for a limit queued, asks once and sends the rest", async () => {
+    const server = memoryServer();
+    const pushed: number[] = [];
+    const full: SyncServer = {
+      pull: server.pull,
+      push: (r) => {
+        pushed.push(r.entryId[15] ?? 0);
+        return r.entryId[15] === 0xe1 ? { ok: false, refused: "versions" } : server.push(r);
+      },
+    };
+    const device = edit(edit(emptyDevice(), e1, bank), e2, withField(bank, "user", "zwei"));
+    const result = await sync(device, full, contextFor(jonas));
+    expect(pushed).toEqual([0xe1, 0xe2]);
+    expect(result.device.queue.map((op) => op.entryId)).toEqual([e1]);
+    expect([...result.device.known.keys()]).toHaveLength(1);
+    expect(result.limit).toBe("versions");
+    expect(result.refused).toEqual([]);
+  });
+
+  it("names the first limit when several changes are refused, and none when all were taken", async () => {
+    const server = memoryServer();
+    const refusals = ["storage", "too-large"] as const;
+    let calls = 0;
+    const full: SyncServer = {
+      pull: server.pull,
+      push: () => ({ ok: false, refused: refusals[calls++] ?? "versions" }),
+    };
+    const device = edit(edit(emptyDevice(), e1, bank), e2, bank);
+    const result = await sync(device, full, contextFor(jonas));
+    expect(result.limit).toBe("storage");
+    expect(result.device.queue).toHaveLength(2);
+    // A change taken before the refused one does not hide the limit
+    const later: SyncServer = {
+      pull: server.pull,
+      push: (r) => (r.entryId[15] === 0xe2 ? { ok: false, refused: "too-large" } : server.push(r)),
+    };
+    const mixed = await sync(
+      edit(edit(emptyDevice(), e1, bank), e2, bank),
+      later,
+      contextFor(jonas),
+    );
+    expect([mixed.limit, mixed.device.queue.length]).toEqual(["too-large", 1]);
+    const taken = await sync(edit(emptyDevice(), id(0xe3), bank), server, contextFor(jonas));
+    expect("limit" in taken).toBe(false);
+  });
+
   it("does not report the versions it already has as refused", async () => {
     const server = memoryServer();
     const device = (await sync(edit(emptyDevice(), e1, bank), server, contextFor(jonas))).device;

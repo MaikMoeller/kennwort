@@ -2,7 +2,7 @@
 title: Verwaltung
 description: >-
   Kennwort für Inhaber und Admins: Mitglieder, Rollen, Firmen-Richtlinien, Tresore, Audit-Log,
-  Sicherheitsbericht und der Betrieb des Servers.
+  Sicherheitsbericht, die Grenzen des Servers und sein Betrieb.
 ---
 
 # Verwaltung
@@ -46,6 +46,59 @@ danach wechselt Kennwort den Tresor-Schlüssel und setzt alles, was die Person l
   Passwörter, für Inhaber und Admins jeden Monat als Bericht ([Sicherheits-Übersicht](sicherheit.md)).
 - **Export**: Inhaber und Admins exportieren Tresore verschlüsselt, als KeePass-Datei oder CSV
   ([Import und Export](import-export.md)).
+
+## Grenzen
+
+Der Server nimmt und speichert nicht beliebig viel. So kann ein einzelnes Konto, oder wer eine
+Sitzung gestohlen hat, weder den Arbeitsspeicher noch die Platte für alle Firmen des Servers füllen.
+
+Fest sind:
+
+- **Anfragen**: höchstens 2 MiB je Anfrage, auf jeder Route und auch ohne Anmeldung. Mehr lehnt der
+  Server mit `413` ab; mit `docker/Caddyfile` reicht schon Caddy nicht mehr weiter.
+- **Einträge**: höchstens 1 MiB je Version eines Eintrags, gemessen an der Anfrage, wie sie
+  übertragen wird; der verschlüsselte Inhalt selbst darf damit rund 780 KB haben. Dateien gehören
+  nicht in einen Eintrag.
+- **Audit-Ereignisse**, die ein Konto selbst unterschreibt (Export, Recovery, Schlüsselwechsel,
+  Notfallzugriff): höchstens 1 000 je Konto in 24 Stunden.
+- **Schlüssel erneuern**: Wer seine Konto-Schlüssel erneuert ([Schlüssel erneuern](konto.md#schlussel-erneuern)), schickt
+  alle seine Tresor-Schlüssel in einer Anfrage, einen je Tresor und Schlüsselwechsel. In 2 MiB passen
+  rund 1 200 davon.
+- **Audit-Log lesen**: `GET /api/audit` antwortet in Seiten von höchstens 500 Ereignissen;
+  `next` nennt die Folgenummer für `?from=`, `null` nach der letzten Seite.
+- **Anmeldung**: Abgelaufene Anmelde-Anfragen und Fehlversuche, die für die Sperre nicht mehr zählen,
+  löscht der Server beim Start und danach jede Stunde.
+
+Einstellbar je Server, als Umgebungsvariable ([Installation](installation.md#einstellungen)):
+
+| Grenze | Einstellung | Standard |
+| --- | --- | --- |
+| Tresore je Firma | `KENNWORT_LIMIT_VAULTS` | 1 000 |
+| Tresore, die ein Konto angelegt hat | `KENNWORT_LIMIT_VAULTS_PER_ACCOUNT` | 200 |
+| Versionen je Eintrag | `KENNWORT_LIMIT_VERSIONS` | 1 000 |
+| Speicher für Einträge je Firma, in MiB | `KENNWORT_LIMIT_STORAGE_MB` | 1 024 |
+
+Jede Grenze ist eine ganze Zahl ab 1. Der Speicher zählt die Chiffretexte und Unterschriften aller
+Versionen aller Einträge der Firma. Der persönliche Tresor jedes Mitglieds zählt zu den Tresoren.
+
+Ist eine Grenze erreicht, lehnt der Server ab, und die App sagt, welche es ist: beim Speichern
+eines Eintrags (zu groß, zu viele Versionen, Speicher voll) und beim Anlegen eines Tresors. Bei vollem Speicher bleibt eine abgelehnte Änderung auf dem Gerät
+und wird gespeichert, sobald wieder Platz ist. Der Server löscht von sich aus keine Version: Platz
+entsteht erst, wenn Einträge endgültig gelöscht werden (dann fallen frühere Versionen weg, auch über
+einer vollen Grenze) oder du die Grenze anhebst und den Server neu startest. Ein Eintrag, der seine
+höchste Zahl an Versionen erreicht hat, lässt sich nicht mehr ändern; lege ihn dann neu an.
+
+Eine Ausnahme macht der Schlüsselwechsel: Verlässt jemand einen Tresor, schreibt Kennwort jeden
+Eintrag unter dem neuen Schlüssel neu ([Team](team.md)). Diese eine neue Version je Eintrag nimmt
+der Server auch über der Versions- und der Speicher-Grenze an und zählt sie mit, bis die Firma das
+Doppelte ihrer Speicher-Grenze belegt. Sicherheit geht hier vor: Kein Eintrag bleibt wegen einer
+vollen Grenze mit dem alten Schlüssel lesbar. Die Decke braucht es, weil sich ein Schlüssel
+beliebig oft wechseln lässt; über ihr sagt die App „Speicher voll“, und der Eintrag bleibt mit dem
+alten Schlüssel lesbar, bis du die Grenze anhebst.
+
+Der Speicher gilt für die Firma als Ganzes: Ein einzelnes Mitglied mit Schreibrecht, oder wer
+dessen Sitzung gestohlen hat, kann ihn ausschöpfen. Danach speichert in der Firma niemand mehr, bis
+Einträge endgültig gelöscht werden oder du die Grenze anhebst.
 
 ## Den Server betreiben
 

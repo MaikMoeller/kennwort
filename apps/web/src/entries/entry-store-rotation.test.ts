@@ -123,4 +123,24 @@ describe("what the exit report reads", () => {
     });
     expect(encodeBytes(vault?.vaultId ?? new Uint8Array())).toBe(w.vault.idText);
   });
+
+  // #181: a rotation writes every entry anew and meets the storage limit first
+  it("names the server's limit that kept the entries from being written anew", async () => {
+    const w = await annaInBuero();
+    await rotatedNotRewritten(w);
+    flush();
+    const server = w.syncOf(w.vault.ring.vaultId);
+    const push = server.push;
+    server.push = () => ({ ok: false, refused: "storage" });
+    const exposure = { account: encodeBytes(w.anna.account.accountId), at: 1, epochs: [0] };
+    expect(await w.store.rotate(w.vault.idText, exposure)).toEqual({ ok: false, error: "storage" });
+    expect(await w.store.resave(w.vault.idText, w.c.opened.accountId)).toEqual({
+      ok: false,
+      error: "storage",
+    });
+    // With room again the same rotation goes through
+    server.push = push;
+    expect((await w.store.rotate(w.vault.idText, exposure)).ok).toBe(true);
+    expect(w.store.behind(w.vault.idText)).toBe(false);
+  });
 });

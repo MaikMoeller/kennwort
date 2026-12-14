@@ -18,11 +18,17 @@ import {
 import { eq } from "drizzle-orm";
 import type { Context } from "hono";
 import { Hono } from "hono";
-import { bodyLimit } from "hono/body-limit";
 import { streamSSE } from "hono/streaming";
 import { z } from "zod";
 import type { Db } from "../db/database.ts";
 import { accountKeys } from "../db/schema.ts";
+import {
+  type Limits,
+  limitReached,
+  limitRecord,
+  REWRITE_STORAGE_FACTOR,
+  type UsageMeter,
+} from "../limits/limits.ts";
 import type { NotificationHub } from "../notifications/notify.ts";
 import type { TenantEnv } from "../tenancy/routes.ts";
 import type { Hub, LiveChange } from "./hub.ts";
@@ -35,11 +41,12 @@ export type SyncDeps = {
   accounts?: NotificationHub;
   now: () => number;
   keepAliveMs?: number;
+  /** What a company and an account may store, and what the company has stored (#181) */
+  limits: Limits;
+  usage: UsageMeter;
 };
 
 const VaultRequest = z.object({ id: bytes(16) });
-/** One record holds one entry; 1 MiB leaves room for attachments' keys, not for files */
-const MAX_RECORD_BYTES = 1024 * 1024;
 
 const notFound = { error: "not-found" } as const;
 
@@ -78,15 +85,24 @@ const signedByAuthor = (db: Db, record: EntryRecord) => {
   );
 };
 
-export const syncRoutes = ({ db, hub, accounts, now, keepAliveMs = 20_000 }: SyncDeps) =>
+export const syncRoutes = ({
+  db,
+  hub,
+  accounts,
+  now,
+  keepAliveMs = 20_000,
+  limits,
+  usage,
+}: SyncDeps) =>
   new Hono<TenantEnv>()
     .post("/vaults", async (c) => {
       const parsed = VaultRequest.safeParse(await c.req.json().catch(() => undefined));
       if (!parsed.success) return c.json({ error: "invalid" }, 400);
       const id = encodeBytes(parsed.data.id);
       const at = now();
-      if (c.var.scope.createVault(id, at, c.var.session.accountId) !== "created")
-        return c.json({ error: "taken" }, 409);
+      const created = c.var.scope.createVault(id, at, c.var.session.accountId, limits);
+      if (created === "taken") return c.json({ error: "taken" }, 409);
+      if (created !== "created") return c.json(limitReached(created), 403);
       c.var.scope.audit({
         time: at,
         actor: c.var.session.accountId,
@@ -106,48 +122,49 @@ export const syncRoutes = ({ db, hub, accounts, now, keepAliveMs = 20_000 }: Syn
       const records = c.var.scope.versions(c.req.param("vaultId"), c.req.param("entryId"));
       return records ? c.json(records.map(recordToWire)) : c.json(notFound, 404);
     })
-    .put(
-      "/vaults/:vaultId/records",
-      bodyLimit({
-        maxSize: MAX_RECORD_BYTES,
-        onError: (c) => c.json({ error: "too-large" }, 413),
-      }),
-      async (c) => {
-        const vaultId = c.req.param("vaultId");
-        const role = roleIn(db, c, vaultId, now());
-        if (!role) return c.json(notFound, 404);
-        // A reader or a non-member could only fill the history with versions clients refuse
-        if (role !== "edit" && role !== "manage") return c.json({ error: "forbidden" }, 403);
-        const parsed = EntryRecord.safeParse(await c.req.json().catch(() => undefined));
-        if (!parsed.success || encodeBytes(parsed.data.vaultId) !== vaultId)
-          return c.json({ error: "invalid" }, 400);
-        // Signed as someone else: the client would refuse it anyway, the server does not store it
-        if (encodeBytes(parsed.data.author) !== c.var.session.accountId)
-          return c.json({ error: "forbidden" }, 403);
-        if (isTombstone(parsed.data) && !signedByAuthor(db, parsed.data))
-          return c.json({ error: "forbidden" }, 403);
-        const appended = c.var.scope.append(parsed.data, now(), currentEpoch(db, vaultId));
-        if (!appended) return c.json(notFound, 404);
-        if (!appended.stored) {
-          const current = appended.current ? recordToWire(appended.current) : null;
-          // A record in another epoch than the log's: an older key may be with someone who left
-          if (appended.epoch) return c.json({ error: "epoch", current }, 409);
-          // An entry above a tombstone: what was deleted for good does not come back (P-09)
-          return appended.deleted
-            ? c.json({ error: "deleted", current }, 409)
-            : c.json({ current }, 409);
-        }
-        const audience = audienceOf(db, c, vaultId, now());
-        hub.publish(vaultId, {
-          entryId: encodeBytes(parsed.data.entryId),
-          version: parsed.data.version,
-          audience,
-        });
-        // One stream per account serves every vault: an app with many vaults needs no more (P-21)
-        for (const accountId of audience) accounts?.publish(accountId, { vault: vaultId });
-        return c.json({ stored: true });
-      },
-    )
+    .put("/vaults/:vaultId/records", limitRecord, async (c) => {
+      const vaultId = c.req.param("vaultId");
+      const role = roleIn(db, c, vaultId, now());
+      if (!role) return c.json(notFound, 404);
+      // A reader or a non-member could only fill the history with versions clients refuse
+      if (role !== "edit" && role !== "manage") return c.json({ error: "forbidden" }, 403);
+      const parsed = EntryRecord.safeParse(await c.req.json().catch(() => undefined));
+      if (!parsed.success || encodeBytes(parsed.data.vaultId) !== vaultId)
+        return c.json({ error: "invalid" }, 400);
+      // Signed as someone else: the client would refuse it anyway, the server does not store it
+      if (encodeBytes(parsed.data.author) !== c.var.session.accountId)
+        return c.json({ error: "forbidden" }, 403);
+      if (isTombstone(parsed.data) && !signedByAuthor(db, parsed.data))
+        return c.json({ error: "forbidden" }, 403);
+      const { companyId } = c.var.session;
+      const used = usage.bytes(companyId);
+      const appended = c.var.scope.append(parsed.data, now(), currentEpoch(db, vaultId), {
+        versions: limits.entryVersions,
+        bytes: limits.companyBytes - used,
+        rewriteBytes: REWRITE_STORAGE_FACTOR * limits.companyBytes - used,
+      });
+      if (!appended) return c.json(notFound, 404);
+      if ("limit" in appended) return c.json(limitReached(appended.limit), 403);
+      if (!appended.stored) {
+        const current = appended.current ? recordToWire(appended.current) : null;
+        // A record in another epoch than the log's: an older key may be with someone who left
+        if (appended.epoch) return c.json({ error: "epoch", current }, 409);
+        // An entry above a tombstone: what was deleted for good does not come back (P-09)
+        return appended.deleted
+          ? c.json({ error: "deleted", current }, 409)
+          : c.json({ current }, 409);
+      }
+      usage.add(companyId, appended.bytes);
+      const audience = audienceOf(db, c, vaultId, now());
+      hub.publish(vaultId, {
+        entryId: encodeBytes(parsed.data.entryId),
+        version: parsed.data.version,
+        audience,
+      });
+      // One stream per account serves every vault: an app with many vaults needs no more (P-21)
+      for (const accountId of audience) accounts?.publish(accountId, { vault: vaultId });
+      return c.json({ stored: true });
+    })
     .get("/vaults/:vaultId/events", (c) => {
       const vaultId = c.req.param("vaultId");
       if (!roleIn(db, c, vaultId, now())) return c.json(notFound, 404);

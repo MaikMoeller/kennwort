@@ -157,7 +157,7 @@ const devicesSyncWithVersions = async (t: Target) => {
   const stale = sealRecord(contextFor(jonas).author, ring, id(0xe1), 2, bank, new Uint8Array());
   const conflict = await jonasServer.push(stale);
   expect(conflict.ok).toBe(false);
-  expect(conflict.ok ? undefined : conflict.current?.version).toBe(2);
+  expect("current" in conflict ? conflict.current?.version : undefined).toBe(2);
 };
 
 const onlyOwnSignedRecords = async (t: Target) => {

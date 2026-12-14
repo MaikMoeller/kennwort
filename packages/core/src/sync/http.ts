@@ -12,6 +12,8 @@ import { parseSse } from "./sse.ts";
 export type Connection = { fetch: typeof fetch; baseUrl: string; token: string };
 
 const Conflict = z.object({ current: z.unknown() });
+/** A limit of the server that keeps this record out (#181) */
+const Limit = z.object({ error: z.literal("limit"), limit: z.enum(["versions", "storage"]) });
 const Change = z.object({ entryId: bytes(16), version: z.number().int().positive() });
 const ParsedChange = z.object({ ok: z.literal(true), value: Change });
 export type LiveEvent = { type: "ready" } | ({ type: "change" } & z.infer<typeof Change>);
@@ -48,8 +50,13 @@ export const httpServer = (connection: Connection, vaultId: Uint8Array): SyncSer
       body: JSON.stringify(recordToWire(record)),
     });
     if (response.ok) return { ok: true };
+    // Too large for the server, or for a proxy in front of it that answers in its own words
+    if (response.status === 413) return { ok: false, refused: "too-large" };
+    const body: unknown = await response.json().catch(() => undefined);
+    const limit = Limit.safeParse(response.status === 403 ? body : undefined);
+    if (limit.success) return { ok: false, refused: limit.data.limit };
     if (response.status !== 409) throw unexpected("push", response.status);
-    const conflict = Conflict.safeParse(await response.json().catch(() => undefined));
+    const conflict = Conflict.safeParse(body);
     const current = EntryRecord.safeParse(conflict.success ? conflict.data.current : undefined);
     return { ok: false, current: current.success ? current.data : undefined };
   },

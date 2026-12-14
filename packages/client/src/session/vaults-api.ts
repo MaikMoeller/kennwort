@@ -15,6 +15,10 @@ type Schema<T> = { safeParse: (value: unknown) => { success: true; data: T } | {
 export type ListedVault = ReturnType<typeof Listed.parse>["vaults"][number];
 export type Appended = "ok" | "stale" | "refused" | "unreachable";
 
+/** The server's answer at a limit: { error: "limit", limit: … } */
+const isLimit = (json: unknown) =>
+  typeof json === "object" && json !== null && "error" in json && json.error === "limit";
+
 const parsed = <T>(schema: Schema<T>, answer: { status: number; json: unknown }) => {
   const result = schema.safeParse(answer.json);
   return answer.status === 200 && result.success ? result.data : undefined;
@@ -29,10 +33,18 @@ export const vaultCalls = (call: Call) => ({
   vaultKeys: async (token: string, vaultId: Uint8Array) =>
     parsed(Keys, await call("GET", `/api/vaults/${encodeBytes(vaultId)}/keys`, undefined, token))
       ?.keys,
-  /** The vault's ID on the server, before its genesis entry (K-204); "taken" if it is there */
-  newVault: async (token: string, vaultId: Uint8Array): Promise<"ok" | "taken" | "failed"> => {
+  /**
+   * The vault's ID on the server, before its genesis entry (K-204); "taken" if it is there,
+   * "limit" if the company or the account has as many vaults as the server allows (#181)
+   */
+  newVault: async (
+    token: string,
+    vaultId: Uint8Array,
+  ): Promise<"ok" | "taken" | "limit" | "failed"> => {
     const answer = await call("POST", "/api/vaults", { id: encodeBytes(vaultId) }, token);
-    return answer.status === 201 ? "ok" : answer.status === 409 ? "taken" : "failed";
+    if (answer.status === 201) return "ok";
+    if (answer.status === 409) return "taken";
+    return answer.status === 403 && isLimit(answer.json) ? "limit" : "failed";
   },
   /**
    * The next log entry; a new member's entry carries their wrapped key, a rotation the new key for

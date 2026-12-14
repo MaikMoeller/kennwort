@@ -22,7 +22,7 @@ import { z } from "zod";
 import { readJson } from "../import/text.ts";
 import type { FileParser, ImportError, ImportResult, LockedParser } from "../import/types.ts";
 import { err, ok } from "../result.ts";
-import { bytes, encodeBytes } from "../sync/bytes.ts";
+import { bytesUpTo, encodeBytes } from "../sync/bytes.ts";
 import { ExportPayload } from "./payload.ts";
 
 const VERSION = 1;
@@ -46,12 +46,15 @@ export const writeKennwortExport = async (
   );
 };
 
+/** A file, not a request: as much as the other imports read (docs/import-export.md) */
+const MAX_EXPORT_BYTES = 64 * 1024 * 1024;
+
 /** The F-13 bytes of a file of version 1, or why it is none */
 const sealedOf = (input: Uint8Array): Result<Uint8Array, ImportError> => {
   const envelope = readJson(input, Envelope);
   if (!envelope.ok) return envelope;
   if (envelope.value.version !== VERSION) return err("unsupported");
-  const data = bytes().safeParse(envelope.value.data);
+  const data = bytesUpTo(MAX_EXPORT_BYTES).safeParse(envelope.value.data);
   return data.success ? ok(data.data) : err("wrong-format");
 };
 

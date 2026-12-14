@@ -22,6 +22,7 @@ import { createSecurityEvents, type SecurityEvents } from "./auth/security-event
 import { setupRoute } from "./auth/setup.ts";
 import type { Db } from "./db/database.ts";
 import { accounts } from "./db/schema.ts";
+import { DEFAULT_LIMITS, type Limits, limitBody, usageMeter } from "./limits/limits.ts";
 import { linkApiRoutes, linkPublicRoutes } from "./links/routes.ts";
 import { type Log, pathForLog } from "./log.ts";
 import { type AccountEvent, createNotifier, type NotificationHub } from "./notifications/notify.ts";
@@ -36,6 +37,7 @@ import { createHub, type Hub } from "./sync/hub.ts";
 import { logRoutes } from "./sync/log-routes.ts";
 import { requestRoutes } from "./sync/request-routes.ts";
 import { syncRoutes } from "./sync/routes.ts";
+import { storedBytes } from "./sync/scope.ts";
 import { shareRoutes } from "./sync/share-routes.ts";
 import { companyRoutes, type TenantEnv } from "./tenancy/routes.ts";
 import { companyScope } from "./tenancy/scope.ts";
@@ -76,6 +78,8 @@ export type Deps = {
   secure?: boolean;
   /** The leak check's proxy (K-603); without it the route answers that the check is off */
   pwned?: PwnedDeps | undefined;
+  /** What a company and an account may store (#181, KENNWORT_LIMIT_*) */
+  limits?: Limits;
   /** The security log names client addresses (KENNWORT_LOG_ADDRESSES); on unless turned off */
   logAddresses?: boolean;
   /** The operator's status (#197); without a token the route does not exist */
@@ -154,6 +158,28 @@ const mountSignIn = (
   });
 };
 
+const sessionMiddleware = (
+  db: Db,
+  authenticate: Authenticate,
+  now: () => number,
+  origin?: string,
+): MiddlewareHandler<TenantEnv> => {
+  const checkOrigin = origin ? createOriginCheck({ allowed: [origin] }) : undefined;
+  return async (c, next) => {
+    // State-changing requests carrying a Cookie header must come from Kennwort's own origin (CSRF)
+    if (checkOrigin && c.req.raw.headers.has("cookie") && !checkOrigin(c.req.raw).ok)
+      return c.json({ error: "forbidden" }, 403);
+    const session = await authenticate(c.req.raw);
+    // Someone who left the company (K-307) gets in nowhere, with any session they still hold
+    if (!session || hasLeft(db, session.accountId))
+      return c.json({ error: "unauthenticated" }, 401);
+    c.set("session", session);
+    touchDevice(db, session.sessionId, now());
+    c.set("scope", companyScope(db, session.companyId));
+    await next();
+  };
+};
+
 export const createApp = ({
   db,
   log,
@@ -167,6 +193,7 @@ export const createApp = ({
   webRoot,
   secure = false,
   pwned,
+  limits = DEFAULT_LIMITS,
   logAddresses = true,
   operator,
 }: Deps) => {
@@ -198,6 +225,9 @@ export const createApp = ({
   // which a preflight without a token would fail
   app.use(extensionCors);
 
+  // No body over 2 MiB on any route, with or without a session (#181)
+  app.use(limitBody);
+
   app.get("/health", (c) => {
     const ok = databaseReachable(db);
     return c.json(
@@ -210,20 +240,7 @@ export const createApp = ({
 
   // Everything under /api needs a session; routes see only the session's company
   const api = new Hono<TenantEnv>();
-  const checkOrigin = signIn?.origin ? createOriginCheck({ allowed: [signIn.origin] }) : undefined;
-  const requireSession: MiddlewareHandler<TenantEnv> = async (c, next) => {
-    // State-changing requests carrying a Cookie header must come from Kennwort's own origin (CSRF)
-    if (checkOrigin && c.req.raw.headers.has("cookie") && !checkOrigin(c.req.raw).ok)
-      return c.json({ error: "forbidden" }, 403);
-    const session = await authenticate(c.req.raw);
-    // Someone who left the company (K-307) gets in nowhere, with any session they still hold
-    if (!session || hasLeft(db, session.accountId))
-      return c.json({ error: "unauthenticated" }, 401);
-    c.set("session", session);
-    touchDevice(db, session.sessionId, now());
-    c.set("scope", companyScope(db, session.companyId));
-    await next();
-  };
+  const requireSession = sessionMiddleware(db, authenticate, now, signIn?.origin);
   api.use(requireSession);
   api.route("/", companyRoutes());
   api.route("/", auditRoutes({ db, now }));
@@ -239,6 +256,7 @@ export const createApp = ({
   api.route("/", requestRoutes({ db, now, notify }));
   api.route("/", shareRoutes({ db, now, notify }));
   api.route("/", pwnedRoutes(pwned));
+  const usage = usageMeter((companyId) => storedBytes(db, companyId), now);
   api.route(
     "/",
     syncRoutes({
@@ -246,6 +264,8 @@ export const createApp = ({
       hub,
       accounts: notificationHub,
       now,
+      limits,
+      usage,
       ...(keepAliveMs ? { keepAliveMs } : {}),
     }),
   );

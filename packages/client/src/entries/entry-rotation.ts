@@ -52,9 +52,9 @@ export const entryRotation = ({ current, states, pullNow, syncDevice }: Deps) =>
       return { ...rotated, queue: rotated.queue.filter(due) };
     });
     if (typeof done === "string") return { ok: false, error: done };
-    const { device } = done.synced;
+    const { device, limit } = done.synced;
     return device.queue.length > 0
-      ? { ok: false, error: "not-saved" }
+      ? { ok: false, error: limit ?? "not-saved" }
       : { ok: true, value: { before: pulled.device.known, after: device.known } };
   },
 

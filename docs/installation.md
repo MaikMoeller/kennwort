@@ -89,12 +89,18 @@ nicht erreichbar sein soll:
 
 ```text
 {$KENNWORT_DOMAIN} {
+	request_body {
+		max_size 2MiB
+	}
+
 	@operator path /operator /operator/*
 	respond @operator 404
 
 	reverse_proxy kennwort:8100
 }
 ```
+
+`request_body` reicht von einer Anfrage höchstens 2 MiB weiter; mehr nimmt auch der Server nicht an ([Grenzen](verwaltung.md#grenzen)). Ein anderer Reverse Proxy sollte dasselbe tun.
 
 Setze im Proxy keine dieser Kopfzeilen ein zweites Mal: Zwei CSP-Kopfzeilen gelten beide, zwei
 `Strict-Transport-Security` sind ein Fehler. Mit `KENNWORT_BEHIND_PROXY=true` (setzen Compose und
@@ -126,6 +132,7 @@ Der Server liest nur Umgebungsvariablen; das Image setzt `KENNWORT_PORT=8100`,
 | `KENNWORT_PWNED_URL` | Pwned Passwords | Leak-Check über den Server, `off` schaltet ihn ab ([Einträge](eintraege.md)) |
 | `KENNWORT_OIDC_*` | – | Anmeldedienst, siehe [Anmeldedienst und Deep Links](anmeldedienst.md) |
 | `KENNWORT_UPDATE_CHECK` | `true` | Update-Hinweis an Inhaber und Admins, `false` schaltet ihn ab ([Updates](updates.md)) |
+| `KENNWORT_LIMIT_VAULTS`, `KENNWORT_LIMIT_VAULTS_PER_ACCOUNT`, `KENNWORT_LIMIT_VERSIONS`, `KENNWORT_LIMIT_STORAGE_MB` | siehe [Grenzen](verwaltung.md#grenzen) | Obergrenzen je Firma und Konto: Tresore, Versionen je Eintrag und Speicher |
 | `KENNWORT_BACKUP_DIR`, `KENNWORT_BACKUP_INTERVAL_HOURS`, `KENNWORT_BACKUP_KEEP`, `KENNWORT_BACKUP_MAX_AGE_HOURS` | aus | automatische Backups und die Mitteilung bei altem Backup, siehe [Backups](backup.md#automatische-backups-einrichten) |
 | `KENNWORT_OPERATOR_TOKEN` | – | öffnet die [Betreiber-Auskunft](verwaltung.md#betreiber-auskunft), mindestens 32 Zeichen, steht nie im Log; ohne gibt es sie nicht |
 

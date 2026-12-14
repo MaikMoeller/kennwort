@@ -21,6 +21,7 @@ import {
   idKey,
   openRecordWithKey,
   type Pulled,
+  type PushRefusal,
   pastExposures,
   pull,
   type Refused,
@@ -53,21 +54,34 @@ export const httpServerFor =
   };
 
 export type VaultState = { vault: Vault; device: Device; refused: Refused[] };
-/** rotation-due: someone left and the vault key is not rotated yet, so nothing is written (P-11) */
-export type SaveError = "locked" | "read-only" | "unreachable" | "not-saved" | "rotation-due";
+/**
+ * rotation-due: someone left and the vault key is not rotated yet, so nothing is written (P-11).
+ * too-large, versions, storage: the server's limits (#181); the change stays queued
+ */
+export type SaveError =
+  | "locked"
+  | "read-only"
+  | "unreachable"
+  | "not-saved"
+  | "rotation-due"
+  | PushRefusal;
 /** Queues a change to one entry and syncs it at once; gives the device as the sync left it */
 export type SyncChange = (
   vaultIdText: string,
   entryId: Uint8Array,
   change: (device: Device) => Device,
 ) => Promise<{ ok: true; value: Device } | { ok: false; error: SaveError }>;
-/** Queues a change to several entries in one sync; gives the device and the entries still queued */
+/**
+ * Queues a change to several entries in one sync; gives the device, the entries still queued and
+ * the limit of the server that kept one of them queued, if any (#181)
+ */
 export type SyncEntries = (
   vaultIdText: string,
   entryIds: readonly Uint8Array[],
   change: (device: Device) => Device,
 ) => Promise<
-  { ok: true; value: { device: Device; unsaved: Uint8Array[] } } | { ok: false; error: SaveError }
+  | { ok: true; value: { device: Device; unsaved: Uint8Array[]; limit?: PushRefusal } }
+  | { ok: false; error: SaveError }
 >;
 
 /**
@@ -214,17 +228,20 @@ const entrySyncs = (deps: {
     if (state.vault.log.rotationDue) return { ok: false, error: "rotation-due" };
     const done = await syncDevice(state, change);
     if (typeof done === "string") return { ok: false, error: done };
-    const { device } = done.synced;
+    const { device, limit } = done.synced;
     const queued = new Set(device.queue.map((op) => idKey(op.entryId)));
-    return { ok: true, value: { device, unsaved: entryIds.filter((id) => queued.has(idKey(id))) } };
+    const unsaved = entryIds.filter((id) => queued.has(idKey(id)));
+    return { ok: true, value: { device, unsaved, ...(limit ? { limit } : {}) } };
   };
 
   /** Queues a change to one entry and syncs it at once; it stays queued if the server failed */
   const syncChange: SyncChange = async (vaultIdText, entryId, change) => {
     const done = await syncEntries(vaultIdText, [entryId], change);
     if (!done.ok) return done;
-    const { device, unsaved } = done.value;
-    return unsaved.length > 0 ? { ok: false, error: "not-saved" } : { ok: true, value: device };
+    const { device, unsaved, limit } = done.value;
+    return unsaved.length > 0
+      ? { ok: false, error: limit ?? "not-saved" }
+      : { ok: true, value: device };
   };
 
   return { syncEntries, syncChange };
