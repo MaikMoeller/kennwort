@@ -12,6 +12,7 @@ import type { JSX } from "@solidjs/web";
 import { For, Match, Show, Switch } from "solid-js";
 import { EmptyState } from "../blocks/blocks.tsx";
 import { Field } from "../frame/secret-field.tsx";
+import { personLabel } from "../members/person-name.ts";
 import { dateText } from "../vaults/day.ts";
 import { DAY_SECONDS, type Phase, phaseOf } from "./emergency.ts";
 
@@ -78,7 +79,7 @@ export const GivenList = (props: {
       >
         <For each={props.given}>
           {(given) => {
-            const name = () => given.grantee?.name ?? m.vault_members_unnamed();
+            const name = () => personLabel(given.grantee) ?? m.vault_members_unnamed();
             return (
               <Row name={name()} listed={given} now={props.now}>
                 <Show when={phaseOf(given, props.now) === "waiting"}>
@@ -161,7 +162,7 @@ export const ReceivedList = (props: {
       >
         <For each={props.received}>
           {(received) => {
-            const name = () => received.person?.name ?? m.vault_members_unnamed();
+            const name = () => personLabel(received.person) ?? m.vault_members_unnamed();
             const phase = () => phaseOf(received, props.now);
             return (
               <Row name={name()} listed={received} now={props.now}>

@@ -13,6 +13,7 @@ import {
   type VaultRole,
 } from "@kennwort/core";
 import { getLocale, m } from "@kennwort/ui";
+import { isMarkedUnconfirmed, personLabel } from "../members/person-name.ts";
 import { dateText } from "./day.ts";
 import { hasExpired, type VaultMember } from "./vault-members.ts";
 import { roleText } from "./vault-text.ts";
@@ -21,8 +22,16 @@ export const ROLE_ORDER: readonly VaultRole[] = ["manage", "edit", "read"];
 
 export const displayName = (name: string | null | undefined) => name || m.vault_members_unnamed();
 
-export const firstNameOf = (name: string | null | undefined) =>
-  displayName(name).trim().split(/\s+/)[0] ?? m.vault_members_unnamed();
+/**
+ * The first name for a short line; a name only the server gives stays whole, so its mark
+ * "(Name unbestätigt)" is never cut off (#190)
+ */
+export const firstNameOf = (name: string | null | undefined) => {
+  const shown = displayName(name);
+  return isMarkedUnconfirmed(shown)
+    ? shown
+    : (shown.trim().split(/\s+/)[0] ?? m.vault_members_unnamed());
+};
 
 export const initialsOf = (name: string) =>
   name
@@ -33,7 +42,7 @@ export const initialsOf = (name: string) =>
     .join("") || "?";
 
 const personName = (people: readonly MemberView[], accountId: Uint8Array) =>
-  people.find((p) => idKey(p.accountId) === idKey(accountId))?.name ?? null;
+  personLabel(people.find((p) => idKey(p.accountId) === idKey(accountId))) ?? null;
 
 export type RoleSection = { role: VaultRole; members: VaultMember[] };
 
@@ -190,12 +199,12 @@ export const addCandidates = (
       const key = idKey(person.accountId);
       if (vault.log.members.has(key) || pickedKeys.has(key)) return false;
       if (!q) return true;
-      return displayName(person.name).toLowerCase().includes(q);
+      return displayName(personLabel(person)).toLowerCase().includes(q);
     })
     .map((person) => ({
       key: idKey(person.accountId),
       accountId: person.accountId,
-      name: displayName(person.name),
+      name: displayName(personLabel(person)),
       certificate: person.status === "certified" ? person.certificate : undefined,
       unconfirmed: person.status !== "certified" || person.certificate === undefined,
     }))
@@ -207,7 +216,8 @@ export const managerNameOf = (vault: Vault, people: readonly MemberView[]): stri
   for (const [key, member] of vault.log.members.entries()) {
     if (member.role !== "manage" || hasExpired(member)) continue;
     const person = people.find((p) => idKey(p.accountId) === key);
-    if (person?.name) return firstNameOf(person.name);
+    const name = personLabel(person);
+    if (name) return firstNameOf(name);
   }
   return undefined;
 };

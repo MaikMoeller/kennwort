@@ -482,6 +482,14 @@ const cases: Record<string, () => Promise<void>> = {
     expect(response.status).toBe(404);
     expect(app.db.select().from(accounts).where(eq(accounts.id, "max")).get()?.role).toBe("member");
   },
+  "PUT /api/members/:id/name": async () => {
+    // Jonas (owner of Weber Haustechnik) cannot sign a name for Max (Müller Elektro)
+    maxKeys();
+    const response = await jonasSends("PUT", "/api/members/max/name", {});
+    expect(response.status).toBe(404);
+    const max = app.db.select().from(accountKeys).where(eq(accountKeys.accountId, "max")).get();
+    expect(max?.certificate).toBeNull();
+  },
   "DELETE /api/members/:id": async () => {
     // Jonas (owner of Weber Haustechnik) cannot make Max (Müller Elektro) leave
     const response = await jonasSends("DELETE", "/api/members/max", {});

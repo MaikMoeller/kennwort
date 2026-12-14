@@ -1,6 +1,7 @@
 import {
   type AccountState,
   certificateFingerprint,
+  certify,
   type EmergencyGrant,
   type EmergencyPackages,
   emptyState,
@@ -61,6 +62,10 @@ const record = sealRecord(
   bank,
   entryHash(logEntries[2] as (typeof logEntries)[number]),
 );
+const unsigned = (p: Person) => {
+  const { signature: _, ...fields } = certificate(p);
+  return fields;
+};
 // Issue 176: an entry in the trash and one deleted for good are no part of what emergency access
 // opens
 const lastSeen = entryHash(logEntries[2] as (typeof logEntries)[number]);
@@ -83,7 +88,8 @@ const people = [...names.keys()].map((p) => ({
   name: names.get(p) ?? null,
   xwingPublicKey: p.xwing.publicKey,
   edPublicKey: p.ed.publicKey,
-  certificate: certificate(p),
+  // Each name signed with the keys (F-06 v2, #190), as the members page does it
+  certificate: certify(root.secretKey, { ...unsigned(p), name: names.get(p) ?? "" }),
   invitation: null,
 }));
 

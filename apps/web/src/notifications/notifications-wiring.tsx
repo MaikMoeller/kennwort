@@ -4,6 +4,7 @@
  */
 import type { NotificationApi } from "@kennwort/client/session/notifications-api.ts";
 import { encodeBytes } from "@kennwort/core";
+import { personLabel } from "../members/person-name.ts";
 import type { Navigation } from "../navigation.ts";
 import type { Session } from "../session/session.ts";
 import type { VaultStore } from "../vaults/vault-store.ts";
@@ -21,7 +22,7 @@ export const namesOf = (store: Pick<VaultStore, "shown" | "nameOf">): Names => {
   };
   const gone = (id: string) => ready()?.deleted.find((vault) => vault.idText === id);
   return {
-    person: (id) => ready()?.people.find((p) => encodeBytes(p.accountId) === id)?.name ?? undefined,
+    person: (id) => personLabel(ready()?.people.find((p) => encodeBytes(p.accountId) === id)),
     // A deleted vault keeps the name this device last read for it, while the account is open
     vault: (id) => ready()?.vaults.find((v) => v.idText === id)?.name ?? store.nameOf(id),
     deleted: (id) => gone(id) !== undefined,

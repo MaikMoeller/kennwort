@@ -80,9 +80,11 @@ describe("checkMembers", () => {
     const [view] = checkMembers(root.publicKey, [
       row(jonas, { role: "owner", name: "Jonas", certificate: cert(jonas, "owner") }),
     ]);
+    // The server's "Jonas" is no name the root signed: it shows only as unconfirmed (#190)
     expect(view).toMatchObject({
       accountId: jonas.id,
-      name: "Jonas",
+      name: null,
+      unconfirmedName: "Jonas",
       role: "owner",
       status: "certified",
     });

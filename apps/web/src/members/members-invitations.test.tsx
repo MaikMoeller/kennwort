@@ -136,6 +136,39 @@ describe("open invitations on the members page", () => {
     );
   });
 
+  // #190: the name typed for an invitation is in the sealed account state; the server's label is
+  // its word. Swapped labels would hand Max's link, and with it the name „Max“, to Lea
+  it("names an invitation as typed, whatever label the server gives it", async () => {
+    const copied: string[] = [];
+    vi.stubGlobal("navigator", {
+      clipboard: { writeText: async (text: string) => void copied.push(text) },
+    });
+    const c = await jonasCompany();
+    const s = server(c, [ownerRow(c)]);
+    const links = createInvitationLinks();
+    const root = await show(c, s.api, links);
+    const linkShown = () =>
+      root.querySelector<HTMLInputElement>('[data-testid="invitation-link"]')?.value;
+    await invite(root, "Max");
+    const forMax = linkShown();
+    await invite(root, "Lea");
+    const [max, lea] = s.open;
+    if (!max || !lea || !forMax) throw new Error("two invitations");
+    [max.label, lea.label] = ["Lea", "Max"];
+    // Another owner's invitation: this account typed no name for it
+    s.open.push({ id: new Uint8Array(16).fill(7), label: "Tom", createdAt: 1, expiresAt: 2 });
+    dispose();
+    document.body.innerHTML = "";
+    const again = await show(c, s.api, links);
+    copyButton(again, "Max")?.click();
+    await settle();
+    expect(copied).toEqual([forMax]);
+    expect(openRows(again)[0]).toContain("Max");
+    expect(openRows(again)[1]).toContain("Lea");
+    expect(openRows(again)[2]).toContain("Tom (Name unbestätigt)");
+    expect(labelled(again, "Einladung für Tom (Name unbestätigt) zurücknehmen")).not.toBeNull();
+  });
+
   it("takes an invitation back at the server and forgets its link", async () => {
     const c = await jonasCompany();
     const s = server(c, [ownerRow(c)]);
@@ -196,6 +229,32 @@ describe("open invitations on the members page", () => {
 });
 
 describe("making someone an owner", () => {
+  // #190: the question names her as the rest of the page does, the server's word marked
+  it("asks about a name only the server gives with the mark", async () => {
+    const c = await jonasCompany();
+    const { row } = annaRow(c);
+    const certificate = certify(c.opened.state.rootSecretKey ?? new Uint8Array(), {
+      accountId: row.id,
+      xwingPublicKey: row.xwingPublicKey ?? new Uint8Array(),
+      edPublicKey: row.edPublicKey ?? new Uint8Array(),
+      companyId: c.certificate.companyId,
+      role: "member",
+      issuedAt: 1,
+    });
+    const s = server(c, [ownerRow(c), { ...row, certificate, invitation: null }]);
+    const root = await show(c, s.api);
+    const select = root.querySelector<HTMLSelectElement>(
+      'select[aria-label="Rolle von Anna (Name unbestätigt)"]',
+    );
+    if (!select) throw new Error("no role select");
+    select.value = "owner";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    await settle();
+    expect(root.querySelector("dialog[open]")?.textContent).toContain(
+      "Anna (Name unbestätigt) zum Inhaber machen?",
+    );
+  });
+
   const withAnna = async () => {
     const c = await jonasCompany();
     const { row } = annaRow(c);
@@ -206,6 +265,8 @@ describe("making someone an owner", () => {
       companyId: c.certificate.companyId,
       role: "member",
       issuedAt: 1,
+      // Signed (#190): the role and the question name her as the company confirmed her
+      name: "Anna",
     });
     const s = server(c, [ownerRow(c), { ...row, certificate, invitation: null }]);
     const root = await show(c, s.api);

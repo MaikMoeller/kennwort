@@ -9,6 +9,7 @@ import { Button, Dialog, DialogFooter, Icon, m } from "@kennwort/ui";
 import { Building2, User } from "@kennwort/ui/icons";
 import { createSignal, For, Show } from "solid-js";
 import { alertClass, choiceCardClass } from "../blocks/blocks.tsx";
+import { personLabel } from "../members/person-name.ts";
 import { customers, type HandoverStep } from "./handover.ts";
 
 const stepText = (step: HandoverStep) =>
@@ -124,7 +125,7 @@ export const HandoverFinish = (props: {
                     onChange={() => setCustomer(person.certificate)}
                   />
                   <Icon icon={User} class="text-muted-foreground" />
-                  {person.name ?? m.members_unnamed()}
+                  {personLabel(person) ?? m.members_unnamed()}
                 </label>
               )}
             </For>

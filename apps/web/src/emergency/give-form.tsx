@@ -7,6 +7,7 @@ import type { Vault } from "@kennwort/client/vaults/vaults.ts";
 import { encodeBytes, type MemberView } from "@kennwort/core";
 import { Button, Checkbox, m, panelClass, panelTitleClass, selectClass } from "@kennwort/ui";
 import { createSignal, For, Show } from "solid-js";
+import { personLabel } from "../members/person-name.ts";
 import { DAY_SECONDS, DEFAULT_WAIT_DAYS, WAIT_DAYS } from "./emergency.ts";
 
 export type GiveChoice = { granteeId: Uint8Array; terms: Terms };
@@ -50,7 +51,7 @@ export const GiveForm = (props: {
           <For each={props.people}>
             {(p) => (
               <option value={encodeBytes(p.accountId)}>
-                {p.name ?? m.vault_members_unnamed()}
+                {personLabel(p) ?? m.vault_members_unnamed()}
               </option>
             )}
           </For>

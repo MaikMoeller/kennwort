@@ -1,4 +1,5 @@
 import type { MemberView } from "@kennwort/core";
+import { setLocale } from "@kennwort/ui";
 import { createRoot, createSignal, flush } from "solid-js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { VaultsShown } from "../vaults/vault-store.ts";
@@ -21,6 +22,14 @@ describe("waitingOf", () => {
   it("names who invited the account while it has no certificate", () => {
     const max = view(3, { name: "Max", status: "waiting", invitedBy: id(2) });
     expect(waitingOf([jonas, anna, max], id(3))).toEqual({ name: "Anna" });
+  });
+
+  // #190: a name the company's root did not sign is the server's word and says so
+  it("marks the inviter's name when only the server gives it", () => {
+    setLocale("de", { reload: false });
+    const unsigned = view(2, { name: null, unconfirmedName: "Anna", role: "admin" });
+    const max = view(3, { status: "waiting", invitedBy: id(2) });
+    expect(waitingOf([jonas, unsigned, max], id(3))).toEqual({ name: "Anna (Name unbestätigt)" });
   });
 
   it("knows no name when the inviter has none, is not listed, has left or is not told", () => {

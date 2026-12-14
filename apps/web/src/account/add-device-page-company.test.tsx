@@ -211,6 +211,22 @@ describe("the add-device page with a further company on screen", () => {
     expect(note()).toContain("dein ganzes Konto");
   });
 
+  // #190: who gets the account is named as the company signed it; the server's word alone is marked
+  it("marks a name only the server gives, in the choice and in the sentence", async () => {
+    const made = await jonasAtMueller();
+    const loaded = members.loaded as { value: { views: MemberView[] } };
+    loaded.value.views = loaded.value.views.map((view) =>
+      encodeBytes(view.accountId) === encodeBytes(made.bernd.accountId)
+        ? { ...view, name: null, unconfirmedName: "Bernd" }
+        : view,
+    );
+    const root = await mount(made);
+    const options = [...root.querySelectorAll("option")].map((o) => o.textContent);
+    expect(options).toContain("Bernd (Name unbestätigt) wiederherstellen");
+    set(field(root, "Gerät für"), encodeBytes(made.bernd.accountId), "change");
+    expect(root.querySelector("[role=note]")?.textContent).toBe(stakes("Bernd (Name unbestätigt)"));
+  });
+
   it("recovers a member with the passphrase of the home account", async () => {
     const made = await jonasAtMueller();
     // What is on screen is the further company's account, not the one Jonas unlocks

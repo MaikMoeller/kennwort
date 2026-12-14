@@ -1,6 +1,7 @@
 import type { Vault } from "@kennwort/client/vaults/vaults.ts";
 import {
   type AccountState,
+  certify,
   type EmergencyGrant,
   emptyState,
   type ListedGrant,
@@ -58,15 +59,19 @@ const sessionOf = (p: Person) => {
     },
   } as unknown as Session;
 };
-const member = (p: Person, name: string) => ({
-  id: p.id,
-  role: "member",
-  name,
-  xwingPublicKey: p.xwing.publicKey,
-  edPublicKey: p.ed.publicKey,
-  certificate: certificate(p),
-  invitation: null,
-});
+/** A member whose name the root signed with the keys (F-06 v2, #190) */
+const member = (p: Person, name: string) => {
+  const { signature: _, ...unsigned } = certificate(p);
+  return {
+    id: p.id,
+    role: "member",
+    name,
+    xwingPublicKey: p.xwing.publicKey,
+    edPublicKey: p.ed.publicKey,
+    certificate: certify(root.secretKey, { ...unsigned, name }),
+    invitation: null,
+  };
+};
 
 const fakeApi = (listed: { given?: ListedGrant[]; received?: ListedGrant[] } = {}) => {
   const sent: Statement[] = [];

@@ -5,6 +5,7 @@
 import type { ShownEntry } from "@kennwort/client/entries/entries.ts";
 import { encodeBytes, type MemberView } from "@kennwort/core";
 import { m } from "@kennwort/ui";
+import { personLabel } from "../members/person-name.ts";
 import type { VaultStore } from "./vault-store.ts";
 
 /** The company's people as the vaults' load checked them; none before it */
@@ -42,7 +43,8 @@ export const namedMarks = (entries: ShownEntry[], people: MemberView[]) =>
           ...entry,
           marks: entry.marks.map((mark) => ({
             ...mark,
-            name: people.find((p) => encodeBytes(p.accountId) === mark.account)?.name ?? null,
+            name:
+              personLabel(people.find((p) => encodeBytes(p.accountId) === mark.account)) ?? null,
           })),
         }
       : entry,

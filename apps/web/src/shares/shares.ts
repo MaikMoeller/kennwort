@@ -21,6 +21,7 @@ import {
   type Share,
   type Trust,
 } from "@kennwort/core";
+import { personLabel } from "../members/person-name.ts";
 import type { Session } from "../session/session.ts";
 import { hasExpired } from "../vaults/vault-members.ts";
 
@@ -155,4 +156,4 @@ export const revokeShare = async (
 
 /** The name the company's member list gives an account, if any */
 export const personName = (people: MemberView[], accountId: Uint8Array) =>
-  people.find((person) => idKey(person.accountId) === idKey(accountId))?.name ?? null;
+  personLabel(people.find((person) => idKey(person.accountId) === idKey(accountId))) ?? null;

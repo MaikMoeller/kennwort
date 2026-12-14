@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page } from "@playwright/test";
 import { newDevice, setUpCompany, test, unlock } from "./account.ts";
-import { openTeam } from "./company.ts";
+import { annaJoins, openTeam } from "./company.ts";
 
 // K-304 part 2 (P-08): Jonas invites Anna from the members page, Anna accepts, Jonas confirms her
 test.use({ locale: "de-DE" });
@@ -82,6 +82,62 @@ test.describe("members", { tag: "@phone" }, () => {
         .getByRole("listitem")
         .filter({ hasText: "Anna" }),
     ).toContainText("Bestätigt");
+  });
+
+  // #190: a name is the person's only once the company key signed it with their keys
+  test("Jonas signs his own name and changes Anna's; names the server swaps change nothing", async ({
+    page,
+    browser,
+  }) => {
+    await setUpCompany(page);
+    const anna = await annaJoins(page, browser);
+    const members = await openMembers(page);
+    // Jonas is listed first; the role's text does not tell the rows apart (Anna's has a select)
+    const row = (list: typeof members, role: "Inhaber" | "Mitarbeiter") =>
+      list.getByRole("listitem").nth(role === "Inhaber" ? 0 : 1);
+    // Anna's name was signed when Jonas confirmed her; nothing signs his own yet
+    await expect(row(members, "Mitarbeiter")).toContainText("Anna");
+    await expect(row(members, "Mitarbeiter")).not.toContainText("Name unbestätigt");
+    await expect(row(members, "Inhaber")).toContainText("Name unbestätigt");
+
+    await row(members, "Inhaber").getByRole("button", { name: "Namen bestätigen" }).click();
+    const naming = page.getByRole("dialog", { name: "Namen bestätigen" });
+    await naming.getByLabel("Name", { exact: true }).fill("Jonas\u202eWeber");
+    await naming.getByRole("button", { name: "Namen bestätigen" }).click();
+    await expect(naming.getByRole("alert")).toContainText("keine unsichtbaren Zeichen");
+    await naming.getByLabel("Name", { exact: true }).fill("Jonas Weber");
+    await axe(page);
+    await naming.getByRole("button", { name: "Namen bestätigen" }).click();
+    await expect(naming).toBeHidden();
+    await expect(row(members, "Inhaber")).toContainText("Jonas Weber");
+    await expect(row(members, "Inhaber")).not.toContainText("Name unbestätigt");
+
+    await page.getByRole("button", { name: "Namen von Anna ändern" }).click();
+    const changing = page.getByRole("dialog", { name: "Namen ändern" });
+    await expect(changing.getByLabel("Name", { exact: true })).toHaveValue("Anna");
+    await changing.getByLabel("Name", { exact: true }).fill("Anna Kaya");
+    await changing.getByRole("button", { name: "Namen ändern" }).click();
+    await expect(changing).toBeHidden();
+    await expect(row(members, "Mitarbeiter")).toContainText("Anna Kaya");
+    await axe(page);
+
+    // On Anna's device the server swaps the two names it lists: she still sees the signed ones
+    await anna.route("**/api/members", async (route) => {
+      const response = await route.fetch();
+      const body = (await response.json()) as { members: { role: string; name: string }[] };
+      const names = new Map(body.members.map((member) => [member.role, member.name]));
+      const swapped = body.members.map((member) => ({
+        ...member,
+        name: (member.role === "owner" ? names.get("member") : names.get("owner")) ?? "Anna",
+      }));
+      await route.fulfill({ response, json: { members: swapped } });
+    });
+    const seenByAnna = await openMembers(anna);
+    await expect(row(seenByAnna, "Inhaber")).toContainText("Jonas Weber");
+    await expect(row(seenByAnna, "Inhaber")).not.toContainText("Anna");
+    await expect(row(seenByAnna, "Mitarbeiter")).toContainText("Anna Kaya");
+    await expect(row(seenByAnna, "Mitarbeiter")).not.toContainText("Jonas");
+    await expect(seenByAnna).not.toContainText("Name unbestätigt");
   });
 
   test("Jonas makes Anna an admin; Anna then invites and confirms Max herself", async ({

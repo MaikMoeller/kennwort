@@ -14,6 +14,7 @@ export {
   type Certificate,
   type CompanyRole,
   certificateFingerprint,
+  certificateMessage,
   certify,
   isCertified,
 } from "./certificate.ts";
@@ -87,6 +88,12 @@ export {
   type VaultRole,
 } from "./log-entry.ts";
 export {
+  cleanMemberName,
+  isMemberName,
+  MEMBER_NAME_LENGTH,
+  sameMemberName,
+} from "./member-name.ts";
+export {
   CompanyWire,
   certifyEnrolled,
   certifyRenewed,
@@ -98,6 +105,7 @@ export {
   type RenewedBundle,
   trustedRoot,
 } from "./members.ts";
+export { isNameTaken, nameMember } from "./naming.ts";
 export {
   checkPolicy,
   isSignedPolicy,

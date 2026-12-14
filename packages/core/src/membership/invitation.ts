@@ -19,6 +19,7 @@ import {
 import { err, ok, type Result } from "../result.ts";
 import { encodeBytes } from "../sync/bytes.ts";
 import { type Certificate, type CompanyRole, certify } from "./certificate.ts";
+import { cleanMemberName } from "./member-name.ts";
 
 const place = (creatorId: Uint8Array, invitationId: Uint8Array) => ({
   purpose: "invite-secret",
@@ -59,6 +60,12 @@ export type Certifier = {
   rootSecretKey: Uint8Array | undefined;
   /** Invitations certified before, from the account state: invitation ID to account ID */
   certified: Readonly<Record<string, string>>;
+  /**
+   * The names this account typed for its invitations, from the account state, by invitation ID
+   * (#190): the certificate signs this name, never the label the server lists. An invitation from
+   * before has none; its member is certified without a name and named later (nameMember)
+   */
+  names?: Readonly<Record<string, string>>;
 };
 
 export type CertifyError = "no-root" | "not-mine" | "mac-mismatch" | "used";
@@ -84,6 +91,7 @@ export const certifyInvited = (
   if (!secret.ok) return err("not-mine");
   if (!verifyInviteMac(secret.value, invitation.id, bundle, invitation.mac))
     return err("mac-mismatch");
+  const name = cleanMemberName(me.names?.[encodeBytes(invitation.id)] ?? "");
   return ok(
     certify(me.rootSecretKey, {
       ...bundle,
@@ -92,6 +100,7 @@ export const certifyInvited = (
       // owner's own step (K-304 part 3), so a server cannot have an invitee certified as owner
       role: "member" satisfies CompanyRole,
       issuedAt: Math.floor(now() / 1000),
+      ...(name === undefined ? {} : { name }),
     }),
   );
 };

@@ -118,7 +118,10 @@ export const jonasWithVaults = async (
 export const certifiedAnna = (c: Awaited<ReturnType<typeof jonasCompany>>): Row =>
   certifiedRow(c, annaRow(c).row);
 
-/** A row of the members list whose keys Jonas confirmed with the company root */
+/**
+ * A row of the members list whose keys Jonas confirmed with the company root, under the name he
+ * invited them with: signed into the certificate (F-06 v2, #190)
+ */
 export const certifiedRow = (c: Awaited<ReturnType<typeof jonasCompany>>, row: Row): Row => {
   const root = c.opened.state.rootSecretKey;
   if (!root || !row.xwingPublicKey || !row.edPublicKey) throw new Error("no root key or keys");
@@ -129,6 +132,7 @@ export const certifiedRow = (c: Awaited<ReturnType<typeof jonasCompany>>, row: R
     companyId: c.certificate.companyId,
     role: "member",
     issuedAt: 1,
+    ...(row.name ? { name: row.name } : {}),
   });
   return { ...row, certificate, invitation: null };
 };

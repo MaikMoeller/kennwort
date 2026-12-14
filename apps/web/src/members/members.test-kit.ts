@@ -142,6 +142,14 @@ export const server = (c: Awaited<ReturnType<typeof jonasCompany>>, rows: Row[])
       certified.push(certificate);
       return true;
     },
+    // as the real server: the named certificate takes the place of the one before
+    nameMember: async (_token, certificate) => {
+      calls.push("name");
+      const index = rows.findIndex((r) => encodeBytes(r.id) === encodeBytes(certificate.accountId));
+      const row = rows[index];
+      if (row) rows[index] = { ...row, certificate };
+      return row !== undefined;
+    },
     rootGrant: async () => undefined,
     savePolicy: async () => true,
     replaceRoot: async (_token, rotation) => {

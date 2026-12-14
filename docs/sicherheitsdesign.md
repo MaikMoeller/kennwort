@@ -131,7 +131,7 @@ nicht existiert.
 | E-02 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/membership/invitation.test.ts`, `packages/core/src/membership/members.enrolled.test.ts`, `apps/server/src/adversary/oidc-attacks.test.ts` | MAC passt nicht; über den Anmeldedienst nur ein Konto ohne Zertifikat bis zum Codevergleich |
 | E-03 | `apps/server/src/adversary/oidc-attacks.test.ts`, `e2e/oidc.spec.ts` | keine Sitzung, kein Schlüssel: der Anmeldedienst ist kein Schlüsseldienst |
 | E-04 | `packages/core/src/adversary/emergency.test.ts`, `packages/client/src/emergency/emergency.test.ts` | Wartezeit läuft, widersprochen, nicht die eigene Anfrage, wiederholt |
-| E-05 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/adversary/root-check.test.ts`, `packages/core/src/adversary/emergency.test.ts`, `apps/server/src/account/emergency.test.ts` | nicht zertifizierter Autor, nicht für mich |
+| E-05 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/adversary/root-check.test.ts`, `packages/core/src/adversary/emergency.test.ts`, `apps/server/src/account/emergency.test.ts`, `packages/core/src/adversary/name-swap.test.ts`, `apps/server/src/adversary/name-attacks.test.ts` | nicht zertifizierter Autor, nicht für mich; vertauschte Namen: der signierte Name bleibt beim Schlüssel, ein nur behaupteter heißt „Name unbestätigt“ |
 | E-06 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/membership/verify-log.test.ts`, `packages/core/src/adversary/account-deletion.test.ts`, `packages/core/src/adversary/handover.test.ts`, `packages/core/src/membership/vault-life.test.ts`, `apps/server/src/adversary/vault-life-attacks.test.ts` | kein Verwalter, falsche Signatur; auch für Umbenennen und Löschen eines Tresors |
 | E-07 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/membership/verify-log.test.ts`, `packages/core/src/adversary/exit.test.ts`, `packages/core/src/adversary/account-deletion.test.ts`, `packages/core/src/adversary/handover.test.ts`, `apps/web/src/session/offline-unlock.test.ts`, `apps/extension/src/account/popup-restart.test.ts`, `apps/server/src/adversary/passphrase-attacks.test.ts`, `apps/web/src/session/session-passphrase.test.ts`, `packages/core/src/account/change-passphrase.test.ts`, `apps/extension/src/account/popup-account.test.ts`, `apps/cli/src/account.test.ts`, `apps/server/src/adversary/vault-life-attacks.test.ts`, `apps/web/src/vaults/vault-life.test.ts` | Lücke, Rückfall, neuere oder unbekannte Epoche; zurückgespielter Name, vorgetäuschtes oder zurückgenommenes Löschen eines Tresors; ein abgelöster verpackter AK nach einer neuen Passphrase: abgelöst, bleibt gesperrt |
 | E-08 | `packages/core/src/membership/verify-log.test.ts`, `packages/core/src/adversary/epoch-order.test.ts`, `packages/core/src/adversary/handover.test.ts`, `packages/core/src/account/merge-fork.test.ts` | Gabelung, ältere Epoche, kein Bearbeiter |
@@ -286,12 +286,34 @@ nicht senken (E-18). Stärkere Parameter heißen v2. Das Salt ist genau 16 Byte,
 **Secret Key** sind 128 zufällige Bits, die nur auf den Geräten und im Recovery-Kit liegen, angezeigt als `K1-` und 26 Zeichen Crockford-Base32
 mit Prüfziffer. Ohne ihn ist eine gestohlene Datenbank auch mit schwacher Passphrase nicht zu raten.
 
-### F-06 Schlüsselbündel und Zertifikat v1
+### F-06 Schlüsselbündel und Zertifikat v1 und v2
 
 ```text
-bündel     = enc("kennwort/bundle/v1", konto-ID, xwingPk (1216 Byte), edPk (32 Byte))
-zertifikat = enc(bündel, firmen-ID, rolle, ausgestellt-am) ‖ F-03-Signatur(wurzel, "certificate", …)
+bündel        = enc("kennwort/bundle/v1", konto-ID, xwingPk (1216 Byte), edPk (32 Byte))
+zertifikat v1 = enc(bündel, firmen-ID, rolle, ausgestellt-am) ‖ F-03-Signatur(wurzel, "certificate", …)
+zertifikat v2 = enc("kennwort/certificate/v2", bündel, firmen-ID, rolle, ausgestellt-am, name)
+                ‖ F-03-Signatur(wurzel, "certificate", …)
+name          = NFC, Leerraum zu einzelnen Leerzeichen zusammengefasst und an den Enden entfernt,
+                1 bis 64 UTF-16-Einheiten, kein verstecktes Zeichen
 ```
+
+v2 signiert den Namen des Mitglieds mit seinem Bündel: Der Server kann den Namen keinem anderen
+Schlüssel geben ([P-07](#p-07-firmen-wurzelschlussel-und-zertifikate), „Namen der Mitglieder“). Ein
+Zertifikat mit Namen ist v2, eines ohne ist v1; v1 bleibt lesbar und bestätigt Konto, Schlüssel und
+Rolle, aber keinen Namen. Die beiden signieren nie dieselben Bytes: v1 vier Felder, v2 eines, das
+mit seiner eigenen Bezeichnung beginnt; eine Signatur der einen Version gilt nie für die andere.
+
+Versteckt heißt: Steuerzeichen, Formatzeichen (Bidi-Marken, -Einbettungen und -Isolate, Zeichen
+ohne Breite, weicher Trennstrich, Tag-Zeichen), private Zeichen, einzelne Surrogate, Zeilen- und
+Absatztrenner, alles, was Unicode als „Default Ignorable“ führt (Variantenselektoren, Füllzeichen),
+das leere Braille-Muster und Codepunkte, die Unicode noch nicht vergeben hat (Kategorien und
+Eigenschaft nach UAX #44, Bidi-Zeichen nach UAX #9; NFC ist nur für vergebene Codepunkte stabil,
+UAX #15, Abschnitt 3). Wer signiert, bringt die Eingabe in diese Form oder lehnt sie ab; wer
+prüft, nimmt einen Namen nur, wenn er schon genau so dasteht. Das ist nötig, weil `enc` jede
+Zeichenkette in NFC schreibt (F-04): Ein Name in anderer Form trüge sonst dieselbe Signatur.
+Umgesetzt in `packages/core/src/membership/member-name.ts` und `certificate.ts`; Testvektoren in
+`packages/crypto/vectors/certificate-v2.json`, mit libsodium gerechnet
+(`generate-certificate.ts`).
 
 ### F-07 Firmen-Richtlinie v1
 
@@ -1293,6 +1315,62 @@ durchgelassen hat.
   Wurzelschlüssel (unten).
 - Der Wurzelschlüssel signiert die Schlüsselbündel der Mitarbeiter (F-06) und die
   Firmen-Richtlinien, darunter den Firmen-Recovery-Schlüssel und ob Firmen-Recovery an ist.
+- **Namen der Mitglieder (F-06 v2).** Wen jemand beim Teilen oder Aufnehmen wählt, wählt er nach
+  dem Namen. Als Name eines Kontos zeigt ein Client deshalb nur, was im geprüften Zertifikat steht
+  (`checkMembers`, Feld `name`); was `GET /api/members` daneben als Namen nennt (die Beschriftung
+  der Einladung, der Name vom Anmeldedienst), ist das Wort des Servers und erscheint überall, wo
+  eine Person steht oder gewählt wird, nur als „… (Name unbestätigt)“ (`unconfirmedName`), und gar
+  nicht, wenn es ein verstecktes Zeichen enthält oder das Konto nicht vertrauenswürdig ist. Vertauscht der
+  Server die Namen zweier bestätigter Konten, ändert das an signierten Namen nichts; vertauscht er
+  sie in den Zertifikaten oder die Zertifikate selbst, sind beide Konten ungültig, und kein Client
+  verpackt etwas an sie.
+    - Den Namen bekommt ein Konto mit seinem ersten Zertifikat: bei einer Einladung den, den der
+      Einladende eingetippt hat. Sein Client merkt ihn sich dafür im Kontozustand
+      (`invitationNames`), bevor der Server von der Einladung erfährt, und signiert beim Bestätigen
+      diesen, nie die Beschriftung, die der Server liefert. Bei einem Konto vom Anmeldedienst
+      ([P-25](#p-25-anmeldung-uber-openid-connect)) trägt ihn der Inhaber oder Admin im Dialog des
+      Codevergleichs ein; der Name vom Anmeldedienst ist nur der Vorschlag.
+    - Ein neuer oder geänderter Name ist ein neues Zertifikat für dasselbe Bündel und dieselbe
+      Rolle, später ausgestellt als jedes, das der signierende Client für das Konto gesehen hat
+      (`nameMember`), signiert mit dem Wurzelschlüssel, den nur Inhaber und Admins halten.
+      `PUT /api/members/:id/name` nimmt es nur von einem Inhaber oder Admin, nur für ein Konto mit
+      Zertifikat, das noch in der Firma ist, nur mit einem Namen, mit gültiger Signatur des
+      Wurzelschlüssels, den der Server hält, für dieselben Schlüssel und dieselbe Rolle und später
+      als das Zertifikat, das es ersetzt; er schreibt `member-renamed` ins Audit-Log. So trägt ein
+      Inhaber oder Admin auch den Namen eines Kontos nach, dessen Zertifikat noch keinen hat
+      (v1, vor dieser Version bestätigt), auch den eigenen.
+    - **Wem das Konto gehört**, sagt das Zertifikat nicht, nur welche Schlüssel es hat. Trägt ein
+      Inhaber oder Admin einen Namen nach, zeigt der Dialog darum den Vergleichscode des Bündels
+      (F-04), an das der Name signiert wird, und er vergleicht ihn mit dem Code, den die Person
+      auf ihrem eigenen Gerät unter „Meinen Code zeigen“ sieht. Was der Server als Namen nennt,
+      steht als dessen Wort daneben und wird nie in das Feld übernommen: Sonst signierte der
+      Firmenschlüssel einen Namen, den der Server vorher vertauscht hat. Beim eigenen Konto entfällt
+      der Vergleich; der Client signiert den eigenen Namen nur an die Schlüssel, die er selbst hält.
+      Ein schon signierter Name lässt sich ohne Vergleich ändern: Er steht bereits an diesen
+      Schlüsseln.
+    - Zwei Mitgliedern, die noch in der Firma sind, signiert ein Client nicht denselben Namen
+      (verglichen nach NFKC und in Kleinbuchstaben): beim Nachtragen und Ändern nicht, beim
+      Anmeldedienst nicht, und eine Einladung, deren Name inzwischen vergeben ist, bestätigt er
+      ohne Namen. Der Server prüft das nicht.
+    - Jedes Zertifikat, das ein Client neu ausstellt, übernimmt den Namen aus dem geprüften: bei
+      einer neuen Rolle, einem neuen Wurzelschlüssel und nach einer Schlüsselerneuerung
+      ([P-12](#p-12-recovery-kit), aus dem neuesten früheren Zertifikat). Der Server nimmt eine
+      Rolle oder einen Wurzelwechsel nur mit unverändertem Namen; einen Namen ändert allein der
+      Schritt oben.
+    - Ein Name unter einem Wurzelschlüssel, den die Firma ersetzt hat (Status „Alter
+      Firmenschlüssel“, oder das frühere Zertifikat eines erneuerten Bündels), zählt wie das Wort
+      des Servers: Wer den alten Schlüssel behalten hat, kann ein Zertifikat mit jedem Namen
+      zurückdatieren.
+    - Restrisiken: Spielt der Server ein früheres Zertifikat eines Kontos zurück, zeigt ein Gerät
+      den früheren signierten Namen oder, bei einem Zertifikat ohne Namen, „Name unbestätigt“; nie
+      den Namen eines anderen Kontos. Das neueste gesehene Zertifikat je Konto merkt sich bisher
+      nur das Konto, das selbst signiert (Name, Rolle, Bestätigung); die Geräte der übrigen
+      Mitglieder erkennen das Zurückspielen nicht. Wer einen Namen nachträgt, ohne den Code zu
+      vergleichen, signiert, was er für richtig hält; wie bei jedem Vergleichscode schützt nur der
+      Vergleich. Buchstaben verschiedener Schriften, die gleich aussehen (lateinisches a,
+      kyrillisches а), bleiben möglich: Einen Namen signiert nur ein Inhaber oder Admin, und er
+      sieht ihn dabei. Ein eigenes signiertes Log der Namensänderungen gibt es so wenig wie eines
+      der Firmenrollen.
 - Clients merken sich den Fingerabdruck des Wurzelschlüssels beim ersten Kontakt (TOFU) und zeigen
   ihn zum Vergleich an. Ein anderer Wurzelschlüssel oder ein neues Bündel für ein bekanntes Konto
   löst eine deutliche Warnung aus und wird nicht stillschweigend übernommen.
@@ -1443,8 +1521,9 @@ Einladung angenommen ist. Der Eingeladene schickt den MAC mit seinen Schlüsseln
 nur der Verwalter, der die Einladung erstellt hat, solange das Konto kein Zertifikat hat. Dem
 eingeladenen Konto selbst, und nur ihm, nennt die Liste in seiner eigenen Zeile, wer die Einladung
 erstellt hat (`invitedBy`, eine Konto-ID): Die App sagt damit, wer noch bestätigen muss, mit dem
-Namen aus der Liste. Beides ist das Wort des Servers und bestätigt nichts; ein Server, der hier
-lügt, nennt nur die falsche Person. Ohne Zertifikat legt der Client keinen Tresor an, auch nicht
+Namen aus der Liste, wie überall der signierte oder „… (Name unbestätigt)“. Wer eingeladen hat,
+ist das Wort des Servers und bestätigt nichts; ein Server, der hier lügt, nennt nur die falsche
+Person. Ohne Zertifikat legt der Client keinen Tresor an, auch nicht
 den persönlichen: Ein Log, dessen Unterzeichner kein Zertifikat hat, nimmt kein Client
 (`newVault` in `packages/client/src/vaults/vaults.ts`, [P-06](#p-06-mitgliedschafts-log)). Weil ihm keine Mitteilung die
 Bestätigung meldet ([P-24](#p-24-mitteilungen-und-web-push)), lädt sein Client die Tresore alle zehn
@@ -1457,7 +1536,12 @@ Audit-Log. Mit den eigenen Schlüsseln (`PUT /api/account/keys`) nimmt er ein Ze
 Inhaber, der die Firma mit dem Einrichtungs-Code angelegt hat, und nur mit der Rolle `owner`; ein
 Eingeladener kann sich so kein eigenes Zertifikat ablegen. Offene Einladungen (nicht angenommen, nicht
 abgelaufen) zeigt `GET /api/invitations` den Inhabern und Admins der Firma mit Beschriftung, Tag und
-Ablauf, nie mit Token-Hash oder versiegeltem Geheimnis. `DELETE /api/invitations/:id` nimmt eine
+Ablauf, nie mit Token-Hash oder versiegeltem Geheimnis. Der Client nennt eine eigene Einladung mit
+dem Namen aus `invitationNames`, nie mit der Beschriftung; die Beschriftung einer Einladung, die
+ein anderes Konto erstellt hat, ist das Wort des Servers und steht als „… (Name unbestätigt)“.
+Sonst könnte ein Server, der zwei Beschriftungen vertauscht, den Link der einen Person für die
+andere kopieren lassen, und deren Konto bekäme beim Bestätigen den Namen der ersten signiert
+(#190). `DELETE /api/invitations/:id` nimmt eine
 offene Einladung zurück: Der Server löscht die Zeile in einer Anweisung, nur solange sie offen ist
 und nur für Inhaber und Admins derselben Firma, und schreibt `invitation-revoked` ins Audit-Log; der
 Token des Links passt danach zu nichts mehr, und von Zurücknehmen und Annehmen im selben Moment
@@ -1474,16 +1558,20 @@ den er gerade mit dem des Servers zusammengeführt hat, also auch gegen das, was
 Kontos gemerkt haben: Zeigt der Server ein zweites Konto mit derselben Einladung, etwa mit jemandem,
 der den Link gesehen hat, oder kennt der Kontozustand für das Konto ein anderes Bündel, lehnt der
 Client ab und schreibt nichts. Zwei
-Konten mit derselben Einladung in einer Liste nennt er nicht vertrauenswürdig. Der Name eines
-Mitglieds ist die Beschriftung, die der Einladende eingetippt hat; der Server sieht sie wie jede
-Kontoangabe, und sie bestätigt nichts.
+Konten mit derselben Einladung in einer Liste nennt er nicht vertrauenswürdig. Den Namen, den der
+Einladende eingetippt hat, signiert sein Client beim Bestätigen in das Zertifikat (F-06 v2,
+[P-07](#p-07-firmen-wurzelschlussel-und-zertifikate), „Namen der Mitglieder“): aus dem eigenen
+Kontozustand, nicht aus der Beschriftung, die der Server führt. Der Server sieht den Namen wie jede
+Kontoangabe; was er selbst als Namen nennt, bestätigt nichts und heißt im Client „Name
+unbestätigt“. Eine Einladung aus der Zeit davor hat keinen gemerkten Namen: Ihr Konto wird ohne
+Namen bestätigt (v1) und bekommt ihn danach.
 
 Umgesetzt in `packages/crypto/src/invite.ts` (MAC), `packages/core/src/membership/invitation.ts`
 (Einladung, Prüfen und Zertifizieren), `packages/core/src/membership/members.ts` (Mitgliederliste
-prüfen), `packages/core/src/membership/root-grant.ts` (Rollen, Wurzelschlüssel verpacken und
+prüfen, Namen signieren), `packages/core/src/membership/member-name.ts` (Form eines Namens), `packages/core/src/membership/root-grant.ts` (Rollen, Wurzelschlüssel verpacken und
 annehmen), `packages/core/src/membership/policy.ts` (Firmen-Richtlinie),
-`apps/server/src/account/members.ts`, `apps/server/src/account/policy.ts` und in der Web-App in
-`apps/web/src/members/` und `packages/client/src/policy/` (mit der Extension geteilt).
+`apps/server/src/account/members.ts`, `apps/server/src/account/member-name.ts`,
+`apps/server/src/account/policy.ts` und in der Web-App in `apps/web/src/members/` und `packages/client/src/policy/` (mit der Extension geteilt).
 
 **Wehrt ab:** E-01, E-02, E-05, E-10.
 

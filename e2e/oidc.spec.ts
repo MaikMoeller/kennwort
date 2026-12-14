@@ -64,11 +64,15 @@ const jonasConfirms = async (page: Page, codes: { own: string; company: string }
   await openTeam(page, "Mitglieder");
   await expect(sandraRow(page)).toContainText("Code vergleichen");
   await sandraRow(page).getByRole("button", { name: "Code vergleichen" }).click();
-  const dialog = page.getByRole("dialog", { name: "Sandra Weber bestätigen" });
+  // The provider's name is only the server's word until Jonas signs it with her keys (#190)
+  await expect(sandraRow(page)).toContainText("Name unbestätigt");
+  const dialog = page.getByRole("dialog", { name: "Sandra Weber (Name unbestätigt) bestätigen" });
   await expect(dialog.getByTestId("enrolled-code")).toHaveText(codes.own);
   await expect(dialog.getByTestId("company-code")).toHaveText(codes.company);
+  await expect(dialog.getByLabel("Name", { exact: true })).toHaveValue("Sandra Weber");
   await dialog.getByRole("button", { name: "Code stimmt" }).click();
   await expect(sandraRow(page)).toContainText("Bestätigt");
+  await expect(sandraRow(page)).not.toContainText("Name unbestätigt");
 };
 
 test.describe("OpenID Connect", { tag: "@phone" }, () => {

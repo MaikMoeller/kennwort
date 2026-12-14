@@ -207,7 +207,18 @@ Kryptografie.
 - **Signaturen sind nicht quantensicher** (Ed25519), siehe oben.
 - **Erster Kontakt (TOFU):** Den Firmen-Wurzelschlüssel lernt ein Gerät beim ersten Kontakt mit dem
   Server.
+- **Namen von vor dieser Version:** Den Namen eines Mitglieds signiert der Firmenschlüssel mit
+  dessen Schlüsseln ([F-06 v2](sicherheitsdesign.md#f-06-schlusselbundel-und-zertifikat-v1-und-v2)),
+  damit der Server ihn keinem anderen Konto geben kann. Konten, die vorher bestätigt wurden, haben
+  noch keinen signierten Namen; sie stehen überall mit „(Name unbestätigt)“, bis ein Inhaber oder
+  Admin den Namen unter [Team → Mitglieder](team.md#mitglieder) nachträgt. Gleich aussehende
+  Buchstaben aus verschiedenen Schriften erkennt Kennwort nicht; unsichtbare Zeichen und Zeichen,
+  die die Schreibrichtung ändern, lehnt es ab.
 - **Neue Einträge vorenthalten:** Was ein Gerät nie gesehen hat, kann der Server verschweigen.
+- **Früheres Zertifikat zurückgespielt:** Der Server kann einem Gerät das frühere Zertifikat eines
+  Kontos zeigen, also dessen früheren signierten Namen oder die frühere Rolle, nie den Namen eines
+  anderen Kontos ([P-07](sicherheitsdesign.md#p-07-firmen-wurzelschlussel-und-zertifikate),
+  Restrisiken).
 - **Außerhalb des Modells:** Schadsoftware auf dem entsperrten Gerät, ein Angreifer mit dem
   entsperrten Gerät in der Hand, ein kompromittierter Browser oder ein kompromittiertes
   Betriebssystem ([Bedrohungsmodell](sicherheitsdesign.md#bedrohungsmodell)).

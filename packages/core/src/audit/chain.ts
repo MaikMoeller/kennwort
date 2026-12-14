@@ -19,6 +19,8 @@ export const SERVER_ACTIONS = [
   "invitation-revoked",
   "member-certified",
   "role-changed",
+  // An owner or admin signed a member's name into its certificate (#190, F-06 v2)
+  "member-renamed",
   "member-left",
   "policy-changed",
   // A new company root (K-307 part f, P-07): the change is signed by both roots, not by the server

@@ -17,18 +17,8 @@ import type { Call } from "./api.ts";
 
 export type StateWrite = { ok: true } | { ok: false; stale: boolean };
 
-export const memberCalls = (call: Call) => ({
-  company: async (token: string) => {
-    const parsed = CompanyWire.safeParse(
-      (await call("GET", "/api/company", undefined, token)).json,
-    );
-    return parsed.success ? parsed.data : undefined;
-  },
-  members: async (token: string) => {
-    const answer = await call("GET", "/api/members", undefined, token);
-    const parsed = MembersWire.safeParse(answer.json);
-    return answer.status === 200 && parsed.success ? parsed.data.members : undefined;
-  },
+/** Invitations an owner or admin makes, lists and takes back (P-08) */
+const invitationCalls = (call: Call) => ({
   invite: async (token: string, invitation: NewInvitation, label: string) => {
     const body = {
       id: encodeBytes(invitation.id),
@@ -48,11 +38,36 @@ export const memberCalls = (call: Call) => ({
   /** Takes an open invitation back: the server deletes it, so its link is worth nothing (P-08) */
   revokeInvitation: async (token: string, id: Uint8Array) =>
     (await call("DELETE", `/api/invitations/${encodeBytes(id)}`, undefined, token)).status === 200,
+});
+
+export const memberCalls = (call: Call) => ({
+  ...invitationCalls(call),
+  company: async (token: string) => {
+    const parsed = CompanyWire.safeParse(
+      (await call("GET", "/api/company", undefined, token)).json,
+    );
+    return parsed.success ? parsed.data : undefined;
+  },
+  members: async (token: string) => {
+    const answer = await call("GET", "/api/members", undefined, token);
+    const parsed = MembersWire.safeParse(answer.json);
+    return answer.status === 200 && parsed.success ? parsed.data.members : undefined;
+  },
   certify: async (token: string, certificate: Certificate) =>
     (
       await call(
         "PUT",
         `/api/members/${encodeBytes(certificate.accountId)}/certificate`,
+        toWire(certificate),
+        token,
+      )
+    ).status === 200,
+  /** A member's name signed into its certificate by an owner or admin (#190, F-06 v2) */
+  nameMember: async (token: string, certificate: Certificate) =>
+    (
+      await call(
+        "PUT",
+        `/api/members/${encodeBytes(certificate.accountId)}/name`,
         toWire(certificate),
         token,
       )

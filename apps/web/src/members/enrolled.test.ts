@@ -59,6 +59,25 @@ describe("codes", () => {
 });
 
 describe("confirmEnrolled", () => {
+  it("signs the name Jonas gives her, not the one the identity provider sent (#190)", async () => {
+    const { c, s, view } = await sandraEnrolled();
+    const listed = { ...view, unconfirmedName: "Sandra vom Anmeldedienst" };
+    const company = c.certificate.companyId;
+    expect(await confirmEnrolled(s.api, c.session, listed, company, " Sandra  Lange ")).toBe(true);
+    expect(s.certified[0]?.name).toBe("Sandra Lange");
+    expect(s.certified[0] && isCertified(c.rootPublicKey, s.certified[0])).toBe(true);
+    // Nor does a name another member has signed, however it is written
+    const taken: MemberView[] = [
+      { accountId: c.opened.accountId, name: "Sandra Lange", role: "owner", status: "certified" },
+    ];
+    expect(await confirmEnrolled(s.api, c.session, listed, company, "sandra LANGE", taken)).toBe(
+      false,
+    );
+    // A name that cannot be one certifies nothing
+    expect(await confirmEnrolled(s.api, c.session, listed, company, "Sandra\u202e")).toBe(false);
+    expect(s.certified).toHaveLength(1);
+  });
+
   it("certifies her as a member after remembering the bundle, then uploads", async () => {
     const { c, s, sandra, view } = await sandraEnrolled();
     expect(await confirmEnrolled(s.api, c.session, view, c.certificate.companyId)).toBe(true);

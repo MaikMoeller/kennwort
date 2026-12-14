@@ -3,6 +3,7 @@
  * and certificates. The client parses every response against them before it checks signatures.
  */
 import { z } from "zod";
+import { MEMBER_NAME_LENGTH } from "../membership/member-name.ts";
 import { bytes, encodeBytes } from "./bytes.ts";
 
 export const LogEntryWire = z.object({
@@ -31,6 +32,8 @@ export const CertificateWire = z.object({
   companyId: bytes(16),
   role: z.enum(["owner", "admin", "member"]),
   issuedAt: z.number().int().nonnegative(),
+  /** The member's signed name, only in a v2 certificate (F-06, #190) */
+  name: z.string().min(1).max(MEMBER_NAME_LENGTH).optional(),
   signature: bytes(65),
 });
 

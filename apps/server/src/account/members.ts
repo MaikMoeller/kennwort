@@ -32,6 +32,7 @@ import {
   vaultRequests,
 } from "../db/schema.ts";
 import type { TenantEnv } from "../tenancy/routes.ts";
+import { nameMember, storedName } from "./member-name.ts";
 import { supersededOf } from "./rekey.ts";
 
 type KeysRow = typeof accountKeys.$inferSelect;
@@ -290,8 +291,10 @@ export const memberRoutes = ({ db, now }: { db: Db; now: () => number }) =>
       // The root key goes with an owner's or admin's role and with no other; the recovery key, while
       // the company has one, with an owner's and no other (K-307 part c)
       const recoveryKept = scope.company()?.recoveryPublicKey != null;
+      // A new role keeps the signed name; only PUT /members/:id/name changes one (#190)
       if (
         !fitsKeys(certificate, member, session.companyId, keys) ||
+        certificate.name !== storedName(keys.certificate) ||
         (certificate.role === "member") !== (rootGrant === undefined) ||
         (certificate.role === "owner" && recoveryKept) !== (recoveryGrant !== undefined)
       )
@@ -307,6 +310,7 @@ export const memberRoutes = ({ db, now }: { db: Db; now: () => number }) =>
       });
       return c.json({ role: certificate.role });
     })
+    .put("/members/:id/name", nameMember(db, now))
     .delete("/members/:id", removeMember(db, now))
     .get("/account/root-grant", (c) => {
       const grant = db

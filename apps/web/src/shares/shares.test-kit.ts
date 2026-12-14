@@ -8,6 +8,7 @@ import type { StateDeps } from "@kennwort/client/session/state-sync.ts";
 import { loadVaults, newVault } from "@kennwort/client/vaults/vaults.ts";
 import {
   type AccountState,
+  certify,
   type EntryRecord,
   emptyState,
   encodeBytes,
@@ -16,7 +17,7 @@ import {
   type SyncServer,
 } from "@kennwort/core";
 import { loginContent } from "../entries/entries.test-kit.ts";
-import { annaRow, type jonasCompany, ownerRow } from "../members/members.test-kit.ts";
+import { annaRow, type jonasCompany, ownerRow, type Row } from "../members/members.test-kit.ts";
 import type { Session } from "../session/session.ts";
 import { certifiedRow, jonasWithVaults } from "../vaults/vaults.test-kit.ts";
 import data from "./shares.test-data.json";
@@ -33,6 +34,14 @@ const colleague = (c: Company, name: string) => {
   return { row: certifiedRow(c, { ...row, name }), account };
 };
 export type Colleague = ReturnType<typeof colleague>;
+
+/** Jonas with his name signed into his certificate (F-06 v2, #190) */
+const namedOwner = (c: Company, name: string): Row => {
+  const root = c.opened.state.rootSecretKey;
+  if (!root) throw new Error("no root key");
+  const { signature: _, ...unsigned } = c.certificate;
+  return { ...ownerRow(c), name, certificate: certify(root, { ...unsigned, name }) };
+};
 
 /** The shares by vault and entry, and which record each entry has on the sync server */
 export const shareServer = (
@@ -107,7 +116,7 @@ export const sparkasseInBuero = async () => {
   const w = await jonasWithVaults((c) => {
     anna = colleague(c, annaName ?? "");
     max = colleague(c, maxName ?? "");
-    return [{ ...ownerRow(c), name: jonasName ?? null }, anna.row, max.row];
+    return [namedOwner(c, jonasName ?? ""), anna.row, max.row];
   });
   if (!anna || !max) throw new Error("no colleagues");
   const made = await newVault(w.api, w.c.session, data.vault);

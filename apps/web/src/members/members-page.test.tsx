@@ -74,6 +74,8 @@ describe("MembersPage", () => {
     root
       .querySelector("form")
       ?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    // The name goes into the account state first (#190), then the invitation to the server
+    await settle();
     await settle();
     const link = root.querySelector<HTMLInputElement>('[data-testid="invitation-link"]');
     expect(link?.value).toMatch(
@@ -136,6 +138,8 @@ describe("MembersPage roles", () => {
       companyId: c.certificate.companyId,
       role: "member",
       issuedAt: 1,
+      // Her name signed with her keys, as Jonas's confirmation does it (#190)
+      name: "Anna",
     });
     const s = server(c, [ownerRow(c), { ...row, certificate, invitation: null }]);
     const page = await show(c, s.api);

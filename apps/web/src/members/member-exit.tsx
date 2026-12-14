@@ -9,6 +9,7 @@ import { encodeBytes } from "@kennwort/core";
 import { Button, Dialog, getLocale, m } from "@kennwort/ui";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { roleText } from "../vaults/vault-text.ts";
+import { personLabel } from "./person-name.ts";
 
 /** What the members page needs of the vaults and entries for leaving */
 export type MemberExits = {
@@ -142,7 +143,7 @@ export const createLeaving = (deps: {
   return { asked, ask, shown, show, report, leave, exits: deps.exits, busy: deps.busy };
 };
 
-const nameOf = (view: MemberView) => view.name ?? m.members_unnamed();
+const nameOf = (view: MemberView) => personLabel(view) ?? m.members_unnamed();
 
 export const ExitDialogs = (props: { leaving: ReturnType<typeof createLeaving> }) => (
   <>

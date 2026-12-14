@@ -10,6 +10,7 @@ import { bytes, encodeBytes } from "../sync/bytes.ts";
 import { CertificateWire } from "../sync/wire.ts";
 import { type Certificate, type CompanyRole, certify, isCertified } from "./certificate.ts";
 import type { PendingMember } from "./invitation.ts";
+import { cleanMemberName } from "./member-name.ts";
 import { PolicyWire } from "./policy.ts";
 import { RootChangeWire } from "./root-change.ts";
 import { CLOCK_SKEW_SECONDS } from "./verify-log.ts";
@@ -99,7 +100,18 @@ export type RenewedBundle = {
 
 export type MemberView = {
   accountId: Uint8Array;
+  /**
+   * The name the root signed with the account's keys (F-06 v2, #190), from the certificate this
+   * client checked; null when no certificate signs one. Never what the server lists
+   */
   name: string | null;
+  /**
+   * What the server calls the account while no certificate signs a name (the inviter's label or
+   * the identity provider's name): shown only marked as unconfirmed, and what an owner or admin
+   * starts from to sign the name. Null beside a signed name, for an invalid account, and when it
+   * holds a character that shows nothing or changes the text's direction
+   */
+  unconfirmedName?: string | null | undefined;
   role: CompanyRole;
   status: MemberStatus;
   certificate?: Certificate;
@@ -233,16 +245,47 @@ export const checkMembers = (
     const known = seen[encodeBytes(member.id)] ?? 0;
     const previous = previousOf(root, retired, member);
     const status = statusOf(root, retired, member, shared(member), known, previous);
-    const trusted = trustedHistory(status, previous, known);
+    const view = trustedHistory(status, previous, known)
+      ? { previous, ...status }
+      : { previous: [], status: "invalid" as const };
     return {
       accountId: member.id,
-      name: member.name,
       role: member.role,
       leftAt: member.leftAt ?? null,
       invitedBy: member.invitedBy ?? null,
-      ...(trusted ? { previous, ...status } : { previous: [], status: "invalid" as const }),
+      ...namesOf(root, view, member.name),
+      ...view,
     };
   });
+};
+
+/** The newest of an account's earlier certificates, which a renewed bundle's certificate follows */
+const newestOf = (certificates: readonly Certificate[]) =>
+  certificates.reduce<Certificate | undefined>(
+    (newest, c) => (newest && newest.issuedAt >= c.issuedAt ? newest : c),
+    undefined,
+  );
+
+/**
+ * The signed name: from the certificate the root in force signs, and while a renewed bundle waits,
+ * from the newest earlier one if that root signed it. A name under a root the company replaced
+ * counts like the server's word: whoever kept that root can backdate a certificate with any name
+ * (P-07). An invalid account has no name at all
+ */
+const namesOf = (
+  root: Uint8Array,
+  view: Pick<MemberView, "status" | "certificate" | "previous">,
+  listed: string | null,
+): Pick<MemberView, "name" | "unconfirmedName"> => {
+  if (view.status === "invalid") return { name: null, unconfirmedName: null };
+  const certificate = view.certificate ?? newestOf(view.previous ?? []);
+  const claimed = certificate?.name ?? listed;
+  return certificate?.name !== undefined && isCertified(root, certificate)
+    ? { name: certificate.name, unconfirmedName: null }
+    : {
+        name: null,
+        unconfirmedName: (claimed === null ? undefined : cleanMemberName(claimed)) ?? null,
+      };
 };
 
 /**
@@ -293,20 +336,32 @@ export const certifyRenewed = (
     companyId,
     role: view.role,
     issuedAt: Math.max(now, latest + 1),
+    // The name the root signed for the account before goes with the new keys (#190)
+    ...(view.name === null ? {} : { name: view.name }),
   });
 };
 
 /**
  * The certificate for an account that enrolled through the identity provider (K-604, P-25), once an
  * owner or admin compared its code with the person: always as a member, whatever role the server
- * lists, as an invitation makes one (P-08); a higher role is an owner's own step
+ * lists, as an invitation makes one (P-08); a higher role is an owner's own step. With the name the
+ * owner or admin gave the person in that step (#190): the provider's name is only the server's word
  */
 export const certifyEnrolled = (
   rootSecretKey: Uint8Array,
   view: MemberView,
   companyId: Uint8Array,
   now: number,
-): Certificate | undefined =>
-  view.status === "enrolled" && view.enrolled
-    ? certify(rootSecretKey, { ...view.enrolled, companyId, role: "member", issuedAt: now })
-    : undefined;
+  name?: string,
+): Certificate | undefined => {
+  if (view.status !== "enrolled" || !view.enrolled) return undefined;
+  const clean = name === undefined ? undefined : cleanMemberName(name);
+  if (name !== undefined && clean === undefined) return undefined;
+  return certify(rootSecretKey, {
+    ...view.enrolled,
+    companyId,
+    role: "member",
+    issuedAt: now,
+    ...(clean === undefined ? {} : { name: clean }),
+  });
+};

@@ -3,8 +3,11 @@
  * admins, each with who it is for, the day it was made and its last day. „Zurücknehmen“ deletes it
  * at the server, so its link is worth nothing. „Link kopieren“ shows only where this device still
  * has the link (invitation-links.ts): the server never had it.
+ * The name is the one this account typed, from its sealed state (#190); an invitation it did not
+ * make shows the server's label marked as unconfirmed. Otherwise a server that swapped two labels
+ * would have the link for one person copied for the other, whose account then gets the first name.
  */
-import { encodeBytes, type OpenInvitation } from "@kennwort/core";
+import { cleanMemberName, encodeBytes, type OpenInvitation } from "@kennwort/core";
 import { Button, copyPlain, getLocale, Icon, m, panelClass, panelTitleClass } from "@kennwort/ui";
 import { Copy } from "@kennwort/ui/icons";
 import { useQuery, useQueryClient } from "@tanstack/solid-query";
@@ -30,8 +33,20 @@ const copy = async (text: string) => {
   }
 };
 
+/**
+ * The name this account typed for the invitation, else the server's label marked, cleaned as a
+ * member's name is (member-name.ts), so no hidden character turns it around
+ */
+const invitationName = (invitation: OpenInvitation, typed: Record<string, string> | undefined) => {
+  const own = typed?.[encodeBytes(invitation.id)];
+  if (own !== undefined) return own;
+  const claimed = cleanMemberName(invitation.label);
+  return claimed === undefined ? m.members_unnamed() : m.name_unconfirmed({ name: claimed });
+};
+
 const InvitationRow = (props: {
   invitation: OpenInvitation;
+  name: string;
   link: string | undefined;
   busy: boolean;
   onRevoke: () => void;
@@ -40,7 +55,7 @@ const InvitationRow = (props: {
   return (
     <li class="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
       <div class="grid min-w-40 flex-1 gap-0.5">
-        <p class="truncate font-medium">{props.invitation.label}</p>
+        <p class="truncate font-medium">{props.name}</p>
         <p class="text-xs text-muted-foreground">
           {m.members_invitation_dates({
             from: day(props.invitation.createdAt),
@@ -53,9 +68,7 @@ const InvitationRow = (props: {
           <Button size="sm" class="h-11 md:h-7" onClick={async () => setCopied(await copy(link()))}>
             <Icon icon={Copy} /> {copied() ? m.copied() : m.members_invitation_copy()}
             {/* Whose link, for a screen reader: the name starts with what the button shows */}
-            <span class="sr-only">
-              {m.members_invitation_for({ name: props.invitation.label })}
-            </span>
+            <span class="sr-only">{m.members_invitation_for({ name: props.name })}</span>
           </Button>
         )}
       </Show>
@@ -63,7 +76,7 @@ const InvitationRow = (props: {
         size="sm"
         class="h-11 md:h-7"
         disabled={props.busy}
-        aria-label={m.members_invitation_revoke_of({ name: props.invitation.label })}
+        aria-label={m.members_invitation_revoke_of({ name: props.name })}
         onClick={() => props.onRevoke()}
       >
         {m.members_invitation_revoke()}
@@ -112,6 +125,7 @@ export const OpenInvitations = (props: {
             {(invitation) => (
               <InvitationRow
                 invitation={invitation}
+                name={invitationName(invitation, props.session.opened()?.state.invitationNames)}
                 link={props.links.of(encodeBytes(invitation.id))}
                 busy={busy()}
                 onRevoke={() => void revoke(invitation)}

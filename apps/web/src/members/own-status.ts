@@ -7,10 +7,12 @@
 import { encodeBytes, type MemberView } from "@kennwort/core";
 import { createEffect, createMemo } from "solid-js";
 import type { VaultStore } from "../vaults/vault-store.ts";
+import { personLabel } from "./person-name.ts";
 
 /**
- * Who has to confirm the account: the name the members list has for whoever invited it. Both the
- * name and who invited come from the server and are labels, never a claim of trust (P-08).
+ * Who has to confirm the account: the name the members list has for whoever invited it, as the
+ * company's root signed it, else the server's word marked as unconfirmed (#190). Who invited comes
+ * from the server and is a label, never a claim of trust (P-08).
  */
 export type Waiting = { name: string | undefined };
 
@@ -30,7 +32,7 @@ export const waitingOf = (
   const me = find(people, accountId);
   if (me?.status !== "waiting") return undefined;
   const inviter = find(people, me.invitedBy);
-  return { name: inviter?.leftAt == null ? (inviter?.name ?? undefined) : undefined };
+  return { name: inviter?.leftAt == null ? personLabel(inviter) : undefined };
 };
 
 /** An owner the pinned root confirms: the server's word for the role alone does not count */

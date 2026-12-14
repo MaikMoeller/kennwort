@@ -110,7 +110,7 @@ describe("invite", () => {
           return { token: "ein mal", expiresAt: 1 };
         },
       },
-      c.opened,
+      c.session,
       "Anna",
       "https://kennwort.weber-haustechnik.test",
     );
@@ -125,7 +125,7 @@ describe("invite", () => {
     expect(read?.secret).toHaveLength(32);
     expect(read?.rootFingerprint).toEqual(rootFingerprint(c.rootPublicKey));
     expect(
-      await invite({ ...api, invite: async () => undefined }, c.opened, "Anna", "x"),
+      await invite({ ...api, invite: async () => undefined }, c.session, "Anna", "x"),
     ).toBeUndefined();
   });
 

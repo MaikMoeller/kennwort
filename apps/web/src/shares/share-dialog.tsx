@@ -10,6 +10,7 @@ import type { Vault } from "@kennwort/client/vaults/vaults.ts";
 import { type Certificate, idKey, type MemberView, type Share, type Trust } from "@kennwort/core";
 import { Button, Dialog, Input, m, selectClass } from "@kennwort/ui";
 import { createSignal, For, onSettled, Show } from "solid-js";
+import { personLabel } from "../members/person-name.ts";
 import type { Session } from "../session/session.ts";
 import { dateText, endOfDay, today } from "../vaults/day.ts";
 import { candidates, hasExpired } from "../vaults/vault-members.ts";
@@ -79,7 +80,9 @@ const ShareForm = (props: {
         <option value="">{m.vault_members_choose()}</option>
         <For each={props.people}>
           {(person) => (
-            <option value={idKey(person.accountId)}>{person.name ?? m.share_unnamed()}</option>
+            <option value={idKey(person.accountId)}>
+              {personLabel(person) ?? m.share_unnamed()}
+            </option>
           )}
         </For>
       </select>

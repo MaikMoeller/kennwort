@@ -13,6 +13,7 @@ import { TriangleExclamationPoint } from "@kennwort/ui/icons";
 import { createSignal, Match, onSettled, Show, Switch } from "solid-js";
 import { Choice } from "../entries/choice.tsx";
 import { loadMembers, type MembersDeps } from "../members/members.ts";
+import { personLabel } from "../members/person-name.ts";
 import type { Navigation } from "../navigation.ts";
 import type { Consent } from "../pairing/consent.ts";
 import { type PairingLink, readPairingLink } from "../pairing/link.ts";
@@ -47,7 +48,7 @@ const recoverable = (views: MemberView[], me: MemberView | undefined) =>
       )
     : [];
 
-const memberName = (member: MemberView) => member.name ?? encodeBytes(member.accountId);
+const memberName = (member: MemberView) => personLabel(member) ?? encodeBytes(member.accountId);
 
 type Answered = { link: PairingLink; code: string; member?: MemberView };
 type Typed = { text: string; member: MemberView | undefined; consent: Consent };

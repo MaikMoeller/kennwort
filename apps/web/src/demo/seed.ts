@@ -83,6 +83,8 @@ const enrolColleague = (
         companyId: root.companyId,
         role: person.role,
         issuedAt: seconds(),
+        // Signed with the keys (F-06 v2, #190): the demo shows these as names, not as claims
+        name: person.name,
       });
   const id = encodeBytes(upload.accountId);
   store.accounts.set(id, {

@@ -68,14 +68,22 @@ const stayingOf = (db: Db, companyId: string): Staying[] =>
 const oldCertificateOf = (staying: Staying) =>
   CertificateWire.parse(JSON.parse(staying.keys.certificate as string));
 
-/** A certificate of the new root for this account's keys and role, later than its old one */
-const fitsAccount = (newRoot: Uint8Array, companyId: string, c: Certificate, s: Staying) =>
-  isCertified(newRoot, c) &&
-  encodeBytes(c.companyId) === companyId &&
-  same(c.xwingPublicKey, s.keys.xwingPublicKey) &&
-  same(c.edPublicKey, s.keys.edPublicKey) &&
-  c.role === s.role &&
-  c.issuedAt > oldCertificateOf(s).issuedAt;
+/**
+ * A certificate of the new root for this account's keys, role and signed name (#190), later than
+ * its old one
+ */
+const fitsAccount = (newRoot: Uint8Array, companyId: string, c: Certificate, s: Staying) => {
+  const old = oldCertificateOf(s);
+  return (
+    isCertified(newRoot, c) &&
+    encodeBytes(c.companyId) === companyId &&
+    same(c.xwingPublicKey, s.keys.xwingPublicKey) &&
+    same(c.edPublicKey, s.keys.edPublicKey) &&
+    c.role === s.role &&
+    c.name === old.name &&
+    c.issuedAt > old.issuedAt
+  );
+};
 
 const policyVersionOf = (stored: string | null) =>
   stored ? (PolicyWire.safeParse(JSON.parse(stored)).data?.version ?? 0) : 0;

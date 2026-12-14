@@ -18,6 +18,7 @@ describe("account state", () => {
     logs: { buero: { seq: 3, hash: new Uint8Array(32).fill(3) } },
     versions: { bank: 2 },
     invitations: { einladung1: "anna" },
+    invitationNames: { einladung1: "Anna Weber" },
     certificates: { anna: 5, max: 9 },
     policy: 3,
     policyLock: 4,
@@ -70,6 +71,7 @@ describe("account state", () => {
       },
       versions: { bank: 3, mail: 1 },
       invitations: { einladung2: "max" },
+      invitationNames: { einladung2: "Max Kaya" },
       certificates: { anna: 7, max: 3, sandra: 1 },
       policy: 2,
       policyLock: 30,
@@ -95,6 +97,7 @@ describe("account state", () => {
         },
         versions: { bank: 3, mail: 1 },
         invitations: { einladung1: "anna", einladung2: "max" },
+        invitationNames: { einladung1: "Anna Weber", einladung2: "Max Kaya" },
         certificates: { anna: 7, max: 9, sandra: 1 },
         policy: 3,
         policyLock: 4,
@@ -224,6 +227,7 @@ describe("account state", () => {
   it("reads a state written before invitations were remembered", () => {
     const {
       invitations: _,
+      invitationNames: _names,
       certificates: __,
       policy: ___,
       policyLock: ____,
@@ -244,6 +248,7 @@ describe("account state", () => {
       value: {
         ...state,
         invitations: {},
+        invitationNames: {},
         certificates: {},
         policy: 0,
         policyLock: 10,

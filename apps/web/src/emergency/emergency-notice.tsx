@@ -8,6 +8,7 @@ import { TriangleExclamationPoint } from "@kennwort/ui/icons";
 import { useQuery } from "@tanstack/solid-query";
 import { For, Loading, Show } from "solid-js";
 import { Link } from "../frame/link.tsx";
+import { personLabel } from "../members/person-name.ts";
 import type { Navigation } from "../navigation.ts";
 import type { Session } from "../session/session.ts";
 import { dateText } from "../vaults/day.ts";
@@ -38,7 +39,7 @@ export const EmergencyNotice = (props: {
                   </span>
                   <p class="flex-1 text-foreground">
                     {m.emergency_request_notice({
-                      name: given.grantee?.name ?? m.vault_members_unnamed(),
+                      name: personLabel(given.grantee) ?? m.vault_members_unnamed(),
                       date: dateText(given.releaseAt ?? 0),
                     })}{" "}
                     <Link nav={props.nav} href="/emergency" class="pointer-events-auto underline">

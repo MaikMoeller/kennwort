@@ -17,10 +17,12 @@ import {
   type MemberView,
   type VaultRole,
 } from "@kennwort/core";
+import { personLabel } from "../members/person-name.ts";
 import type { Session } from "../session/session.ts";
 
 export type VaultMember = {
   accountId: Uint8Array;
+  /** As personLabel gives it: the signed name, or the server's word marked as unconfirmed (#190) */
   name: string | null;
   role: VaultRole;
   validUntil: number;
@@ -41,7 +43,7 @@ export const fromIdKey = (key: string) =>
 export const vaultMembers = (vault: Vault, people: MemberView[], me: Uint8Array): VaultMember[] =>
   [...vault.log.members.entries()].map(([key, member]) => ({
     accountId: fromIdKey(key),
-    name: people.find((person) => idKey(person.accountId) === key)?.name ?? null,
+    name: personLabel(people.find((person) => idKey(person.accountId) === key)) ?? null,
     role: member.role,
     validUntil: member.validUntil,
     me: key === idKey(me),
@@ -166,7 +168,7 @@ export const loadRequests = async (
       const person = people.find((p) => idKey(p.accountId) === idKey(request.accountId));
       return {
         accountId: request.accountId,
-        name: person?.name ?? null,
+        name: personLabel(person) ?? null,
         requestedAt: request.requestedAt,
         certificate: person?.status === "certified" ? person.certificate : undefined,
         expired: vault.log.members.has(idKey(request.accountId)),
