@@ -18,7 +18,7 @@ Vor jedem Push dieselben Prüfungen wie in der CI; die Befehle stehen im Skill [
 - **Änderungen am Aussehen** mit Screenshots vorher und nachher in der Beschreibung; die Bilder für „vorher“ entstehen vor der ersten Änderung.
 - **Testebenen:** Vitest neben dem Code, Playwright für das, was jemand tut (Desktop und `@phone`, die Extension im echten Browser), Testvektoren für alles in `packages/crypto`.
 - **Das README** (nur Deutsch), wenn eine Funktion, die Nutzer sehen, dazukommt, sich ändert oder wegfällt.
-- **Screenshots der Doku** nach einer Änderung am Aussehen: **Actions → Update screenshots → Run workflow**, dann die neuen Bilder ansehen.
+- **Screenshots der Doku** nach einer Änderung am Aussehen: Sie laufen nach dem nächsten Release von selbst, wenn sich seit den letzten Bildern etwas am Aussehen geändert hat (Web-App, Extension, `packages/ui`, `packages/client`, Texte, die Screenshot-Spec); wer sie früher braucht: **Actions → Update screenshots → Run workflow**. Dann die neuen Bilder ansehen.
 - **Texte der App** auf Deutsch und Englisch, Sprache und Code-Stil nach [Entwicklung](entwicklung.md#konventionen).
 
 ## Etwas übernehmen { #etwas-uebernehmen }

@@ -1,16 +1,21 @@
 # K-705: takes the screenshots of README.md and docs/ („Rundgang“) against the e2e servers with the
 # test data of Weber Haustechnik (e2e/screenshots/screenshots.shot.ts): desktop and phone, light and
 # dark, at deviceScaleFactor 2, and the extension's popup at 360 × 600; turns them into WebP under
-# docs/assets/screenshots/. Only by hand (Actions → Update screenshots → Run workflow), never in CI.
+# docs/assets/screenshots/. Never in CI. Runs after each successful release, but then only if
+# something that shapes the look changed since the last pictures (job due); by hand (Actions →
+# Update screenshots → Run workflow) it always takes them.
 #
 # Like Haben (firsttris/workflows screenshots.yml): the workflow commits the changed pictures straight
 # to main as "Screenshots erneuert". The ruleset on main refuses pushes with GITHUB_TOKEN; the deploy
-# key BUMP_DEPLOY_KEY is on its bypass list, and a push with it starts CI on main. The pictures are
-# also uploaded as an artifact.
+# key BUMP_DEPLOY_KEY is on its bypass list, and a push with it starts CI and Docs on main. The
+# pictures are also uploaded as an artifact.
 name: Update screenshots
 
 on:
   workflow_dispatch:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
 
 permissions:
   contents: read
@@ -20,7 +25,53 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Whether pictures are due: by hand always. After a release only if it succeeded, did not come from
+  # a pull request (workflow_run goes by the name, which a workflow from a fork can carry too) and
+  # something that shapes the look changed since the last commit to the pictures. The same rule as
+  # the job due in firsttris/workflows screenshots.yml (only-if-changed).
+  due:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.due.outputs.run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name == 'workflow_run'
+        with:
+          # The history without file contents, to find the last commit to the pictures
+          fetch-depth: 0
+          filter: blob:none
+      - id: due
+        env:
+          EVENT: ${{ github.event_name }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          TRIGGER: ${{ github.event.workflow_run.event }}
+        run: |
+          set -euo pipefail
+          due() { echo "run=$1" >> "$GITHUB_OUTPUT"; echo "$2" | tee -a "$GITHUB_STEP_SUMMARY"; }
+          if [[ "$EVENT" != workflow_run ]]; then due true "Started by hand: pictures."; exit 0; fi
+          if [[ "$CONCLUSION" != success ]]; then due false "The release ended with $CONCLUSION: no pictures."; exit 0; fi
+          if [[ "$TRIGGER" == pull_request || "$TRIGGER" == pull_request_target ]]; then
+            due false "The run came from a pull request: no pictures."; exit 0
+          fi
+          pictures=(docs/assets/screenshots)
+          # What shapes the look: the web app and the extension, the shared interface and the client
+          # logic behind it, the texts, and the screenshot spec with its helpers and config; not the
+          # server, the protocols (packages/core, packages/crypto), the CLI or the mobile shell
+          look=(apps/web apps/extension packages/ui packages/client messages e2e/screenshots
+            e2e/account.ts e2e/company.ts e2e/entries.ts e2e/extension.ts
+            playwright.config.ts playwright.screenshots.config.ts)
+          last=$(git log -1 --format=%H -- "${pictures[@]}")
+          if [[ -z "$last" ]]; then due true "No pictures yet: pictures."; exit 0; fi
+          if git diff --quiet "$last" HEAD -- "${look[@]}"; then
+            due false "Nothing that shapes the look changed since ${last:0:7}: no pictures."
+          else
+            due true "The look changed since ${last:0:7}: pictures."
+          fi
+
   screenshots:
+    needs: due
+    if: needs.due.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:

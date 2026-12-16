@@ -372,7 +372,8 @@ alles auf GitHub Pages.
   Handy und App, Verwaltung, FAQ, Datenschutz.
 - **Screenshots**: Workflow „Update screenshots“ mit Playwright für Web-App, Extension-Popup,
   Inline-Menü und Handy, hell und dunkel; nach jeder Änderung am Aussehen schaut sich der Agent die
-  neuen Bilder an. Der Workflow läuft nur von Hand, nie in CI: Er nimmt die Bilder gegen die Server
+  neuen Bilder an. Der Workflow läuft nie in CI, sondern nach jedem erfolgreichen Release, wenn sich
+  seit den letzten Bildern etwas am Aussehen geändert hat, und von Hand: Er nimmt die Bilder gegen die Server
   der e2e-Tests mit den Testdaten auf (Rechner und Handy bei Skalierung 2, Popup 360 × 600),
   speichert sie als WebP unter `docs/assets/screenshots/` und committet sie wie bei Haben direkt
   auf `main` („Screenshots erneuert“), mit dem Deploy Key `BUMP_DEPLOY_KEY` auf der Bypass-Liste des
