@@ -17,7 +17,7 @@
     "@speicherstadt/auth-security": "https://github.com/Speicherstadt/bausteine/releases/download/auth-security-v0.2.11/auth-security.tgz",
     "better-auth": "1.7.29",
     "drizzle-orm": "0.45.4",
-    "hono": "4.13.23",
+    "hono": "4.13.26",
     "zod": "4.6.7",
     "@kennwort/crypto": "workspace:*",
     "@kennwort/core": "workspace:*"
