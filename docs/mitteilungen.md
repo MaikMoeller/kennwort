@@ -14,7 +14,7 @@ Einmal-Links wurde abgerufen.
 
 ## In der App
 
-Die **Glocke** steht am Rechner in der Leiste links, am Handy als fünfter Reiter unten. Die Zahl an
+Die **Glocke** steht am Rechner in der Leiste links, am Handy oben rechts neben dem Schloss. Die Zahl an
 ihr sagt, wie viele Mitteilungen du noch nicht gelesen hast. Neue kommen sofort, solange die App
 offen ist.
 
