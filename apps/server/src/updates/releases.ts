@@ -1,5 +1,5 @@
 /**
- * Which Kennwort release is the newest (K-703, docs/plan.md "Update-Hinweis"): one plain GET to a
+ * Which Kennwort release is the newest (K-703, docs/plan.md "Update notice"): one plain GET to a
  * fixed https address of GitHub's REST API, no cookie, no token, nothing about this server but
  * what any request shows (its address) and a User-Agent GitHub requires. No redirect is followed,
  * so the answer comes from api.github.com or not at all, the way the leak check asks its service

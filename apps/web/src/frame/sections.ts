@@ -35,6 +35,7 @@ const parent: Partial<Record<Route["page"], Route["page"]>> = {
   vaults: "team",
   import: "settings",
   export: "settings",
+  audit: "settings",
   emergency: "settings",
   companies: "settings",
   privacy: "settings",

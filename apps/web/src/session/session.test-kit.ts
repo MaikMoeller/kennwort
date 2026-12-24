@@ -12,8 +12,8 @@ import {
 } from "@kennwort/core";
 import { ed25519KeyPair, passphraseKeysWith, verify } from "@kennwort/crypto";
 
-/** The session's calls and the change of the passphrase (issue #185) */
-type Api = AccountApi & Pick<FullApi, "changePassphrase">;
+/** The session's calls, the change of the passphrase (issue #185) and the renewal of keys (P-12) */
+type Api = AccountApi & Pick<FullApi, "changePassphrase" | "rekey">;
 
 export const derive = (p: string, salt: Uint8Array, key: Uint8Array, account: Uint8Array) =>
   passphraseKeysWith({ m: 8, t: 1, p: 1 }, p, salt, key, account);
@@ -89,6 +89,14 @@ export const fakeApi = (overrides: Partial<Api> = {}) => {
         ...rest,
         unlock: { ...held.unlock, passphrase: unlockPassphrase },
       });
+      return "ok";
+    },
+    // As apps/server: everything replaced, only on the next counter
+    rekey: async (token, upload) => {
+      const [id, held] = [...accounts.entries()].find((_, i) => token === `signed-in-${i}`) ?? [];
+      if (!id || !held) return "refused";
+      if (upload.stateCounter !== held.stateCounter + 1) return "stale";
+      accounts.set(id, { ...held, ...upload });
       return "ok";
     },
     ...overrides,

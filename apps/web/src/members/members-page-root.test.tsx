@@ -42,6 +42,13 @@ describe("the company root on the members page", () => {
     const c = await jonasCompany();
     const s = server(c, [ownerRow(c)]);
     const root = await show(c, s.api);
+    // Folded away beside the invitation (#192), under a heading that stays one
+    const folded = root.querySelector<HTMLDetailsElement>(
+      'section[aria-labelledby="root-title"] details',
+    );
+    expect(folded?.open).toBe(false);
+    expect(folded?.querySelector("summary h2")?.textContent).toBe("Firmenschlüssel");
+    expect(folded?.contains(button("Neuen Firmenschlüssel anlegen") ?? null)).toBe(true);
     expect(text(root, "root-code")).toBe(comparisonCode(c.opened.state.rootFingerprint));
     button("Neuen Firmenschlüssel anlegen")?.click();
     flush();

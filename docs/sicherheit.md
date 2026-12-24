@@ -1,96 +1,96 @@
 ---
-title: Sicherheits-Übersicht
+title: Security overview
 description: >-
-  Die Seite „Sicherheit“ in Kennwort: schwache, mehrfach verwendete und geleakte Passwörter,
-  „Jetzt ändern“, die Prüfung gegen Datenlecks mit k-Anonymität und der Monatsbericht für Inhaber
-  und Admins – und was dabei dein Gerät verlässt.
+  The “Security” page in Kennwort: weak, reused and leaked passwords,
+  “Change now”, the check against data breaches with k-anonymity and the monthly report for owners
+  and admins – and what leaves your device in the process.
 ---
 
-# Sicherheits-Übersicht
+# Security overview { #sicherheits-ubersicht }
 
-Die Seite **Sicherheit** zeigt auf einen Blick, welche Passwörter du ändern solltest. Du findest sie
-in der Seitenleiste, in schmalen Fenstern als Filter über der Liste der Einträge.
-Alles darauf rechnet dein Gerät aus den Einträgen aus, die es ohnehin entschlüsselt hat, über alle
-Tresore, die du lesen kannst. Einträge, die jemand mit dir geteilt hat, stehen nicht darin: Du
-kannst sie nur lesen, ändern muss sie jemand im Tresor, aus dem sie kommen.
+The **Security** page shows at a glance which passwords you should change. You find it
+in the sidebar or, in narrower windows, as a filter above the entry list.
+Your device works out everything on it from the entries it has decrypted anyway, across all
+vaults you can read. Entries that someone has shared with you are not included: you
+can only read them; someone in the vault they come from has to change them.
 
-## Was die Seite zeigt
+## What the page shows { #was-die-seite-zeigt }
 
-Oben stehen fünf Zahlen, darunter je eine Liste:
+At the top there are five numbers, below them a list for each:
 
-- **In Datenlecks**: Passwörter, die in der Liste bekannter Datenlecks von Have I Been Pwned stehen,
-  mit der Zahl, wie oft sie dort vorkommen. Nur, wenn du die [Prüfung](#prufung-gegen-datenlecks)
-  eingeschaltet hast; sonst steht dort „nicht geprüft“.
-- **Schwach**: nach derselben Regel wie unter [Zum Ändern](eintraege.md#zum-andern).
-- **Mehrfach verwendet**: dasselbe Passwort in mehr als einem Eintrag, mit der Zahl der Einträge.
-- **Nach Austritt zu ändern**: Einträge, deren geheime Felder jemand lesen konnte, der gegangen ist
-  ([Wenn jemand geht](tresore.md#wenn-jemand-geht)).
-- **Läuft bald ab**: Einträge, deren [Ablaufdatum](eintraege.md#ablaufdatum) in höchstens 30 Tagen
-  erreicht oder schon vorbei ist, das früheste Datum zuerst (Abgelaufenes steht oben).
+- **In data breaches**: passwords that are in Have I Been Pwned's list of known data breaches,
+  with the number of times they occur there. Only if you have switched on the [check](#prufung-gegen-datenlecks);
+  otherwise it says “not checked”.
+- **Weak**: by the same rule as under [To change](eintraege.md#zum-andern).
+- **Reused**: the same password in more than one entry, with the number of entries.
+- **To change after someone left**: entries whose secret fields could be read by someone who has left
+  ([When someone leaves](tresore.md#wenn-jemand-geht)).
+- **Expiring soon**: entries whose [expiry date](eintraege.md#ablaufdatum) is at most 30 days away
+  or already past, the earliest date first (expired ones are at the top).
 
-Jede Zeile nennt den Titel und darunter, warum der Eintrag dort steht; ein Tipp auf den Titel öffnet
-den Eintrag. Ein Passwort zeigt die Seite nie.
+Each row gives the title and below it why the entry is there; a tap on the title opens
+the entry. The page never shows a password.
 
-## Jetzt ändern
+## Change now { #jetzt-andern }
 
-Neben jedem Eintrag mit Website steht **Jetzt ändern**, außer unter „Läuft bald ab“: Dort hilft
-kein neues Passwort, sondern ein späteres Ablaufdatum. Es öffnet in einem neuen Tab die Seite, die
-die Website selbst für das Ändern von Passwörtern nennt: `/.well-known/change-password` nach dem
-W3C-Vorschlag „A Well-Known URL for Changing Passwords“, etwa
-`https://portal.grosshandel.de/.well-known/change-password`. Kennt eine Website die Adresse nicht,
-landest du auf ihrer Startseite oder einer Fehlerseite und gehst von dort weiter.
+Next to every entry with a website there is **Change now**, except under “Expiring soon”: what helps there is
+not a new password but a later expiry date. It opens, in a new tab, the page that
+the website itself names for changing passwords: `/.well-known/change-password` according to the
+W3C proposal “A Well-Known URL for Changing Passwords”, for example
+`https://portal.grosshandel.de/.well-known/change-password`. If a website does not know the address,
+you land on its home page or an error page and go on from there.
 
-- Port und Schreibweise übernimmt Kennwort aus der Adresse im Eintrag; Namen mit Umlauten schreibt
-  es so, wie der Browser sie aufruft (`xn--…`).
-- Für ein Gerät mit IP-Adresse oder einem Namen ohne Punkt (Router, NAS, `localhost`) öffnet es die
-  Startseite des Geräts: Dort gibt es keine Seite unter `/.well-known/`.
-- Nur `http` und `https`: Ein Eintrag mit `javascript:`, `data:`, `file:` oder einem anderen Schema
-  bekommt keinen Knopf.
-- Der neue Tab bekommt keinen Zugriff auf Kennwort (`noopener`) und erfährt nicht, woher du kommst
+- Kennwort takes port and spelling from the address in the entry; it writes names with umlauts
+  the way the browser requests them (`xn--…`).
+- For a device with an IP address or a name without a dot (router, NAS, `localhost`) it opens the
+  device's home page: there is no page under `/.well-known/` there.
+- Only `http` and `https`: an entry with `javascript:`, `data:`, `file:` or another scheme
+  gets no button.
+- The new tab gets no access to Kennwort (`noopener`) and does not learn where you come from
   (`noreferrer`).
 
-Nach dem Ändern trägst du das neue Passwort im Eintrag ein; dann verschwindet er aus der Liste.
+After changing it, enter the new password in the entry; then the entry disappears from the list.
 
-## Prüfung gegen Datenlecks
+## Check against data breaches { #prufung-gegen-datenlecks }
 
-Die Prüfung ist **aus**, bis du sie selbst einschaltest: unten auf der Seite, **Passwörter gegen
-bekannte Datenlecks prüfen**. Sie gilt nur für dein Konto, auf allen deinen Geräten; die Wahl steht
-verschlüsselt in deinem Kontozustand, nicht beim Server. Eine Firma kann sie für niemanden
-einschalten, und der Server kann es auch nicht.
+The check is **off** until you switch it on yourself: at the bottom of the page, **Check passwords against
+known data breaches**. It applies only to your account, on all your devices; the choice is stored
+encrypted in your account state, not with the server. A company cannot switch it on for
+anyone, and neither can the server.
 
-So funktioniert sie (k-Anonymität):
+This is how it works (k-anonymity):
 
-1. Dein Gerät bildet von jedem Passwort den SHA-1-Hash, 40 Hex-Zeichen.
-2. Nur die **ersten fünf Zeichen** gehen an deinen Kennwort-Server, der sie an den Dienst Pwned
-   Passwords von Have I Been Pwned weitergibt.
-3. Der Dienst antwortet mit allen bekannten Hashes, die so anfangen, meist 800 bis 1000 Stück, dazu
-   erfundene Einträge, damit jede Antwort etwa gleich groß ist.
-4. Dein Gerät sucht darin den Rest seines Hashs. Das Passwort und der volle Hash verlassen es nie.
+1. Your device computes a checksum of every password, the SHA-1 hash of 40 hex characters.
+2. Only the **first five characters** go to your Kennwort server, which passes them on to the service Pwned
+   Passwords by Have I Been Pwned.
+3. The service answers with all known hashes that start this way, usually 800 to 1000 of them, plus
+   made-up entries so that every answer is about the same size.
+4. Your device looks for the rest of its hash in it. The password and the full hash never leave it.
 
-Die Antworten behält dein Gerät nur im Arbeitsspeicher, bis du sperrst; Kennwort fragt jeden Anfang
-nur einmal. Der Server hält sie eine Stunde im Speicher, damit dieselbe Anfrage mehrerer Kollegen
-nur einmal hinausgeht, und schreibt die Anfänge in kein Log.
+Your device keeps the answers only in memory, until you lock; Kennwort asks for each prefix
+only once. The server keeps them in memory for an hour, so that the same request from several colleagues
+goes out only once, and writes the prefixes to no log.
 
-Was trotzdem sichtbar wird: Der Server deiner Firma und Have I Been Pwned sehen, welche Anfänge
-abgefragt werden; der Server auch, von welchem Konto. Zu einem Anfang gehören Hunderte bekannte
-Passwörter und unzählige unbekannte, daraus lässt sich ein Passwort nicht ablesen. Wer möchte, dass
-gar nichts davon hinausgeht, lässt die Prüfung aus.
+What still becomes visible: your company's server and Have I Been Pwned see which prefixes
+are requested; the server also sees from which account. Hundreds of known passwords and countless unknown
+ones belong to one prefix, so a password cannot be read from it. If you want
+none of this to go out at all, leave the check off.
 
-**Für Betreiber**: Der Server fragt `https://api.pwnedpasswords.com/range/`. Mit
-`KENNWORT_PWNED_URL` lässt sich ein eigener Spiegel eintragen (die Adresse bis vor den Anfang, mit
-`/` am Ende, etwa `http://pwned.intern:8080/range/`), mit `KENNWORT_PWNED_URL=off` schaltest du die
-Prüfung für alle auf dem Server ab; dann sagt die Seite „Dein Kennwort-Server bietet die Prüfung
-nicht an“.
+**For operators**: The server asks `https://api.pwnedpasswords.com/range/`. With
+`KENNWORT_PWNED_URL` you can enter a mirror of your own (the address up to the prefix, with
+`/` at the end, for example `http://pwned.intern:8080/range/`), with `KENNWORT_PWNED_URL=off` you turn the
+check off for everyone on the server; the page then says “Your Kennwort server does not offer the
+check.”
 
-## Monatsbericht
+## Monthly report { #monatsbericht }
 
-Inhaber und Admins sehen einmal im Monat oben auf der Seite den **Monatsbericht**: je Tresor, den
-ihr Gerät öffnen kann, wie viele Einträge er hat und wie viele davon schwach, mehrfach verwendet,
-in Datenlecks oder nach einem Austritt zu ändern sind. Er enthält nur Zahlen und die Namen der Tresore, keine
-Titel: Ein Titel wie „Kündigung Müller“ sagt manchmal mehr, als auf einem Bildschirm stehen soll, auf
-den jemand mitschaut. **Gelesen** blendet ihn bis zum nächsten Monat aus, auf allen deinen Geräten.
+Once a month, owners and admins see the **Monthly report** at the top of the page: for each vault
+their device can open, how many entries it has and how many of them are weak, reused,
+in data breaches or to be changed after someone left. It contains only numbers and the names of the vaults, no
+titles: a title like “Termination Müller” sometimes says more than should be on a screen that
+someone else is looking at. **Mark as read** hides it until the next month, on all your devices.
 
-Den Bericht rechnet dein Gerät aus, wenn du die Seite öffnest. Als Nachricht in der App, per Push
-oder Mail kommt er mit den Benachrichtigungen in einer späteren Version.
+Your device works out the report when you open the page. As a message in the app, by push
+or by email, it will come with the notifications in a later version.
 
-Wie das alles technisch abgesichert ist, steht im [Sicherheitsdesign](sicherheitsdesign.md#p-23-sicherheits-ubersicht-und-datenleck-prufung).
+How all this is secured technically is described in the [security design](sicherheitsdesign.md#p-23-sicherheits-ubersicht-und-datenleck-prufung).

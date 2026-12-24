@@ -11,7 +11,7 @@ import { describe, expect, it } from "vitest";
 import { loginKeyPair, recoveryLoginKeyPair } from "../auth/sign-in.ts";
 import { encodeBytes } from "../sync/bytes.ts";
 import { createAccount } from "./create.ts";
-import { derivedPersonalVault, rekeyAccount, rekeyToWire } from "./rekey.ts";
+import { derivedPersonalVault, isRenewedAccount, rekeyAccount, rekeyToWire } from "./rekey.ts";
 import { emptyState, openState } from "./state.ts";
 import { type Stored, unlockWithPassphrase, unlockWithRecoveryKey } from "./unlock.ts";
 
@@ -122,6 +122,17 @@ describe("rekeyAccount", () => {
         16,
       ),
     );
+  });
+
+  it("shows by the sealed state that AK was renewed, also after a second renewal", () => {
+    expect(isRenewedAccount(anna, anna.accountId)).toBe(false);
+    expect(isRenewedAccount(rekeyed, anna.accountId)).toBe(true);
+    const again = rekeyAccount({ ...current, ...rekeyed }, passphrase, [], { derive: quick });
+    expect(isRenewedAccount(again, anna.accountId)).toBe(true);
+    // The ID this very AK gives says nothing about another one before it
+    const personalVault = encodeBytes(derivedPersonalVault(anna.accountKey, anna.accountId));
+    const named = { ...anna, state: { ...anna.state, personalVault } };
+    expect(isRenewedAccount(named, anna.accountId)).toBe(false);
   });
 
   it("wraps every vault key it holds to the new bundle only", () => {

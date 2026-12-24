@@ -4,21 +4,27 @@ import { Lock } from "@kennwort/ui/icons";
 import type { JSX } from "@solidjs/web";
 import { Show } from "solid-js";
 import type { SessionError } from "../session/session.ts";
+import type { NamesProblem } from "./names-problem.ts";
 import { type PassphraseWeakness, passphraseWeakness } from "./passphrase-rule.ts";
 
 export const errorText = (
   error:
     | SessionError
+    | "unlock-known"
+    | "unlock-new"
     | "passphrase-mismatch"
     | PassphraseWeakness
     | "passphrase-missing"
-    | "code-missing",
+    | "code-missing"
+    | NamesProblem,
 ): string =>
   ({
     "wrong-code": m.error_wrong_code(),
     "invalid-invitation": m.error_invalid_invitation(),
     "too-many-requests": m.error_too_many(),
     "wrong-passphrase": m.error_wrong_passphrase(),
+    "unlock-known": m.error_unlock_known(),
+    "unlock-new": m.error_unlock_new(),
     "wrong-recovery-key": m.error_wrong_recovery_key(),
     "rolled-back": m.error_rolled_back(),
     unreachable: m.error_unreachable(),
@@ -28,6 +34,10 @@ export const errorText = (
     "passphrase-common": m.error_passphrase_common(),
     "passphrase-missing": m.error_passphrase_missing(),
     "code-missing": m.error_code_missing(),
+    "company-missing": m.error_company_missing(),
+    "name-missing": m.error_name_missing(),
+    "company-invalid": m.error_company_invalid(),
+    "name-invalid": m.error_name_invalid(),
   })[error];
 
 /**

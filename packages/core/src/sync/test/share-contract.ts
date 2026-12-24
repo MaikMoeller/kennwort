@@ -2,12 +2,14 @@
 // Büro with Sandra, a colleague outside the vault; she reads that entry and nothing else of Büro
 import { expect } from "vitest";
 import { certificateFingerprint } from "../../membership/certificate.ts";
-import { idKey } from "../../membership/verify-log.ts";
+import { deleteVault, renameVault } from "../../membership/vault-life.ts";
+import { idKey, verifyLog } from "../../membership/verify-log.ts";
 import { encodeBytes } from "../bytes.ts";
 import { edit, emptyDevice, pull, sync } from "../device.ts";
 import { httpServer } from "../http.ts";
 import { EntryRecord } from "../record.ts";
 import { makeShare, openShared, SharesWire, shareToWire } from "../share.ts";
+import { toWire } from "../wire.ts";
 import { openBuero } from "./buero.ts";
 import type { Target } from "./contract.ts";
 import {
@@ -17,11 +19,14 @@ import {
   contextFor,
   id,
   jonas,
+  log,
+  logEntries,
   type Person,
   petra,
   sandra,
   trust,
   vaultId,
+  vaultKey,
   withField,
 } from "./fixtures.ts";
 
@@ -174,6 +179,25 @@ export const onlyEditorsShareTheirOwnEntries = async (t: Target) => {
       ...notFound,
     ]);
   expect((await call(t, "t-sandra", "GET", sharedEntry(e1)))[0]).toBe(200);
+};
+
+/** A manager's deletion of the vault ends its shares, a rename before it does not */
+export const deletedVaultEndsItsShares = async (t: Target) => {
+  const { e1Key } = await bueroWithEntries(t);
+  await call(t, "t-jonas", "PUT", sharesOf(e1), shareToWire(shareOf(e1Key, sandra)));
+  const append = async (body: unknown) =>
+    (await call(t, "t-jonas", "POST", `/api/vaults/${vault}/log`, body))[0];
+  const signer = { accountId: jonas.id, edSecretKey: jonas.ed.secretKey };
+  const ring = { vaultId, epoch: 0, vaultKey };
+  const renamed = renameVault(signer, log, ring, "Werkstatt", 1_800_000_020);
+  expect(await append({ entry: toWire(renamed.entry), name: encodeBytes(renamed.name) })).toBe(201);
+  expect((await call(t, "t-sandra", "GET", sharedEntry(e1)))[0]).toBe(200);
+  const state = verifyLog(vaultId, [...logEntries, renamed.entry], trust);
+  if (!state.ok) throw new Error(state.error);
+  const gone = deleteVault(signer, state.value, vaultId, 1_800_000_030);
+  expect(await append({ entry: toWire(gone) })).toBe(201);
+  expect(await call(t, "t-sandra", "GET", "/api/shared")).toEqual([200, { shares: [] }]);
+  expect(await call(t, "t-sandra", "GET", sharedEntry(e1))).toEqual(notFound);
 };
 
 export const expiredSharesAreGone = async (t: Target) => {

@@ -178,6 +178,15 @@ describe("verifyAudit", () => {
     expect(verifyAudit(serverTwice, check).ok).toBe(true);
   });
 
+  it("names a line changed before a repeated one, not the repeated one", () => {
+    const repeated = [...steps, steps[4] as Step];
+    const changed = build(repeated).map((e, i) => (i === 2 ? { ...e, subject: "inv-2" } : e));
+    expect(verifyAudit(changed, check)).toEqual({
+      ok: false,
+      error: { problem: "changed", seq: 2 },
+    });
+  });
+
   it("finds a shortened or rewritten log against the head the client remembered", () => {
     const head = { length: 4, hash: events[3]?.hash as Uint8Array };
     expect(verifyAudit(events, { ...check, remembered: head }).ok).toBe(true);

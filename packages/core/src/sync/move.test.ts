@@ -58,6 +58,8 @@ describe("an entry leaving its vault", () => {
     expect(leaving(device(), e1, [])).toEqual(bank);
     const waiting = edit(device(), e1, newPassword);
     expect(leaving(waiting, e1, [])).toEqual(newPassword);
+    // another entry's waiting change is not this entry's content
+    expect(leaving(edit(device(), id(0xe2), newPassword), e1, [])).toEqual(bank);
   });
 
   it("marks what someone who left could read in the epoch of its newest version (P-11)", () => {
@@ -74,6 +76,11 @@ describe("an entry leaving its vault", () => {
       max.account,
       sandra.account,
     ]);
+  });
+
+  it("leaves without new marks when the device holds no key of it, so no epoch either", () => {
+    const { key: _, ...keyless } = known();
+    expect(leaving(device([], keyless), e1, [max])).toEqual(bank);
   });
 
   it("is nothing for an entry the device does not know, one that is gone or about to be", () => {

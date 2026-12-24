@@ -1,135 +1,135 @@
 ---
-title: Kommandozeile
+title: Command line
 description: >-
-  kennwort, die Kommandozeile von Kennwort: einen Rechner mit dem Konto verbinden, Einträge nach
-  Titel, Benutzername und Adresse suchen und ein Passwort oder einen Einmal-Code erst nach
-  Bestätigung ausgeben; entsperrt wird je Befehl, nichts bleibt entsperrt.
+  kennwort, Kennwort's command line: connect a computer to your account, search entries by
+  title, username and address, and print a password or a one-time code only after
+  confirmation; unlocking happens per command, nothing stays unlocked.
 ---
 
-# Kommandozeile
+# Command line { #kommandozeile }
 
-`kennwort` bringt Kennwort ins Terminal: einen Rechner mit deinem Konto verbinden, Einträge suchen
-und ein Feld eines Eintrags ausgeben, für dich am Terminal oder für ein Skript. Sie entsperrt mit
-demselben Code wie Web-App und Extension (`packages/client`) und prüft alles, was der Server
-liefert, genauso: das Protokoll jedes Tresors unter dem Firmenschlüssel, jeden Eintrag gegen
-Eintrag, Tresor und Version. Was die Prüfung nicht besteht, zeigt sie nicht und warnt auf stderr.
+`kennwort` brings Kennwort to the terminal: connect a computer to your account, search entries
+and print one field of an entry, for you at the terminal or for a script. It unlocks with
+the same code as the web app and extension (`packages/client`) and checks everything the server
+delivers in the same way: the log of every vault under the company key, every entry against
+entry, vault and version. What fails the check it does not show, and it warns on stderr.
 
-## Bauen
+## Building { #bauen }
 
 ```sh
-bun run --cwd apps/cli build      # dist/kennwort, eine Datei ohne Abhängigkeiten
+bun run --cwd apps/cli build      # dist/kennwort, one file without dependencies
 ```
 
-`bun run build` baut sie mit allen anderen Teilen. Die Datei ist ein mit `bun build --compile`
-gebautes Programm für das System, auf dem sie gebaut wurde.
+`bun run build` builds it along with all other parts. The file is a program built with
+`bun build --compile` for the system it was built on.
 
-## Befehle
+## Commands { #befehle }
 
-| Befehl | Was er tut |
+| Command | What it does |
 | --- | --- |
-| `kennwort login` | Verbindet diesen Rechner mit deinem Konto: Server, Konto-ID, Secret Key und Passphrase. Erst wenn Anmelden, Entsperren und die Prüfung klappen, merkt sich der Rechner das Konto |
-| `kennwort search <Suche>` | Sucht nach Titel, Benutzername und Adresse und gibt je Treffer Titel, Benutzername, Adresse, Tresor und ID aus, durch Tabs getrennt |
-| `kennwort get <Eintrag>` | Gibt ein Feld eines Eintrags aus, erst nachdem du am Terminal mit `j` bestätigt hast (oder mit `--yes`) |
-| `kennwort unlock` | Prüft Passphrase und Server und sagt, wie viele Tresore und Einträge es gibt; danach bleibt nichts entsperrt |
-| `kennwort lock` | Hat nichts zu tun, weil zwischen zwei Befehlen nichts entsperrt bleibt; für Skripte, die es aufrufen |
-| `kennwort logout` | Der Rechner vergisst das Konto |
-| `kennwort --help` | Zeigt alle Befehle und Optionen |
+| `kennwort login` | Connects this computer to your account: server, account ID, Secret Key and passphrase. Only once signing in, unlocking and the check succeed does the computer remember the account |
+| `kennwort search <query>` | Searches by title, username and address and prints title, username, address, vault and ID for each match, separated by tabs |
+| `kennwort get <entry>` | Prints one field of an entry, only after you confirmed at the terminal with `y` (or with `--yes`) |
+| `kennwort unlock` | Checks passphrase and server and says how many vaults and entries there are; afterwards nothing stays unlocked |
+| `kennwort lock` | Has nothing to do, because nothing stays unlocked between two commands; for scripts that call it |
+| `kennwort logout` | The computer forgets the account |
+| `kennwort --help` | Shows all commands and options |
 
-`get` nimmt einen Eintrag nur über seine ID (aus `search`) oder seinen ganzen Titel, ohne Rücksicht
-auf Groß- und Kleinschreibung und Akzente, und rät nie aus einem Teil. Heißen zwei Einträge gleich,
-nennt `get` beide mit ihrer ID.
+`get` takes an entry only by its ID (from `search`) or its whole title, ignoring
+upper and lower case and accents, and never guesses from a part. If two entries have the same name,
+`get` names both with their ID.
 
-### Optionen
+### Options { #optionen }
 
-| Option | Befehl | Bedeutung |
+| Option | Command | Meaning |
 | --- | --- | --- |
-| `--server <URL>` | `login` | Adresse des Servers, sonst fragt `login` danach. Nur `https://`, `http://` nur für `localhost` |
-| `--account <ID>` | `login` | Konto-ID aus dem Wiederherstellungs-Kit, sonst fragt `login` danach |
-| `--field <Feld>` | `get` | Welches Feld, über seine ID (`password`, `username`, `website`, `totp`, …) oder seinen Namen; ohne die Option das Passwort, sonst das erste geheime Feld |
-| `-y`, `--yes` | `get` | Ohne Rückfrage ausgeben, für Skripte |
-| `--passphrase-stdin` | `login`, `unlock`, `search`, `get` | Die Passphrase aus der ersten Zeile von stdin statt vom Terminal; ist stdin selbst das Terminal, fragt `kennwort` trotzdem ohne Echo |
+| `--server <URL>` | `login` | Address of the server, otherwise `login` asks for it. Only `https://`, `http://` only for `localhost` |
+| `--account <ID>` | `login` | Account ID from the recovery kit, otherwise `login` asks for it |
+| `--field <field>` | `get` | Which field, by its ID (`password`, `username`, `website`, `totp`, …) or its name; without the option the password, otherwise the first secret field |
+| `-y`, `--yes` | `get` | Print without asking, for scripts |
+| `--passphrase-stdin` | `login`, `unlock`, `search`, `get` | The passphrase from the first line of stdin instead of from the terminal; if stdin is itself the terminal, `kennwort` still asks without echo |
 
-Für ein Feld mit Einmal-Codes (TOTP) gibt `get` den Code von jetzt aus, nie den Schlüssel.
+For a field with one-time codes (TOTP), `get` prints the current code, never the key.
 
-### Rückgabewerte
+### Exit codes { #ruckgabewerte }
 
-| Wert | Bedeutung |
+| Value | Meaning |
 | --- | --- |
-| 0 | erledigt |
-| 1 | Fehler: falsche Passphrase, Server antwortet nicht, Prüfung gescheitert, kein Konto verbunden, kein Terminal |
-| 2 | falscher Aufruf: unbekannter Befehl, unbekannte Option, fehlendes Argument |
-| 3 | nicht bestätigt oder abgebrochen (Strg-C) |
-| 4 | nicht gefunden: keine Treffer, kein solcher Eintrag, zwei mit demselben Titel, kein solches Feld |
+| 0 | done |
+| 1 | error: wrong passphrase, server does not answer, check failed, no account connected, no terminal |
+| 2 | wrong usage: unknown command, unknown option, missing argument |
+| 3 | not confirmed or cancelled (Ctrl-C) |
+| 4 | not found: no matches, no such entry, two with the same title, no such field |
 
-## Beispiel
+## Example { #beispiel }
 
 ```console
 $ kennwort login --server https://kennwort.weber-haustechnik.de
-Konto-ID: 3q2-7wAAAAAAAAAAAAAAAA
+Account ID: 3q2-7wAAAAAAAAAAAAAAAA
 Secret Key:
 Passphrase:
-Angemeldet bei https://kennwort.weber-haustechnik.de. Tresore: 2, Einträge: 41.
+Signed in at https://kennwort.weber-haustechnik.de. Vaults: 2, entries: 41.
 
 $ kennwort search datev
 Passphrase:
-DATEV Unternehmen online	jonas@weber-haustechnik.de	https://www.datev.de	Büro	Jd8…
+DATEV Unternehmen online	jonas@weber-haustechnik.de	https://www.datev.de	Office	Jd8…
 
 $ kennwort get "DATEV Unternehmen online"
 Passphrase:
-„Passwort“ von „DATEV Unternehmen online“ ausgeben? [j/N] j
+Print “Password” of “DATEV Unternehmen online”? [y/N] y
 …
 ```
 
-## Sprache
+## Language { #sprache }
 
-Die Texte sind die der App (Deutsch und Englisch). Die Sprache kommt aus `LC_ALL`, `LC_MESSAGES`
-oder `LANG`, in dieser Reihenfolge: Deutsch, wo sie mit `de` beginnt, sonst Englisch.
+The texts are those of the app (German and English). The language comes from `LC_ALL`, `LC_MESSAGES`
+or `LANG`, in this order: German where it starts with `de`, otherwise English.
 
-## Sicherheit
+## Security { #sicherheit }
 
-**Entsperrt wird je Befehl.** Jeder Befehl, der den Tresor liest, fragt nach der Passphrase,
-meldet sich an, entsperrt, lädt und prüft, und am Ende meldet er die Sitzung beim Server wieder ab
-und überschreibt den Kontoschlüssel im Arbeitsspeicher. Es gibt keinen Agenten und keine Datei mit
-einem entsperrten Schlüssel, darum hat `lock` nichts zu tun. Warum, steht im
-[Projektplan](plan.md#entscheidungen) unter „CLI entsperrt je Befehl“.
+**Unlocking happens per command.** Every command that reads the vault asks for the passphrase,
+signs in, unlocks, loads and checks, and at the end it signs the session out at the server again
+and overwrites the account key in memory. There is no agent and no file with
+an unlocked key, which is why `lock` has nothing to do. The reason is in the
+[project plan](plan.md#entscheidungen) under “CLI unlocks per command”.
 
-**Auf der Festplatte** liegt nur, was auch die Web-App auf dem Gerät hält: Server, Konto-ID,
-Secret Key und eine zufällige Geräte-ID in `$XDG_CONFIG_HOME/kennwort/device.json` (sonst
-`~/.config/kennwort/device.json`), wie die Web-App sie im lokalen Speicher des Browsers hält, und
-daneben in `state.json` der Kontozustand, den der Rechner zuletzt gesehen hat, unter dem
-Kontoschlüssel verschlüsselt wie in der Offline-Kopie der Web-App. Ihn führt jeder Befehl mit dem
-Stand des Servers zusammen, damit ein Server, der einen älteren Stand zurückspielt, die Prüfung
-nicht hinter das zurückwirft, was dieser Rechner schon geprüft hat (etwa wie weit jedes
-Tresor-Protokoll reichte). Der Ordner hat die Rechte 0700, die Dateien 0600; darf jemand anderes
-`device.json` lesen, verweigert `kennwort` sie, wie ssh einen solchen privaten Schlüssel. Ohne die
-Passphrase entsperrt nichts davon das Konto. `logout` löscht beide Dateien.
+**On disk** there is only what the web app also keeps on the device: server, account ID,
+Secret Key and a random device ID in `$XDG_CONFIG_HOME/kennwort/device.json` (otherwise
+`~/.config/kennwort/device.json`), as the web app keeps them in the browser's local storage, and
+next to it in `state.json` the account state the computer last saw, encrypted under the
+account key as in the web app's offline copy. Every command merges it with the
+server's state, so that a server replaying an older state does not throw the check
+back behind what this computer has already checked (such as how far each
+vault's log reached). The folder has mode 0700, the files 0600; if anyone else may
+read `device.json`, `kennwort` refuses it, as ssh does with such a private key. Without the
+passphrase, none of this unlocks the account. `logout` deletes both files.
 
-**Nur an den eigenen Server.** `kennwort` schickt Anfragen nur an die Adresse aus `login` und
-folgt keiner Weiterleitung: Leitet der Server auf einen anderen Host um, bricht der Befehl ab, statt
-die Anfrage dorthin zu wiederholen. Das gilt genauso für die Browser-Erweiterung.
+**Only to your own server.** `kennwort` sends requests only to the address from `login` and
+follows no redirect: if the server redirects to another host, the command stops instead of
+repeating the request there. The same applies to the browser extension.
 
-**Passphrase und Secret Key** kommen vom Terminal, ohne dass das Terminal sie anzeigt, nie aus
-einem Argument (das jeder auf dem Rechner in der Prozessliste sieht und das in der Shell-Historie
-landet) und nie aus einer Umgebungsvariablen. Für Skripte liest `--passphrase-stdin` die Passphrase
-aus stdin, etwa aus einem Geheimnis-Speicher:
+**Passphrase and Secret Key** come from the terminal, without the terminal showing them, never from
+an argument (which everyone on the computer sees in the process list and which ends up in the shell
+history) and never from an environment variable. For scripts, `--passphrase-stdin` reads the
+passphrase from stdin, for example from a secret store:
 
 ```sh
-secret-tool lookup service kennwort | kennwort get "WLAN Büro" --passphrase-stdin --yes
+secret-tool lookup service kennwort | kennwort get "Office Wi-Fi" --passphrase-stdin --yes
 ```
 
-**Lesen per Bestätigung.** Nur `get` gibt ein Geheimnis aus, und nur nach einem `j` (oder `ja`,
-`y`, `yes`), das jemand am Terminal tippt, oder mit `--yes`. Ohne Terminal und ohne `--yes` gibt es
-nichts aus; eine Pipe kann nie bestätigen. Fragen und Meldungen gehen auf stderr, auf stdout steht
-nur, was du verlangt hast.
+**Reading by confirmation.** Only `get` prints a secret, and only after a `y` (or `yes`; in German
+also `j` or `ja`) that someone types at the terminal, or with `--yes`. Without a terminal and
+without `--yes` it prints nothing; a pipe can never confirm. Questions and messages go to stderr;
+stdout holds only what you asked for.
 
-**Suche ohne Geheimnisse.** `search` liest nur Titel, Benutzernamen und Adressen, nicht einmal die
-Notizen, die die Suche der App liest: Das Terminal behält, was es ausgegeben hat, und die Suche
-landet in der Shell-Historie.
+**Search without secrets.** `search` reads only titles, usernames and addresses, not even the
+notes that the app's search reads: the terminal keeps what it printed, and the search
+ends up in the shell history.
 
-**Steuerzeichen** in Titeln, Benutzernamen und Adressen zeigt `kennwort` als `�`: Ein Eintrag, den
-ein anderes Mitglied geschrieben hat, könnte sonst mit Escape-Sequenzen das Terminal steuern. Ein
-Geheimnis gibt `get` in eine Pipe oder Datei unverändert aus, aufs Terminal ohne Steuerzeichen
-(Zeilenumbrüche und Tabs bleiben).
+**Control characters** in titles, usernames and addresses are shown by `kennwort` as `�`: an entry
+written by another member could otherwise control the terminal with escape sequences. `get` prints a
+secret unchanged into a pipe or file, and to the terminal without control characters
+(line breaks and tabs stay).
 
-**Keine Geheimnisse in Meldungen.** Fehlermeldungen nennen Optionen nur bis zum `=`, Felder nur mit
-ihrer ID und Einträge nur mit Titel und ID, nie eine Passphrase oder einen Wert.
+**No secrets in messages.** Error messages name options only up to the `=`, fields only by
+their ID and entries only by title and ID, never a passphrase or a value.

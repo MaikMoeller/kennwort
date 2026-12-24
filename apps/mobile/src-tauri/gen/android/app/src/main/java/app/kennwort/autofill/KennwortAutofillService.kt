@@ -19,7 +19,7 @@ import app.kennwort.R
 import java.util.UUID
 
 /**
- * K-802: Kennwort's Android autofill service (docs/sicherheitsdesign.md, P-17 "In der App unter
+ * K-802: Kennwort's Android autofill service (docs/sicherheitsdesign.md, P-17 "In the app on
  * Android"). It finds the username and password fields, names the target (the app's package, or
  * the page's host in a browser) and offers one suggestion that carries only an authentication
  * intent: no value leaves Kennwort until the person taps it, unlocks the app the normal way and

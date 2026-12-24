@@ -1,5 +1,5 @@
 //! What crosses between the webview, the stored origin and the platform's HTTP client (docs/plan.md,
-//! Entscheidungen, "Server der App"): the webview names only a path, the address is built here on
+//! Decisions, "Server of the app"): the webview names only a path, the address is built here on
 //! the one stored origin (server.rs), and only a final answer goes back. Pure apart from the origin
 //! file; the Tauri commands that use it are in commands.rs.
 

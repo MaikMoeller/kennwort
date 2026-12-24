@@ -102,6 +102,19 @@ it.each(["de", "en"] as const)(
   },
 );
 
+// #192: every field is on the screen here, so the message names them all
+it.each(["de", "en"] as const)(
+  "names the fields that may be wrong when connecting in %s",
+  async (locale) => {
+    const root = mount(locale, () => (
+      <ConnectScreen onConnect={async () => ({ ok: false, error: "wrong-passphrase" })} />
+    ));
+    root.querySelector("form")?.dispatchEvent(new Event("submit", { cancelable: true }));
+    await settle();
+    expect(root.querySelector("[role=alert]")?.textContent).toBe(texts[locale].wrongConnect);
+  },
+);
+
 // Account ID and Secret Key are no words: no spell check (some browsers ask a service on the net),
 // no capital first letter, no autocorrect. Solid 2 leaves the attribute out for `false`
 it("keeps account ID and Secret Key from the browser's spell check", () => {

@@ -1,10 +1,10 @@
 # Caddy in front of Kennwort (K-703, docs/installation.md): gets the TLS certificate and passes
 # everything but the operator's status to the server unchanged. The server serves the web app itself and sets every security
-# header (docs/sicherheitsdesign.md, P-16, "CSP und Sicherheits-Kopfzeilen"), HSTS included with
+# header (docs/sicherheitsdesign.md, P-16, "CSP and security headers"), HSTS included with
 # KENNWORT_PUBLIC_URL on https. This file sets none: two CSP headers would both apply, and two
 # Strict-Transport-Security headers are an error. To serve the web build from Caddy instead, take
 # Caddyfile.static, which sends exactly the headers of the table.
-# No request is larger than the server takes (docs/verwaltung.md, "Grenzen"): Caddy passes on at
+# No request is larger than the server takes (docs/verwaltung.md, "Limits"): Caddy passes on at
 # most this much of a body (request_body wraps it in http.MaxBytesReader, caddyserver/caddy v2.11,
 # modules/caddyhttp/requestbody). A test compares the size with the server's limit.
 {$KENNWORT_DOMAIN} {

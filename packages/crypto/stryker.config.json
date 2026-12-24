@@ -6,7 +6,9 @@
     "related": false
   },
   "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/test-helpers.ts"],
-  "reporters": ["clear-text", "progress"],
+  "reporters": ["clear-text", "progress", "json"],
+  "timeoutFactor": 5,
+  "timeoutMS": 60000,
   "thresholds": {
     "high": 100,
     "low": 100,

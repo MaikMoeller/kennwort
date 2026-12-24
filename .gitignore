@@ -9,6 +9,10 @@ data/
 coverage/
 test-results/
 playwright-report/
+# Written by Vitest when Stryker runs it
+.vitest/
+# Stryker's report
+packages/*/reports/
 
 # Temporary Claude Code worktrees (e.g. for the TDD review)
 .claude/worktrees/

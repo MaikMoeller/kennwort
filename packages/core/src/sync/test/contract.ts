@@ -39,6 +39,7 @@ import {
   rotationWithWrongKeys,
 } from "./rotation-contract.ts";
 import {
+  deletedVaultEndsItsShares,
   expiredSharesAreGone,
   onlyEditorsShareTheirOwnEntries,
   recipientReadsOnlyThisEntry,
@@ -307,6 +308,8 @@ export const syncContract = (name: string, target: () => Promise<Target>) =>
       recipientReadsOnlyThisEntry(await target()));
     it("takes a share only from an editor, signed as the session, for a colleague and the entry in the path", async () =>
       onlyEditorsShareTheirOwnEntries(await target()));
+    it("ends the shares of a vault a manager deleted", async () =>
+      deletedVaultEndsItsShares(await target()));
     it("neither lists an expired share nor serves its entry", async () =>
       expiredSharesAreGone(await target()));
     it("takes a tombstone, and a move to or from the trash, only from an editor who signed it", async () =>

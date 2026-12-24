@@ -1,5 +1,5 @@
 /**
- * How much the server takes and keeps (#181, docs/verwaltung.md, "Grenzen"): the size of a request,
+ * How much the server takes and keeps (#181, docs/verwaltung.md, "Limits"): the size of a request,
  * and per company and account what one member, or whoever stole a session, can store. Without
  * them one account could fill the disk for every company on the server.
  */

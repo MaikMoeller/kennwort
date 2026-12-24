@@ -2,12 +2,16 @@
 import { m } from "@kennwort/ui";
 import type { PopupError } from "../account/popup-account.ts";
 
-export const errorText = (error: PopupError): string =>
+/**
+ * `screen`: what the person filled in, so the text names no field they cannot see (#192). Behind the
+ * passphrase alone, renewed keys can also be the reason
+ */
+export const errorText = (error: PopupError, screen: "connect" | "locked"): string =>
   ({
     "wrong-code": m.error_unexpected(),
     "invalid-invitation": m.error_unexpected(),
     "too-many-requests": m.error_too_many(),
-    "wrong-passphrase": m.error_wrong_passphrase(),
+    "wrong-passphrase": screen === "connect" ? m.error_unlock_new() : m.error_unlock_known(),
     "wrong-recovery-key": m.error_unexpected(),
     "rolled-back": m.error_rolled_back(),
     // The extension keeps no offline copy (K-308 part b is the web app's): it needs the server

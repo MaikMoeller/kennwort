@@ -1,6 +1,6 @@
 /*
  * QR labels (K-605): the label in millimetres, black on white whatever the theme, and in print
- * the label alone on a page of its own size (CSS named pages, one per size of label.ts)
+ * the label alone (print.css) on a page of its own size (CSS named pages, one per size of label.ts)
  */
 .kennwort-label {
   display: flex;
@@ -49,11 +49,6 @@
   height: 34mm;
 }
 
-/* Off the screen; only the printer sees it */
-.kennwort-print {
-  display: none;
-}
-
 @page label-62x29 {
   size: 62mm 29mm;
   margin: 0;
@@ -68,12 +63,6 @@
 }
 
 @media print {
-  body > :not(.kennwort-print, :has(.kennwort-print)) {
-    display: none;
-  }
-  .kennwort-print {
-    display: block;
-  }
   .kennwort-print .label-62x29 {
     page: label-62x29;
   }

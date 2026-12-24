@@ -4,17 +4,24 @@ import { chunk, deviceLink, kitMarks, kitPdf, qrMarks, runs, wrap } from "./kit-
 import type { Mark } from "./pdf.ts";
 
 const texts = {
-  title: "Kennwort – Recovery-Kit",
-  intro: "Mit Konto-ID, Secret Key und Passphrase entsperrst du ein neues Gerät.",
+  title: "Kennwort – Notfall-Blatt",
+  intro:
+    "Dieses Notfall-Blatt (Recovery Kit) brauchst du, wenn du ein neues Gerät anmeldest oder deine Passphrase vergessen hast.",
+  company: "Firma",
   server: "Server",
   account: "Konto-ID",
-  secretKey: "Secret Key",
-  recoveryKey: "Recovery Key",
+  accountFor: "Sagt einem neuen Gerät, welches Konto deins ist.",
+  secretKey: "Geräteschlüssel (Secret Key)",
+  secretKeyFor:
+    "Damit und mit deiner Passphrase meldest du ein neues Gerät an; er gehört zu deinem Konto und ist auf allen deinen Geräten derselbe.",
+  recoveryKey: "Wiederherstellungsschlüssel (Recovery Key)",
+  recoveryKeyFor: "Damit kommst du wieder an dein Konto, wenn du deine Passphrase vergessen hast.",
   created: "Erstellt am",
-  qr: "Scannen, um ein neues Gerät anzumelden.",
-  keep: "Sicher aufbewahren.",
+  qr: "Scanne diesen Code mit einem neuen Gerät: Er füllt Server, Konto-ID und Geräteschlüssel aus. Die Passphrase gibst du selbst ein; der Wiederherstellungsschlüssel steht nicht im Code.",
+  keep: "Bewahre dieses Blatt sicher auf, etwa in einem abgeschlossenen Schrank. Wer es hat, kommt an dein Konto, auch ohne deine Passphrase. Der Server kann Passphrase und Wiederherstellungsschlüssel nicht zurücksetzen.",
 };
 const kit = {
+  company: "Fliesen Krüger",
   server: "https://kennwort.weber-haustechnik.de/",
   accountId: "AQEBAQEBAQEBAQEBAQEBAQ",
   secretKey: "K1-ABCDE-FGHJK-MNPQR-STVWX-YZ012",
@@ -26,22 +33,67 @@ const kit = {
 describe("the recovery kit", () => {
   it("shows every key and label on the page", () => {
     const shown = kitMarks(kit).flatMap((mark) => (mark.kind === "text" ? [mark.text] : []));
-    for (const value of [kit.server, kit.accountId, kit.secretKey, kit.recoveryKey, kit.created])
+    for (const value of [
+      kit.company,
+      kit.server,
+      kit.accountId,
+      kit.secretKey,
+      kit.recoveryKey,
+      kit.created,
+    ])
       expect(shown).toContain(value);
     for (const label of Object.values(texts)) expect(shown.join(" ")).toContain(label);
     const file = String.fromCharCode(...kitPdf(kit));
     expect(file).toContain("(R1-AAAAA-BBBBB-CCCCC)");
     expect(file).toContain(
-      "/Title <FEFF004B0065006E006E0077006F00720074002020130020005200650063006F0076006500720079002D004B00690074>",
+      "/Title <FEFF004B0065006E006E0077006F00720074002020130020004E006F007400660061006C006C002D0042006C006100740074>",
     );
   });
 
-  it("keeps everything on the page", () => {
-    for (const mark of kitMarks(kit)) {
-      expect(mark.x).toBeGreaterThanOrEqual(0);
-      expect(mark.y).toBeGreaterThan(0);
-      expect(mark.y).toBeLessThan(841.89);
-    }
+  it("has no line for the company while its name is not known", () => {
+    const shown = kitMarks({ ...kit, company: undefined }).flatMap((mark) =>
+      mark.kind === "text" ? [mark.text] : [],
+    );
+    expect(shown).not.toContain(texts.company);
+    expect(shown).toContain(kit.secretKey);
+  });
+
+  it("prints the company's name in letters the fonts have and leaves the keys alone", () => {
+    const file = String.fromCharCode(...kitPdf({ ...kit, company: "Şahin Bau" }));
+    expect(file).toContain("(Sahin Bau)");
+    for (const code of [kit.accountId, kit.secretKey, kit.recoveryKey])
+      expect(file).toContain(`(${code})`);
+  });
+
+  it("keeps everything on the page, also with the longest name a company can have", () => {
+    for (const company of [kit.company, "Krüger ".repeat(15).slice(0, 100).trim(), "W".repeat(100)])
+      for (const mark of kitMarks({ ...kit, company })) {
+        expect(mark.x).toBeGreaterThanOrEqual(0);
+        expect(mark.y).toBeGreaterThan(0);
+        expect(mark.y).toBeLessThan(841.89);
+      }
+  });
+
+  // #192: a sentence per value makes the page longer; nothing may run into the lines at the foot
+  it("lets no line overlap another, also with a long company name and address", () => {
+    const long = {
+      ...kit,
+      company: "W".repeat(100),
+      recoveryKey: `R1-${"ABCDE-".repeat(10)}AB-C`,
+      server: "https://kennwort.weber-haustechnik-sanitaer-heizung.kunden.example-hosting.de",
+    };
+    const marks = kitMarks(long);
+    const rows = marks
+      .flatMap((mark) => (mark.kind === "text" ? [mark] : []))
+      .toSorted((a, b) => b.y - a.y);
+    rows.forEach((mark, index) => {
+      const above = rows[index - 1];
+      if (above) expect(above.y - mark.y, mark.text).toBeGreaterThanOrEqual(mark.size);
+    });
+    const code = marks.flatMap((mark) => (mark.kind === "rect" ? [mark] : []));
+    const top = Math.max(...code.map((mark) => mark.y + mark.height));
+    const bottom = Math.min(...code.map((mark) => mark.y));
+    for (const mark of rows) expect(mark.y > top || mark.y + mark.size < bottom).toBe(true);
   });
 
   it("puts address, account ID and Secret Key in the link's fragment, never the Recovery Key", () => {

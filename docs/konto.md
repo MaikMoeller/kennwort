@@ -1,445 +1,490 @@
 ---
-title: Konto und Entsperren
+title: Account and unlocking
 description: >-
-  Wie man in Kennwort eine Firma anlegt, eine Einladung annimmt, das Recovery-Kit sichert, auf
-  einem neuen Gerät entsperrt, Schlüssel erneuert, Notfallzugriff gibt, wann Kennwort sich selbst sperrt, wie man es als
-  App installiert und was ohne Verbindung geht.
+  How to create a company in Kennwort, accept an invitation, save the recovery kit, unlock on a new
+  device, renew keys, give emergency access, when Kennwort locks itself, how to install it as an
+  app and what works without a connection.
 ---
 
-# Konto und Entsperren
+# Account and unlocking { #konto-und-entsperren }
 
-Alle Schlüssel entstehen auf deinem Gerät. Der Server bekommt nur Geheimtexte und öffentliche
-Schlüssel; deine Passphrase verlässt das Gerät nie. Wie das im Einzelnen geschützt ist, steht im
-[Sicherheitsdesign](sicherheitsdesign.md#p-01-konto-anlegen).
+All keys are created on your device. The server receives entries and vaults only in encrypted form;
+among the things it can read are the names of the company and its members
+([Privacy](datenschutz.md)). Your passphrase never leaves the device. How this is protected in detail is described in the
+[Security design](sicherheitsdesign.md#p-01-konto-anlegen).
 
-## Firma anlegen
+## Create a company { #firma-anlegen }
 
-Wer einen Kennwort-Server betreibt, setzt in seinen Einstellungen einen Einrichtungs-Code
-(`KENNWORT_SETUP_CODE`, mindestens 16 Zeichen). Mit ihm legt der erste Inhaber eine Firma an:
+Whoever runs a Kennwort server sets a setup code in its settings
+(`KENNWORT_SETUP_CODE`, at least 16 characters). The first owner uses it to create a company:
 
-1. **Firma anlegen** wählen, den Einrichtungs-Code eingeben.
-2. Eine Passphrase wählen ([Regel](#passphrase-andern)). Niemand kann sie zurücksetzen, auch der
-   Betreiber nicht.
-3. Das Recovery-Kit sichern (unten) und bestätigen.
+1. Choose **Create company** and enter the setup code.
+2. Fill in **Company name** and **Your name**. This is how all members see the company and you. Your
+   device signs both with the company key so that the server cannot change them; it can read
+   them. Both can be [changed later](#firmenname-und-dein-name).
+3. Choose a passphrase ([rule](#passphrase-andern)). Nobody can reset it, not even the
+   operator.
+4. Save the recovery kit (below) and confirm.
 
-Danach zeigt die leere Liste dem Inhaber drei **erste Schritte**: den ersten Eintrag anlegen, aus
-einem anderen Passwortmanager [importieren](import-export.md) und das
-[Team einladen](#mitglieder-einladen). Sie verschwinden mit dem ersten Eintrag.
+After that, the empty list shows the owner three **first steps**: create the first entry,
+[import](import-export.md) from another password manager and
+[invite the team](#mitglieder-einladen). They disappear with the first entry.
 
-Ein IT-Dienstleister legt mit demselben Code weitere Firmen auf seinem Server an. Eine bestehende
-Firma öffnet der Code nicht: In eine Firma kommt man nur mit einer Einladung.
+An IT service provider uses the same code to create further companies on their server. The code does
+not open an existing company: the only way into a company is an invitation.
 
-## Mitglieder einladen
+## Company name and Your name { #firmenname-und-dein-name }
 
-Unter **Team → Mitglieder** stehen alle Konten deiner Firma mit ihrer Rolle. **Bestätigt**
-heißt: Dein Gerät hat geprüft, dass der Firmenschlüssel genau diese Schlüssel für genau dieses Konto
-und diese Rolle unterschrieben hat. Was es nicht prüfen kann, steht als **Wartet auf Bestätigung**
-oder **Nicht vertrauenswürdig** da.
+- **Company name**: **Settings → Company → Company name → Change**, only for owners. It appears in the
+  sidebar, in the settings and on every new recovery kit. The others' devices show
+  the new name as soon as they next unlock Kennwort.
+- **Your name**: **Settings → Account → Your name → Change**, for owners and admins. As an
+  employee you see your name here; an owner or admin can change it under
+  [Members](team.md#mitglieder).
 
-Als Inhaber oder Admin lädst du hier ein:
+A new company has its name from the start. Its members therefore need the current
+browser extension and app right away.
 
-1. Gib unter **Jemanden einladen** einen Namen ein und wähle **Einladen**.
-2. Kopiere den **Einladungslink** und schick ihn auf einem Weg, dem du vertraust. Er gilt sieben Tage
-   und nur einmal.
-3. Hat die Person ihr Konto angelegt, erscheint sie in der Liste mit **Bestätigen**. Dein Gerät prüft
-   dabei, dass ihre Schlüssel zu deiner Einladung gehören; nur dann bestätigt es sie. Mit der
-   Bestätigung signiert es auch den Namen aus Schritt 1 mit ihren Schlüsseln; bis dahin steht
-   **Name unbestätigt** dabei ([Namen bestätigen und ändern](team.md#mitglieder)).
+If your company was created before Kennwort asked for the name, it says **Own company** there until an
+owner enters a name. Update the browser extension and apps first: older
+versions do not accept the company policy with a name as valid and stay with the last
+lock time they know.
 
-Bestätigen kann, wer die Einladung erstellt hat. Eine Einladung macht immer einen Mitarbeiter und
-gilt für genau ein Konto, auch wenn der Server später ein zweites dafür zeigt. Einen Code vergleichst
-du dabei nicht: Der Link trägt ein Geheimnis, mit dem dein Gerät die Schlüssel der Person prüft.
+## Invite members { #mitglieder-einladen }
 
-Solange niemand sie angenommen hat, steht die Einladung unter **Offene Einladungen**, mit Name, Tag
-und Ablauf, für alle Inhaber und Admins. Deine eigenen Einladungen stehen mit dem Namen, den du
-eingetippt hast; bei denen anderer nennt ihn nur der Server, darum steht **Name unbestätigt** dabei. **Zurücknehmen** macht den Link sofort ungültig, auch wenn
-ihn schon jemand hat. **Link kopieren** gibt es nur auf dem Gerät, das eingeladen hat, und nur bis es
-sperrt oder die Seite neu lädt: Der Server kennt den Link nicht. Fehlt er, nimm die Einladung zurück
-und lade neu ein.
+**Team → Members** lists all accounts of your company with their role. **Confirmed**
+means: your device has checked that the company key signed exactly these keys for exactly this account
+and this role. Whatever it cannot check is shown as **Waiting for confirmation**
+or **Not trustworthy**.
 
-## Rollen
+As an owner or admin you invite people here:
 
-Es gibt drei Rollen: **Inhaber**, **Admin** und **Mitarbeiter**. Inhaber und Admins laden ein und
-bestätigen; nur Inhaber vergeben Rollen. Als Inhaber wählst du in der Mitgliederliste bei einem
-bestätigten Mitglied eine andere Rolle; deine eigene änderst du nicht, so bleibt die Firma immer mit
-einem Inhaber. Bevor jemand **Inhaber** wird, fragt Kennwort nach: Ein Inhaber darf alles, auch dich
-entfernen. Wer Inhaber oder Admin wird, bekommt den Firmenschlüssel verschlüsselt auf sein
-Konto; sein Gerät nimmt ihn beim nächsten Öffnen der Mitglieder an, wenn er zur Firma passt.
+1. Enter a name under **Invite someone** and choose **Invite**.
+2. Copy the **Invitation link** and send it by a channel you trust. It is valid for seven days
+   and only once.
+3. Once the person has created their account, they appear in the list with **Confirm**. Your device then
+   checks that their keys belong to your invitation; only then does it confirm them. With the
+   confirmation it also signs the name from step 1 with their keys; until then it is marked
+   **Name unconfirmed** ([Confirm and change names](team.md#mitglieder)).
 
-!!! note "Admin wieder zum Mitarbeiter machen"
-    Kennwort löscht dann den Firmenschlüssel auf dem Server für dieses Konto. Eine Kopie, die sein
-    Gerät schon hat, bleibt dort; darum legt dein Gerät gleich einen neuen Firmenschlüssel an
-    (siehe [Neuer Firmenschlüssel](#neuer-firmenschlussel)).
+Whoever created the invitation can confirm. An invitation always makes an employee and
+is valid for exactly one account, even if the server later shows a second one for it. You do not compare
+a code here: the link carries a secret with which your device checks the person's keys.
 
-## Austritt aus der Firma
+As long as nobody has accepted it, the invitation is listed under **Open invitations**, with name, date
+and expiry, for all owners and admins. Your own invitations are listed with the name you
+typed; for those of others only the server states it, so they are marked **Name unconfirmed**. **Take back** makes the link invalid at once, even if
+someone already has it. **Copy link** exists only on the device that sent the invitation, and only until it
+locks or reloads the page: the server does not know the link. If it is missing, take the invitation back
+and invite again.
 
-Verlässt jemand die Firma, wählt ein Inhaber (bei Mitarbeitern auch ein Admin) unter **Einstellungen
-→ Mitglieder** neben der Person **Aus der Firma entfernen** und bestätigt. Inhaber können jeden
-außer sich selbst entfernen, Admins nur Mitarbeiter. Der Server sperrt das Konto sofort: Alle
-seine Geräte sind abgemeldet, und es kommt an nichts mehr heran, auch nicht mit einer Sitzung, die
-es noch hat. Einladungslinks, die es verschickt hat und die noch niemand angenommen hat, gelten
-nicht mehr. In der Mitgliederliste bleibt es als **Ausgetreten** stehen, denn seine Unterschriften
-in den Tresoren müssen prüfbar bleiben.
+## Roles { #rollen }
 
-Aus den Tresoren nimmt es danach das Gerät eines Verwalters, mit neuem Tresor-Schlüssel und
-markierten Passwörtern (siehe [Wenn jemand geht](tresore.md#wenn-jemand-geht)): sofort das Gerät,
-auf dem du entfernt hast, für die Tresore, die du verwaltest, und für alle anderen Tresore das
-Gerät ihres Verwalters, sobald er Kennwort öffnet.
+There are three roles: **Owner**, **Admin** and **Employee**. Owners and admins invite and
+confirm; only owners assign roles. As an owner you choose another role for a confirmed member in the
+member list; you do not change your own, so the company always keeps
+an owner. Before someone becomes **Owner**, Kennwort asks you to confirm: an owner may do everything, including
+removing you. Whoever becomes an owner or admin receives the company key encrypted to their
+account; their device accepts it the next time they open the members, if it matches the company.
 
-**Austritts-Bericht** neben einer ausgetretenen Person zeigt, was sie lesen konnte: je Tresor ihre
-Rolle, seit wann und bis wann sie Mitglied war, und jeden Eintrag, den sie lesen konnte, mit den
-Namen seiner geheimen Felder. Dein Gerät stellt den Bericht aus den Protokollen und Einträgen
-zusammen, die es entschlüsseln kann; Tresore, in denen du nicht Mitglied bist, fehlen darin. Der
-Server sieht den Bericht nie.
+!!! note "Turning an admin back into an employee"
+    Kennwort then deletes the company key on the server for this account. A copy that their
+    device already has stays there; that is why your device creates a new company key right away
+    (see [New company key](#neuer-firmenschlussel)).
 
-!!! warning "Wenn der Firmenschlüssel nicht passt"
-    Zeigt Kennwort statt der Mitglieder den Hinweis, dass der Firmenschlüssel nicht zu deinem Konto
-    passt, hat der Server einen anderen Schlüssel geliefert als den, den dein Gerät beim Anlegen oder
-    über den Einladungslink kennt. Kennwort vertraut dann keinem Mitglied. Sprich mit dem, der den
-    Server betreibt.
+## Leaving the company { #austritt-aus-der-firma }
 
-Wer das eigene Konto löschen will, findet das unter [Datenschutz](datenschutz.md#konto-loschen).
+When someone leaves the company, an owner (for employees also an admin) goes to **Team
+→ Members**, chooses **Remove … from the company** next to the person and confirms. Owners can remove anyone
+but themselves, admins only employees. The server blocks the account at once: all
+its devices are signed out, and it can no longer reach anything, not even with a session it
+still has. Invitation links it sent that nobody has accepted yet are no longer
+valid. In the member list it stays as **Left**, because its signatures
+in the vaults must remain verifiable.
 
-## Neuer Firmenschlüssel
+After that, a manager's device takes it out of the vaults, with a new vault key and
+marked passwords (see [When someone leaves](tresore.md#wenn-jemand-geht)): at once the device
+on which you removed the person, for the vaults you manage, and for all other vaults the
+device of their manager, as soon as they open Kennwort.
 
-Wer als Inhaber oder Admin geht oder zum Mitarbeiter wird, hat den alten Firmenschlüssel noch. Darum
-legt das Gerät des Inhabers, der ihn entfernt oder herabstuft, sofort einen neuen an, bestätigt
-damit alle, die bleiben, neu und signiert die Firmen-Richtlinie neu. Von Hand geht das unter
-**Team → Mitglieder → Firmenschlüssel → Neuen Firmenschlüssel anlegen**, etwa wenn das
-Recovery-Kit eines Inhabers in fremde Hände geraten ist.
+**Exit report** next to a person who has left shows what they could read: for each vault their
+role, since when and until when they were a member, and every entry they could read, with the
+names of its secret fields. Your device compiles the report from the logs and entries
+it can decrypt; vaults you are not a member of are missing from it. The
+server never sees the report.
 
-Unter **Firmenschlüssel** sieht jedes Mitglied den Vergleichscode des Schlüssels, den sein Konto
-kennt: 60 Ziffern in zwölf Gruppen. Nach einem Wechsel zeigt Kennwort allen anderen auf der Seite
-**Mitglieder** den Hinweis **Neuer Firmenschlüssel** mit dem Code des neuen. Vergleicht ihn mit dem
-Code, den ein Inhaber auf seinem Gerät sieht, am besten persönlich oder am Telefon, und wählt erst
-dann **Code stimmt, übernehmen**. Bis dahin zeigt Kennwort keine Mitglieder und öffnet keinen
-Tresor. Das ist Absicht: Auch wer gegangen ist, kann einen Wechsel unterschreiben, nur der Code des
-Inhabers zeigt den echten. Danach kennen alle Geräte deines Kontos den neuen Schlüssel.
+!!! warning "If the company key does not match"
+    If, instead of the members, Kennwort shows the notice that the company key does not match your
+    account, the server has delivered a different key than the one your device knows from creating the company or
+    from the invitation link. Kennwort then trusts no member. Talk to whoever runs the
+    server.
 
-Wer gegangen ist, steht danach mit **Alter Firmenschlüssel** in der Liste: Was er vor dem Wechsel in
-den Tresoren unterschrieben hat, bleibt prüfbar, mit dem alten Schlüssel kann er aber nichts Neues
-mehr bestätigen. Einen zweiten Wechsel vom alten Schlüssel nimmt Kennwort nie an; zeigt der Server
-einen, meldet die Seite einen Angriff. Die Einzelheiten stehen im
-[Sicherheitsdesign](sicherheitsdesign.md#p-07-firmen-wurzelschlussel-und-zertifikate).
+If you want to delete your own account, see [Privacy](datenschutz.md#konto-loschen).
 
-## Einladung annehmen
+## New company key { #neuer-firmenschlussel }
 
-Ein Inhaber oder Admin schickt dir einen Einladungslink. Er gilt sieben Tage und nur einmal. Öffne
-ihn, wähle eine Passphrase und sichere dein Recovery-Kit. Der Teil des Links hinter `#` erreicht den
-Server nie. Er enthält den Fingerabdruck des Firmenschlüssels, an dem dein Gerät die Firma erkennt,
-und ein Geheimnis, mit dem dein Gerät deine Schlüssel an diese Einladung bindet. Erst wenn das
-Gerät des Einladenden diese Bindung geprüft hat, bestätigt es deine Schlüssel für die Firma; einem
-Schlüssel, den der Server unterschiebt, fehlt sie.
+Whoever leaves as an owner or admin, or becomes an employee, still has the old company key. That is why
+the device of the owner who removes or demotes them creates a new one at once, uses it to confirm
+everyone who stays anew, and signs the company policy anew. By hand this works under
+**Team → Members → Company key** (expands when clicked) with
+**Create a new company key**, for example if an owner's
+recovery kit has fallen into the wrong hands.
 
-Bis dahin steht über deiner Liste, wer dich noch bestätigen muss: mit Namen, wenn die
-Mitgliederliste für die Person einen hat (mit „Name unbestätigt“, solange nur der Server ihn
-nennt), sonst „Wer dich eingeladen hat“. Solange kannst du keine
-Einträge anlegen, auch keine eigenen: Dein persönlicher Tresor entsteht erst mit der Bestätigung.
-Der Hinweis verschwindet von selbst, sobald du bestätigt bist; neu laden musst du nichts.
+Under **Company key** every member sees the comparison code of the key their account
+knows: 60 digits in twelve groups. After a change, Kennwort shows everyone else on the
+**Members** page the notice **New company key** with the code of the new one. Compare it with the
+code an owner sees on their device under **Company key**, best in person or on the phone, and only
+then choose **Code matches, take it**. Until then Kennwort shows no members and opens no
+vault. That is intentional: someone who has left can sign a change too; only the owner's
+code shows the real one. After that, all devices of your account know the new key.
 
-## Das Recovery-Kit
+Whoever has left is then listed with **Old company key**: what they signed in the vaults before the
+change remains verifiable, but with the old key they can no longer confirm anything
+new. Kennwort never accepts a second change from the old key; if the server shows
+one, the page reports an attack. The details are in the
+[Security design](sicherheitsdesign.md#p-07-firmen-wurzelschlussel-und-zertifikate).
 
-Nach dem Anlegen zeigt Kennwort einmal drei Angaben:
+## Accept an invitation { #einladung-annehmen }
 
-| Angabe | Wofür |
+An owner or admin sends you an invitation link. It is valid for seven days and only once. Open
+it, choose a passphrase and save your recovery kit. You do not enter your name yourself:
+whoever invited you provided it, and it is signed once that person confirms you. The part of the link after `#` never reaches the
+server. It contains the fingerprint of the company key, by which your device recognizes the company,
+and a secret with which your device binds your keys to this invitation. Only when the
+inviter's device has checked this binding does it confirm your keys for the company; a
+key slipped in by the server lacks it.
+
+Until then, a notice above your list says who still has to confirm you: by name, if the
+member list has one for the person (with “Name unconfirmed” as long as only the server states
+it), otherwise “Whoever invited you”. During that time you cannot
+create entries, not even your own: your personal vault is only created with the confirmation.
+The notice disappears by itself as soon as you are confirmed; you do not have to reload anything.
+
+## The recovery kit { #das-recovery-kit }
+
+After the account is created, Kennwort shows the name of the company and three items once:
+
+| Item | What for |
 | --- | --- |
-| Konto-ID | sagt dem Server, wer du bist |
-| Secret Key (`K1-…`) | macht zusammen mit der Passphrase deine Schlüssel; ohne ihn hilft eine erratene Passphrase nichts |
-| Recovery Key (`R1-…`) | öffnet dein Konto, wenn du die Passphrase vergisst |
+| Account ID | tells a new device and the server which account is yours |
+| Secret Key, starts with `K1-` | signs in a new device together with the passphrase; without it a guessed passphrase is of no use |
+| Recovery Key, starts with `R1-` | opens your account if you forget the passphrase |
 
-Mit **Als PDF speichern** bekommst du ein Blatt zum Ausdrucken mit allen drei Angaben, der Adresse
-des Servers und einem QR-Code. Das PDF entsteht auf deinem Gerät; nichts davon geht an den Server.
-Bewahre das Blatt sicher auf und bestätige, dass du es getan hast. Erst dann geht es weiter.
+The Secret Key belongs to your account, not to a single device: all your devices have
+the same one. Each remembers it when you first sign in (the extension only until you close the browser),
+so you only have to enter it on a new one.
 
-Der QR-Code öffnet auf einem neuen Gerät die Entsperr-Seite deines Servers und füllt Konto-ID und
-Secret Key aus; die Passphrase gibst du selbst ein. Der Recovery Key steht nicht im Code, ein Foto
-davon öffnet dein Konto also nicht.
+**Print** opens your browser's print dialog and puts only the sheet on paper, one A4 page.
+**Save as PDF** stores the same sheet as a file. Both carry the company name, all three items
+with their explanation, the address of the server and a QR code. The sheet is created on your device; none
+of it goes to the server. The phone app does not have **Print**.
 
-## Entsperren
+!!! warning "Whoever has the sheet can get into your account"
+    The account ID and Recovery Key are enough for that, even without your passphrase. Put the sheet in
+    a locked place and delete a PDF you saved only for printing.
 
-Dein Gerät merkt sich Konto-ID und Secret Key, nie die Passphrase. Zum Entsperren reicht deshalb
-die Passphrase. Auf einem neuen Gerät wählst du **Anderes Konto** und gibst Konto-ID, Secret Key und
-Passphrase ein, oder du scannst den QR-Code auf dem Recovery-Kit; danach kennt auch dieses Gerät
-dein Konto.
+The font in the PDF knows the letters of Western European languages. It prints most other Latin letters
+without their diacritics, so “Şahin Bau” becomes “Sahin Bau”; other scripts such as Cyrillic appear as “?”.
+On the page the name is shown exactly as it was entered. After an invitation or the first
+sign-in with the identity provider, the company name is missing as long as Kennwort could not check it.
 
-### Mit Passkey entsperren
+Keep the sheet safe and confirm that you have done so. Only then can you continue.
 
-Statt der Passphrase kann ein Passkey dein Konto entsperren, etwa mit Fingerabdruck oder
-Gesichtserkennung deines Laptops oder Handys.
+On a new device, the QR code opens your server's unlock page and fills in the account ID and
+Secret Key; you enter the passphrase yourself. The Recovery Key is not in the code, so a photo
+of it does not open your account.
 
-1. Entsperre Kennwort und öffne **Einstellungen → Entsperren mit Passkey**.
-2. Wähle **Passkey zum Entsperren einrichten** und bestätige im Dialog deines Browsers.
-3. Ab jetzt zeigt der Sperrbildschirm auf diesem Gerät **Mit Passkey entsperren**. Passphrase und
-   Secret Key funktionieren weiter, zum Beispiel wenn du den Passkey gerade nicht zur Hand hast.
+## Unlock { #entsperren }
 
-Dafür muss der Passkey die PRF-Erweiterung beherrschen. Das können aktuelle Versionen von Chrome,
-Edge, Safari und Firefox mit den meisten Passkeys, aber nicht jeder Browser und nicht jeder
-Sicherheitsschlüssel. Fehlt sie, sagt Kennwort das und richtet nichts ein. Ein Passkey, den die
-Kennwort-Extension für dich speichern möchte, kann das nicht; wähle im Dialog den Browser oder das
-Gerät.
+Your device remembers the account ID and Secret Key, never the passphrase. To unlock, the passphrase is
+therefore enough. On a new device you choose **Another account** and enter the account ID, Secret Key and
+passphrase, or you scan the QR code on the recovery kit; after that, this device knows
+your account too.
 
-Unter **Einstellungen → Entsperren mit Passkey** siehst du jeden Passkey, der dein Konto entsperrt,
-und entfernst ihn mit **Entfernen**. Der Server bekommt dabei nie etwas, mit dem er dein Konto öffnen
-könnte: nur deinen Kontoschlüssel, verschlüsselt mit dem Passkey. Erneuerst du deine Schlüssel,
-werden alle Passkeys entfernt; richte sie danach neu ein.
+If something is wrong, the message only names what you entered. If a known device says the passphrase is
+wrong although it is right, your keys were probably [renewed](#schlussel-erneuern) on another
+device. In that case, scan the QR code on the new recovery kit with this device.
+Without a camera, open your server's address followed by `/pair` and connect it with another device.
 
-## Neues Gerät verbinden
+### Unlock with a passkey { #mit-passkey-entsperren }
 
-Ohne Konto-ID und Secret Key abzutippen: Wähle auf dem neuen Gerät **Mit einem anderen Gerät
-verbinden**. Es zeigt einen QR-Code, darunter denselben Link und einen sechsstelligen
-**Gerätecode**.
+Instead of the passphrase, a passkey can unlock your account, for example with the fingerprint or
+face recognition of your laptop or phone.
 
-1. Scanne den QR-Code mit der Kamera eines Geräts, auf dem Kennwort entsperrt ist; der Link öffnet
-   dort **Gerät hinzufügen**. Oder öffne dort **Einstellungen → Gerät hinzufügen** und füge den Link
-   ein.
-2. Tippe dort den Gerätecode ein, den das neue Gerät zeigt, und deine Passphrase. Dann
-   **Verbinden**.
-3. Beide Geräte zeigen jetzt einen zweiten sechsstelligen Code. Nur wenn er gleich ist: auf dem
-   neuen Gerät **Code stimmt**, auf dem entsperrten **Code stimmt – Gerät hinzufügen**.
-4. Das neue Gerät ist entsperrt und kennt dein Konto; später entsperrt es mit deiner Passphrase.
+1. Unlock Kennwort and open **Settings → Unlock with a passkey**.
+2. Choose **Set up a passkey to unlock** and confirm in your browser's dialog.
+3. From now on the lock screen on this device shows **Unlock with passkey**. Passphrase and
+   Secret Key continue to work, for example when you do not have the passkey at hand.
 
-!!! warning "Nur ein Gerät, das vor dir liegt"
-    Das neue Gerät bekommt dein ganzes Konto mit allen Tresoren. Verbinde nur ein Gerät, das du
-    selbst in der Hand hast. Schickt dir jemand einen Link zum Verbinden oder einen Gerätecode,
-    etwa per E-Mail oder Chat, brich ab: Kein Kollege und kein Support braucht das. Deshalb reicht
-    ein Klick nicht, und deshalb fragt Kennwort nach Gerätecode und Passphrase, bevor es etwas
-    sendet.
+For this, the passkey must support the PRF extension. Current versions of Chrome,
+Edge, Safari and Firefox can do this with most passkeys, but not every browser and not every
+security key can. If it is missing, Kennwort says so and sets up nothing. A passkey that the
+Kennwort extension offers to save for you cannot do this; choose the browser or the
+device in the dialog.
 
-Der Link enthält ein Geheimnis, das der Server nie sieht; ohne es kann er dem neuen Gerät kein
-falsches Konto unterschieben. Eine Verbindung gilt zehn Minuten.
+Under **Settings → Unlock with a passkey** you see every passkey that unlocks your account
+and remove it with **Remove**. The server never receives anything with which it could open your
+account: only your account key, encrypted with the passkey. If you renew your keys,
+all passkeys are removed; set them up again afterwards.
 
-## Geräte
+## Connect a new device { #neues-gerat-verbinden }
 
-Unter **Einstellungen → Angemeldete Geräte** stehen alle Geräte, auf denen du angemeldet bist, mit
-Browser, System und wann sie zuletzt aktiv waren; dein aktuelles ist als **Dieses Gerät** markiert.
+Without typing out the account ID and Secret Key: on the new device, choose **Connect with another
+device**. It shows a QR code, below it the same link and a six-digit
+**Device code**.
 
-- Meldet sich ein Gerät an, das dein Konto noch nicht kannte, bekommst du eine
-  [Mitteilung](mitteilungen.md), einmal je Gerät. Kennst du es nicht, melde es hier ab und
-  [erneuere deine Schlüssel](#schlussel-erneuern): Wer sich anmelden konnte, kennt deine Passphrase
-  und deinen Secret Key oder dein Recovery-Kit. Ein Gerät, das du von einem anderen aus abmeldest,
-  gilt danach wieder als unbekannt: Meldet es sich noch einmal an, erfährst du es wieder. Verlass
-  dich darauf nicht allein; ganz aus sperrt ein fremdes Gerät erst die Erneuerung der Schlüssel.
-  Die Mitteilung kann sieben Tage lang nur ein Gerät als gelesen markieren oder löschen, das dein
-  Konto schon vorher kannte, nicht das neue selbst.
-- **Abmelden** beendet die Sitzung eines anderen Geräts, etwa eines verlorenen Telefons. Es bekommt
-  danach nichts mehr vom Server, bis es sich neu anmeldet – und dafür braucht es deine Passphrase.
-- **Dieses Gerät abmelden** sperrt Kennwort und lässt das Gerät Konto-ID und Secret Key vergessen.
-  Danach zeigt es wieder die Begrüßung; zum Entsperren brauchst du das Recovery-Kit oder ein anderes
-  Gerät.
+1. Scan the QR code with the camera of a device on which Kennwort is unlocked; the link opens
+   **Add device** there. Or open **Settings → Add device** there and paste the link.
+2. There, type in the device code that the new device shows, and your passphrase. Then choose
+   **Connect**.
+3. Both devices now show a second six-digit code. Only if it is the same: **Code matches** on the
+   new device, **Code matches – add device** on the unlocked one.
+4. The new device is unlocked and knows your account; later it unlocks with your passphrase.
 
-## Passphrase ändern
+!!! warning "Only a device that is in front of you"
+    The new device gets your whole account with all vaults. Connect only a device that you
+    are holding yourself. If someone sends you a link to connect or a device code,
+    for example by email or chat, cancel: no colleague and no support team needs that. That is why
+    one click is not enough, and why Kennwort asks for the device code and passphrase before it
+    sends anything.
 
-Hat dir jemand beim Tippen zugesehen, oder willst du eine neue: **Einstellungen → Konto →
-Passphrase ändern**. Gib die aktuelle Passphrase ein und die neue zweimal. Das geht nur mit
-Verbindung zum Server und in deiner eigenen Firma: Ist eine weitere Firma deines Kontos offen,
-wechsle zuerst zurück. Bricht die Verbindung ab, bevor der Server geantwortet hat, sagt Kennwort,
-dass offen ist, welche Passphrase gilt: Probier beim nächsten Entsperren zuerst die neue.
+The link contains a secret that the server never sees; without it, the server cannot slip the new device a
+false account. A connection is valid for ten minutes.
 
-Für jede neue Passphrase, auch beim Anlegen des Kontos und nach „Passphrase vergessen“, gilt:
+## Devices { #gerate }
 
-- mindestens vier verschiedene Wörter mit je mindestens drei Zeichen oder mindestens 16 Zeichen;
-  „a b c d“ reicht nicht,
-- kein häufiges Passwort, auch nicht wiederholt, aneinandergehängt oder mit Ziffern verlängert
-  („passwort passwort …“, „correct horse battery staple“),
-- keine Wiederholung eines Stücks, auch nicht aus Zeichen wie „!!!!…“, und keine Reihe von der
-  Tastatur, aus dem Alphabet oder aus Ziffern („qwertzuiopasdfgh“, „1234567890123456“).
+**Settings → Signed-in devices** lists all devices on which you are signed in, with
+browser, system and when they were last active; your current one is marked **This device**.
 
-Die Prüfung läuft auf deinem Gerät; die Passphrase geht nirgendwohin.
+- When a device signs in that your account did not know yet, you get a
+  [notification](mitteilungen.md), once per device. If you do not know it, sign it out here and
+  [renew your keys](#schlussel-erneuern): whoever was able to sign in knows your passphrase
+  and your Secret Key, or your recovery kit. A device that you sign out from another one
+  counts as unknown again afterwards: if it signs in once more, you are told again. Do not
+  rely on that alone; only renewing the keys locks a stranger's device out completely.
+  For seven days, only a device that your account already knew before can mark the notification as read or
+  delete it, not the new one itself.
+- **Sign out** ends the session of another device, such as a lost phone. It then gets
+  nothing more from the server until it signs in again – and for that it needs your passphrase.
+- **Sign out this device** locks Kennwort and makes the device forget the account ID and Secret Key.
+  After that it shows the welcome page again; to unlock you need the recovery kit or another
+  device.
 
-Was bleibt und was sich ändert:
+## Change the passphrase { #passphrase-andern }
 
-- **Secret Key, Recovery-Kit und Passkeys bleiben**, wie sie sind. Du brauchst kein neues Kit.
-- **Die alte Passphrase meldet sich nicht mehr an.** Deine anderen Geräte bleiben verbunden und
-  fragen beim nächsten Entsperren nach der neuen Passphrase.
-- Die Änderung steht mit deinem Konto und der Zeit im Audit-Log der Firma.
+If someone watched you type, or you want a new one: **Settings → Account →
+Change passphrase**. Enter the current passphrase and the new one twice. This only works with a
+connection to the server and in your own company: if another company of your account is open,
+switch back first. If the connection drops before the server has answered, Kennwort says
+that it is uncertain which passphrase applies: try the new one first the next time you unlock.
 
-!!! warning "Was die neue Passphrase nicht kann"
-    Ein anderes Gerät, das seit der Änderung keine Verbindung hatte, öffnet seine
-    [Offline-Kopie](#ohne-verbindung) noch mit der alten Passphrase, bis es wieder mit Verbindung
-    entsperrt. Wer die alte Passphrase kennt und ein solches Gerät in die Hand bekommt, liest den
-    Stand von damals. Abmelden unter **Angemeldete Geräte** beendet nur die Sitzung des Geräts,
-    seine Kopie bleibt: Hast du das Gerät nicht mehr und kennt jemand die alte Passphrase,
-    [erneuere die Schlüssel](#schlussel-erneuern).
+For every new passphrase, also when creating the account and after “Forgot your passphrase”, these rules apply:
 
-Liefert der Server später wieder den abgelösten Stand aus, damit die alte Passphrase noch einmal
-öffnet, merkt das jedes Gerät, das von der Änderung schon weiß, und bleibt gesperrt: Die Meldung
-sagt, dass die Passphrase abgelöst wurde. Entsperre mit der neuen und sag dem Betreiber Bescheid. Wie das geschützt ist, steht im
-[Sicherheitsdesign](sicherheitsdesign.md#p-03-entsperren).
+- at least four different words with at least three characters each, or at least 16 characters;
+  “a b c d” is not enough,
+- no common password, not even repeated, strung together or extended with digits
+  (“password password …”, “correct horse battery staple”),
+- no repetition of one piece, not even of characters like “!!!!…”, and no run from the
+  keyboard, the alphabet or digits (“qwertyuiopasdfgh”, “1234567890123456”).
 
-## Passphrase vergessen
+The check runs on your device; the passphrase goes nowhere.
 
-Auf der Entsperr-Seite führt **Passphrase vergessen?** zum Recovery Key: Konto-ID (auf einem
-bekannten Gerät schon ausgefüllt) und Recovery Key aus dem Recovery-Kit eingeben, eine neue
-Passphrase wählen. Danach zeigt Kennwort ein neues Recovery-Kit; mit dem alten Recovery Key und der
-alten Passphrase meldet sich niemand mehr an. Speichere das neue Kit wieder als PDF und bewahre es
-sicher auf.
+What stays and what changes:
 
-!!! warning "Wenn das Kit in fremde Hände geraten ist"
-    Der neue Recovery Key sperrt die Anmeldung mit dem alten. Wer aber früher eine Kopie der
-    verschlüsselten Daten deines Kontos bekommen hat, kann sie mit dem alten Recovery Key weiter
-    öffnen. Davor schützt erst, [alle Schlüssel zu erneuern](#schlussel-erneuern).
+- **Secret Key, recovery kit and passkeys stay** as they are. You do not need a new sheet.
+- **The old passphrase no longer signs in.** Your other devices stay connected and
+  ask for the new passphrase the next time you unlock.
+- The change is recorded with your account and the time in the company's [audit log](verwaltung.md#protokoll).
 
-Auf deinem bekannten Gerät bleibt der Secret Key gleich, deine anderen Geräte entsperren also mit
-der neuen Passphrase weiter. Auf einem fremden Gerät bekommst du einen neuen Secret Key; deine
-anderen Geräte brauchen ihn dann zusammen mit der neuen Passphrase.
+!!! warning "What the new passphrase cannot do"
+    Another device that has had no connection since the change still opens its
+    [offline copy](#ohne-verbindung) with the old passphrase until it unlocks with a connection
+    again. Whoever knows the old passphrase and gets hold of such a device reads the
+    data as of that time. Signing out under **Signed-in devices** only ends the device's session,
+    its copy remains: if you no longer have the device and someone knows the old passphrase,
+    [renew the keys](#schlussel-erneuern).
 
-## Schlüssel erneuern
+If the server later delivers the replaced state again so that the old passphrase opens once
+more, every device that already knows of the change notices and stays locked: the message
+says that the passphrase was replaced. Unlock with the new one and tell the operator. How this is protected is described in the
+[Security design](sicherheitsdesign.md#p-03-entsperren).
 
-Ist dein Recovery-Kit in fremde Hände geraten, erneuerst du unter **Einstellungen → Schlüssel
-erneuern** alle Schlüssel deines Kontos. Danach öffnen das alte Kit, dein alter Recovery Key und
-alles, was jemand mit ihnen kopiert hat, nichts mehr, was ab jetzt geschrieben wird.
+## Forgot your passphrase { #passphrase-vergessen }
 
-1. Gib deine Passphrase noch einmal ein und wähle **Schlüssel jetzt erneuern**. Die Passphrase
-   bleibt; du bekommst einen neuen Secret Key, einen neuen Recovery Key und neue Schlüssel.
-2. Kennwort zeigt dein neues Recovery-Kit. Speichere es als PDF und bewahre es sicher auf; das alte
-   kannst du vernichten.
-3. Darüber steht ein **Vergleichscode** aus 60 Ziffern. Zeig ihn einem Inhaber oder Admin, am besten
-   persönlich oder am Telefon. Er findet dich unter **Mitglieder** mit **Neue Schlüssel prüfen**,
-   vergleicht den Code und wählt nur dann **Code stimmt**, wenn jede Ziffer gleich ist. Bist du
-   selbst Inhaber oder Admin, bestätigt Kennwort deine neuen Schlüssel gleich selbst.
-4. Bis dahin liest du deine Tresore weiter, aber niemand ändert dort etwas: Ein Hinweis oben sagt,
-   dass jemand neue Schlüssel hat. Danach bekommt jeder Tresor, in dem du bist, von selbst einen
-   neuen Schlüssel, und alles ist wieder wie vorher.
+On the unlock page, **Forgot your passphrase?** leads to the Recovery Key: enter the account ID (already
+filled in on a known device) and the Recovery Key from the recovery kit, and choose a new
+passphrase. Kennwort then shows a new recovery kit; nobody can sign in any more with the old Recovery Key and the
+old passphrase. Print the new one again or save it as a PDF and keep it
+safe.
 
-Was sonst passiert:
+!!! warning "If the sheet has fallen into the wrong hands"
+    The new Recovery Key blocks signing in with the old one. But whoever obtained a copy of your account's
+    encrypted data earlier can still open it with the old Recovery Key.
+    Only [renewing all keys](#schlussel-erneuern) protects against that.
 
-- Deine anderen Geräte werden abgemeldet. Verbinde sie neu über **Mit einem anderen Gerät
-  verbinden** oder mit dem neuen Recovery-Kit; der alte Secret Key passt nicht mehr. Auch Passkeys,
-  die zu deinem Konto angemeldet sind, werden gelöscht, auch die zum Entsperren: Wer das alte Kit
-  hatte, könnte einen eigenen angelegt haben.
-- Freigaben einzelner Einträge und Notfallzugriffe, die du gegeben hast, gelten nicht mehr; gib sie
-  neu. Wer mit dem alten Kit deine alten Schlüssel hat, könnte sonst in deinem Namen welche fälschen.
-  Ebenso enden Freigaben und Notfallzugriffe an dich; die anderen geben sie dir neu.
-- Ist die Firmen-Recovery an, hinterlegt dein Gerät deinen neuen Zugang gleich wieder.
-- Bist du Inhaber oder Admin, hatte das alte Kit auch Zugang zum Firmen-Wurzelschlüssel und, als
-  Inhaber, zum Recovery-Schlüssel der Firma. Lege unter **Mitglieder** einen neuen
-  Recovery-Schlüssel an.
+On your known device the Secret Key stays the same, so your other devices continue to unlock with
+the new passphrase. On an unfamiliar device you get a new Secret Key; your
+other devices then need it together with the new passphrase. The same applies on a known
+device if you have [renewed all keys](#schlussel-erneuern) elsewhere in the meantime and it does not
+know for sure whether it already has the new Secret Key: the old one is on the sheet that was in the wrong hands.
 
-Wie das geschützt ist, steht im [Sicherheitsdesign](sicherheitsdesign.md#p-12-recovery-kit).
+## Renew keys { #schlussel-erneuern }
 
-## Firmen-Recovery
+If your recovery kit has fallen into the wrong hands, renew all keys of your account under **Settings → Renew
+keys**. After that, the old sheet, your old Recovery Key and
+everything someone copied with them no longer open anything that is written from now on.
 
-Hast du Passphrase, Recovery-Kit und Geräte zugleich verloren, holt dich ein Inhaber deiner Firma
-zurück – wenn die Firma Firmen-Recovery eingeschaltet hat.
+1. Enter your passphrase once more and choose **Renew keys now**. The passphrase
+   stays; you get a new Secret Key, a new Recovery Key and new keys.
+2. Kennwort shows your new recovery kit. Print it or save it as a PDF and keep it safe; you can
+   destroy the old one.
+3. Above it is a **comparison code** of 60 digits. Show it to an owner or admin, best
+   in person or on the phone. They find you under **Members** with **Check new keys**,
+   compare the code and choose **Code matches** only if every digit is the same. If you
+   are an owner or admin yourself, Kennwort confirms your new keys itself right away.
+4. Until then you can still read your vaults, but nobody changes anything there: a notice at the top says
+   that someone has new keys. After that, every vault you are in gets a new key
+   by itself, and everything is as before.
 
-**Einschalten (Inhaber).** Unter **Team → Mitglieder → Firmen-Recovery** schaltet ein
-Inhaber sie mit **Firmen-Recovery einschalten** ein. Sein Gerät erzeugt dafür einen
-Recovery-Schlüssel, gibt ihn verschlüsselt jedem Inhaber und nennt ihn in den signierten
-Firmen-Richtlinien. **Firmen-Recovery ausschalten** löscht Schlüssel und alle Hinterlegungen auf dem
-Server.
+What else happens:
 
-**Hinterlegen (alle).** Ist sie an, hinterlegt jedes Gerät beim Entsperren den Schlüssel deines
-Kontos verschlüsselt für den Recovery-Schlüssel, und nur für den, den die signierten Richtlinien
-nennen. Unter **Firmen-Recovery** steht dann **Dein Zugang ist hinterlegt.** Meldet Kennwort dort,
-der Server liefere einen anderen Schlüssel, wurde nichts hinterlegt: Sag einem Inhaber Bescheid.
+- Your other devices are signed out. Connect them again with **Connect with another
+  device** or with the new recovery kit; the old Secret Key no longer fits. Passkeys
+  registered to your account are deleted too, including those for unlocking: whoever had the old sheet
+  could have created one of their own.
+- Shares of single entries and emergency access that you gave are no longer valid; give them
+  again. Otherwise whoever has your old keys from the old sheet could forge some in your name.
+  Shares and emergency access given to you end as well; the others give them to you again.
+- If company recovery is on, your device deposits your new access again right away.
+- If you are an owner or admin, the old sheet also had access to the company key and, for an
+  owner, to the key for company recovery. Create that one anew under **Members** with
+  **Make a new key for it**.
 
-**Wiederherstellen.**
+How this is protected is described in the [Security design](sicherheitsdesign.md#p-12-recovery-kit).
 
-1. Wähle auf einem neuen Gerät **Alles verloren? Über die Firma wiederherstellen**. Es zeigt einen
-   QR-Code, darunter einen Link und einen sechsstelligen **Gerätecode**.
-2. Ein Inhaber scannt den QR-Code mit seinem entsperrten Gerät oder fügt den Link unter
-   **Einstellungen → Gerät hinzufügen** ein, wählt unter **Gerät für** „*Name* wiederherstellen“,
-   tippt den Gerätecode von deinem Gerät und seine eigene Passphrase ein und wählt
-   **Verbinden**. Das Gerät bekommt dein ganzes Konto: Der Inhaber macht
-   das nur, wenn du ihm Gerät oder Code selbst zeigst, nie auf eine Nachricht hin.
-3. Beide Geräte zeigen jetzt einen zweiten sechsstelligen Code. Vergleicht ihn – am besten
-   nebeneinander oder am Telefon. Nur wenn er gleich ist: auf deinem Gerät **Code stimmt**, beim Inhaber
-   **Code stimmt – Zugang wiederherstellen**.
-4. Wähle eine neue Passphrase. Du bekommst einen neuen Secret Key und ein neues Recovery-Kit;
-   speichere es wie beim Anlegen.
+## Company recovery { #firmen-recovery }
 
-Dein Gerät prüft, dass es wirklich dein Konto bekommt: vom Wurzelschlüssel der Firma bestätigt und
-mit genau dem Stand, den der Inhaber gesehen hat. Einen Zugang, den der Server selbst verpackt,
-lehnt es ab. Jede Wiederherstellung steht signiert im Audit-Log.
+If you have lost your passphrase, recovery kit and devices all at once, an owner of your company brings you
+back – if the company has switched on company recovery.
 
-**Wenn ein Inhaber geht.** Er hatte den Recovery-Schlüssel. Entfernt ein Inhaber einen anderen
-Inhaber oder nimmt ihm die Rolle, legt Kennwort sofort einen neuen Recovery-Schlüssel an, und alle
-hinterlegen beim nächsten Entsperren neu. Von Hand geht das mit **Neuen Recovery-Schlüssel
-anlegen**. Was der Gehende schon öffnen konnte, schützt erst ein Wechsel des Account Key (ein
-späterer Teil von K-307).
+**Switching on (owners).** Under **Team → Members → Company recovery** an
+owner switches it on with **Switch company recovery on**. Their device creates a separate
+key for it, gives it in encrypted form to every owner and names it in the signed
+company policies. **Switch company recovery off** deletes the key and all deposits on the
+server.
 
-## Notfallzugriff
+**Depositing (everyone).** If it is on, every device, when unlocking, deposits the key of your
+account encrypted to the key for company recovery, and only to the one that the signed policies
+name. **Company recovery** then says **Your access is deposited.** If Kennwort reports there that
+the server delivers a different key, nothing was deposited: tell an owner.
 
-Wenn dir etwas zustößt, kann eine Person deines Vertrauens aus der Firma nach einer Wartezeit an
-deine Einträge, ähnlich wie beim Notfallzugriff von Bitwarden. Unter **Einstellungen →
-Notfallzugriff**:
+**Recovering.**
 
-1. Wähle unter **Notfallzugriff geben** eine **Person**. Angeboten werden nur Mitglieder, die
-   **Bestätigt** sind.
-2. Wähle den **Umfang**: **Ansehen** für ausgewählte Tresore oder **Vollzugriff** für das ganze
-   Konto, auch deinen persönlichen Tresor.
-3. Wähle eine **Wartezeit** zwischen einem Tag und 30 Tagen und dann **Notfallzugriff geben**.
+1. On a new device, choose **Lost everything? Recover through your company**. It shows a
+   QR code, below it a link and a six-digit **Device code**.
+2. An owner scans the QR code with their unlocked device or pastes the link under
+   **Settings → Add device**, chooses “Recover *name*” under **Device for**,
+   types in the device code from your device and their own passphrase, and chooses
+   **Connect**. The device gets your whole account: the owner does
+   this only if you show them the device or code yourself, never in response to a message.
+3. Both devices now show a second six-digit code. Compare it – best
+   side by side or on the phone. Only if it is the same: **Code matches** on your device, and on the owner's
+   **Code matches – restore access**.
+4. Choose a new passphrase. You get a new Secret Key and a new recovery kit;
+   save it as you did when creating the account.
 
-Dein Gerät verschlüsselt die Schlüssel für genau diese Person und unterschreibt die Freigabe; der
-Server kann die Schlüssel nicht öffnen und keine eigenen unterschieben.
+Your device checks that it really gets your account: confirmed by the company key and
+with exactly the state the owner saw. It rejects an access that the server packed
+itself. Every recovery is recorded, signed, in the [audit log](verwaltung.md#protokoll).
 
-**Wenn die Person anfragt**, siehst du das unter **Von dir gegeben** und als Hinweis oben auf jeder
-Seite, mit dem Tag, an dem die Wartezeit endet. Bis dahin kannst du **Widersprechen**: Diese
-Anfrage bleibt dann gesperrt, und die Person muss neu anfragen, mit neuer Wartezeit. Mit **Jetzt
-freigeben** gibst du den Zugriff sofort frei. **Notfallzugriff zurückziehen** beendet die Freigabe.
-Änderst du die Freigabe (oder erneuert dein Gerät sie nach einem Schlüsselwechsel), endet eine
-laufende Anfrage; die Person fragt dann neu an.
+**When an owner leaves.** They had the key for company recovery. If an owner removes another
+owner or takes the role from them, Kennwort creates a new one at once, and everyone
+deposits anew the next time they unlock. By hand this works with **Make a new key for
+it**. What the leaving owner could already open is only protected by [new keys for your account](#schlussel-erneuern).
 
-**Wer Notfallzugriff hat**, sieht ihn unter **Für dich** und wählt im Notfall **Zugriff anfragen**.
-Nach der Wartezeit, oder sobald der Gebende freigibt, öffnet **Öffnen** die Tresore zum Lesen. Dein
-Gerät prüft vorher, dass der Gebende genau das unterschrieben hat, dass deine Anfrage nicht
-widersprochen wurde und dass jeder Schlüssel zum Protokoll seines Tresors passt; jede Öffnung steht
-im Audit-Log.
+## Emergency access { #notfallzugriff }
 
-!!! note "Was du wissen solltest"
-    - Die Wartezeit zählt der Server. Ein Server, der lügt, könnte sie verkürzen, aber nur für die
-      Person, die du selbst gewählt hast.
-    - Ansehen gilt für die Schlüssel, die die Tresore gerade haben. Nach einem Schlüsselwechsel
-      erneuert dein Gerät den Notfallzugriff beim nächsten Öffnen von selbst.
-    - Vollzugriff gibt der Person den Schlüssel deines Kontos. Nimmst du ihn zurück, nachdem sie ihn
-      schon geöffnet hat, hilft erst ein neuer Kontoschlüssel.
-    - Verlässt du oder die Person die Firma, endet der Notfallzugriff.
+If something happens to you, a person you trust from the company can reach
+your entries after a waiting time, similar to emergency access in Bitwarden. Under **Settings →
+Emergency access**:
 
-## Automatisch sperren
+1. Choose a **Person** under **Give emergency access**. Only members who are
+   **Confirmed** are offered.
+2. Choose the **Scope**: **View** for selected vaults or **Full access** for the whole
+   account, including your personal vault.
+3. Choose a **Waiting time** between one day and 30 days, and then **Give emergency access**.
 
-Kennwort sperrt sich nach zehn Minuten ohne Tastendruck oder Klick, und sofort mit **Sperren**: am
-Desktop unten in der linken Leiste (oder Strg+L), am Handy mit dem Schloss oben rechts auf jeder
-Seite. Die Zeit legt ein Inhaber für die ganze Firma fest, unter
-**Team → Mitglieder → Firmen-Richtlinien**, zwischen einer und sechzig Minuten; sie gilt
-auf allen Geräten aller Mitglieder. Die Richtlinie ist mit dem Firmenschlüssel unterschrieben, der
-Server kann sie nicht ändern. Beim Sperren löscht Kennwort die Schlüssel aus dem Speicher;
-nach dem Entsperren bist du wieder auf derselben Seite. Auch ein Neuladen der Seite sperrt, denn die
-Schlüssel liegen nur im Arbeitsspeicher.
+Your device encrypts the keys for exactly this person and signs the grant; the
+server cannot open the keys or slip in its own.
 
-## Als App installieren
+**When the person makes a request**, you see it under **Given by you** and as a notice at the top of every
+page, with the day on which the waiting time ends. Until then you can **Object**: this
+request then stays blocked, and the person has to request again, with a new waiting time. With **Release
+now** you release the access at once. **Revoke emergency access** ends the grant.
+If you change the grant (or your device renews it after a key change), a
+pending request ends; the person then requests again.
 
-Kennwort lässt sich aus dem Browser wie eine App installieren und startet dann in einem eigenen
-Fenster, am Handy vom Startbildschirm:
+**Whoever has emergency access** sees it under **For you** and chooses **Request access** in an emergency.
+After the waiting time, or as soon as the grantor releases it, **Open** opens the vaults for reading. Before that, your
+device checks that the grantor signed exactly this, that your request was not
+objected to and that every key matches the log of its vault; every opening is recorded
+in the company's [audit log](verwaltung.md#protokoll).
 
-- **Chrome und Edge am Computer**: das Symbol **App installieren** rechts in der Adressleiste.
-- **Android**: im Browsermenü **Zum Startbildschirm hinzufügen** oder **App installieren**.
-- **iPhone und iPad**: in Safari **Teilen → Zum Home-Bildschirm**.
+!!! note "What you should know"
+    - The server counts the waiting time. A lying server could shorten it, but only for the
+      person you chose yourself.
+    - View applies to the keys the vaults have at the moment. After a key change,
+      your device renews the emergency access by itself the next time it opens.
+    - Full access gives the person the key of your account. If you take it back after they have
+      already opened it, only a new account key helps.
+    - If you or the person leave the company, the emergency access ends.
 
-Eine neue Version nimmt Kennwort nur an, wenn sie vom Kennwort-Projekt signiert ist und jede Datei
-genau der signierten entspricht. Liefert dein Server etwas anderes aus, bleibt die bisherige Version
-aktiv. Ist eine geprüfte neue Version bereit, zeigt Kennwort **Neue Version bereit** mit
-**Neu laden**; bis dahin läuft die bisherige weiter. Was das schützt und was nicht, steht im
-[Sicherheitsdesign](sicherheitsdesign.md#signierte-releases-der-pwa).
+## Lock automatically { #automatisch-sperren }
 
-## Ohne Verbindung
+Kennwort locks itself after ten minutes without a key press or click, and at once with **Lock**: on the
+desktop at the bottom of the left bar (or Ctrl+L), on the phone with the lock at the top right of every
+page. An owner sets the time for the whole company under
+**Team → Members → Company policies**, between one and sixty minutes; it applies
+on all devices of all members. The policy is signed with the company key, so the
+server cannot change it. When locking, Kennwort deletes the keys from memory;
+after unlocking you are back on the same page. Reloading the page locks too, because the
+keys are only in memory.
 
-Kennwort hält auf jedem Gerät, auf dem du entsperrt hast, eine verschlüsselte Kopie deines Kontos
-und deiner Tresore. Ist der Server nicht erreichbar – im Keller ohne Netz, im Flugzeug, bei einer
-Störung –, entsperrst du trotzdem mit deiner Passphrase und liest deine Einträge. Kennwort zeigt
-dann unten **Offline – nur lesen** mit der Zeit des letzten Abgleichs. Anlegen, Bearbeiten, Löschen,
-Favoriten und Teilen gehen erst wieder mit Verbindung; sobald der Server antwortet, gleicht
-Kennwort von selbst ab und der Hinweis verschwindet. Der Hinweis kommt, sobald der Server nicht
-antwortet; meldet dein Browser, dass die Verbindung weg ist, fragt Kennwort gleich nach. Ein Formular, das gerade offen ist, behält
-deine Eingaben und speichert erst wieder mit Verbindung.
+## Install as an app { #als-app-installieren }
 
-- Die Kopie enthält nur Verschlüsseltes, nie deine Passphrase oder einen Eintrag im Klartext.
-  Wer dein Gerät hat, braucht weiter die Passphrase.
-- Sie zeigt den Stand des letzten Abgleichs: Was jemand seitdem geändert hat, siehst du erst wieder
-  mit Verbindung.
-- **Sperren** lässt die Kopie liegen, damit du ohne Verbindung entsperren kannst. **Dieses Gerät
-  abmelden** unter **Einstellungen → Angemeldete Geräte** löscht sie.
-- Auf einem Gerät, auf dem du noch nie mit Verbindung entsperrt hast, gibt es keine Kopie; dort
-  sagt Kennwort, dass der Server nicht erreichbar ist.
+Kennwort can be installed from the browser like an app and then starts in its own
+window, on the phone from the home screen:
 
-Wie die Kopie gegen einen Server schützt, der dir einen alten Stand unterschieben will, steht im
-[Sicherheitsdesign](sicherheitsdesign.md#p-22-offline-kopie).
+- **Chrome and Edge on a computer**: the **Install app** icon on the right of the address bar.
+- **Android**: **Add to Home screen** or **Install app** in the browser menu.
+- **iPhone and iPad**: **Share → Add to Home Screen** in Safari.
+
+Kennwort accepts a new version only if it is signed by the Kennwort project and every file
+matches the signed one exactly. If your server delivers something else, the previous version stays
+active. When a checked new version is ready, Kennwort shows **A new version is ready** with
+**Reload**; until then the previous one keeps running. What this protects and what it does not is described in the
+[Security design](sicherheitsdesign.md#signierte-releases-der-pwa).
+
+## Without a connection { #ohne-verbindung }
+
+On every device on which you have unlocked, Kennwort keeps an encrypted copy of your account
+and your vaults. If the server cannot be reached – in a basement without reception, on a plane, during an
+outage – you still unlock with your passphrase and read your entries. Kennwort then
+shows **Offline – read only** at the bottom with the time of the last sync. Creating, editing, deleting,
+favorites and sharing only work again with a connection; as soon as the server answers, Kennwort
+syncs by itself and the notice disappears. The notice appears as soon as the server does not
+answer; if your browser reports that the connection is gone, Kennwort checks right away. A form that is open at the time keeps
+your input and only saves again with a connection.
+
+- Entries and vaults are in the copy only in encrypted form, your passphrase never is. The
+  names of the company and its members are readable.
+  Whoever has your device still needs the passphrase.
+- It shows the state of the last sync: what someone has changed since then you only see
+  with a connection again.
+- **Lock** leaves the copy in place so that you can unlock without a connection. **Sign out this
+  device** under **Settings → Signed-in devices** deletes it.
+- On a device on which you have never unlocked with a connection there is no copy; there
+  Kennwort says that the server cannot be reached.
+
+How the copy protects against a server that wants to slip you an old state is described in the
+[Security design](sicherheitsdesign.md#p-22-offline-kopie).

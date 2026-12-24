@@ -24,6 +24,14 @@ const stored = {
 };
 
 describe("StoredWire", () => {
+  it("keeps each passkey's credential and sealed box", () => {
+    const passkeys = [{ credentialId: b(16, 7), sealed: b(72, 8) }];
+    const parsed = StoredWire.parse({ ...stored, unlock: { ...stored.unlock, passkeys } });
+    expect(parsed.unlock.passkeys).toEqual([
+      { credentialId: new Uint8Array(16).fill(7), sealed: new Uint8Array(72).fill(8) },
+    ]);
+  });
+
   it("reads what GET /api/account/keys answers, as bytes", () => {
     const parsed = StoredWire.parse(stored);
     expect(parsed.accountId).toEqual(new Uint8Array(16).fill(1));

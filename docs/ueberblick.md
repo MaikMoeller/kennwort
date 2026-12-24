@@ -1,142 +1,144 @@
 ---
-title: Alle Funktionen im Detail
+title: All features in detail
 description: >-
-  Kennwort: der selbst gehostete, Ende-zu-Ende-verschlüsselte Passwortmanager für Teams in kleinen
-  Betrieben. Web-App, Browser-Extension und App, ohne Kosten pro Benutzer.
+  Kennwort: the self-hosted, end-to-end encrypted password manager for teams in small
+  businesses. Web app, browser extension and app, with no cost per user.
 ---
 
-# Kennwort – alle Funktionen im Detail
+# Kennwort – all features in detail { #kennwort-alle-funktionen-im-detail }
 
-**Die Zugänge deines Teams – nur für euch lesbar, auf deinem eigenen Server.**
+**Your team's logins – readable only by you, on your own server.**
 
-Kennwort ist ein selbst gehosteter Passwortmanager für kleine Betriebe: Tresore fürs Team, eine
-Browser-Extension, die erst nach Klick ausfüllt, und eine Web-App fürs Handy.
-Ende-zu-Ende-verschlüsselt, mit Post-Quanten-Schutz, Open Source und ohne Kosten pro Benutzer.
+Kennwort is a self-hosted password manager for small businesses: vaults for the team, a
+browser extension that fills in only after a click, and a web app for the phone.
+End-to-end encrypted, with post-quantum protection, open source and with no cost per user.
 
-<a href="/demo/" class="md-button md-button--primary">Demo ausprobieren</a>
-[Installieren](installation.md){ .md-button }
+<a href="/demo/" class="md-button md-button--primary">Try the demo</a>
+[Install](installation.md){ .md-button }
 
-!!! warning "Noch nicht veröffentlicht"
-    Kennwort ist gebaut, aber noch ohne externes Audit; die App für Android ist eine Alpha ohne
-    Release, die iOS-App fehlt noch. Bitte
-    noch keine echten Passwörter damit verwalten. In der Demo gibst du ohnehin nur Testdaten ein.
+!!! warning "For trying out, not yet externally audited"
+    Kennwort still lacks an external audit. The Android app is an alpha without a release and has not
+    been tried on any device yet; the code for iOS is ready, but there is no iOS app yet. Please do not
+    manage real passwords with it yet. In the demo you only enter test data anyway.
 
-!!! tip "Ausprobieren ohne Server"
-    Die [Demo](https://kennwort.app/demo/) zeigt die Web-App mit der Beispielfirma „Weber
-    Haustechnik“ (Jonas, Anna, Sandra, Max, Tim und Lea). Sie läuft ganz in deinem Browser: Ein
-    Ersatz für den Server hält die verschlüsselten Daten nur im Speicher des Tabs, beim Neuladen
-    beginnt alles von vorn, und die Seite darf keinen Server erreichen (CSP `connect-src 'none'`).
-    Die Verschlüsselung ist dieselbe wie in der echten App, auch Argon2id mit den festen
-    Parametern; deshalb dauert das Entsperren ein, zwei Sekunden. Die Passphrase steht oben auf der
-    Seite und ist absichtlich schwach. Entsperren kann nur Jonas; Anna, Sandra, Max und Tim sind
-    bestätigte Mitglieder, Lea wartet auf die Bestätigung, und ihre Passphrasen kennt niemand. Gib
-    dort keine echten Passwörter ein.
+!!! tip "Try it without a server"
+    The [demo](https://kennwort.app/demo/) shows the web app with the example company “Weber
+    Haustechnik” (Jonas, Anna, Sandra, Max, Tim and Lea). It runs entirely in your browser: a
+    stand-in for the server keeps the encrypted data only in the tab's memory, a reload starts
+    everything from scratch, and the page may not reach any server (CSP `connect-src 'none'`).
+    The encryption is the same as in the real app, including Argon2id with the fixed
+    parameters; that is why unlocking takes a second or two. The passphrase is shown at the top of the
+    page and is weak on purpose. Only Jonas can unlock; Anna, Sandra, Max and Tim are
+    confirmed members, Lea is waiting for confirmation, and nobody knows their passphrases. Do not
+    enter any real passwords there.
 
-## Was Kennwort kann
+## What Kennwort can do { #was-kennwort-kann }
 
-- **Tresore fürs Team**: Logins, Notizen, WLAN, Karten, SSH- und API-Schlüssel, Einmal-Codes und
-  Passkeys in [Tresoren](tresore.md) mit Rollen und Zugriff auf Zeit.
-- **Entsperren mit Passkey oder Passphrase**: in der Web-App mit einem Passkey (WebAuthn PRF) oder
-  mit Passphrase und Secret Key, die das Gerät nie verlassen ([Kryptografie](kryptografie.md)); dazu
-  Recovery-Kit, Firmen-Recovery und Notfallzugriff ([Konto und Entsperren](konto.md)).
-- **Browser-Extension**: Treffer nur für den exakten Host, Ausfüllen erst nach deinem Klick,
-  Speichern neuer Logins, Phishing-Warnung und Passkeys ([Browser-Extension](extension.md)).
-- **Für Handwerk und IT-Dienstleister**: QR-Etiketten für Geräte, Übergabe an den Kunden, mehrere
-  Firmen in einem Konto ([Handwerk und IT-Dienstleister](handwerk.md)).
-- **Im Alltag sicher**: [Sicherheits-Übersicht](sicherheit.md) mit schwachen, doppelten und
-  geleakten Passwörtern, [Einmal-Links](einmal-links.md) für Externe, [Mitteilungen](mitteilungen.md)
-  und eine [Kommandozeile](cli.md).
-- **Umzug in Minuten**: Import aus Bitwarden, 1Password, LastPass, KeePass, Team Password Manager,
-  Passbolt und den Browsern, direkt auf deinem Gerät ([Import und Export](import-export.md)).
+- **Vaults for the team**: logins, notes, Wi-Fi, cards, SSH and API keys, one-time codes and
+  passkeys in [vaults](tresore.md) with roles and time-limited access.
+- **Unlock with a passkey or passphrase**: in the web app with a passkey (WebAuthn PRF) or
+  with passphrase and Secret Key, which never leave the device ([Cryptography](kryptografie.md)); plus
+  a recovery kit, company recovery and emergency access
+  ([Account and unlocking](konto.md)).
+- **Browser extension**: matches only for the exact host, filling in only after you click,
+  saving new logins, a phishing warning and passkeys ([Browser extension](extension.md)).
+- **For trades and IT service providers**: QR labels for devices, handover to the customer, several
+  companies in one account ([Trades and IT service providers](handwerk.md)).
+- **Secure day to day**: [security overview](sicherheit.md) with weak, reused and
+  leaked passwords, [one-time links](einmal-links.md) for outsiders, [notifications](mitteilungen.md)
+  and a [command line](cli.md).
+- **Migration in minutes**: import from Bitwarden, 1Password, LastPass, KeePass, Team Password Manager,
+  Passbolt and the browsers, right on your device ([Import and export](import-export.md)).
 
-## Rundgang
+## Tour { #rundgang }
 
-Die Web-App zeigt am Rechner Liste und Eintrag nebeneinander, mit der Seitenleiste für Tresore (dein
-persönlicher zuerst, dann die geteilten mit der Zahl ihrer Personen); am Handy einen Bildschirm nach
-dem anderen mit der Tab-Leiste unten. Die Navigation hat fünf Punkte: Einträge, Generator,
-Einmal-Links, Team (Mitglieder und Tresore auf einer eigenen Seite) und Einstellungen; dazu die Glocke
-der Mitteilungen. Am Rechner stehen unten am Rand **Sperren** (Strg+L) und dein Konto, am Handy das
-Schloss oben rechts ([Handy und App](handy.md)). Die
-Extension öffnet ein Popup mit den Treffern der Seite und legt ein Menü unter Login-Felder. Am
-schnellsten siehst du es in der <a href="/demo/">Demo</a>.
+On a computer, the web app shows the list and the entry side by side. Choose a vault in the sidebar
+(your personal one first, then the shared ones with the number of people in each) or, in narrower windows,
+above the list. On a phone you see one screen at a time with the tab bar at the bottom.
+The five navigation items are Entries, Generator, One-time links, Team (members and vaults on a page
+of their own) and Settings. The bell opens notifications. On a computer, **Lock**
+(Ctrl+L) and your account are at the bottom edge, on the phone the lock is at the top right ([Phone and app](handy.md)). The
+extension opens a popup with the matches for the page and places a menu under login fields. The
+quickest way to see it is in the <a href="/demo/">demo</a>.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/entry-desktop-dark.webp">
-  <img src="assets/screenshots/entry-desktop-light.webp" alt="Weber Haustechnik in Kennwort: Liste der Einträge, daneben der Eintrag Sparkasse" width="800">
+  <img src="assets/screenshots/entry-desktop-light.webp" alt="Weber Haustechnik in Kennwort: list of entries, next to it the entry Sparkasse" width="800">
 </picture>
 
-Die Tresore, die Mitglieder, die Sicherheit und die Mitteilungen der Firma:
+The company's vaults, members, security and notifications:
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/vaults-desktop-dark.webp">
-  <img src="assets/screenshots/vaults-desktop-light.webp" alt="Die Tresore der Firma" width="400">
+  <img src="assets/screenshots/vaults-desktop-light.webp" alt="The company's vaults" width="400">
 </picture>
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/members-desktop-dark.webp">
-  <img src="assets/screenshots/members-desktop-light.webp" alt="Mitglieder mit Rollen und bestätigten Schlüsseln" width="400">
+  <img src="assets/screenshots/members-desktop-light.webp" alt="Members with roles and confirmed keys" width="400">
 </picture>
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/security-desktop-dark.webp">
-  <img src="assets/screenshots/security-desktop-light.webp" alt="Sicherheit: schwache und mehrfach verwendete Passwörter" width="400">
+  <img src="assets/screenshots/security-desktop-light.webp" alt="Security: weak and reused passwords" width="400">
 </picture>
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/notifications-desktop-dark.webp">
-  <img src="assets/screenshots/notifications-desktop-light.webp" alt="Mitteilungen" width="400">
+  <img src="assets/screenshots/notifications-desktop-light.webp" alt="Notifications" width="400">
 </picture>
 
-Am Handy und im Popup der Extension (360 × 600):
+On the phone and in the extension's popup (360 × 600):
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/entries-phone-dark.webp">
-  <img src="assets/screenshots/entries-phone-light.webp" alt="Liste der Einträge am Handy" width="200">
+  <img src="assets/screenshots/entries-phone-light.webp" alt="List of entries on the phone" width="200">
 </picture>
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/entry-phone-dark.webp">
-  <img src="assets/screenshots/entry-phone-light.webp" alt="Ein Eintrag am Handy" width="200">
+  <img src="assets/screenshots/entry-phone-light.webp" alt="An entry on the phone" width="200">
 </picture>
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/security-phone-dark.webp">
-  <img src="assets/screenshots/security-phone-light.webp" alt="Sicherheit am Handy" width="200">
+  <img src="assets/screenshots/security-phone-light.webp" alt="Security on the phone" width="200">
 </picture>
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/popup-extension-dark.webp">
-  <img src="assets/screenshots/popup-extension-light.webp" alt="Das Popup der Extension mit dem Login für die Seite" width="200">
+  <img src="assets/screenshots/popup-extension-light.webp" alt="The extension's popup with the login for the page" width="200">
 </picture>
 
-## Was Kennwort verspricht
+## What Kennwort promises { #was-kennwort-verspricht }
 
-Kennwort ist gegen einen Server gebaut, der selbst angegriffen wird:
+Kennwort is built for the case that the server itself is attacked:
 
-- **Der Server sieht nur Verschlüsseltes.** Verschlüsselt wird auf deinem Gerät, mit
-  XChaCha20-Poly1305, X25519 und ML-KEM-768 gegen künftige Quantencomputer, Ed25519 und Argon2id.
-  Passphrase und Schlüssel verlassen das Gerät nie.
-- **Niemand bekommt heimlich Zugriff.** Jede Mitgliedschaft ist unterschrieben, jeder Geheimtext an
-  Eintrag, Tresor und Version gebunden; dein Gerät prüft beides. Alle 27 Angriffe der ETH-Studie zu
-  Passwortmanagern mit bösartigem Server laufen als Tests.
-- **Updates nur signiert.** Die installierte Web-App nimmt nur vom Kennwort-Projekt signierte
-  Versionen an, auch wenn dein Server etwas anderes ausliefert.
-- **Ausfüllen nur nach Klick**, nur auf dem exakten Host und nie in fremde iFrames.
-- **Offen und prüfbar.** Quellcode unter AGPL-3.0, reproduzierbare Builds, eine Handvoll
-  Abhängigkeiten im Client.
+- **The server cannot read your entries.** Encryption happens on your device, with
+  XChaCha20-Poly1305, X25519 and ML-KEM-768 against future quantum computers, Ed25519 and Argon2id.
+  The passphrase and keys never leave the device. What the server can read, such as the names of the company and its members, is
+  listed under [Privacy](datenschutz.md).
+- **Nobody gets access in secret.** Every membership is signed, every piece of encrypted content is bound to
+  its entry, vault and version; your device checks both. All 27 attacks from the ETH study of
+  password managers with a malicious server run as tests.
+- **Updates only when signed.** The installed web app accepts only versions signed by the Kennwort
+  project, even if your server delivers something else.
+- **Filling in only after a click**, only on the exact host and never into third-party iframes.
+- **Open and verifiable.** Source code under AGPL-3.0, reproducible builds, a handful of
+  dependencies in the client.
 
-Die Einzelheiten stehen im [Sicherheitsdesign](sicherheitsdesign.md), was der Server über dich
-speichert unter [Datenschutz](datenschutz.md).
+The details are in the [security design](sicherheitsdesign.md); what the server stores about you is
+under [Privacy](datenschutz.md).
 
-## Installation
+## Installation { #installation }
 
-Ein Container mit Caddy davor für TLS, mit Docker Compose oder Podman Quadlet:
+One container with Caddy in front for TLS, with Docker Compose or Podman Quadlet:
 
 ```sh
 curl -fsSLO https://raw.githubusercontent.com/Speicherstadt/kennwort/main/docker/compose.yaml
 curl -fsSLO https://raw.githubusercontent.com/Speicherstadt/kennwort/main/docker/Caddyfile
 curl -fsSL -o .env https://raw.githubusercontent.com/Speicherstadt/kennwort/main/docker/kennwort.env.example
-# KENNWORT_DOMAIN, KENNWORT_AUTH_SECRET und KENNWORT_SETUP_CODE in .env eintragen
+# Set KENNWORT_DOMAIN, KENNWORT_AUTH_SECRET and KENNWORT_SETUP_CODE in .env
 docker compose up -d
 ```
 
-Danach legst du mit dem Einrichtungs-Code deine Firma an. Alles Weitere: [Installation](installation.md),
-[Backups](backup.md), [Updates](updates.md) und [Verwaltung](verwaltung.md).
+After that, you create your company with the setup code. Everything else: [Installation](installation.md),
+[Backups](backup.md), [Updates](updates.md) and [Administration](verwaltung.md).
 
-## Fragen
+## Questions { #fragen }
 
-Kosten, Umzug, vergessene Passphrase: Antworten stehen in der [FAQ](faq.md).
+Cost, migration, a forgotten passphrase: the answers are in the [FAQ](faq.md).

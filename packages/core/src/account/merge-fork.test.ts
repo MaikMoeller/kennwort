@@ -1,6 +1,6 @@
 // Regression (review of K-303): mergeStates silently keeps the own log head when the other device remembers a different
-// hash at the same seq. docs/sicherheitsdesign.md P-06: "ein anderer Hash an bekannter Stelle ist ein
-// Angriff, kein Update"; the account state exists so every device of an account knows what the
+// hash at the same seq. docs/sicherheitsdesign.md P-06: "a different hash at a known position is an
+// attack, not an update"; the account state exists so every device of an account knows what the
 // others checked. A server that forks a vault's log between two devices of one account (E-08) is
 // caught exactly here, yet the merge drops the evidence instead of refusing like other-root/-bundle.
 import { describe, expect, it } from "vitest";

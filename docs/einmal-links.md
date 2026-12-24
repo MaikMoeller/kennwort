@@ -1,90 +1,90 @@
 ---
-title: Einmal-Links
+title: One-time links
 description: >-
-  Wie du mit Kennwort ein Passwort oder einen Text an jemanden ohne Konto schickst: Einmal-Link aus
-  einem Eintrag oder für freien Text, Ablauf, Zahl der Abrufe, Passphrase, Widerruf – und was der
-  Server davon sieht.
+  How to use Kennwort to send a password or a text to someone without an account: a one-time link from
+  an entry or for free text, expiry, number of fetches, passphrase, revoking – and what the
+  server sees of it.
 ---
 
-# Einmal-Links
+# One-time links { #einmal-links }
 
-Manchmal braucht jemand außerhalb der Firma ein Geheimnis: der Elektriker das WLAN der Baustelle,
-die Steuerberaterin den Zugang zum Firmenkonto, der neue Dienstleister den Code der Alarmanlage.
-Ein **Einmal-Link** bringt es dorthin, ohne dass die Person ein Konto braucht und ohne dass es im
-Klartext in einer Mail oder einem Chat liegen bleibt. Der Link läuft ab und lässt sich nur so oft
-öffnen, wie du wählst.
+Sometimes someone outside the company needs a secret: the electrician the Wi-Fi of the construction site,
+the tax advisor the login to the company bank account, the new service provider the code of the alarm system.
+A **One-time link** gets it there without the person needing an account and without it lying around
+in plaintext in an email or a chat. The link expires and can only be opened as often
+as you choose.
 
-## Einen Link erstellen
+## Create a link { #einen-link-erstellen }
 
-**Aus einem Eintrag:** Öffne den Eintrag und tippe auf **Einmal-Link**. Der Dialog nennt die
-Felder, die in den Link kommen: jedes Feld mit einem Wert, außer dem Schlüssel eines Einmalcodes
-(TOTP). Den gibt Kennwort nie nach außen, sonst hätte die Person den zweiten Faktor für immer.
-Aus einem Passkey kommt nichts in den Link: Mit seinem privaten Schlüssel könnte sich die Person
-für immer als du anmelden.
-Einen Link aus einem Eintrag erstellen kann, wer im Tresor bearbeiten oder verwalten darf, wie beim
-Teilen; für einen Eintrag, der mit dir geteilt wurde, gibt es keinen.
+**From an entry:** Open the entry and tap **One-time link**. The dialog names the
+fields that go into the link: every field with a value, except the key of a one-time code
+(TOTP). Kennwort never gives that out, otherwise the person would have the second factor forever.
+Nothing from a passkey goes into the link: with its private key the person could
+sign in as you forever.
+A link from an entry can be created by whoever may edit or manage in the vault, as with
+sharing; there is none for an entry that was shared with you.
 
-**Für freien Text:** Unter **Einmal-Links** in der Navigation (unter dem Generator) schreibst du einen Titel (freiwillig)
-und das Geheimnis selbst, etwa einen Tür-Code oder eine kurze Anleitung.
+**For free text:** Under **One-time links** in the navigation (below the generator) you write a title (optional)
+and the secret yourself, such as a door code or short instructions.
 
-Dann wählst du:
+Then you choose:
 
-- **Gültig für**: eine Stunde, einen Tag (voreingestellt), drei oder sieben Tage. Länger als sieben
-  Tage lebt kein Link.
-- **Abrufe**: wie oft der Link geöffnet werden darf, 1 bis 10 (voreingestellt einmal).
-- **Passphrase (optional)**: Mit ihr öffnet der Link erst, wenn die Person auch die Passphrase
-  eintippt. Sag sie auf einem anderen Weg weiter, etwa am Telefon; dann reicht der Link allein,
-  etwa in einer weitergeleiteten Mail, nicht.
+- **Valid for**: one hour, one day (the default), three or seven days. No link lives longer than seven
+  days.
+- **Fetches**: how often the link may be opened, 1 to 10 (once by default).
+- **Passphrase (optional)**: With it, the link only opens if the person also types in the
+  passphrase. Pass it on by another channel, for example by phone; then the link alone,
+  for example in a forwarded email, is not enough.
 
-**Link erstellen** verschlüsselt den Inhalt auf deinem Gerät und zeigt den Link mit
-**Link kopieren**. Kennwort zeigt ihn nur dieses eine Mal: Der Schlüssel im Link steht nirgends
-sonst, auch nicht auf dem Server. Hast du ihn verloren, erstelle einen neuen.
+**Create link** encrypts the content on your device and shows the link with
+**Copy link**. Kennwort shows it only this once: the key in the link is stored nowhere
+else, not even on the server. If you have lost it, create a new one.
 
-## Was die Person sieht
+## What the person sees { #was-die-person-sieht }
 
-Der Link führt auf eine Seite von Kennwort, die ohne Konto funktioniert, auf Deutsch oder Englisch
-nach der Sprache des Browsers. Sie zeigt zuerst nur einen Hinweis und **Anzeigen**. Erst dieser
-Klick ruft den Inhalt vom Server ab und zählt als Abruf. So verbrauchen Linkvorschauen in Chats und
-Mailprogrammen, die eine Adresse vorab laden, und Virenscanner, die jeden Link öffnen, keinen
-Abruf.
+The link leads to a page of Kennwort that works without an account, in German or English
+depending on the browser's language. At first it shows only a note and **Show**. Only this
+click fetches the content from the server and counts as a fetch. That way link previews in chats and
+mail programs, which load an address in advance, and virus scanners, which open every link, do not use up
+a fetch.
 
-Ist der Link mit einer Passphrase geschützt, fragt die Seite nach dem Abruf danach; eine falsche
-Passphrase kostet keinen weiteren Abruf. Dann stehen Titel und Felder da, geheime Felder als Punkte
-mit **aufdecken** und jedes Feld mit einem Knopf zum Kopieren. Darunter steht, wie oft sich der
-Link noch öffnen lässt, oder dass er jetzt verbraucht ist. Ist er abgelaufen, widerrufen oder
-schon so oft geöffnet wie erlaubt, sagt die Seite das, und die Person bittet dich um einen neuen.
+If the link is protected with a passphrase, the page asks for it after the fetch; a wrong
+passphrase does not cost another fetch. Then the title and fields appear, secret fields as dots
+with **Reveal** and every field with a button to copy it. Below that it says how often the
+link can still be opened, or that it is now used up. If it has expired, was revoked or
+has already been opened as often as allowed, the page says so, and the person asks you for a new one.
 
-Den Schlüssel liest die Seite aus dem Teil des Links hinter dem `#` und nimmt ihn sofort aus der
-Adresszeile und dem Verlauf des Browsers. Wer die Seite nach dem Abruf neu lädt, sieht den Inhalt
-deshalb nicht noch einmal; die Seite sagt dann, dass der Link hier schon geöffnet wurde und der
-Abruf gezählt hat. Dafür merkt sich der Tab nur die Kennung des Links, nie den Schlüssel. Die Seite sendet keine Statistiken und keinen Referrer.
+The page reads the key from the part of the link after the `#` and removes it at once from the
+address bar and the browser's history. Whoever reloads the page after the fetch therefore does not see the content
+again; the page then says that the link was already opened here and the
+fetch counted. For this the tab remembers only the link's ID, never the key. The page sends no statistics and no referrer.
 
-## Deine Links
+## Your links { #deine-links }
 
-Unter **Einmal-Links** in der Navigation (unter dem Generator) stehen deine Links, die noch gelten, mit dem Tag, an dem du
-sie erstellt hast, wie viele Abrufe übrig sind und bis wann sie gelten. **Widerrufen** löscht einen
-Link sofort auf dem Server; wer ihn danach öffnet, sieht nur, dass er nicht mehr gilt. Ein Link,
-der abläuft oder dessen letzter Abruf vorbei ist, verschwindet von selbst. Jedes Konto kann bis zu
-50 Links zugleich haben.
+**One-time links** in the navigation (below the generator) lists your links that are still valid, with the day on which you
+created them, how many fetches are left and until when they are valid. **Revoke** deletes a
+link on the server at once; whoever opens it after that only sees that it is no longer valid. A link
+that expires or whose last fetch is over disappears by itself. Every account can have up to
+50 links at a time.
 
-Erstellen, jeder Abruf und jeder Widerruf stehen im Audit-Log der Firma, mit der öffentlichen ID
-des Links, nie mit dem Inhalt oder dem Link selbst.
+Creation, every fetch and every revocation are recorded in the company's [audit log](verwaltung.md#protokoll), with the public ID
+of the link, never with the content or the link itself.
 
-## Was der Server sieht
+## What the server sees { #was-der-server-sieht }
 
-Der Server speichert den verschlüsselten Inhalt, wann der Link abläuft und wie viele Abrufe übrig
-sind, dazu wer ihn erstellt hat. Den Schlüssel bekommt er nie: Browser schicken den Teil hinter dem
-`#` nicht mit. Die Passphrase und der Inhalt verlassen das Gerät nur verschlüsselt.
+The server stores the encrypted content, when the link expires and how many fetches are
+left, and also who created it. It never gets the key: browsers do not send the part after the
+`#`. The content leaves the device only in encrypted form, the passphrase not at all.
 
-Wichtig zu wissen:
+Important to know:
 
-- **Wer den ganzen Link hat, kann den Inhalt lesen**, solange Abrufe übrig sind. Schick ihn nur an
-  die Person, für die er gedacht ist, oder schütze ihn zusätzlich mit einer Passphrase.
-- **Ablauf und Zahl der Abrufe setzt der Server durch.** Ein ehrlicher Server hält sich daran und
-  löscht den Link danach. Ein gehackter Server könnte den verschlüsselten Inhalt öfter oder länger
-  ausliefern; lesen könnte er ihn trotzdem nicht. Bitwarden Send und andere Dienste dieser Art
-  haben dieselbe Grenze.
-- Was die Person kopiert oder abschreibt, behält sie. Ändere ein Passwort, wenn die Person es nicht
-  mehr kennen soll.
+- **Whoever has the whole link can read the content**, as long as fetches are left. Send it only to
+  the person it is meant for, or protect it additionally with a passphrase.
+- **The server enforces expiry and the number of fetches.** An honest server keeps to them and
+  deletes the link afterwards. A hacked server could deliver the encrypted content more often or for
+  longer; it still could not read it. Bitwarden Send and other services of this kind
+  have the same limit.
+- What the person copies or writes down, they keep. Change a password if the person should no
+  longer know it.
 
-Wie das technisch geht, steht im [Sicherheitsdesign](sicherheitsdesign.md#p-18-einmal-links).
+How this works technically is described in the [Security design](sicherheitsdesign.md#p-18-einmal-links).

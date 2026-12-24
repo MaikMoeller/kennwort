@@ -1,6 +1,6 @@
 /**
- * How the web app reaches its server inside the mobile app (docs/plan.md, Entscheidungen, "Server
- * der App"). The app is served from https://tauri.localhost and its CSP keeps `connect-src 'self'`,
+ * How the web app reaches its server inside the mobile app (docs/plan.md, Decisions, "Server
+ * of the app"). The app is served from https://tauri.localhost and its CSP keeps `connect-src 'self'`,
  * so the webview never connects to the server itself: each call goes to the Rust command
  * `server_fetch` with only its method, path, headers and body. Rust builds the address on the one
  * origin stored at the first start, checks it and sends it with Android's own HTTP client, which

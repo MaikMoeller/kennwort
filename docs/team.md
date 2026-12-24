@@ -1,54 +1,55 @@
 ---
 title: Team
 description: >-
-  Der Bereich Team in Kennwort: Mitglieder einladen und Rollen vergeben sowie geteilte Tresore
-  verwalten – alles unterschrieben auf deinem Gerät.
+  The Team section in Kennwort: invite members and assign roles as well as manage shared
+  vaults – all signed on your device.
 ---
 
-# Team
+# Team { #team }
 
-Unter **Team** in der Seitenleiste verwaltest du, wer zur Firma gehört und wer was sehen darf. Die
-Seite hat zwei Reiter: **Mitglieder** und **Tresore**. Jede Änderung unterschreibt dein Gerät; der
-Server speichert sie nur und kann niemandem heimlich Zugriff geben.
+Under **Team** in the sidebar you manage who belongs to the company and who may see what. The
+page has two tabs: **Members** and **Vaults**. Your device signs every change; the
+server only stores them and cannot secretly give anyone access.
 
-## Mitglieder
+## Members { #mitglieder }
 
-Hier stehen alle Personen der Firma mit ihrer Rolle (Inhaber, Admin, Mitarbeiter).
+This lists all people in the company with their role (Owner, Admin, Employee).
 
-- **Einladen und bestätigen**: Inhaber und Admins laden per Link ein und bestätigen die neue
-  Person, nachdem sie ihre Schlüssel verglichen haben. Siehe
-  [Mitglieder einladen](konto.md#mitglieder-einladen).
-- **Namen bestätigen und ändern**: Inhaber und Admins. Der Name einer Person wird mit ihren
-  Schlüsseln signiert, damit der Server ihn keinem anderen Konto geben kann; alle Geräte der Firma
-  zeigen dann diesen Namen. Wer eingeladen wird, bekommt den Namen aus der Einladung, sobald du
-  die Person bestätigst. Steht bei jemandem **Name unbestätigt** (etwa bei Konten, die vor dieser
-  Version bestätigt wurden, und beim ersten Inhaber), nennt den Namen bisher nur der Server. Wähl
-  **Namen bestätigen**: Kennwort zeigt einen Code. Vergleiche ihn mit dem, den die Person auf
-  ihrem Gerät unter **Meinen Code zeigen** sieht, persönlich oder am Telefon, und trag erst dann
-  ihren Namen ein; was der Server vorschlägt, übernimmt Kennwort nicht. Beim eigenen Konto gibt
-  es nichts zu vergleichen. Einen signierten Namen änderst du über den Stift daneben. Solange ein
-  Name unbestätigt ist, steht das auch beim Teilen, bei den Tresor-Mitgliedern, beim
-  Notfallzugriff, beim Wiederherstellen unter **Neues Gerät**, in der Frage vor der Rolle
-  Inhaber und im Hinweis für Eingeladene, wer sie noch bestätigen muss.
-- **Rolle ändern**: nur Inhaber. Siehe [Rollen](konto.md#rollen).
-- **Entfernen**: Wer die Firma verlässt, verliert den Zugriff auf alle Tresore; Kennwort wechselt
-  die Schlüssel. Siehe [Austritt aus der Firma](konto.md#austritt-aus-der-firma).
-- **Firmen-Richtlinien**: die Zeit bis zum automatischen Sperren und die Firmen-Recovery. Siehe
-  [Verwaltung](verwaltung.md#firmen-richtlinien).
+- **Invite and confirm**: owners and admins invite by link and confirm the new
+  person after they have compared their keys. See
+  [Invite members](konto.md#mitglieder-einladen).
+- **Confirm and change names**: owners and admins. A person's name is signed with their
+  keys so that the server cannot give it to another account; all devices of the company
+  then show this name. Whoever is invited gets the name from the invitation as soon as you
+  confirm them. If someone is marked **Name unconfirmed** (for example accounts that were confirmed before this
+  version), so far only the server states the name. Choose
+  **Confirm name**: Kennwort shows a code. Compare it with the one the person sees on
+  their device under **Show my code**, in person or on the phone, and only then enter
+  their name; Kennwort does not take over what the server suggests. For your own account there is
+  nothing to compare. You change a signed name with the pencil next to it, your own also under
+  **Settings → Account** ([Company name and Your name](konto.md#firmenname-und-dein-name)). As long as a
+  name is unconfirmed, this is also shown when sharing, for vault members, for
+  emergency access, when recovering under **Add device**, in the question before the role
+  Owner and in the notice for invited people about who still has to confirm them.
+- **Change role**: owners only. See [Roles](konto.md#rollen).
+- **Remove**: whoever leaves the company loses access to all vaults; Kennwort changes
+  the keys. See [Leaving the company](konto.md#austritt-aus-der-firma).
+- **Company policies**: the time until automatic locking and company recovery. See
+  [Administration](verwaltung.md#firmen-richtlinien).
 
-## Tresore
+## Vaults { #tresore }
 
-Der Reiter zeigt links die geteilten Tresore der Firma mit der Zahl ihrer Mitglieder (und einem
-Zähler für offene Anfragen) sowie deinen persönlichen Tresor, und rechts die Mitglieder des
-gewählten Tresors nach Rolle geordnet. In der Seitenleiste stehen die Tresore als „Name · Anzahl“.
-Öffnest du einen geteilten Tresor in den Einträgen, führt der Knopf **Zugriff** direkt dorthin: Du
-fügst Personen mit einer Rolle hinzu – auch mehrere auf einmal oder auf Zeit –, beantwortest offene
-Zugriffsanfragen, änderst Rollen und nimmst Personen wieder heraus. Danach wechselt Kennwort den
-Tresor-Schlüssel und markiert, was die Person lesen konnte, als „Zum Ändern“. Mehr unter
-[Tresore](tresore.md).
+On the left, the tab shows the company's shared vaults with the number of their members (and a
+counter for open requests) as well as your personal vault, and on the right the members of the
+selected vault, sorted by role. In the sidebar the vaults appear as “Name · number”.
+If you open a shared vault in the entries, the **Access** button leads straight there: you
+add people with a role – several at once or for a limited time, too –, answer open
+access requests, change roles and take people out again. After that, Kennwort changes the
+vault key and marks what the person could read as “To change”. More under
+[Vaults](tresore.md).
 
-## In der Demo
+## In the demo { #in-der-demo }
 
-Die [Demo](https://kennwort.app/demo/) zeigt die Firma „Weber Haustechnik“ mit Jonas, Anna, Sandra,
-Max, Tim und Lea. Mitglieder lassen sich dort in Tresore aufnehmen, befristen und entfernen; was
-einen Server braucht, meldet „In der Demo nicht verfügbar“.
+The [demo](https://kennwort.app/demo/) shows the company “Weber Haustechnik” with Jonas, Anna, Sandra,
+Max, Tim and Lea. There you can add members to vaults, limit their time and remove them; anything that
+needs a server reports “Not available in the demo”.

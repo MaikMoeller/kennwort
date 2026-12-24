@@ -11,7 +11,6 @@ const pages = [
   { path: "/entries", title: "Alle Einträge" },
   { path: "/favorites", title: "Favoriten" },
   { path: "/to-change", title: "Zum Ändern" },
-  { path: "/vaults/office", title: "Büro" },
   { path: "/generator", title: "Generator" },
   { path: "/settings", title: "Einstellungen" },
   { path: "/nope", title: "Diese Seite gibt es nicht" },
@@ -33,6 +32,20 @@ test.describe("every page", { tag: "@phone" }, () => {
         await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
         await axe(page);
       });
+});
+
+// A vault of the company, not one of the demo's (#178)
+test.describe("a vault", { tag: "@phone" }, () => {
+  for (const scheme of ["light", "dark"] as const)
+    test(`opens in ${scheme} and axe finds nothing`, async ({ page, open }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await open("/vaults");
+      const name = unique("Büro");
+      const { pathname } = new URL(await createVault(page, name));
+      await goInApp(page, pathname);
+      await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+      await axe(page);
+    });
 });
 
 test.describe("an entry", { tag: "@phone" }, () => {

@@ -59,6 +59,14 @@ describe("protected values", () => {
     ]);
   });
 
+  it("takes a value as protected only for the whole word, as KeePass writes it", () => {
+    for (const word of ["Trues", "10", "untrue", "01"]) {
+      const root = xml(`<Value Protected="${word}">bleibt</Value>`);
+      expect(unprotect(root, counting().stream).ok).toBe(true);
+      expect(root.text).toBe("bleibt");
+    }
+  });
+
   it("ignores whitespace around the Base64", () => {
     const root = xml(`<Value Protected="True">\n  ${hide("Sandra", 0)}\n</Value>`);
     expect(unprotect(root, counting().stream).ok).toBe(true);

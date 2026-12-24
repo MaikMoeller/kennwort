@@ -39,7 +39,7 @@ const maxBecomesAdmin = async (page: Page, browser: Parameters<typeof newDevice>
   await max.getByLabel("Passphrase", { exact: true }).fill("Max Werkstatt Lager Rohr");
   await max.getByLabel("Passphrase wiederholen").fill("Max Werkstatt Lager Rohr");
   await max.getByRole("button", { name: "Konto anlegen" }).click();
-  await expect(heading(max, "Dein Recovery-Kit")).toBeVisible({ timeout: 20_000 });
+  await expect(heading(max, "Dein Notfall-Blatt")).toBeVisible({ timeout: 20_000 });
   await openMembers(page);
   const row = members(page).getByRole("listitem").filter({ hasText: "Max" });
   await row.getByRole("button", { name: "Bestätigen" }).click();
@@ -114,7 +114,10 @@ test.describe("a new company root", { tag: "@phone" }, () => {
     await expect(anna.getByRole("region", { name: "Neuer Firmenschlüssel" })).toHaveCount(0);
 
     // Jonas replaces the root once more by hand, after a question
-    await page.getByRole("button", { name: "Neuen Firmenschlüssel anlegen" }).click();
+    const replace = page.getByRole("button", { name: "Neuen Firmenschlüssel anlegen" });
+    await expect(replace).toBeHidden();
+    await page.locator("summary").filter({ hasText: "Firmenschlüssel" }).click();
+    await replace.click();
     const ask = page.getByRole("dialog", { name: "Neuen Firmenschlüssel anlegen" });
     await expect(ask).toContainText("alten Firmenschlüssel");
     await axe(page);

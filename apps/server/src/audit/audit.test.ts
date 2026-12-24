@@ -3,16 +3,15 @@ import { describe, expect, it } from "bun:test";
 import {
   AuditExport,
   type AuditHead,
+  type ClientAction,
   encodeBytes,
   exportSubject,
-  signAudit,
   verifyAudit,
 } from "@kennwort/core";
-import { ed25519KeyPair } from "@kennwort/crypto";
 import { sql } from "drizzle-orm";
 import { invitationBody, signInSetup } from "../testing/sign-in-setup.ts";
+import { giveSigningKey, signedAction } from "../testing/signing.ts";
 
-const jonasKeys = ed25519KeyPair(new Uint8Array(32).fill(0x10));
 const vault = encodeBytes(new Uint8Array(16).fill(0xb0));
 /** Jonas exports the vault as Kennwort's encrypted JSON (K-504) */
 const EXPORT = exportSubject({
@@ -25,6 +24,7 @@ const EXPORT = exportSubject({
 const history = async () => {
   const setup = await signInSetup();
   const jonas = await setup.member("weber", "owner");
+  const jonasKeys = giveSigningKey(setup.db, jonas.id, 0x10);
   const invite = (await (
     await setup.request("/api/invitations", {
       method: "POST",
@@ -44,19 +44,11 @@ const history = async () => {
   expect(
     (await setup.request("/api/vaults", { token: jonas.token, body: { id: vault } })).status,
   ).toBe(201);
-  const exportEvent = {
-    companyId: "weber",
-    actor: jonas.id,
-    action: "export" as const,
-    subject: EXPORT,
-  };
+  const sign = (action: ClientAction, subject: string) =>
+    signedAction(jonasKeys.secretKey, { companyId: "weber", actor: jonas.id, action, subject });
   const signed = await setup.request("/api/audit", {
     token: jonas.token,
-    body: {
-      action: "export",
-      subject: EXPORT,
-      signature: encodeBytes(signAudit(jonasKeys.secretKey, exportEvent)),
-    },
+    body: sign("export", EXPORT),
   });
   expect(signed.status).toBe(201);
   const read = async () =>
@@ -66,7 +58,7 @@ const history = async () => {
     publicKeysOf: (actor: string) => (actor === jonas.id ? [jonasKeys.publicKey] : []),
     ...(remembered ? { remembered } : {}),
   });
-  return { setup, jonas, anna, read, check };
+  return { setup, jonas, anna, read, check, sign };
 };
 
 describe("audit log", () => {
@@ -115,7 +107,7 @@ describe("audit log", () => {
   });
 
   it("takes only client actions, signed, once per subject", async () => {
-    const { setup, jonas } = await history();
+    const { setup, jonas, sign } = await history();
     const post = (body: unknown) => setup.request("/api/audit", { token: jonas.token, body });
     const signature = encodeBytes(new Uint8Array(65).fill(1));
     expect((await post({ action: "export", subject: EXPORT, signature })).status).toBe(409);
@@ -124,6 +116,8 @@ describe("audit log", () => {
     expect((await post({ action: "recovery", subject: "r-1", signature: "AAAA" })).status).toBe(
       400,
     );
-    expect((await post({ action: "recovery", subject: "r-1", signature })).status).toBe(201);
+    // Well-formed, but not Jonas's signature
+    expect((await post({ action: "recovery", subject: "r-1", signature })).status).toBe(403);
+    expect((await post(sign("recovery", "r-1"))).status).toBe(201);
   });
 });

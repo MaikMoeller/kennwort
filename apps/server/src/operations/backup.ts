@@ -4,7 +4,7 @@
  * still holds one moment, never half a transaction (https://sqlite.org/lang_vacuum.html#vacuuminto).
  * The copy is written next to its target under another name, checked with `integrity_check` and
  * only then renamed, so a target that exists is always a whole backup. What it holds is ciphertext
- * and public data only (docs/betrieb.md, "Was ein Backup enthält").
+ * and public data only (docs/backup.md, "What a backup contains").
  */
 import { Database } from "bun:sqlite";
 import { closeSync, existsSync, mkdirSync, openSync, renameSync, rmSync, statSync } from "node:fs";

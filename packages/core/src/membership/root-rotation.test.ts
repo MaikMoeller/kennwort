@@ -89,6 +89,14 @@ describe("a new company root (rotateRoot)", () => {
     }
   });
 
+  it("certifies nobody anew whom the root in force does not confirm", () => {
+    const former = view(cert(people.sandra, 4, "admin"), { status: "former" });
+    const { certificate: _, ...bare } = view(cert(people.petra, 5, "member"));
+    const made = rotateRoot({ ...input, views: [...views.slice(0, 1), former, bare] });
+    expect(made.certificates.map((c) => c.accountId)).toEqual([idOf(1)]);
+    expect(made.grants.map((g) => g.accountId)).toEqual([idOf(1)]);
+  });
+
   it("issues each certificate later than the old one and than every one seen", () => {
     expect(rotation.certificates.map((c) => c.issuedAt)).toEqual([NOW, NOW, 2_001]);
     const late = rotateRoot({ ...input, now: 120 });

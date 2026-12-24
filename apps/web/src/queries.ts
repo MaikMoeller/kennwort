@@ -1,5 +1,5 @@
 /**
- * The server data the app shows through TanStack Query (docs/plan.md, Entscheidungen): one cache
+ * The server data the app shows through TanStack Query (docs/plan.md, Decisions): one cache
  * per opened account, in memory only, created when it opens and emptied when it locks (app.tsx).
  * No persister: what a query holds may be decrypted (a member's name) and never reaches storage.
  * A query key names the data, never a token, a key or a secret; the token a query sends comes from

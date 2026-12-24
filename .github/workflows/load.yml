@@ -4,7 +4,7 @@ name: Lasttest
 # against the server in its own process. It needs a quiet machine and longer than ci.yml may take
 # (five minutes, the user's rule), so it runs nightly and on demand, like mutation.yml; a smoke run
 # with twelve devices is part of the server's tests (apps/server/src/load/load-test.test.ts).
-# A missed target from docs/plan.md ("Lasttest") turns the run red.
+# A missed target from docs/plan.md ("Load test") turns the run red.
 on:
   schedule:
     - cron: "43 3 * * *"

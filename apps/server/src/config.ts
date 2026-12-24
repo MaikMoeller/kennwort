@@ -61,9 +61,9 @@ const Config = z.object({
     .union([z.literal("off"), z.url({ protocol: /^https?$/ }).regex(/\/$/)])
     .default("https://api.pwnedpasswords.com/range/"),
   // The update notice (K-703): once a day a plain GET to GitHub's API for the newest release;
-  // "false" and the server never asks (docs/plan.md, Entscheidungen: "Update-Hinweis")
+  // "false" and the server never asks (docs/plan.md, Decisions: "Update notice")
   KENNWORT_UPDATE_CHECK: z.enum(["true", "false"]).default("true"),
-  // What a company and an account may store (#181, docs/verwaltung.md, "Grenzen"): vaults per
+  // What a company and an account may store (#181, docs/verwaltung.md, "Limits"): vaults per
   // company and per account that created them, versions per entry, MiB of entry records per
   // company
   KENNWORT_LIMIT_VAULTS: limit(1000),

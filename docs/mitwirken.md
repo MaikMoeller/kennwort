@@ -1,124 +1,124 @@
 ---
-title: "Mitwirken an Kennwort: Branches, Prüfungen, Review"
+title: "Contributing to Kennwort: branches, checks, review"
 description: >-
-  Wie ein Beitrag zu Kennwort entsteht: Aufgabe übernehmen, Branches, Titel und Commits, Arbeit mit KI-Agenten,
-  automatische Prüfungen, Issues, Beiträge annehmen und Review.
+  How a contribution to Kennwort comes about: taking on a task, branches, titles and commits, working with AI agents,
+  automatic checks, issues, accepting contributions and review.
 ---
 
-# Mitwirken
+# Contributing { #mitwirken }
 
-**Programmieren musst du nicht.** Fehler melden, die Doku korrigieren und neue Versionen testen hilft genauso. Ein [Issue](#issues-schreiben) genügt. Sicherheitslücken bitte vertraulich nach [SECURITY.md](https://github.com/Speicherstadt/kennwort/blob/main/SECURITY.md), nicht als Issue.
+**You don't have to program.** Reporting bugs, correcting the docs and testing new versions helps just as much. An [issue](#issues-schreiben) is enough. Please report vulnerabilities confidentially as described in [SECURITY.md](https://github.com/Speicherstadt/kennwort/blob/main/SECURITY.md), not as an issue.
 
-Vor jedem Push dieselben Prüfungen wie in der CI; die Befehle stehen im Skill [`checks`](https://github.com/Speicherstadt/kennwort/blob/main/.agents/skills/checks/SKILL.md). Was übersprungen wurde, gehört in die Beschreibung des Pull Requests.
+Before every push, run the same checks as in CI; the commands are in the skill [`checks`](https://github.com/Speicherstadt/kennwort/blob/main/.agents/skills/checks/SKILL.md). Whatever was skipped belongs in the description of the pull request.
 
-- Ein Pull Request, ein Thema; er trägt nur seine eigenen Commits.
-- **Aufräumen gehört dazu (Pfadfinder-Regel):** Was beim Arbeiten in den berührten Dateien auffällt, etwa ein wackeliger Test, eine zu lange Funktion oder toter Code, wird im selben Pull Request mit verbessert und in der Beschreibung unter „Aufgeräumt“ genannt. Das Verhalten ändert sich dabei nicht, die Tests zeigen es; ein wackeliger Test wird an der Ursache behoben, nicht abgeschwächt. Nicht über die berührten Dateien hinaus.
-- **Tests für das, was sich ändert.** Ein Bugfix beginnt mit einem Test, der fehlschlägt (bei unklarer Ursache Skill `fehler-eingrenzen`). Der erwartete Wert kommt aus einer Quelle, die unabhängig vom Code ist, etwa einem Beispiel aus der Norm oder einem von Hand gerechneten Fall; ein Test, der ihn genauso berechnet wie der Code, kann nie fehlschlagen.
-- **Die Doku in `docs/`**, die das Verhalten beschreibt, im selben Pull Request, kurz, für Menschen und nur auf Deutsch; Schritte für Agenten gehören in einen Skill, Interna eines Skripts in seine Kommentare.
-- **Änderungen am Aussehen** mit Screenshots vorher und nachher in der Beschreibung; die Bilder für „vorher“ entstehen vor der ersten Änderung.
-- **Testebenen:** Vitest neben dem Code, Playwright für das, was jemand tut (Desktop und `@phone`, die Extension im echten Browser), Testvektoren für alles in `packages/crypto`.
-- **Das README** (nur Deutsch), wenn eine Funktion, die Nutzer sehen, dazukommt, sich ändert oder wegfällt.
-- **Screenshots der Doku** nach einer Änderung am Aussehen: Sie laufen nach dem nächsten Release von selbst, wenn sich seit den letzten Bildern etwas am Aussehen geändert hat (Web-App, Extension, `packages/ui`, `packages/client`, Texte, die Screenshot-Spec); wer sie früher braucht: **Actions → Update screenshots → Run workflow**. Dann die neuen Bilder ansehen.
-- **Texte der App** auf Deutsch und Englisch, Sprache und Code-Stil nach [Entwicklung](entwicklung.md#konventionen).
+- One pull request, one topic; it carries only its own commits.
+- **Cleaning up is part of it (boy scout rule):** Whatever you notice in the files you touch while working, such as a flaky test, a function that is too long or dead code, is improved in the same pull request and named in the description under “Aufgeräumt” (cleaned up). Behavior does not change in the process, and the tests show it; a flaky test is fixed at its cause, not weakened. Not beyond the files you touch.
+- **Tests for what changes.** A bug fix starts with a test that fails (if the cause is unclear, skill `fehler-eingrenzen`). The expected value comes from a source that is independent of the code, such as an example from the standard or a case calculated by hand; a test that calculates it the same way as the code can never fail.
+- **The docs in `docs/`** that describe the behavior, in the same pull request, short, for humans and only in English; steps for agents belong in a skill, internals of a script in its comments.
+- **Changes to the look** with before and after screenshots in the description; the “before” pictures are taken before the first change.
+- **Test levels:** Vitest next to the code, Playwright for what someone does (desktop and `@phone`, the extension in a real browser), test vectors for everything in `packages/crypto`.
+- **The README** (only in English), when a feature that users see is added, changes or is removed.
+- **Screenshots of the docs** after a change to the look: they run by themselves after the next release if something about the look has changed since the last pictures (web app, extension, `packages/ui`, `packages/client`, texts, the screenshot spec); if you need them earlier: **Actions → Update screenshots → Run workflow**. Then look at the new pictures.
+- **Texts of the app** in German and English, language and code style as in [Development](entwicklung.md#konventionen).
 
-## Etwas übernehmen { #etwas-uebernehmen }
+## Taking something on { #etwas-uebernehmen }
 
-Wer mitbauen will, sucht sich eine Aufgabe im [Board](https://github.com/orgs/Speicherstadt/projects/10) aus:
+If you want to help build, pick a task on the [board](https://github.com/orgs/Speicherstadt/projects/10):
 
-1. **Aussuchen:** eine Karte aus „Geplant“, am liebsten weit oben, denn die Reihenfolge ist die Priorität. Für den Einstieg eignen sich Issues mit dem Label `einstieg`. Ein Vorschlag ohne Issue bekommt zuerst ein Issue.
-2. **Übernehmen:** im Issue eine Zeile `/übernehmen` kommentieren, gern mit einem kurzen Plan darunter. Der Workflow „Übernehmen“ weist dir das Issue zu, schiebt die Karte nach „In Arbeit“ und bestätigt es im Issue; Schreibrecht brauchst du dafür nicht. Er lehnt mit Begründung ab, wenn das Issue schon vergeben ist, noch keine Karte hat oder schon umgesetzt ist.
-3. **Nachfragen und Freigeben:** Kommt 14 Tage lang weder ein Pull Request mit `Refs` oder `Umgesetzt` noch ein Kommentar von dir, fragt der Workflow im Issue nach; kommt danach sieben Tage nichts, hebt er die Zuweisung auf, und die Karte geht zurück nach „Geplant“. Wer aufhören will, kommentiert `/freigeben`.
-4. **Bauen:** wie im Folgenden beschrieben, mit `Umgesetzt #…` in der Beschreibung und vor „Ready for review“ mit der [Selbstprüfung](#beitraege-annehmen).
+1. **Pick:** a card from “Geplant” (planned), preferably near the top, because the order is the priority. Issues with the label `einstieg` (getting started) are a good way in. A proposal without an issue gets an issue first.
+2. **Take on:** comment a line `/übernehmen` (take on) in the issue, ideally with a short plan below it. The workflow “Übernehmen” assigns the issue to you, moves the card to “In Arbeit” (in progress) and confirms it in the issue; you don't need write access for that. It declines, giving the reason, if the issue is already taken, has no card yet or is already implemented.
+3. **Follow-up and release:** If for 14 days there is neither a pull request with `Refs` or `Umgesetzt` (implemented) nor a comment from you, the workflow asks in the issue; if nothing comes for seven days after that, it removes the assignment, and the card goes back to “Geplant”. If you want to stop, comment `/freigeben` (release).
+4. **Build:** as described below, with `Umgesetzt #…` in the description and, before “Ready for review”, with the [self-check](#beitraege-annehmen).
 
-## Branches, Titel und Commits { #branches }
+## Branches, titles and commits { #branches }
 
-- **Branch:** Wer Schreibrecht hat, legt den Branch im Repository an, alle anderen in ihrem Fork. Direkt auf `main` wird nicht gepusht, außer zur Reparatur eines roten `main` ([Wer mergt was](#wer-mergt-was)). Vor jedem Push prüfen, ob der Pull Request des Branches noch offen ist; ist er gemergt, neu von `origin/main`.
-- **Entwurf:** Ein Pull Request bleibt Entwurf, solange noch an ihm gearbeitet wird. Commits sammeln und gemeinsam pushen; die Runner teilt sich die ganze Organisation.
-- **Titel:** `Bereich: was sich ändert (#Issue)`, etwa „Export: PDF mit Lesezeichen (#104)“; die Nummer nur, falls es ein Issue gibt, jede aus `Umgesetzt #…` gehört hinein. Der Bereich ist ein bis drei Wörter, groß geschrieben, ohne Punkt am Ende. Pull Requests werden per **Squash** gemergt; der Titel wird der Commit auf `main`.
-- **Beschreibung:** Beim Squash wird sie die Nachricht des Commits auf `main` (Einstellung des Repositorys: „Default to pull request title and description“). Sie passt deshalb bis zum Merge zum Stand: Ändert ein Push, was der Pull Request tut oder wie er geprüft wurde, ändert sie sich mit. Sie beschreibt das Ergebnis, nicht den Weg.
-- **Abschnitte der Beschreibung**, wo sie zutreffen: `## Aufgeräumt` (Pfadfinder-Regel), `## Neue Abhängigkeiten` (je Paket: wofür, warum eigener Code nicht reicht, Lizenz, wie viele Pakete es mitbringt), `## Für das Release` (was jemand beim Update wissen oder tun muss).
-- **Issues in der Beschreibung:** `Umgesetzt #…`, wenn der Pull Request das Issue fertig macht, sonst `Refs #…`. Mehrere als Liste: `Umgesetzt #12, #13`. Nie `Closes` oder `Fixes`: GitHub schlösse das Issue schon beim Merge, die Nutzer haben es aber erst mit dem Release.
-- **Commits im Pull Request:** gern im Stil von [Conventional Commits](https://www.conventionalcommits.org/de/), auf Englisch wie der Code ([Entwicklung](entwicklung.md#sprache); Empfehlung, keine Prüfung).
+- **Branch:** If you have write access, create the branch in the repository; everyone else does so in their fork. Nobody pushes directly to `main`, except to repair a red `main` ([Who merges what](#wer-mergt-was)). Before every push, check whether the branch's pull request is still open; if it is merged, start anew from `origin/main`.
+- **Draft:** A pull request stays a draft as long as it is still being worked on. Collect commits and push them together; the whole organization shares the runners.
+- **Title:** `Bereich: was sich ändert (#Issue)` (area: what changes, issue number), such as “Export: PDF mit Lesezeichen (#104)” (PDF with bookmarks); the number only if there is an issue, and every one from `Umgesetzt #…` belongs in it. The area is one to three words, capitalized, with no period at the end. Pull requests are merged by **squash**; the title becomes the commit on `main`.
+- **Description:** On squash it becomes the message of the commit on `main` (repository setting: “Default to pull request title and description”). It therefore matches the current state until the merge: if a push changes what the pull request does or how it was checked, the description changes with it. It describes the result, not the way there.
+- **Sections of the description**, where they apply: `## Aufgeräumt` (cleaned up; boy scout rule), `## Neue Abhängigkeiten` (new dependencies; per package: what for, why our own code is not enough, license, how many packages it brings along), `## Für das Release` (for the release; what someone needs to know or do when updating).
+- **Issues in the description:** `Umgesetzt #…` if the pull request completes the issue, otherwise `Refs #…`. Several as a list: `Umgesetzt #12, #13`. Never `Closes` or `Fixes`: GitHub would close the issue at the merge already, but users only have it with the release.
+- **Commits in the pull request:** ideally in the style of [Conventional Commits](https://www.conventionalcommits.org/en/), in English like the code ([Development](entwicklung.md#sprache); a recommendation, not a check).
 
-### Vom Issue zum Release { #vom-issue-zum-release }
+### From issue to release { #vom-issue-zum-release }
 
-Das Board zieht die Karte mit, nie zurück: Issue zugewiesen oder Pull Request mit `Refs`/`Umgesetzt` geöffnet → „In Arbeit“; mit `Umgesetzt` gemergt → „Im nächsten Release“; eine fertige Version (kein Release Candidate) schließt das Issue mit Link auf das Release → „Erledigt“. Was die Automatik nicht sieht, erledigt der Skill `board-pflegen`.
+The board moves the card along, never back: issue assigned or pull request with `Refs`/`Umgesetzt` opened → “In Arbeit”; merged with `Umgesetzt` → “Im nächsten Release” (in the next release); a finished version (not a release candidate) closes the issue with a link to the release → “Erledigt” (done). What the automation does not see is handled by the skill `board-pflegen`.
 
-## Mit KI-Werkzeugen { #ki-werkzeuge }
+## With AI tools { #ki-werkzeuge }
 
-Mit KI-Agenten zu arbeiten ist ausdrücklich in Ordnung, mit jedem Werkzeug. Der Transparenz halber wird es gekennzeichnet: im Commit mit `Co-Authored-By: <Werkzeug oder Modell> <Adresse>`, in der Beschreibung mit einer Zeile wie „🤖 Generated with <Werkzeug>“. Verantwortlich für den Inhalt bleibt, wer den Pull Request einreicht.
+Working with AI agents is explicitly fine, with any tool. For transparency it is marked: in the commit with `Co-Authored-By: <tool or model> <address>`, in the description with a line like “🤖 Generated with <tool>”. Whoever submits the pull request remains responsible for the content.
 
-Die Regeln für Agenten stehen in [`AGENTS.md`](https://github.com/Speicherstadt/kennwort/blob/main/AGENTS.md), die Schritte für wiederkehrende Aufgaben in den Skills unter `.agents/skills/`. Die meisten davon kommen aus der [Werkbank](https://github.com/Speicherstadt/werkbank) und sind in allen Projekten gleich; Änderungen daran gehören dorthin.
+The rules for agents are in [`AGENTS.md`](https://github.com/Speicherstadt/kennwort/blob/main/AGENTS.md), the steps for recurring tasks in the skills under `.agents/skills/`. Most of them come from the [Werkbank](https://github.com/Speicherstadt/werkbank) (workbench) and are the same in all projects; changes to them belong there.
 
-## Automatische Prüfungen der Regeln { #automatische-pruefungen }
+## Automatic checks of the rules { #automatische-pruefungen }
 
-Der Workflow „PR-Regeln“ aus der Werkbank prüft jeden Pull Request, auch Entwürfe, und schreibt das Ergebnis als einen Kommentar, der sich mit jedem Push ändert. Eingestellt wird er in `.github/werkbank.json`.
+The workflow “PR-Regeln” (PR rules) from the Werkbank checks every pull request, drafts included, and writes the result as one comment that changes with every push. It is configured in `.github/werkbank.json`.
 
-| Regel | Wirkung |
+| Rule | Effect |
 | --- | --- |
-| Titel `Bereich: was sich ändert`, `(#Issue)` für jedes Issue aus `Umgesetzt` | Fehler |
-| Issues mit `Umgesetzt #…` oder `Refs #…`, nicht `Closes` oder `Fixes` | Fehler |
-| Neue Abhängigkeit in einer `package.json` | Hinweis, ohne Begründung unter `## Neue Abhängigkeiten` Fehler |
-| Skills: Beschreibung höchstens 320 Zeichen, Hauptteil höchstens 1.500 Wörter, jede Datei unter `references/` genannt; `AGENTS.md` nennt jeden Skill | Fehler |
-| Code ohne Änderung in `docs/`, `fix`-Commit ohne Test | Hinweis |
-| Funktion über der Grenze neu oder gewachsen, alte große Datei wächst deutlich, Doku-Seite zu lang | Hinweis |
-| Fachlich heikle Pfade (`heikel`): Merge erst nach „OK“ des Maintainers | Hinweis |
-| Pull Request von außen: Selbstprüfung und unabhängiges Review mitbringen | Hinweis |
-| `bun run lint`: Biome, Liste erlaubter Laufzeit-Pakete (`allowed-dependencies.json`), höchstens 400 Zeilen je Datei, Actions und Workflows per Commit und Images per Digest gepinnt, jeder Text in beiden Sprachen, keine Muster aus Solid 1.x | CI: Fehler |
-| Tests der Oberfläche auf dem Dev-Build von Solid, jede Diagnose von Solid | CI: Fehler |
-| Reproduzierbarer Build, Start des Servers, bekannte Lücken in Paketen (`bun audit`) | CI: Fehler |
-| Mutation-Tests zu 100 % in `packages/crypto` und `packages/core` | jede Nacht; ein roter Lauf wird zuerst behoben |
+| Title `Bereich: was sich ändert`, `(#Issue)` for every issue from `Umgesetzt` | error |
+| Issues with `Umgesetzt #…` or `Refs #…`, not `Closes` or `Fixes` | error |
+| New dependency in a `package.json` | notice; without a reason under `## Neue Abhängigkeiten`, error |
+| Skills: description at most 320 characters, body at most 1,500 words, every file under `references/` named; `AGENTS.md` names every skill | error |
+| Code without a change in `docs/`, `fix` commit without a test | notice |
+| Function above the limit new or grown, old large file grows noticeably, docs page too long | notice |
+| Paths that are delicate in substance (`heikel`): merge only after the maintainer's “OK” | notice |
+| Pull request from outside: bring a self-check and an independent review | notice |
+| `bun run lint`: Biome, list of allowed runtime packages (`allowed-dependencies.json`), at most 400 lines per file, actions and workflows pinned by commit and images by digest, every text in both languages, no patterns from Solid 1.x | CI: error |
+| Tests of the interface on Solid's dev build, every Solid diagnostic | CI: error |
+| Reproducible build, start of the server, known vulnerabilities in packages (`bun audit`) | CI: error |
+| Mutation tests at 100% in `packages/crypto` and `packages/core` | every night; a red run is fixed first |
 
-Vor dem Push meldet `bun <werkbank>/werkzeug/pr-regeln/pruefen.ts --titel "…" --beschreibung <datei>` dasselbe in unter einer Sekunde (Skill `beitrag`).
+Before the push, `bun <werkbank>/werkzeug/pr-regeln/pruefen.ts --titel "…" --beschreibung <datei>` reports the same in under a second (skill `beitrag`).
 
-### Wenn eine Prüfung anschlägt { #wenn-eine-pruefung-anschlaegt }
+### When a check objects { #wenn-eine-pruefung-anschlaegt }
 
-Titel, Issue-Verweise und Abhängigkeiten sagen in der Meldung selbst, was zu tun ist. Eine neue oder über die Grenze gewachsene Funktion wird vor dem Merge geteilt; ein Grund in der Beschreibung reicht dort nicht. Bei den übrigen Hinweisen (Code ohne Doku, Fix ohne Test, große Datei, lange Seite): beheben, oder der Grund steht in der Beschreibung.
+For the title, issue references and dependencies, the message itself says what to do. A function that is new above the limit or has grown past it is split before the merge; a reason in the description is not enough there. For the other notices (code without docs, fix without a test, large file, long page): fix it, or the reason is in the description.
 
-## Issues schreiben { #issues-schreiben }
+## Writing issues { #issues-schreiben }
 
-Ein Issue behandelt ein Thema und passt auf ein bis zwei Bildschirme. Fragen gehören in die Discussions, bestätigte Fehler und konkrete Wünsche in Issues; sie kommen ins Board. Größere Vorhaben und Issues von Agenten gliedern sich in **Anlass**, **Stand** (auf dem aktuellen `main` geprüft, mit Links), **Vorschlag** (mit Grenzen), **Akzeptanzkriterien** (drei bis sechs prüfbare Punkte als `- [ ]`) und **Bezug** (verwandte Issues, Quellen). Agenten legen Issues nur auf Anweisung an; die Schritte stehen im Skill `issue-schreiben`.
+An issue covers one topic and fits on one to two screens. Questions belong in the discussions, confirmed bugs and concrete requests in issues; those go on the board. Larger projects and issues from agents are divided into **Anlass** (reason), **Stand** (current state; checked on the current `main`, with links), **Vorschlag** (proposal; with limits), **Akzeptanzkriterien** (acceptance criteria; three to six checkable points as `- [ ]`) and **Bezug** (references; related issues, sources). Agents create issues only when instructed to; the steps are in the skill `issue-schreiben`.
 
-Labels: der Typ (`fehler`, `wunsch`, `frage`, `technik`, `doku`) und `einstieg` für Kleines und Abgegrenztes. Als Thema `security` für alles, was die Sicherheit betrifft, und `oberfläche` für Bedienung, Layout und Handy-Ansicht.
+Labels: the type (`fehler` bug, `wunsch` request, `frage` question, `technik` technology, `doku` docs) and `einstieg` for small, self-contained things. As the topic, `security` for everything that concerns security, and `oberfläche` (interface) for usability, layout and the phone view.
 
-## Beiträge annehmen { #beitraege-annehmen }
+## Accepting contributions { #beitraege-annehmen }
 
-Bevor ein Pull Request ins [Review](#review) geht, egal von wem, beantwortet jemand, der ihn nicht geschrieben hat, vier Fragen, jede mit Beleg (Stelle im Diff, Satz aus der Quelle, Regel):
+Before a pull request goes into [review](#review), no matter whose it is, someone who did not write it answers four questions, each with evidence (place in the diff, sentence from the source, rule):
 
-1. **Wollen wir das?** Es passt zum Projekt, hat ein Issue (sonst entscheidet der Maintainer zuerst), und der Nutzen ist größer als die dauerhafte Last jeder Einstellung, Abhängigkeit und jedes Sonderfalls.
-2. **Nach den Quellen gebaut und richtig?** Jedes Detail, das eine Quelle entscheidet (Norm, Format, Referenzimplementierung), steht mit Quelle im Kommentar. Wer prüft, liest die Quelle selbst und rechnet einen typischen und einen Randfall gegen die Tests nach.
-3. **Die einfachste und beste Lösung?** Jeder Teil des Diffs dient einem Akzeptanzkriterium oder ist Aufräumen; keine Abstraktion mit einem Nutzer, keine Einstellung auf Vorrat. Ersetzt ein Umbau einen Weg, fällt der alte weg, außer ein benannter Grund spricht dagegen. Befund ist das nur mit konkret benanntem besseren Weg.
-4. **Nach unseren Regeln?** Diese Seite und die Konventionen des Projekts.
+1. **Do we want this?** It fits the project, has an issue (otherwise the maintainer decides first), and the benefit is greater than the permanent burden of every setting, dependency and special case.
+2. **Built according to the sources, and correct?** Every detail that a source decides (standard, format, reference implementation) is in a comment with its source. Whoever checks reads the source themselves and recalculates a typical case and an edge case against the tests.
+3. **The simplest and best solution?** Every part of the diff serves an acceptance criterion or is cleaning up; no abstraction with a single user, no setting just in case. If a rebuild replaces a way of doing something, the old one goes, unless a named reason speaks against it. This is a finding only if a better way is named concretely.
+4. **According to our rules?** This page and the conventions of the project.
 
-**Selbstprüfung:** Beitragende beantworten die vier Fragen vor „Ready for review“ selbst (Skill `beitrag-pruefen`), in einem frischen Agenten oder durch jemand anderen, und posten das Ergebnis als Kommentar. Danach bringen sie auch das unabhängige Review mit. Bei Beitragenden ohne Schreibrecht prüfen wir erst, wenn beides vorliegt. Alle offenen Pull Requests nacheinander arbeitet der Skill `prs-abarbeiten` ab.
+**Self-check:** Contributors answer the four questions themselves before “Ready for review” (skill `beitrag-pruefen`), in a fresh agent or through someone else, and post the result as a comment. After that they also bring the independent review. For contributors without write access, we only start checking once both are there. The skill `prs-abarbeiten` works through all open pull requests one after the other.
 
 ## Review { #review }
 
-Jeder Pull Request mit Code bekommt vor dem Merge ein unabhängiges **TDD-Review** (Skill `tdd-review`), jeder mit Markdown eine **Doku-Prüfung** (Skill `doku-pruefen`); bei beidem laufen beide nebeneinander.
+Every pull request with code gets an independent **TDD review** (skill `tdd-review`) before the merge, every one with Markdown a **docs check** (skill `doku-pruefen`); if it has both, both run side by side.
 
-**Projekt: der Agenten-Loop.** Pull Requests, die der Loop aus der [Bauliste](https://github.com/Speicherstadt/kennwort/blob/main/BAULISTE.md) baut, folgen „So arbeitet der Loop“ dort: ein unabhängiges `tdd-review` nur für Sicherheitsrelevantes (die Liste steht dort, die Pfade unter `heikel` in `.github/werkbank.json`), gemergt erst ohne offene Befunde; alles andere mergt der Loop bei grüner CI selbst, ohne auf einen Menschen zu warten.
+**Project: the agent loop.** Pull requests that the loop builds from the [build list](https://github.com/Speicherstadt/kennwort/blob/main/BAULISTE.md) follow “So arbeitet der Loop” (how the loop works) there: an independent `tdd-review` only for security-relevant changes (the list is there, the paths under `heikel` in `.github/werkbank.json`), merged only without open findings; the loop merges everything else itself when CI is green, without waiting for a human.
 
-1. **Unabhängig:** Wer den Code geschrieben hat, reviewt ihn nicht. Ein Agent, der mitgeschrieben hat, startet einen neuen ohne diesen Verlauf.
-2. **Nur mit rotem Test:** Nur ein Test, der auf dem Stand des Pull Requests fehlschlägt, ist ein Befund. Stil und Namen sind keiner.
-3. **Red → Green:** Test und Fix als eigene Commits auf den Branch des Pull Requests. Keine Tests abschwächen, keine Commits von Beitragenden umschreiben.
-4. **Grün:** Lokal gezielt, die volle Suite in der CI. Einen Job neu starten nur bei einem erkannten Fehler der Infrastruktur, höchstens einmal.
+1. **Independent:** Whoever wrote the code does not review it. An agent that helped write it starts a new one without this history.
+2. **Only with a red test:** Only a test that fails on the current state of the pull request is a finding. Style and names are not.
+3. **Red → Green:** Test and fix as separate commits on the branch of the pull request. Do not weaken tests, do not rewrite contributors' commits.
+4. **Green:** Targeted tests locally, the full suite in CI. Restart a job only for a recognized infrastructure failure, at most once.
 
-### Runden { #runden }
+### Rounds { #runden }
 
-Eine; eine zweite nur, wenn die erste Fixes am Code gebracht hat. Höchstens vier, und weitere nur nach einem schweren Befund.
+One; a second only if the first brought fixes to the code. At most four, and more only after a severe finding.
 
-### Doku-Prüfung { #doku-pruefung }
+### Docs check { #doku-pruefung }
 
-Für Markdown gibt es keinen roten Test: Ein Befund braucht ein Zitat und den Beleg dagegen (Code, Quelle, andere Stelle). Geprüft wird, ob es stimmt, kurz ist und jede Regel nur an einem Ort steht.
+There is no red test for Markdown: a finding needs a quote and the evidence against it (code, source, another place). What is checked is whether it is correct, is short and has every rule in only one place.
 
-### Wer mergt was { #wer-mergt-was }
+### Who merges what { #wer-mergt-was }
 
-| Änderung | Gemergt wird |
+| Change | Merged |
 | --- | --- |
-| Alles nach Review bei grüner CI | per Squash vom Maintainer oder, mit dessen Zustimmung, von einem Collaborator |
-| Fachlich heikel (`heikel` in `.github/werkbank.json`) | erst nach einem „OK“ des Maintainers auf eine kurze Zusammenfassung mit Quelle |
-| Ohne Issue, grundsätzliche Entscheidung, Ablehnen | entscheidet der Maintainer zuerst |
-| Release | nur nach ausdrücklichem „OK“ des Maintainers (Skill `release`) |
-| Pull Request des Agenten-Loops ([Review](#review)) | per Squash vom Loop selbst bei grüner CI, Sicherheitsrelevantes erst nach `tdd-review` ohne offene Befunde |
-| Reparatur eines roten `main` | direkt auf `main`, vom Maintainer oder auf seine Anweisung: nur was den Check wieder grün macht, kein Test abgeschwächt |
-| Rote CI durch den Pull Request, Code ohne TDD-Review, Markdown ohne Doku-Prüfung | nicht |
+| Everything after review with green CI | by squash, by the maintainer or, with their consent, by a collaborator |
+| Delicate in substance (`heikel` in `.github/werkbank.json`) | only after an “OK” from the maintainer to a short summary with its source |
+| Without an issue, fundamental decision, rejection | the maintainer decides first |
+| Release | only after an explicit “OK” from the maintainer (skill `release`) |
+| Pull request of the agent loop ([Review](#review)) | by squash by the loop itself with green CI, security-relevant changes only after `tdd-review` without open findings |
+| Repair of a red `main` | directly on `main`, by the maintainer or on their instruction: only what makes the check green again, no test weakened |
+| Red CI caused by the pull request, code without a TDD review, Markdown without a docs check | not |

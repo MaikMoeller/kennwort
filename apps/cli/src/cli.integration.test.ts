@@ -92,7 +92,7 @@ describe("kennwort against the real server", { timeout: 120_000 }, () => {
     const ran = await runOnTerminal(binary, ["login"], env, [
       ["Server: ", SERVER],
       ["Konto-ID: ", encodeBytes(jonas.accountId)],
-      ["Secret Key: ", secretKey],
+      ["Geräteschlüssel (Secret Key): ", secretKey],
       ["Passphrase: ", JONAS_PASSPHRASE],
     ]);
     expect(ran.transcript).toContain(`Angemeldet bei ${SERVER}. Tresore: 1, Einträge: 3.`);
@@ -185,7 +185,7 @@ describe("kennwort against the real server", { timeout: 120_000 }, () => {
       "Falsche-Passphrase\n",
     );
     expect(ran.code).toBe(1);
-    expect(ran.stderr).toContain("Passphrase, Konto-ID oder Secret Key stimmen nicht.");
+    expect(ran.stderr).toContain("Die Passphrase stimmt nicht, oder deine Schlüssel wurden");
     expect(ran.stdout + ran.stderr).not.toContain("Falsche-Passphrase");
   });
 

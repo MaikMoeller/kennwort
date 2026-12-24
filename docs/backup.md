@@ -1,45 +1,45 @@
 ---
 title: Backups
 description: >-
-  Kennwort sichern und wiederherstellen: automatische Backups mit Aufbewahrung, Auslagern, die
-  Mitteilung bei altem oder gescheitertem Backup, Prüfen mit verify und eine Probe der
-  Wiederherstellung.
+  Back up and restore Kennwort: automatic backups with retention, storing them elsewhere, the
+  notification about an old or failed backup, checking with verify and a rehearsal of the
+  restore.
 ---
 
-# Backups
+# Backups { #backups }
 
-Alles, was der Server weiß, steht in einer SQLite-Datei (`/data/kennwort.db` im Image). Ein Backup
-ist eine Kopie dieser Datei; der Server macht sie selbst, während er läuft: in festen Abständen
-oder auf Befehl.
+Everything the server knows is in one SQLite file (`/data/kennwort.db` in the image). A backup
+is a copy of this file; the server makes it itself while it is running: at fixed intervals
+or on command.
 
-## Automatische Backups einrichten
+## Setting up automatic backups { #automatische-backups-einrichten }
 
-Mit einem Verzeichnis für Backups sichert der Server selbst, ohne cron:
+With a directory for backups, the server backs up by itself, without cron:
 
 ```sh
 KENNWORT_BACKUP_DIR=/backups
 ```
 
-| Einstellung | Standard | Bedeutung |
+| Setting | Default | Meaning |
 | --- | --- | --- |
-| `KENNWORT_BACKUP_DIR` | – | Verzeichnis für die Backups, als absoluter Pfad; ohne sichert der Server nicht selbst |
-| `KENNWORT_BACKUP_INTERVAL_HOURS` | `24` | Abstand zwischen zwei Backups in Stunden |
-| `KENNWORT_BACKUP_KEEP` | `7` | so viele Backups bleiben liegen; ältere löscht der Server |
-| `KENNWORT_BACKUP_MAX_AGE_HOURS` | drei Abstände | ab diesem Alter des letzten Backups bekommen Inhaber und Admins eine [Mitteilung](#die-mitteilung); nie kleiner als der Abstand |
+| `KENNWORT_BACKUP_DIR` | – | directory for the backups, as an absolute path; without it the server does not back up by itself |
+| `KENNWORT_BACKUP_INTERVAL_HOURS` | `24` | interval between two backups in hours |
+| `KENNWORT_BACKUP_KEEP` | `7` | this many backups are kept; the server deletes older ones |
+| `KENNWORT_BACKUP_MAX_AGE_HOURS` | three intervals | from this age of the last backup on, owners and admins get a [notification](#die-mitteilung); never less than the interval |
 
-Das erste Backup entsteht eine Minute nach dem Start, danach eins je Abstand, gerechnet vom letzten
-Backup, auch über einen Neustart hinweg. Die Dateien heißen `kennwort-<JJJJMMTT>T<hhmmss>Z.db`
-(Zeit in UTC) und sind so gebaut und geprüft wie die von [`backup`](#backup-von-hand). Der Server
-löscht nur Dateien mit genau diesem Namen direkt im Verzeichnis; alles andere dort bleibt liegen.
-Während ein Backup entsteht, beantwortet der Server kurz keine Anfragen: bei den Datenbanken
-kleiner Betriebe ein Augenblick.
+The first backup is made one minute after the start, then one per interval, counted from the last
+backup, also across a restart. The files are called `kennwort-<YYYYMMDD>T<hhmmss>Z.db`
+(time in UTC) and are built and checked like those of [`backup`](#backup-von-hand). The server
+deletes only files with exactly this name directly in the directory; everything else there is left alone.
+While a backup is being made, the server briefly answers no requests: a moment with the databases of
+small businesses.
 
-Das Verzeichnis gehört auf einen **anderen Datenträger** als die Datenbank; ein Backup im selben
-Volume übersteht einen Fehler in der Datenbank, aber nicht den Verlust des Volumes. Der Server muss
-hineinschreiben dürfen (Benutzer 65532 im Image):
+The directory belongs on a **different disk** from the database; a backup in the same
+volume survives an error in the database, but not the loss of the volume. The server must
+be allowed to write to it (user 65532 in the image):
 
 ```yaml
-# Docker Compose: compose.override.yaml neben compose.yaml
+# Docker Compose: compose.override.yaml next to compose.yaml
 services:
   kennwort:
     environment:
@@ -49,49 +49,49 @@ services:
 ```
 
 ```ini
-# Podman Quadlet: in [Container] von kennwort.container, KENNWORT_BACKUP_DIR=/backups in kennwort.env
+# Podman Quadlet: in [Container] of kennwort.container, KENNWORT_BACKUP_DIR=/backups in kennwort.env
 Volume=/mnt/backup/kennwort:/backups:Z
 ```
 
-## Die Backups auslagern
+## Storing the backups elsewhere { #die-backups-auslagern }
 
-Auch eine zweite Platte im selben Rechner verbrennt mit. Hol die Dateien regelmäßig vom Server;
-sie enthalten nur Geheimtext ([Was ein Backup enthält](#was-ein-backup-enthalt)), gehören aber
-trotzdem nur in Hände, denen du die Datenbank gäbest.
+A second disk in the same machine burns along with it. Fetch the files from the server regularly;
+entries and vaults are in them only encrypted ([What a backup contains](#was-ein-backup-enthalt)),
+but they still belong only in hands you would give the database to.
 
 ```sh
-# rsync auf einen anderen Rechner; --ignore-existing fasst vorhandene Kopien nie an
+# rsync to another machine; --ignore-existing never touches existing copies
 rsync -a --ignore-existing --exclude '*.partial-*' /mnt/backup/kennwort/ backup@nas.example.de:kennwort/
 
-# restic: verschlüsselt, dedupliziert, mit eigener Aufbewahrung
+# restic: encrypted, deduplicated, with its own retention
 restic -r sftp:backup@nas.example.de:/srv/restic/kennwort backup --exclude '*.partial-*' /mnt/backup/kennwort
 restic -r sftp:backup@nas.example.de:/srv/restic/kennwort forget --keep-daily 14 --keep-monthly 12 --prune
 ```
 
-Beides läuft auf dem Host, etwa als systemd-Timer einmal am Tag; die Uhrzeit des Backups wandert
-(nach einem Neustart, einem Fehlschlag oder einem Backup von Hand), darauf abstimmen muss man
-nichts. Eine fertige Datei ändert sich nie mehr: Der Server schreibt jedes Backup zuerst als
-`….partial-…`, deshalb der Ausschluss, und benennt es erst um, wenn es geprüft ist.
+Both run on the host, for example as a systemd timer once a day; the time of the backup drifts
+(after a restart, a failure or a backup by hand), and nothing has to be
+adjusted to it. A finished file never changes again: the server first writes every backup as
+`….partial-…`, hence the exclusion, and renames it only once it has been checked.
 
-## Die Mitteilung { #die-mitteilung }
+## The notification { #die-mitteilung }
 
-Inhaber und Admins jeder Firma auf dem Server bekommen eine [Mitteilung](mitteilungen.md), in der
-Glocke und, wo eingeschaltet, als Push, wenn
+Owners and admins of every company on the server get a [notification](mitteilungen.md), in the
+bell and, where switched on, as a push, when
 
-- ein automatisches Backup **scheitert** (Verzeichnis fehlt, kein Platz, kein Schreibrecht); der
-  Server versucht es danach jede Stunde wieder, oder
-- das letzte Backup **älter als die Frist** ist (`KENNWORT_BACKUP_MAX_AGE_HOURS`); solange nie eins
-  lief, zählt die Zeit seit dem Start des Servers.
+- an automatic backup **fails** (directory missing, no space, no write permission); the
+  server then tries again every hour, or
+- the last backup is **older than the allowed age** (`KENNWORT_BACKUP_MAX_AGE_HOURS`); as long as none
+  has ever run, the time since the server's start counts.
 
-Jede Störung wird einmal gemeldet und erst wieder, wenn zwischendurch ein Backup gelang.
-Mitglieder bekommen nichts. Das Log nennt den Grund (`automatic backup failed`), die
-[Betreiber-Auskunft](verwaltung.md#betreiber-auskunft) den Zeitpunkt des letzten Backups.
+Every failure is reported once, and again only if a backup succeeded in between.
+Members get nothing. The log gives the reason (`automatic backup failed`), the
+[operator status](verwaltung.md#betreiber-auskunft) the time of the last backup.
 
-Ohne `KENNWORT_BACKUP_DIR` gibt es die Mitteilung zum Alter nur, wenn du die Frist setzt: für
-Server, die mit `backup` und cron sichern. Wer anders sichert, etwa mit Snapshots des Volumes,
-lässt beides weg; davon erfährt Kennwort nichts.
+Without `KENNWORT_BACKUP_DIR`, the notification about the age exists only if you set the allowed age: for
+servers that back up with `backup` and cron. If you back up another way, for example with snapshots of the volume,
+leave both out; Kennwort does not learn of those.
 
-## Backup von Hand { #backup-von-hand }
+## Backup by hand { #backup-von-hand }
 
 ```sh
 # Docker Compose
@@ -103,57 +103,58 @@ podman exec kennwort /app/kennwort-server backup /data/backups/kennwort-$(date +
 podman cp kennwort:/data/backups/kennwort-$(date +%F).db ./
 ```
 
-`backup` liest mit SQLites `VACUUM INTO` einen einzigen Moment der Datenbank, auch während Personen
-Einträge speichern; eine halbe Transaktion kommt nie hinein. Die Kopie entsteht zuerst unter einem
-anderen Namen, wird mit `PRAGMA integrity_check` geprüft und erst dann umbenannt: Eine Datei unter
-dem Namen des Backups ist immer ganz. Eine vorhandene Datei überschreibt `backup` nie, und die
-Kopie darf nur ihr Besitzer lesen (0600). Der Befehl braucht nur `KENNWORT_DATABASE`, nicht das
-Sitzungsgeheimnis. Den Zeitpunkt vermerkt er in der Datenbank; die
-[Betreiber-Auskunft](verwaltung.md#betreiber-auskunft) nennt ihn als `lastBackupAt`.
+`backup` uses SQLite's `VACUUM INTO` to read a single moment of the database, even while people are saving
+entries; half a transaction never gets in. The copy is first made under a
+different name, checked with `PRAGMA integrity_check` and only then renamed: a file under
+the backup's name is always whole. `backup` never overwrites an existing file, and only its owner may
+read the copy (0600). The command needs only `KENNWORT_DATABASE`, not the
+session secret. It records the time in the database; the
+[operator status](verwaltung.md#betreiber-auskunft) gives it as `lastBackupAt`.
 
-Einfach die Datei kopieren, während der Server läuft, ist kein Backup: Im WAL-Modus liegt ein Teil
-der Daten in `kennwort.db-wal`, und die Kopie kann mitten in einem Schreibvorgang liegen.
+Simply copying the file while the server is running is not a backup: in WAL mode, part
+of the data is in `kennwort.db-wal`, and the copy may fall in the middle of a write.
 
-## Ein Backup prüfen
+## Checking a backup { #ein-backup-prufen }
 
 ```sh
 docker compose exec kennwort /app/kennwort-server verify /backups/kennwort-20261211T030100Z.db
 # {"time":"…","level":"info","message":"backup intact","file":"…","migrations":29}
 ```
 
-`verify` liest die Datei, ohne sie oder die Datenbank zu ändern, und braucht keine Einstellung: Es
-meldet `backup intact` (Code 0) oder `backup not usable` (Code 1) mit dem Grund: `no-backup` (keine
-Datei), `damaged-backup` (beschädigt), `not-kennwort` (keine Datenbank von Kennwort) oder
-`newer-schema` (von einer neueren Version).
+`verify` reads the file without changing it or the database, and needs no setting: it
+reports `backup intact` (code 0) or `backup not usable` (code 1) with the reason: `no-backup` (no
+file), `damaged-backup` (damaged), `not-kennwort` (not a Kennwort database) or
+`newer-schema` (from a newer version).
 
-Geprüft wird der Aufbau der Datei mit SQLites `integrity_check` (Seiten, Indexe, Verweise) und das
-Schema, also ob `restore` sie annähme. Ein einzelnes verfälschtes Byte im Inhalt eines Eintrags
-erkennt das nicht sicher. Gegen Fehler beim Übertragen hilft eine Prüfsumme: `sha256sum` vor und
-nach dem Kopieren vergleichen oder `restic check --read-data`. Verfälschten Geheimtext lehnt
-spätestens das Gerät ab, das ihn entschlüsseln will.
+What is checked is the structure of the file with SQLite's `integrity_check` (pages, indexes, references) and the
+schema, that is, whether `restore` would accept it. It does not reliably detect a single corrupted byte in the content of an entry.
+A checksum helps against errors in transfer: compare `sha256sum` before and
+after copying, or use `restic check --read-data`. Corrupted encrypted
+content is rejected at the latest by the device that tries to decrypt it.
 
-## Was ein Backup enthält
+## What a backup contains { #was-ein-backup-enthalt }
 
-Das Backup ist so verschlüsselt wie die Datenbank selbst; der Server hat nie mehr:
+The backup is encrypted in the same way as the database itself; the server never has more:
 
-| Steht im Backup | Steht nicht im Backup |
+| In the backup | Not in the backup |
 | --- | --- |
-| Einträge, Tresorschlüssel und Kontozustand als Chiffretext (XChaCha20-Poly1305, gebunden an Eintrag, Tresor und Version) | ein Klartext-Eintrag, ein Passwort, ein Tresorname |
-| öffentliche Schlüssel, Zertifikate und die signierten Mitglieder-Protokolle | Account Key, Secret Key, Passphrase, Recovery-Kit, ein privater Schlüssel eines Kontos oder der Firma |
-| die Anmeldedaten des Servers: Prüfwerte für die Anmeldung mit Passphrase, Passkey-Zugangsdaten (öffentlich), laufende Sitzungen (höchstens 7 Tage gültig) | der Einrichtungs-Code und das Sitzungsgeheimnis (`KENNWORT_AUTH_SECRET`); die stehen in den Einstellungen, nicht in der Datenbank |
-| Mitteilungen, Protokoll der Firma, Einmal-Links als Chiffretext, der VAPID-Schlüssel für Web-Push, die Zuordnung zum Anmeldedienst | – |
+| entries, vault keys and account state, encrypted (XChaCha20-Poly1305, bound to entry, vault and version) | a plaintext entry, a password, a vault name |
+| public keys, certificates with the names of the members, the policy with the company name and the signed member logs | Account Key, Secret Key, passphrase, recovery kit, a private key of an account or of the company |
+| the server's sign-in data: verification values for signing in with a passphrase, passkey credentials (public), current sessions (valid for at most 7 days) | the setup code and the session secret (`KENNWORT_AUTH_SECRET`); those are in the settings, not in the database |
+| notifications, the company's audit log, one-time links (their content encrypted), the VAPID key for web push, the link to the identity provider | – |
 
-Wer ein Backup stiehlt, kann also nichts entschlüsseln ([Bedrohungsmodell](plan.md#bedrohungsmodell),
-„Datenbank gestohlen“), wohl aber versuchen, Passphrasen offline zu raten: Dagegen helfen der Secret
-Key (128 Bit, nie auf dem Server) und Argon2id. Mit den Sitzungen darin und dem
-Sitzungsgeheimnis könnte er sich bis zu sieben Tage als angemeldetes Gerät ausgeben, ohne etwas zu
-lesen. Bewahre Backups deshalb so auf wie die Datenbank: nur für Betreiber lesbar, verschlüsselt,
-wenn sie außer Haus liegen.
+So whoever steals a backup cannot decrypt anything ([Threat model](plan.md#bedrohungsmodell),
+“Database stolen”). But they can read the names of the company and its members and can try to
+guess passphrases offline: the Secret
+Key (128 bits, never on the server) and Argon2id help against that. With the sessions in it and the
+session secret, they could pose as a signed-in device for up to seven days, without being able to read
+anything. So keep backups the way you keep the database: readable only by operators, and encrypted
+if they are stored off-site.
 
-## Wiederherstellen
+## Restoring { #wiederherstellen }
 
-Nur bei gestopptem Server. Beim Zurückspielen in einen laufenden Server gingen alle seine weiteren
-Schreibvorgänge still verloren; `restore` verweigert das deshalb (`"reason":"in-use"`).
+Only with the server stopped. If you restored into a running server, all its further
+writes would be silently lost; `restore` therefore refuses to do it (`"reason":"in-use"`).
 
 ```sh
 # Docker Compose
@@ -165,37 +166,42 @@ docker compose up -d
 # Podman Quadlet
 systemctl stop kennwort-caddy kennwort
 podman run --rm -v kennwort-data:/data -v "$PWD/kennwort-2026-11-23.db:/restore.db:ro,Z" \
-  ghcr.io/speicherstadt/kennwort:<version> restore /restore.db   # die Version aus kennwort.container
+  ghcr.io/speicherstadt/kennwort:<version> restore /restore.db   # the version from kennwort.container
 systemctl start kennwort-caddy
 ```
 
-`restore` nimmt nur ein unbeschädigtes Backup von Kennwort, das von dieser oder einer älteren Version
-stammt; eine ältere migriert der Server beim Start. Die ersetzte Datenbank bleibt als
-`kennwort.db.replaced-<zeit>` daneben liegen, bis du sie löschst. Auf einen neuen Server
-zurückspielen geht genauso: Volume anlegen, `restore`, starten, mit demselben
-`KENNWORT_AUTH_SECRET` und derselben `KENNWORT_PUBLIC_URL` (Passkeys hängen am Host).
+`restore` accepts only an undamaged Kennwort backup that comes from this or an older version;
+the server migrates an older one when it starts. The replaced database stays next to it as
+`kennwort.db.replaced-<time>` until you delete it. Restoring to a new server
+works the same way: create the volume, `restore`, start, with the same
+`KENNWORT_AUTH_SECRET` and the same `KENNWORT_PUBLIC_URL` (passkeys are tied to the host).
 
-Was nach dem Backup geschrieben wurde, ist danach weg: neue Einträge, Änderungen, Mitglieder. Für
-die Geräte sieht ein älteres Backup aus wie ein Server, der einen alten Stand zurückspielt: Ein
-Gerät, das schon einen neueren Stand eines Tresor-Protokolls oder seines Kontozustands geprüft hat,
-nimmt keinen älteren an und zeigt, was er betrifft, nicht an, statt ihm zu trauen (E-07, E-13 im
-[Sicherheitsdesign](sicherheitsdesign.md)). Nimm deshalb immer das jüngste Backup, und mach eins
-vor jedem Update.
+Whatever was written after the backup is then gone: new entries, changes, members. To
+the devices, an older backup looks like a server that rolls back to an old state: a
+device that has already checked a newer state of a vault's log or of its account state
+accepts no older one and does not show what it concerns, instead of trusting it (E-07, E-13 in the
+[security design](sicherheitsdesign.md)). The
+[audit log](verwaltung.md#protokoll) too then reports to every account that had seen more of it that its end
+is missing or was written anew. So tell the owners and admins when you restored which
+backup: only with that can they tell the message from an attack and
+[accept the new state](verwaltung.md#neuen-stand-annehmen), each for their own account.
 
-Hat jemand nach dem Backup seine [Passphrase geändert](konto.md#passphrase-andern), kennt der
-Server wieder nur die alte: Die neue lehnt er ab, und die alte nehmen die Geräte nicht mehr, die
-von der Änderung wissen. Die Person entsperrt mit ihrem Passkey oder über **Passphrase vergessen?**
-mit dem Recovery-Kit und wählt dabei eine neue Passphrase.
+To lose as little as possible, always take the most recent backup, and make one before every update.
 
-## Die Wiederherstellung proben
+If someone [changed their passphrase](konto.md#passphrase-andern) after the backup, the
+server knows only the old one again: it rejects the new one, and the devices that know
+of the change no longer accept the old one. The person unlocks with their passkey or through **Forgot your passphrase?**
+with the recovery kit and chooses a new passphrase there.
 
-Ein Backup, das nie zurückgespielt wurde, ist eine Hoffnung. Zweimal im Jahr, auf einem anderen
-Rechner und ohne den echten Server anzufassen:
+## Rehearsing the restore { #die-wiederherstellung-proben }
 
-1. Ein ausgelagertes Backup holen und prüfen: `kennwort-server verify <datei>`.
-2. In ein leeres Verzeichnis zurückspielen und einen Server darauf starten, mit dem echten
-   `KENNWORT_AUTH_SECRET` und nur lokal erreichbar. Mit einer anderen Adresse gelingt die Anmeldung
-   mit Passphrase und Secret Key, nicht mit Passkey:
+A backup that has never been restored is a hope. Twice a year, on another
+machine and without touching the real server:
+
+1. Fetch a backup stored elsewhere and check it: `kennwort-server verify <file>`.
+2. Restore it into an empty directory and start a server on it, with the real
+   `KENNWORT_AUTH_SECRET` and reachable only locally. With a different address, signing in works
+   with passphrase and Secret Key, not with a passkey:
 
     ```sh
     docker run --rm -v "$PWD/probe:/data" -v "$PWD/kennwort-20261211T030100Z.db:/restore.db:ro" \
@@ -205,14 +211,14 @@ Rechner und ohne den echten Server anzufassen:
       ghcr.io/speicherstadt/kennwort:<version>
     ```
 
-    Das Verzeichnis `probe` und die Backup-Datei müssen dem Benutzer 65532 gehören: Die Datei darf
-    nur ihr Besitzer lesen (0600), und eine Datei, die der Server nicht lesen kann, meldet er als
+    The directory `probe` and the backup file must belong to user 65532: only its owner may
+    read the file (0600), and a file the server cannot read is reported as
     `damaged-backup`.
 
-3. Unter `http://localhost:8100` anmelden, einen Tresor öffnen, einen Eintrag lesen.
-4. Den Container stoppen und `probe` löschen. Notieren, wie lange es gedauert hat.
+3. Sign in at `http://localhost:8100`, open a vault, read an entry.
+4. Stop the container and delete `probe`. Note how long it took.
 
-Geprüft wird beides in CI: ein Test macht ein Backup eines laufenden Servers mit Weber Haustechnik,
-spielt es in einen frischen Server zurück und öffnet Jonas' Konto dort wie die Kommandozeile, mit
-jeder Prüfung (`apps/cli/src/backup-restore.integration.test.ts`); die Server-Tests prüfen die
-Weigerungen (`apps/server/src/operations`).
+Both are tested in CI: one test makes a backup of a running server with Weber Haustechnik,
+restores it into a fresh server and opens Jonas's account there the way the command line does, with
+every check (`apps/cli/src/backup-restore.integration.test.ts`); the server tests check the
+refusals (`apps/server/src/operations`).

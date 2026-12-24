@@ -126,7 +126,7 @@ describe("the local copy of the server's answers", () => {
     await expect(send("/api/members")).rejects.toThrow();
   });
 
-  it("leaves the members' names out: they are no ciphertext", async () => {
+  it("leaves out the members' names the server adds unsigned", async () => {
     const { store, copy } = await copyFor();
     const members = {
       members: [
@@ -143,6 +143,20 @@ describe("the local copy of the server's answers", () => {
         { id: MAX, role: "member", name: null, certificate: null },
       ],
     });
+  });
+
+  it("keeps the signed names of company and members: without them no signature verifies", async () => {
+    const { store, copy } = await copyFor();
+    const certificate = { name: "Anna Weber", signature: "c2ln" };
+    const company = { policy: { name: "Weber Haustechnik", signature: "c2ln" } };
+    const members = { members: [{ id: ANNA, role: "owner", name: "Anna", certificate }] };
+    const send = copy.fetch(network({ "/api/members": members, "/api/company": company }).send);
+    await send("/api/members");
+    await send("/api/company");
+    expect(JSON.parse(store.data.get("read:/api/members") ?? "")).toEqual({
+      members: [{ id: ANNA, role: "owner", name: null, certificate }],
+    });
+    expect(JSON.parse(store.data.get("read:/api/company") ?? "")).toEqual(company);
   });
 
   it("keeps the answers of one account only: another account or logout starts empty", async () => {

@@ -19,6 +19,7 @@ import {
 import {
   activeLinks,
   bytes,
+  cleanMemberName,
   createAccount,
   createCompany,
   type Derive,
@@ -30,11 +31,14 @@ import {
   unlinkCompany,
 } from "@kennwort/core";
 import { createSignal } from "solid-js";
+import { type NamesProblem, namesProblem } from "../account/names-problem.ts";
 
 export type CompaniesDeps = {
   api: AccountApi;
   derive?: Derive | undefined;
   now?: (() => number) | undefined;
+  /** Signs the account on screen in again, if it was unlocked from the offline copy */
+  reconnect?: (() => Promise<boolean>) | undefined;
   /** The home's offline copy: it keeps nothing while another company is on screen */
   copy?: { suspend: (on: boolean) => void } | undefined;
 };
@@ -46,7 +50,10 @@ export type CompaniesLock = {
   switchTo: (value: Opened) => void;
 };
 
-/** One company of the account as the switcher shows it; the home has no name of its own */
+/**
+ * One company of the account as the switcher shows it: the home by the name its policy signs, if
+ * any (#178), a further one by the name the person gave it here
+ */
 export type Company = { accountId: string; name: string | undefined; home: boolean };
 
 /** An invitation as its link carries it (P-08): the ID in the path, the rest in the fragment */
@@ -57,7 +64,7 @@ export type Invitation = {
   secret: Uint8Array;
 };
 
-export type LinkError = SessionError | "not-home" | "name";
+export type LinkError = SessionError | "not-home" | "name" | NamesProblem;
 
 const ownId = (value: Opened | undefined) => (value ? encodeBytes(value.accountId) : undefined);
 
@@ -99,6 +106,12 @@ export type Handover = {
   writes: ImportWrite[];
 };
 
+/** A switch waits this long for the home's sign-in; a try without an answer must not hold it up */
+const HOME_WAIT_MS = 3000;
+
+const atMost = (ms: number, work: Promise<unknown> | undefined) =>
+  Promise.race([work, new Promise((resolve) => setTimeout(resolve, ms))]);
+
 /** Signs in to another company of the account and puts it on screen; the home needs no sign-in */
 const switcher =
   (deps: CompaniesDeps, lock: CompaniesLock) =>
@@ -113,6 +126,9 @@ const switcher =
     const link = activeLinks(home.state.linked).find((l) => l.accountId === accountId);
     const id = bytes(16).safeParse(accountId);
     if (!link || !id.success) return { ok: false, error: "unexpected" };
+    // Only the account on screen reconnects (offline/reconnect.ts): a home still without a session
+    // gets it now, or it could neither add a device nor write its state until the way back
+    if (ownId(lock.opened()) === ownId(home)) await atMost(HOME_WAIT_MS, deps.reconnect?.());
     const opened = await signInAndUnlock(
       deps.api,
       id.data,
@@ -120,8 +136,9 @@ const switcher =
       link.secretKey,
       deps.derive,
     );
-    // Locked meanwhile: the account just opened goes nowhere and is wiped
-    if (!opened.ok || lock.home() === undefined) {
+    // Locked meanwhile, even if unlocked anew since (the account key is another copy then): the
+    // account just opened goes nowhere and is wiped
+    if (!opened.ok || lock.home()?.accountKey !== home.accountKey) {
       if (opened.ok) opened.value.opened.accountKey.fill(0);
       return opened.ok ? { ok: false, error: "unexpected" } : opened;
     }
@@ -165,14 +182,22 @@ const linkers = (deps: CompaniesDeps, update: UpdateState, atHome: () => Opened 
       const link = { accountId, secretKey: account.secretKey, passphrase, name };
       return linkFirst(update, stateApi, link, create, now);
     },
-    /** Sets up a further company with the operator's setup code: its owner is this account */
-    setUp: async (stateApi: StateDeps, name: string, code: string) => {
+    /**
+     * Sets up a further company with the operator's setup code: its owner is this account. Its name
+     * and the owner's are signed for its members, as in the first one (#178)
+     */
+    setUp: async (stateApi: StateDeps, typed: string, code: string, ownName: string) => {
       if (!atHome()) return notHome;
+      const problem = namesProblem(typed, ownName);
+      const name = cleanMemberName(typed);
+      if (problem || name === undefined)
+        return { ok: false as const, error: problem ?? ("company-invalid" as const) };
       const passphrase = newLinkPassphrase();
-      const company = createCompany(passphrase, options);
-      const { owner, companyId, rootPublicKey, certificate } = company;
+      const names = { company: name, owner: cleanMemberName(ownName) };
+      const company = createCompany(passphrase, options, names);
+      const { owner, companyId, rootPublicKey, certificate, policy } = company;
       const create = async (): Promise<Outcome<true>> => {
-        const token = await deps.api.setup(code, companyId, owner.upload, rootPublicKey);
+        const token = await deps.api.setup(code, companyId, owner.upload, rootPublicKey, policy);
         if (!token.ok) return token;
         return keysUploaded(await deps.api.uploadKeys(token.value, owner.upload, certificate));
       };
@@ -193,7 +218,7 @@ export const createCompanies = (deps: CompaniesDeps, lock: CompaniesLock, update
     const home = lock.home();
     if (!home) return [];
     return [
-      { accountId: encodeBytes(home.accountId), name: undefined, home: true },
+      { accountId: encodeBytes(home.accountId), name: home.state.companyName, home: true },
       ...activeLinks(home.state.linked).map((link) => ({
         accountId: link.accountId,
         name: link.name,

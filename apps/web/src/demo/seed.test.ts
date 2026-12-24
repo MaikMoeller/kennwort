@@ -1,7 +1,7 @@
 import { createEntryStore, httpServerFor } from "@kennwort/client/entries/entry-store.ts";
 import { createApi } from "@kennwort/client/session/api.ts";
 import { loadVaults } from "@kennwort/client/vaults/vaults.ts";
-import { encodeBytes, idKey } from "@kennwort/core";
+import { encodeBytes, idKey, verifyAudit } from "@kennwort/core";
 import { describe, expect, it } from "vitest";
 import data from "../demo.json";
 import { rememberDevice } from "../session/device.ts";
@@ -45,6 +45,19 @@ describe("the demo's seed (K-706)", () => {
       "certified",
       "waiting",
     ]);
+  });
+
+  it("keeps an audit log whose chain the page checks (#184)", async () => {
+    const { api, session } = await unlockSeeded();
+    const events = (await api.auditPage(session.opened()?.token ?? "", { before: "end" })) ?? [];
+    const [first] = events;
+    const check = { companyId: first?.companyId ?? "", publicKeysOf: () => [] };
+    expect(verifyAudit(events, check)).toMatchObject({
+      ok: true,
+      value: { length: events.length },
+    });
+    expect(new Set(events.map((e) => e.action))).toEqual(new Set(["signed-in", "vault-created"]));
+    expect(await api.auditPage("", { before: "end" })).toBeUndefined();
   });
 
   it("gives each colleague the role in the vault the log signs", async () => {

@@ -1,5 +1,5 @@
-//! K-802: the webview's three commands for the Android autofill (docs/plan.md, Entscheidungen,
-//! "Autofill unter Android"), and the same three for the iOS AutoFill extension ("Autofill unter
+//! K-802: the webview's three commands for the Android autofill (docs/plan.md, Decisions,
+//! "Autofill on Android"), and the same three for the iOS AutoFill extension ("Autofill on
 //! iOS", plugins/autofill/ios). The Kotlin service keeps what the system asked for in memory
 //! (AutofillPlugin.kt, PendingFills.kt); these commands only pass the bridge's JSON between it and
 //! the webview (packages/client/src/autofill/bridge.ts), which parses everything it gets. Kotlin

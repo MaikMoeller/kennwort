@@ -8,7 +8,7 @@ import { createSignal, Show, untrack } from "solid-js";
 import type { Navigation } from "../navigation.ts";
 import type { NewKeys, Session } from "../session/session.ts";
 import { Card, errorText, passphraseProblem } from "./form.tsx";
-import { Kit } from "./kit.tsx";
+import { MadeKit } from "./kit.tsx";
 import { PassphraseFields } from "./setup-page.tsx";
 
 export const RecoverPage = (props: { nav: Navigation; session: Session }) => {
@@ -61,7 +61,7 @@ export const RecoverPage = (props: { nav: Navigation; session: Session }) => {
         </Card>
       }
     >
-      {(made) => <Kit keys={made()} onDone={() => props.nav.go("/entries")} />}
+      {(made) => <MadeKit keys={made()} session={props.session} nav={props.nav} />}
     </Show>
   );
 };

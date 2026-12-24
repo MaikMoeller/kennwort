@@ -1,9 +1,11 @@
 /**
- * The demo's server stand-in (K-706, docs/plan.md, Demo ohne Server): what the real server keeps
+ * The demo's server stand-in (K-706, docs/plan.md, Demo without a server): what the real server keeps
  * for one company, held in this tab's memory only and gone with a reload. Like the real server it
  * holds IDs, public keys and ciphertexts; it decides nothing the client relies on, because the
  * client checks every signature and every binding itself (packages/client, P-09).
  */
+
+import type { AuditEvent } from "@kennwort/core";
 
 /** An account as the server knows it: sign-in keys and, once uploaded, the sealed key material */
 export type DemoAccount = {
@@ -46,7 +48,10 @@ export type DemoVault = {
 };
 
 export type DemoStore = {
-  company: { id: string; rootPublicKey: string } | undefined;
+  /** The company's audit log, oldest first */
+  audit: AuditEvent[];
+  /** `policy` as the client signed it at setup, with the company's name (#178) */
+  company: { id: string; rootPublicKey: string; policy: unknown } | undefined;
   accounts: Map<string, DemoAccount>;
   sessions: Map<string, string>;
   challenges: Map<string, { accountId: string; way: "passphrase" | "recovery"; challenge: string }>;
@@ -59,6 +64,7 @@ export type VaultRole = "read" | "edit" | "manage";
 export type DemoRequest = { requestedAt: number };
 
 export const emptyStore = (): DemoStore => ({
+  audit: [],
   company: undefined,
   accounts: new Map(),
   sessions: new Map(),

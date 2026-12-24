@@ -172,6 +172,7 @@ test.describe("the phone", { tag: "@phone" }, () => {
       "/settings",
       "/import",
       "/export",
+      "/audit",
       "/emergency",
       "/companies",
       "/privacy",
@@ -207,18 +208,21 @@ test.describe("the phone", { tag: "@phone" }, () => {
     test.slow();
     await page.setViewportSize({ width: 390, height: 844 });
     await setUpCompany(page);
+    // Mehmet joined but nobody confirmed him: his row carries the mark „Name unbestätigt“
+    await personJoins(page, browser, "Mehmet", "Mehmet Lager Regal Palette", { confirm: false });
     await personJoins(page, browser, "Anna", "Anna Heizung Bad Fliese");
     const rows = page.getByRole("list", { name: "Mitglieder" }).getByRole("listitem");
     const jonas = rows.first();
     const anna = rows.filter({ hasText: "Anna" });
-    const signName = jonas.getByRole("button", { name: "Namen bestätigen" });
+    const mehmet = rows.filter({ hasText: "Mehmet" });
+    const signName = jonas.getByRole("button", { name: "Namen von Jonas Krüger ändern" });
     for (const width of WIDTHS) {
       await page.setViewportSize({ width, height: 844 });
       const ownerParts = [
         jonas.getByText("Du", { exact: true }),
         jonas.getByText("Bestätigt", { exact: true }),
-        // Nothing signs the owner's name yet (#190): the mark and the way to sign it
-        jonas.getByText("Name unbestätigt", { exact: true }),
+        // Signed at the setup (#178), and the way to change it
+        jonas.getByText("Jonas Krüger", { exact: true }),
         signName,
         jonas.getByText("Inhaber"),
       ];
@@ -229,13 +233,20 @@ test.describe("the phone", { tag: "@phone" }, () => {
         anna.getByRole("combobox", { name: "Rolle von Anna" }),
         anna.getByRole("button", { name: "Anna aus der Firma entfernen" }),
       ];
-      for (const parts of [ownerParts, annaParts]) {
+      const mehmetParts = [
+        mehmet.getByText("Mehmet", { exact: true }),
+        mehmet.getByText("Name unbestätigt", { exact: true }),
+        ...(await mehmet.getByRole("button").all()),
+      ];
+      expect(mehmetParts.length).toBeGreaterThan(2);
+      for (const parts of [ownerParts, annaParts, mehmetParts]) {
         const boxes = await Promise.all(parts.map(boxOf));
         for (const box of boxes) expectInWidth(box, width);
         for (const [i, a] of boxes.entries())
           for (const b of boxes.slice(i + 1)) expect(overlap(a, b), `${width}px`).toBe(false);
       }
-      for (const part of [...annaParts.slice(2), signName]) await expectTappable(part);
+      for (const part of [...annaParts.slice(2), ...mehmetParts.slice(2), signName])
+        await expectTappable(part);
       await expectNoSidewaysScroll(page);
     }
   });

@@ -2,10 +2,15 @@
  * Accepting an invitation (P-08): the link's fragment (#token=…&s=…&root=…) never reaches the
  * server; the root fingerprint in it is pinned in the new account, so no server can slip in another
  * root, and the secret `s` binds the new bundle to this invitation, so the server cannot swap it.
+ * The page asks for no name: the inviting person's client signs the one they typed (#190), and what
+ * an invitee says about themselves could only reach them by the server's word. The kit names the
+ * company once its policy checked out under the pinned root (#178).
  */
+import type { PolicyDeps } from "@kennwort/client/policy/policy.ts";
 import { bytes } from "@kennwort/core";
 import { Button, m } from "@kennwort/ui";
 import { createSignal, Show } from "solid-js";
+import { createCheckedCompany } from "../companies/company-name.ts";
 import type { Navigation } from "../navigation.ts";
 import type { NewKeys, Session } from "../session/session.ts";
 import { Card, errorText, passphraseProblem } from "./form.tsx";
@@ -26,6 +31,7 @@ export const readInvitation = (hash: string) => {
 export const InvitePage = (props: {
   nav: Navigation;
   session: Session;
+  api: PolicyDeps;
   id: string;
   hash: string;
 }) => {
@@ -34,6 +40,7 @@ export const InvitePage = (props: {
   const [error, setError] = createSignal<string>();
   const [busy, setBusy] = createSignal(false);
   const [keys, setKeys] = createSignal<NewKeys>();
+  const company = createCheckedCompany(props);
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
     const problem = passphraseProblem(passphrase().value, passphrase().repeated);
@@ -47,8 +54,10 @@ export const InvitePage = (props: {
       passphrase().value,
     );
     setBusy(false);
-    if (result.ok) setKeys(result.value);
-    else setError(errorText(result.error));
+    if (!result.ok) return setError(errorText(result.error));
+    setKeys(result.value);
+    // Not awaited: the keys show at once, the company's name as soon as it is checked
+    void company.check();
   };
   return (
     <Show
@@ -57,6 +66,7 @@ export const InvitePage = (props: {
         <Card title={m.invite_title()} error={invitation ? error() : m.invite_broken()}>
           <Show when={invitation}>
             <form class="grid gap-4" onSubmit={submit}>
+              <p class="text-[13px] text-muted-foreground">{m.invite_name_text()}</p>
               <PassphraseFields onInput={(value, repeated) => setPassphrase({ value, repeated })} />
               <Button type="submit" variant="primary" disabled={busy()}>
                 {busy() ? m.working() : m.invite_submit()}
@@ -66,7 +76,9 @@ export const InvitePage = (props: {
         </Card>
       }
     >
-      {(made) => <Kit keys={made()} onDone={() => props.nav.go("/entries")} />}
+      {(made) => (
+        <Kit keys={made()} company={company.name()} onDone={() => props.nav.go("/entries")} />
+      )}
     </Show>
   );
 };

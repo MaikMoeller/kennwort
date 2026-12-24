@@ -151,7 +151,10 @@ export const server = (c: Awaited<ReturnType<typeof jonasCompany>>, rows: Row[])
       return row !== undefined;
     },
     rootGrant: async () => undefined,
-    savePolicy: async () => true,
+    savePolicy: async (_token, policy) => {
+      company.policy = policy;
+      return true;
+    },
     replaceRoot: async (_token, rotation) => {
       calls.push("root");
       rotations.push(rotation);

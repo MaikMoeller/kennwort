@@ -1,431 +1,429 @@
 ---
-title: Import und Export
+title: Import and export
 description: >-
-  Wie du deine Zugänge aus einem anderen Passwortmanager, Browser, einer Tabelle oder einer
-  Authenticator-App importierst – Anbieter, Vorschau, Duplikate, schwache Passwörter, Einmalcodes
-  zum passenden Login –, welche Exportdateien Kennwort liest, was daraus wird und wie die Datei auf
-  dem Gerät bleibt; und wie Inhaber und Admins als verschlüsseltes JSON, KDBX oder CSV exportieren.
+  How to import your logins from another password manager, browser, spreadsheet or authenticator
+  app – vendors, preview, duplicates, weak passwords, one-time codes to the matching login –, which
+  export files Kennwort reads, what becomes of them and how the file stays on the device; and how
+  owners and admins export as encrypted JSON, KDBX or CSV.
 ---
 
-# Import und Export
+# Import and export { #import-und-export }
 
-Wer zu Kennwort wechselt, nimmt seine Zugänge mit: Logins, Notizen, Karten, Identitäten, WLAN und
-SSH-Schlüssel, dazu Einmalcodes, mehrere Adressen, eigene Felder, Ordner, Favoriten und, wo die
-Datei sie hat, frühere Passwörter.
+When you switch to Kennwort, you take your logins with you: logins, notes, cards, identities, Wi-Fi
+and SSH keys, plus one-time codes, several addresses, custom fields, folders, favorites and, where
+the file has them, earlier passwords.
 
-Die Exportdatei liest Kennwort nur auf deinem Gerät. Sie wird nie hochgeladen; der Server bekommt
-wie immer nur die fertig verschlüsselten Einträge.
+Kennwort reads the export file on your device only. It is never uploaded; as always, the server gets
+only the entries already encrypted.
 
-## So importierst du
+## How to import { #so-importierst-du }
 
-Unter **Einstellungen → Importieren**:
+Under **Settings → Import**:
 
-1. **Anbieter wählen**: jeder Manager, Browser und jede Authenticator-App aus der Tabelle unten oder
-   „Andere Tabelle (CSV)“. Kennwort zeigt gleich, wo dort der Export ist.
-2. **Datei wählen**: Kennwort liest sie auf dem Gerät; ein ZIP des Anbieters (1Passwords 1PUX,
-   Dashlane, Proton Pass) wählst du, wie es ist, ohne es zu entpacken. Eine KeePass-Datenbank
-   (`.kdbx`) öffnest du mit ihrem Master-Passwort und, falls sie eine hat, ihrer Schlüsseldatei
-   (siehe [KeePass-Datenbanken](#keepass-datenbanken-kdbx)). Ist ein Bitwarden-Export
-   passwortgeschützt, fragt Kennwort danach nach seinem Export-Passwort (siehe
-   [Bitwardens verschlüsselter Export](#bitwardens-verschlusselter-export)). Passt die Datei nicht, sagt
-   Kennwort, warum – etwa „Diese Datei ist verschlüsselt – exportiere unverschlüsselt“ oder dass
-   sie zu einem anderen Anbieter gehört. Bei Google Authenticator gibt es keine Datei, sondern
-   QR-Codes; wie das geht, steht unter [Authenticator-Apps](#authenticator-apps).
-3. **Spalten zuordnen** (nur bei „Andere Tabelle“): Für Titel, Benutzername, Passwort, Adresse,
-   Einmalcode, Notizen, Ordner und Tags wählst du die Spalte; Kennwort schlägt nach den Namen der
-   Spalten schon eine Zuordnung vor. Die Tabelle braucht eine Kopfzeile und Kommas zwischen den
-   Spalten.
-4. **Vorschau**: wie viele Einträge welcher Art in der Datei stehen und jeden Eintrag mit Titel,
-   Benutzername und Adresse – Passwörter und andere geheime Felder zeigt die Vorschau nie. Du
-   wählst den Tresor (nur Tresore, in die du gerade schreiben darfst) und ob die Ordner des anderen
-   Managers zu Tags werden.
-    - **Doppelt** ist ein Eintrag, den es im gewählten Tresor schon gibt oder der weiter oben in der
-      Datei schon steht: gleicher Titel, gleicher Benutzername und gleiche Adresse, ohne Groß- und
-      Kleinschreibung und ohne `/` am Ende. Er wird übersprungen, außer du hakst „Trotzdem
-      importieren“ an.
-    - **Schwach** ist ein Passwort nach derselben Regel wie unter „Zum Ändern“ (siehe
-      [Einträge](eintraege.md)).
-    - **Einmalcodes aus einer Authenticator-App** schlägt die Vorschau dem passenden Login im
-      gewählten Tresor vor: „Zu »DATEV« (jonas@…) hinzufügen“ oder einen eigenen Login anlegen
-      (siehe [Codes dem passenden Login zuordnen](#codes-dem-passenden-login-zuordnen)).
-5. **Importieren**: Kennwort verschlüsselt und signiert jeden Eintrag wie einen von Hand angelegten
-   und schreibt sie in Stapeln, mit Fortschritt. Offline oder solange im Tresor ein
-   Schlüsselwechsel aussteht, schreibt der Import nichts. Bricht er ab, sagt er, wie viele Einträge
-   schon gespeichert sind; was nicht ankam, schickt Kennwort auch später nicht von selbst.
-6. **Danach**: Lösche die Exportdatei, auch aus Downloads und Papierkorb – sie enthält jedes
-   Passwort im Klartext. Schwache Passwörter findest du über den Link gleich unter „Zum Ändern“.
+1. **Choose the vendor**: every manager, browser and authenticator app from the table below, or
+   “Other spreadsheet (CSV)”. Kennwort shows right away where to find the export there.
+2. **Choose the file**: Kennwort reads it on the device; a vendor's ZIP (1Password's 1PUX,
+   Dashlane, Proton Pass) you choose as it is, without unzipping it. You open a KeePass database
+   (`.kdbx`) with its master password and, if it has one, its key file
+   (see [KeePass databases](#keepass-datenbanken-kdbx)). If a Bitwarden export is
+   password protected, Kennwort then asks for its export password (see
+   [Bitwarden's encrypted export](#bitwardens-verschlusselter-export)). If the file does not fit,
+   Kennwort says why – for example “This file is encrypted – export it unencrypted” or that
+   it belongs to another vendor. With Google Authenticator there is no file but
+   QR codes; how that works is described under [Authenticator apps](#authenticator-apps).
+3. **Map the columns** (only for “Other spreadsheet”): for title, username, password, address,
+   one-time code, notes, folder and tags you choose the column; Kennwort already suggests a mapping
+   based on the names of the columns. The spreadsheet needs a header row and commas between the
+   columns.
+4. **Preview**: how many entries of which type are in the file, and every entry with title,
+   username and address – the preview never shows passwords and other secret fields. You
+   choose the vault (only vaults you may write in right now) and whether the other
+   manager's folders become tags.
+    - **Duplicate** is an entry that already exists in the chosen vault or already appears further
+      up in the file: same title, same username and same address, ignoring upper and lower
+      case and a `/` at the end. It is skipped unless you tick “Import
+      anyway”.
+    - **Weak** is a password by the same rule as under “To change” (see
+      [Entries](eintraege.md)).
+    - **One-time codes from an authenticator app**: the preview suggests the matching login in the
+      chosen vault, “Add to “DATEV” (jonas@…)”, or creating a login of its own
+      (see [Matching codes to the right login](#codes-dem-passenden-login-zuordnen)).
+5. **Import**: Kennwort encrypts and signs every entry like one created by hand
+   and writes them in batches, showing progress. Offline, or as long as a key change is
+   due in the vault, the import writes nothing. If it stops, it says how many entries
+   are already saved; Kennwort does not send what did not arrive later on its own either.
+6. **Afterwards**: Delete the export file, from Downloads and the trash too – it holds every
+   password in plaintext. You find weak passwords through the link right there under “To change”.
 
-Der Klartext der Datei bleibt nur so lange im Speicher, wie Zuordnung und Vorschau ihn brauchen:
-Nach dem Import oder wenn du die Seite verlässt, ist er weg, die gelesenen Bytes überschreibt
-Kennwort mit Nullen.
+The plaintext of the file stays in memory only as long as mapping and preview need it:
+after the import, or when you leave the page, it is gone, and Kennwort overwrites the bytes it read
+with zeros.
 
-## Formate
+## Formats { #formate }
 
-| Von | Datei | Was mitkommt |
+| From | File | What comes along |
 | --- | --- | --- |
-| Kennwort | verschlüsseltes JSON aus „Exportieren“, mit seiner Passphrase | alles, wie es war: alle Arten und Felder, Verlauf, Tags, Favoriten, Einmalcodes und Passkeys; der Name des Tresors wird der Ordner (siehe [Export](#export)) |
-| Bitwarden / Vaultwarden | JSON (Tresor oder Organisation), unverschlüsselt oder passwortgeschützt mit seinem Export-Passwort | alle Arten (Login, Notiz, Karte, Identität, SSH-Schlüssel), eigene Felder, Ordner bzw. Sammlungen, Favoriten, frühere Passwörter |
-| Bitwarden / Vaultwarden | CSV (Tresor oder Organisation) | Logins und Notizen, eigene Felder, mehrere Adressen, Ordner bzw. Sammlungen, Favoriten |
-| LastPass | CSV aus dem Web-Tresor | Logins, sichere Notizen, Kreditkarten, Adressen als Identität, andere Notiz-Arten mit ihren Feldern, Ordner und geteilte Ordner, Favoriten |
-| 1Password | 1PUX (1Password 8) | alle Kategorien: Logins, Passwörter, Server und Datenbanken als Login, Karten, Identitäten, WLAN-Router, API-Zugänge, SSH-Schlüssel, alles andere als Notiz mit seinen Feldern; Abschnitte als eigene Felder, Einmalcodes, mehrere Adressen, Tresore als Ordner, Tags, Favoriten, frühere Passwörter, archivierte Einträge; Anhänge und Häkchen aus Anmeldeformularen bleiben draußen |
-| 1Password | CSV (1Password 8) | Logins mit Einmalcode, Tags, Favoriten |
-| KeePass / KeePassXC / Passbolt | KDBX 4, die Datenbank selbst, mit Master-Passwort und auf Wunsch Schlüsseldatei | alles wie beim KeePass-2-XML (nächste Zeile); Anhänge bleiben draußen |
-| KeePass / KeePassXC | KeePass-2-XML | Gruppen als Ordner, geschützte Felder als geheime Felder, Einmalcodes (KeePassXC und KeePass 2.47+), weitere Adressen, Tags, frühere Passwörter, das Ablaufdatum als [Läuft ab am](eintraege.md#ablaufdatum) (der Tag in UTC); der Papierkorb bleibt draußen |
-| KeePassXC | CSV | Gruppen als Ordner, Einmalcodes; der Papierkorb bleibt draußen |
-| KeePass 2 | CSV | Logins mit Notizen |
-| Passbolt | CSV (KeePass-Layout) | Ordner, Einmalcodes |
-| Dashlane | ZIP des CSV-Exports, so wie es geladen wird | alles aus den CSV-Dateien darin (siehe nächste Zeile); eine CSV-Datei einer Art, die Kennwort nicht kennt, bleibt draußen |
-| Dashlane | CSV (jede Datei aus dem ZIP einzeln) | Zugangsdaten mit Einmalcode und Kategorie, sichere Notizen, Karten und Bankkonten, Ausweise und persönliche Daten |
-| Proton Pass | ZIP des JSON-Exports, so wie es geladen wird | alles aus `Proton Pass/data.json` darin (siehe nächste Zeile); Anhänge bleiben draußen |
-| Proton Pass | JSON (`data.json` aus dem ZIP) | alle Arten (Login, Alias, Karte, Notiz, Identität, SSH-Schlüssel, WLAN), eigene Felder und Abschnitte, Tresore als Ordner, Angeheftete als Favoriten; der Papierkorb bleibt draußen |
-| Keeper | CSV | Ordner und geteilte Ordner, eigene Felder, Einmalcode |
-| NordPass | CSV | Logins mit mehreren Adressen und eigenen Feldern, Karten, Identitäten, Notizen, Ordner |
-| Enpass | JSON | Logins, Karten, Notizen, Identitäten, alle Felder, Ordner mit Unterordnern, Favoriten; der Papierkorb bleibt draußen |
-| Team Password Manager | CSV (alle Passwörter oder ein Projekt) | Logins mit Zugang, E-Mail, Notizen, Tags, den zehn eigenen Feldern und dem Ablaufdatum; Projekte als Ordner (siehe [Team Password Manager](#team-password-manager)) |
-| Jeder Manager mit FIDO Credential Exchange | CXF als unverschlüsseltes JSON | alle Arten (Login, Einmalcode, Notiz, Karte, WLAN, SSH-Schlüssel, API-Schlüssel, Adresse und Name als Identität, Ausweise mit ihren Feldern), eigene Felder, Adressen, Tags, Favoriten, Sammlungen als Ordner, Passkeys mit ES256-Schlüssel; Anhänge bleiben draußen (siehe [CXF](#fido-credential-exchange-cxf)) |
-| Chrome, Edge, Brave, Opera | CSV | Logins mit Notiz |
-| Firefox | CSV | Logins; der Titel ist die Adresse |
-| Safari / Apple Passwörter | CSV | Logins mit Notiz und Einmalcode |
-| Beliebige Tabelle | CSV | du ordnest die Spalten zu: Titel, Benutzername, Passwort, Adresse, Einmalcode, Notizen, Ordner, Tags |
-| Google Authenticator | Export-QR-Codes („Konten übertragen“), gescannt oder als Link eingefügt | Einmalcodes (TOTP) mit Aussteller, Konto, Algorithmus und Ziffern |
-| Aegis | JSON, unverschlüsselt | Einmalcodes (TOTP) mit allen Einstellungen, Notiz, Favorit, Gruppen als Ordner |
-| 2FAS | Backup-Datei (.2fas), ohne Passwort | Einmalcodes (TOTP) mit allen Einstellungen, Gruppen als Ordner |
+| Kennwort | encrypted JSON from “Export”, with its passphrase | everything as it was: all types and fields, history, tags, favorites, one-time codes and passkeys; the name of the vault becomes the folder (see [Export](#export)) |
+| Bitwarden / Vaultwarden | JSON (vault or organization), unencrypted or password protected with its export password | all types (login, note, card, identity, SSH key), custom fields, folders or collections, favorites, earlier passwords |
+| Bitwarden / Vaultwarden | CSV (vault or organization) | logins and notes, custom fields, several addresses, folders or collections, favorites |
+| LastPass | CSV from the web vault | logins, secure notes, credit cards, addresses as an identity, other kinds of notes with their fields, folders and shared folders, favorites |
+| 1Password | 1PUX (1Password 8) | all categories: logins, passwords, servers and databases as a login, cards, identities, Wi-Fi routers, API credentials, SSH keys, everything else as a note with its fields; sections as custom fields, one-time codes, several addresses, vaults as folders, tags, favorites, earlier passwords, archived entries; attachments and checkboxes from sign-in forms stay out |
+| 1Password | CSV (1Password 8) | logins with one-time code, tags, favorites |
+| KeePass / KeePassXC / Passbolt | KDBX 4, the database itself, with master password and optionally a key file | everything as with the KeePass 2 XML (next row); attachments stay out |
+| KeePass / KeePassXC | KeePass 2 XML | groups as folders, protected fields as secret fields, one-time codes (KeePassXC and KeePass 2.47+), further addresses, tags, earlier passwords, the expiry date as [Expires on](eintraege.md#ablaufdatum) (the day in UTC); the trash stays out |
+| KeePassXC | CSV | groups as folders, one-time codes; the trash stays out |
+| KeePass 2 | CSV | logins with notes |
+| Passbolt | CSV (KeePass layout) | folders, one-time codes |
+| Dashlane | ZIP of the CSV export, as downloaded | everything from the CSV files in it (see next row); a CSV file of a type Kennwort does not know stays out |
+| Dashlane | CSV (each file from the ZIP on its own) | credentials with one-time code and category, secure notes, cards and bank accounts, IDs and personal information |
+| Proton Pass | ZIP of the JSON export, as downloaded | everything from `Proton Pass/data.json` in it (see next row); attachments stay out |
+| Proton Pass | JSON (`data.json` from the ZIP) | all types (login, alias, card, note, identity, SSH key, Wi-Fi), custom fields and sections, vaults as folders, pinned items as favorites; the trash stays out |
+| Keeper | CSV | folders and shared folders, custom fields, one-time code |
+| NordPass | CSV | logins with several addresses and custom fields, cards, identities, notes, folders |
+| Enpass | JSON | logins, cards, notes, identities, all fields, folders with subfolders, favorites; the trash stays out |
+| Team Password Manager | CSV (all passwords or one project) | logins with access information, e-mail, notes, tags, the ten custom fields and the expiry date; projects as folders (see [Team Password Manager](#team-password-manager)) |
+| Any manager with FIDO Credential Exchange | CXF as unencrypted JSON | all types (login, one-time code, note, card, Wi-Fi, SSH key, API key, address and name as an identity, IDs with their fields), custom fields, addresses, tags, favorites, collections as folders, passkeys with an ES256 key; attachments stay out (see [CXF](#fido-credential-exchange-cxf)) |
+| Chrome, Edge, Brave, Opera | CSV | logins with note |
+| Firefox | CSV | logins; the title is the address |
+| Safari / Apple Passwords | CSV | logins with note and one-time code |
+| Any spreadsheet | CSV | you map the columns: title, username, password, address, one-time code, notes, folder, tags |
+| Google Authenticator | export QR codes (“Transfer accounts”), scanned or pasted as a link | one-time codes (TOTP) with issuer, account, algorithm and digits |
+| Aegis | JSON, unencrypted | one-time codes (TOTP) with all settings, note, favorite, groups as folders |
+| 2FAS | backup file (.2fas), without a password | one-time codes (TOTP) with all settings, groups as folders |
 
-Noch nicht dabei und als eigene Teile geplant:
+Not included yet and planned as parts of their own:
 
-- **Proton Pass' PGP-Export**: Kennwort erkennt ihn und sagt, dass er verschlüsselt ist.
-- **CXP**, die verschlüsselte Übertragung zwischen zwei Managern auf einem Gerät: Kennwort liest
-  die CXF-Datei, die du gespeichert hast.
-- **Einmalcodes dem passenden Login zuordnen**: Bis dahin wird jeder Code aus einer
-  Authenticator-App ein eigener Login (siehe unten).
-- **Microsoft Authenticator** hat keinen Export: Seine Sicherung geht nur in Microsofts Cloud und
-  lässt sich nur in Microsoft Authenticator wiederherstellen. Richte die Einmalcodes bei den
-  Diensten neu ein – in den Sicherheitseinstellungen des Kontos, mit dem QR-Code, den der Dienst
-  dann zeigt (siehe [Einträge](eintraege.md)). Bietet Microsoft einen Export an, liest Kennwort ihn.
+- **Proton Pass's PGP export**: Kennwort recognizes it and says that it is encrypted.
+- **CXP**, the encrypted transfer between two managers on one device: Kennwort reads
+  the CXF file you saved.
+- **Microsoft Authenticator** has no export: its backup goes only to Microsoft's cloud and
+  can only be restored in Microsoft Authenticator. Set up the one-time codes anew with the
+  services – in the account's security settings, with the QR code the service
+  then shows (see [Entries](eintraege.md)). If Microsoft offers an export, Kennwort will read it.
 
-## Team Password Manager
+## Team Password Manager { #team-password-manager }
 
-Als Admin exportierst du in Team Password Manager unter **Passwörter → Exportieren** alle
-Passwörter, als IT-Nutzer die, auf die du Zugriff hast; im Projekt exportiert **Exportieren** nur
-dessen Passwörter. Wähle in Kennwort „Team Password Manager (CSV)“ und die geladene Datei. Kennwort
-liest die Spalten nach ihrem Platz, wie [die Export-Doku von Team Password Manager](https://teampasswordmanager.com/docs/export/)
-sie nennt; die Beschriftung der Kopfzeile darf sich je nach Version und Sprache unterscheiden.
+As an admin, you export all passwords in Team Password Manager under **Passwords → Export**,
+as an IT user those you have access to; within a project, **Export** exports only
+its passwords. In Kennwort, choose “Team Password Manager (CSV)” and the downloaded file. Kennwort
+reads the columns by their place, as [Team Password Manager's export docs](https://teampasswordmanager.com/docs/export/)
+name them; the wording of the header row may differ by version and language.
 
-| Spalte im Export | In Kennwort |
+| Column in the export | In Kennwort |
 | --- | --- |
-| Projektname | Ordner, in der Vorschau auf Wunsch Tag |
-| Name | Titel |
-| Zugangsinformation | Adresse, wenn sie keine Leerzeichen hat (Link, Host, IP-Adresse); sonst ein eigenes Feld „Access“ (etwa „Bedienteil im Flur“) |
-| Benutzername | Benutzername |
-| E-Mail | eigenes Feld „Email“; ohne Benutzername wird sie der Benutzername |
-| Passwort | Passwort |
-| Notizen | Notizen |
-| Tags | Tags (durch Kommas getrennt) |
-| Namen der eigenen Felder | die Namen der eigenen Felder 1 bis 10, durch Kommas getrennt |
-| Eigenes Feld 1 bis 10 | eigene Felder unter ihrem Namen (ohne Namen „Custom 1“ usw.), **geheim** |
-| Ablaufdatum (mm-dd-yyyy) | [Läuft ab am](eintraege.md#ablaufdatum); ein Datum, das Kennwort nicht lesen kann, wird das eigene Feld „Expiry date“, wie es dasteht |
+| Project name | Folder, optionally a tag in the preview |
+| Name | Title |
+| Access information | Address if it has no spaces (link, host, IP address); otherwise a custom field “Access” (such as “Control panel in the hallway”) |
+| Username | Username |
+| E-mail | custom field “Email”; without a username it becomes the username |
+| Password | Password |
+| Notes | Notes |
+| Tags | Tags (separated by commas) |
+| Names of the custom fields | the names of custom fields 1 to 10, separated by commas |
+| Custom field 1 to 10 | custom fields under their name (without a name “Custom 1” and so on), **secret** |
+| Expiry date (mm-dd-yyyy) | [Expires on](eintraege.md#ablaufdatum); a date Kennwort cannot read becomes the custom field “Expiry date”, as it is written |
 
-Der Export sagt nicht, welche eigenen Felder in Team Password Manager verschlüsselt waren; darum
-hält Kennwort alle geheim. Ein Eintrag nur mit Notizen wird eine Notiz. Projekte werden keine
-eigenen Tresore: Alle Einträge kommen in den Tresor, den du in der Vorschau wählst. Willst du je
-Projekt einen Tresor, exportiere die Projekte einzeln und importiere jedes in seinen Tresor.
+The export does not say which custom fields were encrypted in Team Password Manager; that is why
+Kennwort keeps all of them secret. An entry with only notes becomes a note. Projects do not become
+vaults of their own: all entries go into the vault you choose in the preview. If you want one vault
+per project, export the projects one by one and import each into its vault.
 
-## FIDO Credential Exchange (CXF)
+## FIDO Credential Exchange (CXF) { #fido-credential-exchange-cxf }
 
-Das Credential Exchange Format der FIDO Alliance ist ein gemeinsames Format, mit dem
-Passwortmanager Zugangsdaten samt Passkeys weitergeben. Es ist seit dem 14. August 2025 ein
-Proposed Standard (Version 1.0, Errata vom 9. März 2026). Kennwort liest eine CXF-Datei als
-unverschlüsseltes JSON, die du im anderen Manager gespeichert hast: „FIDO Credential Exchange
-(JSON)“ wählen und die Datei nehmen. Die verschlüsselte Übertragung zwischen zwei Apps (CXP) liest
-Kennwort nicht.
+The FIDO Alliance's Credential Exchange Format is a common format with which
+password managers pass on credentials including passkeys. It has been a
+Proposed Standard since 14 August 2025 (version 1.0, errata of 9 March 2026). Kennwort reads a CXF
+file as unencrypted JSON that you saved in the other manager: choose “FIDO Credential Exchange
+(JSON)” and take the file. Kennwort does not read the encrypted transfer between two apps
+(CXP).
 
-| In der Datei | In Kennwort |
+| In the file | In Kennwort |
 | --- | --- |
-| Sammlung (`collections`), auch verschachtelt | Ordner, `Büro/Banken`; ein Eintrag in zwei Sammlungen bekommt beide |
-| `basic-auth` | Login mit Benutzername und Passwort |
-| `totp` | Einmalcode des Logins; sein Konto wird der Benutzername, wenn kein Login einen nennt |
-| `note` | Notizen |
-| `credit-card` | Karte: Inhaber, Nummer, Ablauf (MM/JJJJ), Prüfnummer, PIN; Kartentyp und „gültig ab“ als eigene Felder |
-| `wifi` | WLAN: SSID, Passwort, Sicherheit; „versteckt“ als eigenes Feld |
-| `ssh-key` | SSH-Schlüssel, der private Schlüssel als PEM; Typ, Kommentar und Daten als eigene Felder |
-| `api-key` | API-Schlüssel mit Endpunkt und Benutzername |
-| `address`, `person-name` | Identität mit Adresse, Telefon und Name |
-| `drivers-license`, `passport`, `identity-document` | Identität, jedes Feld als eigenes Feld unter seiner Beschriftung |
-| `custom-fields` | eigene Felder; verborgene (`concealed-string`) bleiben geheim |
-| `generated-password` | eigenes, geheimes Feld |
-| `scope.urls`, Android-Apps | Adressen; die App-Kennung als eigenes Feld |
-| `passkey` | eigener Passkey-Eintrag (siehe unten) |
-| `file`, `item-reference` | bleiben draußen |
+| Collection (`collections`), nested ones too | Folder, `Office/Banks`; an entry in two collections gets both |
+| `basic-auth` | Login with username and password |
+| `totp` | One-time code of the login; its account becomes the username if no login names one |
+| `note` | Notes |
+| `credit-card` | Card: cardholder, number, expiry (MM/YYYY), security code, PIN; card type and “valid from” as custom fields |
+| `wifi` | Wi-Fi: SSID, password, security; “hidden” as a custom field |
+| `ssh-key` | SSH key, the private key as PEM; type, comment and dates as custom fields |
+| `api-key` | API key with endpoint and username |
+| `address`, `person-name` | Identity with address, phone and name |
+| `drivers-license`, `passport`, `identity-document` | Identity, each field as a custom field under its label |
+| `custom-fields` | custom fields; concealed ones (`concealed-string`) stay secret |
+| `generated-password` | custom, secret field |
+| `scope.urls`, Android apps | Addresses; the app identifier as a custom field |
+| `passkey` | a passkey entry of its own (see below) |
+| `file`, `item-reference` | stay out |
 
-**Passkeys**: Ein Passkey kommt als Eintrag der Art „Passkey“ mit rpId, Benutzername, Anzeigename,
-Benutzer-ID, Credential-ID und privatem Schlüssel, mit Titel, Favorit, Tags und Ordnern seines
-Eintrags; der Zähler beginnt bei 0, wie CXF es verlangt. Kennwort meldet nur mit ES256 an (P-256,
-[F-12](sicherheitsdesign.md#f-12-passkey-schlussel-v1)). Darum übernimmt es einen Passkey nur, wenn
-sein Schlüssel ein P-256-Schlüssel im PKCS#8-Format ist, der Skalar im gültigen Bereich liegt und
-ein mitgelieferter öffentlicher Schlüssel genau der ist, den der Skalar ergibt. Einen Passkey mit
-Ed25519-, P-384- oder RSA-Schlüssel oder mit fehlender rpId, Credential-ID oder Benutzer-ID lässt
-es weg, ebenso einen, dessen rpId kein reiner Hostname ist (mit Schema, Port, Pfad oder
-Benutzername), denn die Erweiterung vergleicht sie genau mit dem Hostnamen der Seite; Großbuchstaben
-schreibt Kennwort klein. Die Vorschau sagt, wie viele Passkeys wegbleiben. Melde dich dort mit dem Passwort an und lege einen
-neuen Passkey an. Ebenso zählt sie Einmalcodes, die Kennwort nicht berechnen kann.
+**Passkeys**: A passkey arrives as an entry of the type “Passkey” with rpId, username, display name,
+user ID, credential ID and private key, with the title, favorite, tags and folders of its
+entry; the counter starts at 0, as CXF requires. Kennwort signs in only with ES256 (P-256,
+[F-12](sicherheitsdesign.md#f-12-passkey-schlussel-v1)). That is why it takes over a passkey only if
+its key is a P-256 key in PKCS#8 format, the scalar is in the valid range and
+a public key supplied with it is exactly the one the scalar yields. It leaves out a passkey with an
+Ed25519, P-384 or RSA key or with a missing rpId, credential ID or user ID,
+and also one whose rpId is not a plain hostname (with scheme, port, path or
+username), because the extension compares it exactly with the hostname of the page; Kennwort writes
+capital letters in lower case. The preview says how many passkeys are left out. Sign in there with the password and create a
+new passkey. It likewise counts one-time codes that Kennwort cannot compute.
 
-Eine Datei mit einer neueren Hauptversion als 1 endet mit einer Meldung; Felder und Arten, die
-Kennwort nicht kennt, überliest es, wie die Spezifikation es verlangt. Wie die Datei bleibt auch
-der private Schlüssel eines Passkeys auf dem Gerät, bis er im verschlüsselten Eintrag liegt.
+A file with a major version newer than 1 ends with a message; Kennwort skips fields and types it
+does not know, as the specification requires. Like the file, the private key of a passkey also
+stays on the device until it is in the encrypted entry.
 
-## Authenticator-Apps
+## Authenticator apps { #authenticator-apps }
 
-Aus Google Authenticator, Aegis und 2FAS nimmst du deine Einmalcodes mit. Jedes Konto wird ein
-Login: Titel ist der Dienst (der Aussteller), Benutzername das Konto, und der Einmalcode steht als
-otpauth-Link im Feld „Einmalcode“ – mit Schlüssel, Algorithmus (SHA-1, SHA-256 oder SHA-512),
-sechs bis acht Ziffern und Dauer. Notizen und Favoriten aus Aegis kommen mit, Gruppen werden
-Ordner und auf Wunsch Tags.
+You take your one-time codes with you from Google Authenticator, Aegis and 2FAS. Every account
+becomes a login: the title is the service (the issuer), the username is the account, and the
+one-time code is stored as an otpauth link in the field “One-time code” – with key, algorithm (SHA-1, SHA-256 or SHA-512),
+six to eight digits and period. Notes and favorites from Aegis come along, groups become
+folders and optionally tags.
 
-- **Google Authenticator**: In der App „Konten übertragen“ → „Konten exportieren“ wählen. Die App
-  zeigt einen QR-Code, bei vielen Konten mehrere nacheinander. Unter **Importieren** scannst du
-  jeden davon mit der Kamera oder wählst einen Screenshot; Kennwort zählt mit („1 von 2 QR-Codes
-  gelesen“). Statt zu scannen kannst du die Links (`otpauth-migration://offline?data=…`) auch
-  einfügen, einen pro Zeile. Fehlt ein QR-Code eines Exports, sagt Kennwort es und importiert
-  nichts; derselbe QR-Code zweimal zählt einmal, und zwei Exporte auf einmal gehen auch.
-- **Aegis**: „Einstellungen“ → „Importieren & Exportieren“ → „Exportieren“, Format „Aegis (.JSON)“,
-  „Tresor verschlüsseln“ aus.
-- **2FAS**: „Einstellungen“ → „2FAS-Backup“ → „In Datei exportieren“, ohne Passwort.
+- **Google Authenticator**: In the app, choose “Transfer accounts” → “Export accounts”. The app
+  shows a QR code, or with many accounts several in a row. Under **Import** you scan
+  each of them with the camera or choose a screenshot; Kennwort keeps count (“1 of 2 QR codes
+  read”). Instead of scanning, you can also paste the links (`otpauth-migration://offline?data=…`),
+  one per line. If a QR code of an export is missing, Kennwort says so and imports
+  nothing; the same QR code twice counts once, and two exports at once work too.
+- **Aegis**: “Settings” → “Import & Export” → “Export”, format “Aegis (.JSON)”,
+  “Encrypt the vault” off.
+- **2FAS**: “Settings” → “2FAS Backup” → “Export to file”, without a password.
 
-Ein verschlüsselter Export von Aegis oder ein 2FAS-Backup mit Passwort endet mit „Diese Datei ist
-verschlüsselt“. Kennwort berechnet zeitbasierte Einmalcodes (TOTP). Codes anderer Art – HOTP mit
-Zähler, Steam, mOTP, Yandex – und Codes mit Einstellungen außerhalb dieser Grenzen übernimmt es
-nicht; die Vorschau sagt, wie viele das sind, damit du sie beim Dienst neu einrichten kannst.
+An encrypted export from Aegis or a 2FAS backup with a password ends with “This file is
+encrypted”. Kennwort computes time-based one-time codes (TOTP). It does not take over codes of
+another kind – HOTP with a counter, Steam, mOTP, Yandex – and codes with settings outside these
+limits; the preview says how many there are, so that you can set them up anew with the service.
 
-Den Inhalt von Googles QR-Codes liest Kennwort selbst, ohne weitere Bibliothek: Er ist ein
-Protocol-Buffers-Datensatz (`MigrationPayload`, wie ihn Aegis dokumentiert), den ein kleiner Leser
-in einem Durchgang ohne Rekursion entschlüsselt und der jede Länge prüft. Wie die Exportdatei
-bleiben auch die QR-Codes und Links auf dem Gerät; lösche danach die Screenshots.
+Kennwort reads the content of Google's QR codes itself, without a further library: it is a
+Protocol Buffers record (`MigrationPayload`, as documented by Aegis) that a small reader
+decodes in one pass without recursion, checking every length. Like the export file,
+the QR codes and links stay on the device too; delete the screenshots afterwards.
 
-### Codes dem passenden Login zuordnen
+### Matching codes to the right login { #codes-dem-passenden-login-zuordnen }
 
-Hast du für einen Dienst schon einen Login in Kennwort, gehört der Einmalcode meist dorthin und
-nicht in einen zweiten Login. Die Vorschau sucht deshalb zu jedem Code aus Google Authenticator,
-Aegis oder 2FAS – also einem Login mit Einmalcode, aber ohne Passwort und Adresse – die Logins im
-gewählten Tresor mit gleichem Dienst und gleichem Benutzernamen:
+If you already have a login for a service in Kennwort, the one-time code usually belongs there and
+not in a second login. So for every code from Google Authenticator,
+Aegis or 2FAS – that is, a login with a one-time code but without password and address – the preview
+looks for the logins in the chosen vault with the same service and the same username:
 
-- **Gleicher Dienst**: Der Titel ist derselbe, ohne Groß- und Kleinschreibung, Leerzeichen,
-  Satz- und Sonderzeichen („Großhandel-Portal“ wie „GROSSHANDEL PORTAL“); oder eine Adresse des
-  Logins hat als Host den Aussteller des Codes – als Host (`datev.de` für den Aussteller
-  `datev.de`) oder als Namen vor der Endung (`www.datev.de` für „DATEV“). `www.`, ein Port und
-  ein Punkt am Ende zählen nicht, internationale Domains vergleicht Kennwort in beiden
-  Schreibweisen.
-- **Gleicher Benutzername**: genau gleich, eine E-Mail-Adresse ohne Groß- und Kleinschreibung. Ein
-  Code ohne Konto passt zu keinem Login.
+- **Same service**: The title is the same, ignoring upper and lower case, spaces,
+  punctuation and special characters (“Großhandel-Portal” like “GROSSHANDEL PORTAL”); or an address
+  of the login has the code's issuer as its host – as the host (`datev.de` for the issuer
+  `datev.de`) or as the name before the ending (`www.datev.de` for “DATEV”). `www.`, a port and
+  a dot at the end do not count, and Kennwort compares international domains in both
+  spellings.
+- **Same username**: exactly the same, an e-mail address ignoring upper and lower case. A
+  code without an account matches no login.
 
-Was dann geschieht, hängt davon ab, was die Vorschau findet:
+What happens then depends on what the preview finds:
 
-| Gefunden | Vorschau | Vorgabe |
+| Found | Preview | Default |
 | --- | --- | --- |
-| kein Login | ein eigener Login wie bisher | eigener Login |
-| ein Login ohne Einmalcode | „Zu »Titel« (Benutzer) hinzufügen“ oder „Eigenen Login anlegen“ | hinzufügen |
-| mehrere Logins | jeder als „Zu »Titel« (Benutzer) hinzufügen“ und „Eigenen Login anlegen“ | eigener Login – welcher Login, entscheidest du |
-| ein Login mit einem anderen Einmalcode | „anderer Code“: Kennwort überschreibt ihn nicht | eigener Login |
-| ein Login mit genau diesem Code | „doppelt“: Er wird übersprungen | übersprungen |
+| no login | a login of its own as before | login of its own |
+| one login without a one-time code | “Add to “Title” (username)” or “Create a login of its own” | add |
+| several logins | each as “Add to “Title” (username)” and “Create a login of its own” | login of its own – which login is up to you |
+| one login with another one-time code | “other code”: Kennwort does not overwrite it | login of its own |
+| one login with exactly this code | “duplicate”: it is skipped | skipped |
 
-Gleich ist ein Code, wenn Schlüssel, Algorithmus, Ziffern und Dauer gleich sind, auch wenn der
-eine als otpauth-Link und der andere als bloßer Schlüssel gespeichert ist. Einen vorhandenen
-Einmalcode ersetzt der Import nie; willst du ihn tauschen, änderst du den Login danach von Hand.
+A code is the same if key, algorithm, digits and period are the same, even if
+one is stored as an otpauth link and the other as a bare key. The import never replaces an existing
+one-time code; if you want to swap it, you change the login by hand afterwards.
 
-Fügst du den Code hinzu, kommt er ins Feld „Einmalcode“ des Logins – ein leeres Feld füllt
-Kennwort, sonst kommt das Feld dazu. Das ist eine neue Version des Logins, verschlüsselt und
-signiert wie eine Änderung von Hand und im selben Stapel wie die neuen Einträge; offline oder
-solange ein Schlüsselwechsel aussteht, schreibt der Import auch hier nichts. Kennwort baut die
-neue Version erst beim Schreiben aus dem Login, wie er dann ist: Hat er inzwischen einen
-anderen Code, bleibt er, wie er ist, und der Code zählt als nicht gespeichert. Sollen zwei Codes
-der Datei in denselben Login, kommt nur der erste hinein; der zweite bekommt einen eigenen Login. Die Vorschau zeigt nie einen Schlüssel, und sie sagt, wie viele
-Codes in vorhandene Logins kommen.
+If you add the code, it goes into the login's “One-time code” field – Kennwort fills an empty
+field, otherwise the field is added. This is a new version of the login, encrypted and
+signed like a change by hand and in the same batch as the new entries; offline or
+as long as a key change is due, the import writes nothing here either. Kennwort builds the
+new version only when writing, from the login as it is then: if it has a
+different code by now, it stays as it is, and the code counts as not saved. If two codes
+in the file are meant for the same login, only the first goes in; the second gets a login of its own. The preview never shows a key, and it says how many
+codes go into existing logins.
 
-## Was aus einem Eintrag wird
+## What becomes of an entry { #was-aus-einem-eintrag-wird }
 
-- **Felder**: Benutzername, Passwort, Adresse und Einmalcode landen in den Feldern der Art, eine
-  Kartennummer in „Kartennummer“, ein SSH-Schlüssel in „Privater Schlüssel“. Was die Art nicht
-  kennt, wird ein eigenes Feld mit dem Namen aus der Datei; was der andere Manager geheim hielt,
-  bleibt geheim. Eine zweite und dritte Adresse werden weitere Adressfelder.
-- **Notizen** kommen in ein mehrzeiliges Feld am Ende. Ein Login, der nur aus einer Notiz besteht,
-  wird eine Notiz.
-- **Titel**: Fehlt er (Firefox), nimmt Kennwort die Adresse der Website, sonst den Benutzernamen.
-- **Ordner und Sammlungen** merkt sich der Import zu jedem Eintrag, mit `/` zwischen den Ebenen;
-  in der Vorschau werden sie auf Wunsch Tags (`Technik/Fernwartung`). Alle Einträge einer Datei
-  kommen in einen Tresor; neue Tresore aus Ordnern legt der Import nicht an.
-- **Tags** und **Favoriten** bleiben erhalten, frühere Passwörter kommen in den Verlauf des
-  Eintrags, je Feld die zehn neuesten.
-- Leere Felder lässt Kennwort weg, Zeilenumbrüche aus Windows-Dateien werden einheitlich.
+- **Fields**: Username, password, address and one-time code end up in the fields of the type, a
+  card number in “Card number”, an SSH key in “Private key”. What the type does not
+  know becomes a custom field with the name from the file; what the other manager kept secret
+  stays secret. A second and third address become further address fields.
+- **Notes** go into a multi-line field at the end. A login that consists only of a note
+  becomes a note.
+- **Title**: If it is missing (Firefox), Kennwort takes the address of the website, otherwise the username.
+- **Folders and collections** are remembered by the import for every entry, with `/` between the
+  levels; in the preview they optionally become tags (`Tech/Remote maintenance`). All entries of a file
+  go into one vault; the import does not create new vaults from folders.
+- **Tags** and **favorites** are kept, earlier passwords go into the history of the
+  entry, the ten most recent per field.
+- Kennwort leaves out empty fields, and line breaks from Windows files are made uniform.
 
-## Kaputte Dateien
+## Broken files { #kaputte-dateien }
 
-Eine Datei, die nicht passt, bricht den Import mit einer klaren Meldung ab: kein Text (kein
-UTF-8), ein Anführungszeichen ohne Ende, kein gültiges JSON oder XML, andere Spalten als beim
-gewählten Anbieter, ein verschlüsselter Export, fehlende QR-Codes eines Exports, ein ZIP, das beschädigt ist, in einer Form
-gepackt, die Kennwort nicht liest, oder größer als jeder Export, oder eine KeePass-Datenbank, zu
-der Passwort oder Schlüsseldatei nicht passen, die beschädigt oder zu alt ist oder deren
-Schlüsselableitung die Grenzen sprengt, oder ein Bitwarden-Export, der kontobeschränkt ist, zu dem
-das Export-Passwort nicht passt oder der verändert wurde. Absturz oder Hänger gibt es nicht: Die Leser
-arbeiten in einem Durchgang ohne Rekursion, lehnen XML mit Dokumenttyp ab, damit keine Entität
-wachsen kann, und werden mit zufälligen und zufällig beschädigten Dateien getestet.
+A file that does not fit stops the import with a clear message: not text (not
+UTF-8), a quote without an end, not valid JSON or XML, columns other than those of the
+chosen vendor, an encrypted export, missing QR codes of an export, a ZIP that is damaged, packed in a form
+Kennwort does not read, or larger than any export, or a KeePass database that
+the password or key file does not match, that is damaged or too old or whose
+key derivation exceeds the limits, or a Bitwarden export that is account restricted, that
+the export password does not match or that was changed. There are no crashes or hangs: the readers
+work in one pass without recursion, reject XML with a document type so that no entity
+can grow, and are tested with random and randomly damaged files.
 
-### ZIP-Dateien
+### ZIP files { #zip-dateien }
 
-Die ZIP-Dateien entpackt Kennwort selbst, mit dem `DecompressionStream` des Browsers und ohne
-weitere Bibliothek, nach PKWAREs Spezifikation (APPNOTE.TXT). Entpackt werden nur die Dateien, die
-der Anbieter braucht – Anhänge nie. Kennwort traut keiner Zahl im ZIP:
+Kennwort unpacks the ZIP files itself, with the browser's `DecompressionStream` and without a
+further library, following PKWARE's specification (APPNOTE.TXT). It unpacks only the files that
+the vendor needs – attachments never. Kennwort trusts no number in the ZIP:
 
-- **Nicht gelesen** werden ZIP64, auf mehrere Datenträger verteilte und verschlüsselte ZIPs sowie
-  andere Packverfahren als „gespeichert“ und „Deflate“; so packt kein Anbieter seinen Export.
-- **Zip-Bomben** enden, bevor etwas entpackt wird: höchstens 10 000 Dateien im ZIP, höchstens
-  64 MiB entpackt für die gelesenen Dateien zusammen und höchstens 1 : 200 gepackt – ein Export
-  mit allen Einträgen eines Teams hat wenige Megabyte, Text packt Deflate weit weniger dicht.
-- **Längen und Prüfsummen**: Jeder Versatz muss in der Datei liegen, das Entpacken stoppt, sobald
-  mehr herauskommt als angegeben, und was herauskommt, muss Länge und CRC-32 haben, die das ZIP
-  nennt.
-- **Namen** dienen nur dem Finden einer Datei, nie als Pfad. Ein ZIP mit einem Namen, der aus
-  seinem Ordner führt (`..`, `/` am Anfang, `\`, ein Laufwerksbuchstabe), oder mit einem Namen
-  zweimal lehnt Kennwort trotzdem ab.
+- **Not read** are ZIP64, ZIPs split across several disks and encrypted ZIPs, as well as
+  compression methods other than “stored” and “Deflate”; no vendor packs its export that way.
+- **Zip bombs** end before anything is unpacked: at most 10,000 files in the ZIP, at most
+  64 MiB unpacked for all the files read together and packed at most 1 : 200 – an export
+  with all entries of a team has a few megabytes, and Deflate packs text far less densely.
+- **Lengths and checksums**: Every offset must lie within the file, unpacking stops as soon as
+  more comes out than stated, and what comes out must have the length and CRC-32 that the ZIP
+  names.
+- **Names** serve only to find a file, never as a path. Kennwort nevertheless rejects a ZIP with a
+  name that leads out of its folder (`..`, `/` at the start, `\`, a drive letter), or with the same
+  name twice.
 
-### KeePass-Datenbanken (KDBX)
+### KeePass databases (KDBX) { #keepass-datenbanken-kdbx }
 
-Die Datenbank von KeePass 2 und KeePassXC – und den KDBX-Export von Passbolt – liest Kennwort
-direkt, ohne Umweg über den XML-Export. Du wählst die `.kdbx`-Datei, gibst das Master-Passwort ein
-und, wenn die Datenbank eine hat, die Schlüsseldatei. Hat sie nur eine Schlüsseldatei, bleibt das
-Passwort leer.
+Kennwort reads the database of KeePass 2 and KeePassXC – and Passbolt's KDBX export –
+directly, without the detour through the XML export. You choose the `.kdbx` file, enter the master
+password and, if the database has one, choose the key file. If it has only a key file, the
+password stays empty.
 
-- **Gelesen** wird KDBX 4 (4.0 und 4.1) mit AES-256 oder ChaCha20, die Schlüsselableitung mit
-  Argon2d, Argon2id oder AES-KDF, gepackt oder nicht. Schlüsseldateien gehen in jeder Form, die
-  KeePass kennt: die XML-Schlüsseldatei (Version 1.0 und 2.0, `.keyx`), 32 Bytes, 64 Hex-Zeichen
-  oder jede andere Datei.
-- **Nicht gelesen** werden KDBX 3.1 und älter, KeePass 1 (`.kdb`), Twofish und ein YubiKey als
-  Teil des Schlüssels. Stelle die Datenbank vorher in KeePassXC oder KeePass in ihren
-  Verschlüsselungseinstellungen auf KDBX 4 um und speichere sie, oder nimm den XML-Export.
-- **Was mitkommt**, ist dasselbe wie beim XML-Export: Gruppen als Ordner, geschützte Felder als
-  geheime Felder, Einmalcodes, weitere Adressen, Tags und frühere Passwörter; der Papierkorb und
-  Anhänge bleiben draußen.
-- **Prüfungen**: Kennwort liest jede Länge im Kopf der Datei nur so weit, wie die Datei reicht,
-  prüft seine SHA-256-Prüfsumme und seinen HMAC und dann jeden HMAC-Block der verschlüsselten
-  Daten. Ein falsches Passwort oder eine falsche Schlüsseldatei erkennt es am HMAC des Kopfs, eine
-  geänderte oder abgeschnittene Datei an der Prüfsumme oder einem Block; entschlüsselt wird erst
-  danach.
-- **Grenzen**: Die Schlüsselableitung bestimmt die Datei, nicht Kennwort. Damit keine Datei das
-  Gerät minutenlang rechnen lässt oder seinen Speicher füllt, liest Kennwort nur Argon2 mit
-  höchstens 1 GiB Speicher, höchstens 100 Durchläufen, Speicher mal Durchläufe höchstens 8 GiB
-  und höchstens 256 Lanes (Parallelität),
-  AES-KDF mit höchstens 100 Millionen Runden und höchstens 64 MiB entpackte Daten. Die
-  Voreinstellungen von KeePassXC und KeePass liegen weit darunter; das Entschlüsseln dauert dann
-  wenige Sekunden. Eine Datenbank darüber endet mit einer Meldung, die die Grenzen nennt.
-- **Passwort und Schlüssel**: Das Passwort steht nur im Feld, bis du „Datenbank öffnen“ wählst,
-  dann leert Kennwort das Feld; gespeichert, protokolliert oder hochgeladen wird es nie. Die
-  Bytes von Datenbank und Schlüsseldatei überschreibt Kennwort danach mit Nullen.
+- **Read** are KDBX 4 (4.0 and 4.1) with AES-256 or ChaCha20, key derivation with
+  Argon2d, Argon2id or AES-KDF, compressed or not. Key files work in every form
+  KeePass knows: the XML key file (version 1.0 and 2.0, `.keyx`), 32 bytes, 64 hex characters
+  or any other file.
+- **Not read** are KDBX 3.1 and older, KeePass 1 (`.kdb`), Twofish and a YubiKey as
+  part of the key. First switch the database to KDBX 4 in KeePassXC or KeePass, in its
+  encryption settings, and save it, or take the XML export.
+- **What comes along** is the same as with the XML export: groups as folders, protected fields as
+  secret fields, one-time codes, further addresses, tags and earlier passwords; the trash and
+  attachments stay out.
+- **Checks**: Kennwort reads every length in the header of the file only as far as the file goes,
+  checks its SHA-256 checksum and its HMAC and then every HMAC block of the encrypted
+  data. It recognizes a wrong password or a wrong key file by the HMAC of the header, and a
+  changed or truncated file by the checksum or a block; it decrypts only
+  after that.
+- **Limits**: The file determines the key derivation, not Kennwort. So that no file keeps the
+  device computing for minutes or fills its memory, Kennwort reads only Argon2 with
+  at most 1 GiB of memory, at most 100 passes, memory times passes at most 8 GiB
+  and at most 256 lanes (parallelism),
+  AES-KDF with at most 100 million rounds and at most 64 MiB of unpacked data. The
+  defaults of KeePassXC and KeePass are far below that; decrypting then takes
+  a few seconds. A database above that ends with a message that names the limits.
+- **Password and keys**: The password is in the field only until you choose “Open database”,
+  then Kennwort empties the field; it is never stored, logged or uploaded. Kennwort then overwrites
+  the bytes of database and key file with zeros.
 
-Die Bausteine – SHA-256, HMAC-SHA-256, Argon2, AES und ChaCha20 sowie Salsa20 für den inneren
-Strom geschützter Felder – kommen aus den geprüften `@noble`-Bibliotheken, gekapselt in
-`packages/crypto` und mit Testvektoren aus unabhängigen Implementierungen geprüft; das Entpacken
-übernimmt der `DecompressionStream` des Browsers. Wie das Format aufgebaut ist, folgt dem Leser von
-KeePassXC. Getestet wird mit Datenbanken aus KeePassXC 2.7.6 und pykeepass für jede Kombination
-aus Verschlüsselung, Schlüsselableitung und Schlüsseldatei, mit falschen Passwörtern, geänderten
-Bytes und zufällig beschädigten Dateien.
+The building blocks – SHA-256, HMAC-SHA-256, Argon2, AES and ChaCha20, plus Salsa20 for the inner
+stream of protected fields – come from the audited `@noble` libraries, wrapped in
+`packages/crypto` and checked with test vectors from independent implementations; unpacking is
+done by the browser's `DecompressionStream`. The structure of the format follows the reader of
+KeePassXC. Tests use databases from KeePassXC 2.7.6 and pykeepass for every combination
+of encryption, key derivation and key file, with wrong passwords, changed
+bytes and randomly damaged files.
 
-### Bitwardens verschlüsselter Export
+### Bitwarden's encrypted export { #bitwardens-verschlusselter-export }
 
-Bitwarden exportiert als „.json (Verschlüsselt)“ auf zwei Arten, und Kennwort erkennt beide an der
-Datei selbst; du wählst einfach „Bitwarden (JSON)“:
+Bitwarden exports as “.json (Encrypted)” in two ways, and Kennwort recognizes both from the
+file itself; you simply choose “Bitwarden (JSON)”:
 
-- **Passwortgeschützt** liest Kennwort. Nach der Datei fragt es nach dem Export-Passwort, das du
-  beim Exportieren in Bitwarden festgelegt hast – nicht nach dem Master-Passwort. Danach geht es
-  weiter wie beim unverschlüsselten JSON, mit allem, was dort mitkommt; das gilt auch für den
-  Export einer Organisation.
-- **Kontobeschränkt** ist mit dem Schlüssel deines Bitwarden-Kontos verschlüsselt und lässt sich
-  nur in diesem Konto öffnen, auch von Kennwort nicht. Kennwort sagt das und bittet um einen neuen
-  Export als „.json (Verschlüsselt)“ mit dem Exporttyp „Passwortgeschützt“ oder als „.json“.
+- **Password protected** is read by Kennwort. After the file, it asks for the export password that you
+  set when exporting in Bitwarden – not for the master password. After that it
+  continues as with the unencrypted JSON, with everything that comes along there; this also applies to
+  the export of an organization.
+- **Account restricted** is encrypted with the key of your Bitwarden account and can
+  only be opened in that account, not by Kennwort either. Kennwort says so and asks for a new
+  export as “.json (Encrypted)” with the export type “Password protected” or as “.json”.
 
-So prüft Kennwort die Datei, nach Bitwardens eigenem Code (`bitwarden/clients` und
+This is how Kennwort checks the file, following Bitwarden's own code (`bitwarden/clients` and
 `bitwarden/sdk-internal`):
 
-- **Schlüssel**: Aus Export-Passwort und Salz der Datei entsteht mit PBKDF2-SHA256 oder Argon2id
-  ein Schlüssel, aus dem HKDF einen Schlüssel für AES-256-CBC und einen für HMAC-SHA256 macht.
-- **Prüfungen**: Erst prüft Kennwort den HMAC des Prüfwerts `encKeyValidation_DO_NOT_EDIT` – passt
-  er nicht, ist das Passwort falsch –, dann den HMAC des Inhalts; entschlüsselt wird erst danach.
-  Ein Inhalt, dessen HMAC trotz richtigem Passwort nicht passt, wurde verändert. Verschlüsselte
-  Werte ohne HMAC (Bitwardens alter Typ 0) liest Kennwort nicht.
-- **Grenzen**: Die Schlüsselableitung bestimmt die Datei. Kennwort liest genau die Werte, die
-  Bitwarden selbst importiert: PBKDF2 mit 5 000 bis 2 000 000 Iterationen, Argon2id mit 2 bis
-  10 Durchläufen, 16 bis 1 024 MiB Speicher und 1 bis 16 Threads. Darunter schreibt kein Bitwarden
-  einen Export; darüber endet die Datei, bevor gerechnet wird, mit einer Meldung, die die Grenzen
-  nennt. Bitwardens Voreinstellungen (PBKDF2 mit 600 000 Iterationen, Argon2id mit 32 MiB, sechs
-  Durchläufen und vier Threads) dauern wenige Sekunden.
-- **Passwort**: Es steht nur im Feld, bis du „Export öffnen“ wählst, und wird nie gespeichert,
-  protokolliert oder hochgeladen; Schlüssel und entschlüsselte Bytes überschreibt Kennwort danach
-  mit Nullen.
+- **Keys**: From the export password and the file's salt, PBKDF2-SHA256 or Argon2id
+  makes a key, from which HKDF makes one key for AES-256-CBC and one for HMAC-SHA256.
+- **Checks**: Kennwort first checks the HMAC of the check value `encKeyValidation_DO_NOT_EDIT` – if
+  it does not match, the password is wrong –, then the HMAC of the content; it decrypts only after
+  that. Content whose HMAC does not match despite the right password was changed. Kennwort does not
+  read encrypted values without an HMAC (Bitwarden's old type 0).
+- **Limits**: The file determines the key derivation. Kennwort reads exactly the values that
+  Bitwarden itself imports: PBKDF2 with 5,000 to 2,000,000 iterations, Argon2id with 2 to
+  10 passes, 16 to 1,024 MiB of memory and 1 to 16 threads. No Bitwarden writes an export
+  below that; above it, the file ends before anything is computed, with a message that names the
+  limits. Bitwarden's defaults (PBKDF2 with 600,000 iterations, Argon2id with 32 MiB, six
+  passes and four threads) take a few seconds.
+- **Password**: It is in the field only until you choose “Open export”, and is never stored,
+  logged or uploaded; Kennwort then overwrites keys and decrypted bytes
+  with zeros.
 
-Die Bausteine kommen wie bei KDBX aus `@noble`, gekapselt in `packages/crypto`. Geprüft wird mit
-Bitwardens eigenen Testvektoren, mit Exporten, die ein unabhängiges Skript nach Bitwardens
-Verfahren schreibt (PBKDF2 und Argon2id), mit Bitwardens eigenen Beispieldateien beider Arten, mit
-falschen Passwörtern, geänderten Bytes und zufällig beschädigten Dateien.
+As with KDBX, the building blocks come from `@noble`, wrapped in `packages/crypto`. Checks use
+Bitwarden's own test vectors, exports that an independent script writes following Bitwarden's
+method (PBKDF2 and Argon2id), Bitwarden's own sample files of both kinds,
+wrong passwords, changed bytes and randomly damaged files.
 
-## Export
+## Export { #export }
 
-Unter **Einstellungen → Exportieren** nimmst du einen Tresor oder alle Tresore, die dein Gerät
-öffnet, aus Kennwort mit – zum Sichern, für einen Umzug oder für einen Prüfer.
+Under **Settings → Export** you take one vault, or all vaults your device
+opens, out of Kennwort – as a backup, for a move or for an auditor.
 
-- **Wer**: nur Inhaber und Admins der Firma. Mitglieder sehen den Punkt nicht; wer die Seite
-  trotzdem aufruft, liest, dass nur Inhaber und Admins exportieren dürfen.
-- **Audit-Log zuerst**: Bevor ein einziger Eintrag in eine Datei kommt, signiert dein Gerät ein
-  Ereignis `export` mit Umfang und Format ins [Audit-Log](sicherheitsdesign.md#p-20-audit-log),
-  und der Server muss es annehmen; er nimmt es nur von Inhabern und Admins. Ohne Eintrag – etwa
-  offline – gibt es keinen Export. So steht jeder Export mit wer, was und wann im Log.
-- **Nur auf dem Gerät**: Die Datei entsteht im Browser und geht direkt in den Download; die
-  Adresse der Datei widerruft Kennwort sofort nach dem Klick, die Bytes überschreibt es mit
-  Nullen. Zum Server geht nichts außer dem Audit-Ereignis, weder ein Eintrag noch die Passphrase.
-- **Passphrase**: Das verschlüsselte JSON und die KDBX-Datei schützt eine Passphrase mit
-  mindestens 12 Zeichen, die du zweimal eingibst. Kennwort merkt sie sich nicht; die Felder sind
-  leer, sobald du „Exportieren“ wählst. Ohne sie öffnet niemand die Datei, auch Kennwort nicht.
+- **Who**: only owners and admins of the company. Members do not see the item; whoever opens the page
+  anyway reads that only owners and admins may export.
+- **Audit log first**: Before a single entry goes into a file, your device signs an
+  event `export` with scope and format into the [audit log](verwaltung.md#protokoll),
+  and the server has to accept it; it accepts it only from owners and admins. Without an entry – for
+  example offline – there is no export. So every export is in the audit log with who, what and when.
+- **On the device only**: The file is made in the browser and goes straight to the download; Kennwort
+  revokes the address of the file right after the click and overwrites the bytes with
+  zeros. Nothing goes to the server except the audit event, neither an entry nor the passphrase.
+- **Passphrase**: The encrypted JSON and the KDBX file are protected by a passphrase of
+  at least 12 characters, which you enter twice. Kennwort does not remember it; the fields are
+  empty as soon as you choose “Export”. Without it nobody opens the file, not even Kennwort.
 
-### Formate des Exports
+### Export formats { #formate-des-exports }
 
-| Format | Für | Was drin ist | Schutz |
+| Format | For | What is in it | Protection |
 | --- | --- | --- | --- |
-| Verschlüsseltes JSON (empfohlen) | Kennwort selbst, als Sicherung oder für eine andere Installation | jeder Eintrag außerhalb des Papierkorbs, wie er gespeichert ist: alle Arten und Felder, Verlauf, Tags, Favoriten, Einmalcodes und Passkeys; je Tresor sein Name | Argon2id und XChaCha20-Poly1305 ([F-13](sicherheitsdesign.md#f-13-verschlusselter-export-v1)) |
-| KeePass (KDBX 4) | KeePass 2, KeePassXC und alles, was KDBX liest | eine Gruppe je Tresor; Titel, Benutzername, Passwort, Adresse, Notizen, Einmalcode (`otp`), weitere Adressen (`KP2A_URL`), jedes andere Feld unter seinem Namen, geheime Felder geschützt, Tags, frühere Passwörter und das Ablaufdatum als Ablauf des Eintrags (Beginn des Tages in UTC) | Argon2id (64 MiB, 3 Durchläufe) und ChaCha20 |
-| CSV im Bitwarden-Format | andere Passwortmanager (Bitwarden, Vaultwarden, Proton Pass und alle, die Bitwardens CSV lesen) | Spalten `folder,favorite,type,name,notes,fields,reprompt,login_uri,login_username,login_password,login_totp`; der Ordner ist der Tresor, eigene Felder und das Ablaufdatum stehen als `Name: Wert` in `fields` | **keiner** |
+| Encrypted JSON (recommended) | Kennwort itself, as a backup or for another installation | every entry outside the trash, as it is stored: all types and fields, history, tags, favorites, one-time codes and passkeys; for each vault its name | Argon2id and XChaCha20-Poly1305 ([F-13](sicherheitsdesign.md#f-13-verschlusselter-export-v1)) |
+| KeePass (KDBX 4) | KeePass 2, KeePassXC and anything that reads KDBX | one group per vault; title, username, password, address, notes, one-time code (`otp`), further addresses (`KP2A_URL`), every other field under its name, secret fields protected, tags, earlier passwords and the expiry date as the entry's expiry (start of the day in UTC) | Argon2id (64 MiB, 3 passes) and ChaCha20 |
+| CSV in Bitwarden's format | other password managers (Bitwarden, Vaultwarden, Proton Pass and all that read Bitwarden's CSV) | columns `folder,favorite,type,name,notes,fields,reprompt,login_uri,login_username,login_password,login_totp`; the folder is the vault, custom fields and the expiry date are in `fields` as `Name: Value` | **none** |
 
-**Die CSV-Datei ist nicht verschlüsselt.** Jeder, der sie öffnet, sieht alle Passwörter,
-Einmalcodes und Notizen; Kennwort warnt deshalb deutlich und will es bestätigt haben. Lade sie
-gleich in den anderen Manager und lösche sie danach, auch aus Downloads und Papierkorb. Öffne sie
-nicht in einer Tabellenkalkulation: Kennwort schreibt jeden Wert so, wie er ist, auch ein
-Passwort, das mit `=` beginnt, damit es beim Umzug gleich bleibt – eine Tabellenkalkulation
-könnte so etwas als Formel lesen.
+**The CSV file is not encrypted.** Anyone who opens it sees all passwords,
+one-time codes and notes; that is why Kennwort warns clearly and wants it confirmed. Load it
+into the other manager right away and delete it afterwards, from Downloads and the trash too. Do not
+open it in a spreadsheet: Kennwort writes every value as it is, including a
+password that starts with `=`, so that it stays the same in the move – a spreadsheet
+could read something like that as a formula.
 
-Was CSV und KDBX nicht kennen, geht unterwegs verloren oder ändert seine Form: Beide kennen keine
-Arten, eine Karte oder ein SSH-Schlüssel wird ein Login mit eigenen Feldern. Bitwardens CSV kennt
-nur Logins und Notizen und eigene Felder nur auf einer Zeile; ein Feld über mehrere Zeilen (ein
-privater Schlüssel) oder mit `: ` im Wert kommt deshalb mit seinem Namen in die Notizen. KDBX hat
-keine Favoriten und einen Verlauf nur für das Passwort. Passkeys trägt nur das verschlüsselte
-JSON. Für einen Umzug zu einer anderen Kennwort-Installation nimm deshalb immer das JSON.
+What CSV and KDBX do not know is lost on the way or changes its form: neither knows
+types, so a card or an SSH key becomes a login with custom fields. Bitwarden's CSV knows
+only logins and notes, and custom fields only on one line; a field over several lines (a
+private key) or with `: ` in its value therefore goes into the notes with its name. KDBX has
+no favorites and a history only for the password. Only the encrypted
+JSON carries passkeys. So for a move to another Kennwort installation, always take the JSON.
 
-### Wieder importieren
+### Importing again { #wieder-importieren }
 
-Das verschlüsselte JSON ist ein Format wie jedes andere unter **Importieren**: „Kennwort (JSON)“
-wählen, die Datei und ihre Passphrase. Jeder Eintrag kommt so zurück, wie er war, mit allen
-Feldern, Verlauf, Tags und Favoriten; der Name seines Tresors wird sein Ordner und auf Wunsch ein
-Tag. Markierungen „Zum Ändern“ nach einem Austritt nimmt der Export nicht mit, sie nennen Personen
-der alten Firma. Eine falsche Passphrase endet mit „Die Passphrase passt nicht zu diesem Export“,
-ein Export einer neueren Version von Kennwort mit dem Hinweis, Kennwort zu aktualisieren. Auch
-KDBX und CSV liest Kennwort wieder, über „KeePass / KeePassXC (KDBX)“ und „Bitwarden (CSV)“.
+The encrypted JSON is a format like any other under **Import**: choose “Kennwort (JSON)”,
+the file and its passphrase. Every entry comes back as it was, with all
+fields, history, tags and favorites; the name of its vault becomes its folder and optionally a
+tag. The export does not take along “To change” marks after someone left; they name people
+of the old company. A wrong passphrase ends with “The passphrase does not match this export”,
+an export from a newer version of Kennwort with the note to update Kennwort. Kennwort also reads
+KDBX and CSV back in, through “KeePass / KeePassXC (KDBX)” and “Bitwarden (CSV)”.
 
-Die Datei des verschlüsselten Exports ist eine Zeile JSON, die sagt, was sie ist, und sonst nichts
-im Klartext verrät:
+The file of the encrypted export is one line of JSON that says what it is and otherwise reveals
+nothing in plaintext:
 
 ```json
 {"kennwort":"export","version":1,"data":"AW0Jv4yYw8HECDKOAwbr…"}
 ```
 
-`data` ist der Geheimtext nach [F-13](sicherheitsdesign.md#f-13-verschlusselter-export-v1) in
-Base64url. Wie beim Import prüft Kennwort Version und Länge, bevor es die Schlüsselableitung
-rechnet; eine beschädigte oder fremde Datei endet mit einer Meldung, nie mit einem Absturz – das
-Fuzzing prüft auch diesen Leser mit zufälligen und zufällig geänderten Dateien.
+`data` is the ciphertext according to [F-13](sicherheitsdesign.md#f-13-verschlusselter-export-v1) in
+Base64url. As with the import, Kennwort checks version and length before it computes the key
+derivation; a damaged or foreign file ends with a message, never with a crash – the
+fuzzing also checks this reader with random and randomly changed files.
 
-Die KDBX-Datei schreibt Kennwort nach dem Aufbau, den KeePassXC liest (`Kdbx4Writer.cpp`), mit
-denselben Bausteinen aus `@noble` wie der Leser; getestet wird jeder Export mit Kennworts eigenem
-Leser und, wo installiert, mit `keepassxc-cli`.
+Kennwort writes the KDBX file following the structure that KeePassXC reads (`Kdbx4Writer.cpp`), with
+the same building blocks from `@noble` as the reader; every export is tested with Kennwort's own
+reader and, where installed, with `keepassxc-cli`.

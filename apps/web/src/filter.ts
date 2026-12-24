@@ -1,12 +1,12 @@
 /** Which entries a list shows: by route filter and search text, sorted by title */
 
+import type { ShownEntry } from "@kennwort/client/entries/entries.ts";
 import { matchesSearch } from "@kennwort/client/search.ts";
-import type { DemoEntry } from "./demo.ts";
 import { toChange } from "./entries/to-change.ts";
 import type { ListFilter } from "./routes.ts";
 
 /** Entries shared with this account show under "Mit mir geteilt" only, apart from the vaults' own */
-const inFilter = (entry: DemoEntry, filter: ListFilter) =>
+const inFilter = (entry: ShownEntry, filter: ListFilter) =>
   filter.kind === "shared"
     ? entry.sharedBy !== undefined
     : entry.sharedBy === undefined &&
@@ -15,11 +15,11 @@ const inFilter = (entry: DemoEntry, filter: ListFilter) =>
         (filter.kind === "to-change" && toChange(entry)) ||
         (filter.kind === "vault" && entry.vault === filter.id));
 
-export const shownEntries = (entries: readonly DemoEntry[], filter: ListFilter, search: string) =>
+export const shownEntries = (entries: readonly ShownEntry[], filter: ListFilter, search: string) =>
   entries
     .filter((entry) => inFilter(entry, filter) && matchesSearch(entry, search))
     .sort((a, b) => a.title.localeCompare(b.title));
 
 /** How many entries of the vaults are „Zum Ändern“: the sidebar's count and the phone's chip */
-export const toChangeCount = (entries: readonly DemoEntry[]) =>
+export const toChangeCount = (entries: readonly ShownEntry[]) =>
   entries.filter((entry) => !entry.sharedBy && toChange(entry)).length;

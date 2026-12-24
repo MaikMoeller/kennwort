@@ -101,11 +101,13 @@ export const standInShares = ({ sessions, now, newest }: Deps) => {
     return json(recordToWire(newest(vaultId, entryId) as EntryRecord));
   };
 
-  /** Drops every share of an entry: it was deleted for good (P-09) */
-  const drop = (vaultId: string, entryId: string) => {
-    for (const key of [...shares.keys()])
-      if (key.startsWith(keyOf(vaultId, entryId, ""))) shares.delete(key);
+  const dropUnder = (prefix: string) => {
+    for (const key of [...shares.keys()]) if (key.startsWith(prefix)) shares.delete(key);
   };
+  /** Drops every share of an entry: it was deleted for good (P-09) */
+  const drop = (vaultId: string, entryId: string) => dropUnder(keyOf(vaultId, entryId, ""));
+  /** Drops every share of a vault a manager deleted (P-06) */
+  const dropVault = (vaultId: string) => dropUnder(`${vaultId}/`);
 
-  return { inVault, shared, drop };
+  return { inVault, shared, drop, dropVault };
 };

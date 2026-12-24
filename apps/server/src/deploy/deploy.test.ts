@@ -75,8 +75,8 @@ describe("the body limit in front of the server", () => {
 describe("the limits in the documentation", () => {
   const limits = settings().filter((name) => name?.startsWith("KENNWORT_LIMIT_"));
   const config = read("apps/server/src/config.ts");
-  /** A number as the docs write it: 1 000 with a narrow gap, or plain */
-  const written = (n: number) => [String(n), n.toLocaleString("de-DE").replace(/\./g, " ")];
+  /** A number as the docs write it: 1,000, or plain */
+  const written = (n: number) => [String(n), n.toLocaleString("en-US")];
 
   it("docs/verwaltung.md names every limit with its setting and default", () => {
     const docs = read("docs/verwaltung.md");
@@ -296,7 +296,7 @@ describe("the version the examples install (#187)", () => {
   });
 
   it("is raised by hand after a release, and the docs and the bump workflow say so", () => {
-    const release = read("docs/updates.md").split("## Wie ein Release entsteht")[1] ?? "";
+    const release = read("docs/updates.md").split("## How a release is made")[1] ?? "";
     for (const file of [
       "docker/compose.yaml",
       "docker/quadlet/kennwort.container",

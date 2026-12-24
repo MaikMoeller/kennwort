@@ -1,10 +1,15 @@
-/** The first owner of a company (P-01, P-07): setup code and passphrase, then the recovery kit */
+/**
+ * The first owner of a company (P-01, P-07): setup code, the names of the company and the owner,
+ * which the new root key signs (#178), and a passphrase, then the recovery kit
+ */
+import { cleanMemberName, MEMBER_NAME_LENGTH } from "@kennwort/core";
 import { Button, Input, m, verbatim } from "@kennwort/ui";
 import { createSignal, Show } from "solid-js";
 import type { Navigation } from "../navigation.ts";
 import type { NewKeys, Session } from "../session/session.ts";
 import { Card, errorText, passphraseProblem } from "./form.tsx";
-import { Kit } from "./kit.tsx";
+import { MadeKit } from "./kit.tsx";
+import { namesProblem } from "./names-problem.ts";
 
 export const PassphraseFields = (props: {
   onInput: (passphrase: string, repeated: string) => void;
@@ -38,8 +43,40 @@ export const PassphraseFields = (props: {
   );
 };
 
+type Typed = { code: string; company: string; name: string };
+
+/** What is wrong with the code and the names, top to bottom; undefined when nothing is */
+const typedProblem = ({ code, company, name }: Typed) =>
+  code.trim() === "" ? ("code-missing" as const) : namesProblem(company, name);
+
+const TypedFields = (props: { onInput: (part: Partial<Typed>) => void }) => (
+  <>
+    <Input
+      label={m.setup_code()}
+      hint={m.setup_code_hint()}
+      autocomplete="off"
+      {...verbatim}
+      onInput={(event) => props.onInput({ code: event.currentTarget.value })}
+    />
+    <Input
+      label={m.setup_company()}
+      hint={m.setup_company_hint()}
+      autocomplete="organization"
+      maxlength={MEMBER_NAME_LENGTH}
+      onInput={(event) => props.onInput({ company: event.currentTarget.value })}
+    />
+    <Input
+      label={m.setup_name()}
+      hint={m.setup_name_hint()}
+      autocomplete="name"
+      maxlength={MEMBER_NAME_LENGTH}
+      onInput={(event) => props.onInput({ name: event.currentTarget.value })}
+    />
+  </>
+);
+
 export const SetupPage = (props: { nav: Navigation; session: Session }) => {
-  const [code, setCode] = createSignal("");
+  const [typed, setTyped] = createSignal<Typed>({ code: "", company: "", name: "" });
   const [passphrase, setPassphrase] = createSignal({ value: "", repeated: "" });
   const [error, setError] = createSignal<string>();
   const [busy, setBusy] = createSignal(false);
@@ -48,12 +85,14 @@ export const SetupPage = (props: { nav: Navigation; session: Session }) => {
     event.preventDefault();
     // What is missing first, top to bottom: an empty form is not „too short“ (issue 199)
     const problem =
-      code().trim() === ""
-        ? ("code-missing" as const)
-        : passphraseProblem(passphrase().value, passphrase().repeated);
+      typedProblem(typed()) ?? passphraseProblem(passphrase().value, passphrase().repeated);
     if (problem) return setError(errorText(problem));
     setBusy(true);
-    const result = await props.session.setUp(code(), passphrase().value);
+    const { code, company, name } = typed();
+    const result = await props.session.setUp(code, passphrase().value, {
+      company: cleanMemberName(company),
+      owner: cleanMemberName(name),
+    });
     setBusy(false);
     if (result.ok) setKeys(result.value);
     else setError(errorText(result.error));
@@ -64,13 +103,7 @@ export const SetupPage = (props: { nav: Navigation; session: Session }) => {
       fallback={
         <Card title={m.setup_title()} error={error()}>
           <form class="grid gap-4" onSubmit={submit}>
-            <Input
-              label={m.setup_code()}
-              hint={m.setup_code_hint()}
-              autocomplete="off"
-              {...verbatim}
-              onInput={(event) => setCode(event.currentTarget.value)}
-            />
+            <TypedFields onInput={(part) => setTyped((known) => ({ ...known, ...part }))} />
             <PassphraseFields onInput={(value, repeated) => setPassphrase({ value, repeated })} />
             <Button type="submit" variant="primary" disabled={busy()}>
               {busy() ? m.working() : m.setup_submit()}
@@ -79,7 +112,7 @@ export const SetupPage = (props: { nav: Navigation; session: Session }) => {
         </Card>
       }
     >
-      {(made) => <Kit keys={made()} onDone={() => props.nav.go("/entries")} />}
+      {(made) => <MadeKit keys={made()} session={props.session} nav={props.nav} />}
     </Show>
   );
 };

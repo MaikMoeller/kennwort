@@ -41,6 +41,7 @@ export {
   QrCode,
   RefreshCw,
   ScanQrCode,
+  ScrollText,
   Search,
   Settings,
   Share2,

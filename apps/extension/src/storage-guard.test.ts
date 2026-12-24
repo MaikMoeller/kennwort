@@ -2,7 +2,7 @@
  * Unlocked keys live only in chrome.storage.session (session-keys.ts). The extension writes to no
  * area that reaches the disk, with one exception: the account state sealed under AK, a ciphertext,
  * through the one module that names the area (disk-state.ts, #189). Any other store would end up
- * holding a key sooner or later (AGENTS.md, "Nie"; docs/sicherheitsdesign.md, Schlüsselhierarchie).
+ * holding a key sooner or later (AGENTS.md, "Nie"; docs/sicherheitsdesign.md, Key hierarchy).
  * The rules are in build/storage-rules.ts; build/check-bundle.ts applies them to the built code.
  */
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";

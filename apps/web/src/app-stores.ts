@@ -4,6 +4,7 @@
  */
 import { httpServerFor } from "@kennwort/client/entries/entry-store.ts";
 import type { AccountApi, Api } from "@kennwort/client/session/api.ts";
+import type { AuditApi } from "@kennwort/client/session/audit-api.ts";
 import type { DevicesApi } from "@kennwort/client/session/devices-api.ts";
 import type { EmergencyApi } from "@kennwort/client/session/emergency-api.ts";
 import type { LinkApi } from "@kennwort/client/session/links-api.ts";
@@ -35,6 +36,7 @@ export type AppApi = PairDeps &
   LinkApi &
   NotificationApi &
   PwnedApi &
+  AuditApi &
   OidcApi &
   PrivacyApi &
   Pick<AccountApi, "replaceUnlock" | "signIn" | "keys"> &

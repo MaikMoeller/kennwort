@@ -1,96 +1,96 @@
 ---
-title: Lasttest
+title: Load test
 description: >-
-  Wie viele Geräte ein Kennwort-Server mit Live-Sync trägt: der Lasttest mit hundert Geräten von
-  Weber Haustechnik, seine Ziele, die Ergebnisse und wie man ihn selbst laufen lässt.
+  How many devices a Kennwort server with live sync can carry: the load test with a hundred devices of
+  Weber Haustechnik, its targets, the results and how to run it yourself.
 ---
 
-# Lasttest
+# Load test { #lasttest }
 
-Jedes geöffnete Gerät hält eine Verbindung zum Server offen (Server-Sent Events) und hört, sobald
-jemand einen Eintrag in einem gemeinsamen Tresor ändert. Der Lasttest prüft, dass das auch mit
-vielen Geräten zugleich schnell bleibt.
+Every open device keeps a connection to the server open (server-sent events) and hears as soon as
+someone changes an entry in a shared vault. The load test checks that this stays fast even with
+many devices at once.
 
-## Was er tut
+## What it does { #was-er-tut }
 
-1. Er startet den Server in einem eigenen Prozess auf Port 28750 mit einer frischen Datenbank und
-   dem Tresor „Büro“ von Weber Haustechnik samt signiertem Mitglieder-Log (Jonas verwaltet, Anna
-   bearbeitet, Max liest).
-2. **Verbinden:** 100 Geräte, reihum von Jonas, Anna und Max, öffnen je einen Live-Stream auf
-   „Büro“ und warten auf „ready“.
-3. **Schreiben:** Die 67 Geräte von Jonas und Anna schreiben je fünfmal ihren eigenen Eintrag,
-   jedes Mal nach einer zufälligen Pause bis zu einer Sekunde, verschlüsselt und signiert wie im
-   Client.
-4. **Mithören:** Jedes andere Gerät muss jede neue Version über seinen Stream hören. Gemessen wird
-   die Zeit vom Beginn des Schreibens bis zur Ankunft auf jedem Gerät.
-5. **Abgleichen:** Danach holt jedes Gerät den ganzen Tresor, prüft jede Signatur mit dem Sync aus
-   `packages/core` und muss jeden Eintrag in seiner letzten Version lesen.
+1. It starts the server in a process of its own on port 28750 with a fresh database and
+   Weber Haustechnik's vault “Office” including its signed member log (Jonas manages, Anna
+   edits, Max reads).
+2. **Connecting:** 100 devices, belonging to Jonas, Anna and Max in turn, each open a live stream on
+   “Office” and wait for “ready”.
+3. **Writing:** The 67 devices of Jonas and Anna each write their own entry five times,
+   each time after a random pause of up to one second, encrypted and signed as in the
+   client.
+4. **Listening:** Every other device must hear every new version over its stream. What is measured is
+   the time from the start of the write to the arrival on each device.
+5. **Reconciling:** After that, every device fetches the whole vault, checks every signature with the sync from
+   `packages/core` and must read every entry in its latest version.
 
-Gemessen werden die Dauer jedes Schreibens und Abrufs (p50, p95, p99), die Ankunftszeit bei den
-anderen Geräten, der Speicher des Server-Prozesses (RSS) und jeder Fehler: ein Status außer 200 und
-409, ein Stream, der nicht bereit wird, eine Änderung, die nicht ankommt, und ein Gerät, das am Ende
-nicht alles liest.
+The test measures the duration of every write and fetch (p50, p95, p99), the arrival time at the
+other devices, the memory of the server process (RSS) and every error: a status other than 200 and
+409, a stream that does not become ready, a change that does not arrive, and a device that does not
+read everything in the end.
 
-Die Sitzungen sind feste Test-Token statt einer Anmeldung: Gemessen werden Sync und Live-Stream, nicht
-Argon2id beim Anmelden. Sonst ist es dieselbe App wie im Betrieb, hinter `Bun.serve` wie in
+The sessions are fixed test tokens instead of a sign-in: what is measured is sync and live stream, not
+Argon2id when signing in. Otherwise it is the same app as in production, behind `Bun.serve` as in
 `main.ts`.
 
-## Ziele
+## Targets { #ziele }
 
-| Messwert | Ziel |
+| Measurement | Target |
 | --- | --- |
-| Schreiben p95 | unter 250 ms |
-| Ankunft bei den anderen Geräten p95 | unter 500 ms |
-| Ankunft bei den anderen Geräten p99 | unter 1 s |
-| Speicher des Servers (RSS, Spitze) | unter 256 MiB |
-| Fehler und verlorene Änderungen | keine |
+| Write p95 | under 250 ms |
+| Arrival at the other devices p95 | under 500 ms |
+| Arrival at the other devices p99 | under 1 s |
+| Server memory (RSS, peak) | under 256 MiB |
+| Errors and lost changes | none |
 
-Warum diese Werte, steht im [Projektplan](plan.md) unter „Entscheidungen“.
+Why these values: see the [project plan](plan.md) under “Decisions”.
 
-## Ergebnisse
+## Results { #ergebnisse }
 
-Lauf vom 23. November 2026 auf einer Linux-Maschine mit vier Kernen, 100 Geräte, 335 Schreibvorgänge,
-33 165 erwartete Ankünfte:
+Run of 23 November 2026 on a Linux machine with four cores, 100 devices, 335 writes,
+33,165 expected arrivals:
 
-| Messwert | p50 | p95 | p99 | Höchstwert |
+| Measurement | p50 | p95 | p99 | Maximum |
 | --- | --- | --- | --- | --- |
-| Schreiben | 4,7 ms | 13,3 ms | 21,5 ms | 27,9 ms |
-| Ankunft bei den anderen Geräten | 5,2 ms | 14,1 ms | 21,3 ms | 29,7 ms |
+| Write | 4.7 ms | 13.3 ms | 21.5 ms | 27.9 ms |
+| Arrival at the other devices | 5.2 ms | 14.1 ms | 21.3 ms | 29.7 ms |
 
-- Alle 33 165 Änderungen kamen an, kein Fehler, jedes Gerät las am Ende alle 67 Einträge.
-- 100 Streams waren nach 84 ms bereit.
-- Speicher des Servers: 115 MiB nach dem Start, höchstens 132 MiB.
-- Ein Abruf des ganzen Tresors braucht auf dem Server rund 13 ms. Die Zeit, die der Lasttest für das
-  Abgleichen meldet (mehrere Sekunden), misst vor allem den Test selbst: Er prüft die Signaturen
-  aller hundert Geräte in einem Prozess. Darum ist dafür kein Ziel gesetzt.
+- All 33,165 changes arrived, no errors, every device read all 67 entries in the end.
+- 100 streams were ready after 84 ms.
+- Server memory: 115 MiB after the start, at most 132 MiB.
+- Fetching the whole vault takes around 13 ms on the server. The time the load test reports for
+  reconciling (several seconds) mainly measures the test itself: it checks the signatures
+  of all hundred devices in one process. That is why no target is set for it.
 
-### Gefundener Engpass
+### Bottleneck found { #gefundener-engpass }
 
-Der erste Lauf verfehlte die Ziele: Jedes Schreiben las für jeden offenen Stream einzeln das
-Mitglieder-Log des Tresors und schaute nach, ob die Person die Firma verlassen hat. Ein Schreiben
-kostete so auf dem Server rund 2,7 ms plus 0,13 ms je offenem Stream, bei 100 Geräten 15,6 ms, und
-weil der Server alles auf einem Thread erledigt, stauten sich die Anfragen (Ankunft p95 1,2 s bei
-schnellen Schreibfolgen).
+The first run missed the targets: every write read the vault's member log separately for each open
+stream and looked up whether the person had left the company. A write
+thus cost around 2.7 ms on the server plus 0.13 ms per open stream, 15.6 ms with 100 devices, and
+because the server does everything on one thread, the requests piled up (arrival p95 1.2 s with
+fast sequences of writes).
 
-Jetzt ermittelt der Server beim Schreiben einmal, wer die Änderung hören darf (aktuelle Mitglieder
-nach dem Log, die die Firma nicht verlassen haben), und jeder Stream prüft nur noch, ob er dazugehört.
-Ein Schreiben kostet nun rund 2,5 ms, gleich ob ein Gerät zuhört oder hundert. Wer aus dem Tresor
-entfernt wird oder die Firma verlässt, hört weiterhin nichts mehr; das prüfen die bisherigen Tests.
+Now the server determines once per write who may hear the change (current members
+according to the log who have not left the company), and each stream only checks whether it is among them.
+A write now costs around 2.5 ms, whether one device is listening or a hundred. Whoever is removed from the
+vault or leaves the company still hears nothing more; the existing tests check that.
 
-## Selbst laufen lassen
+## Running it yourself { #selbst-laufen-lassen }
 
-Im Repository, nach `bun install`:
+In the repository, after `bun install`:
 
 ```sh
 cd apps/server
-bun scripts/load.ts            # 100 Geräte, je 5 Schreibvorgänge
-bun scripts/load.ts 300 10     # 300 Geräte, je 10 Schreibvorgänge
-KENNWORT_LOAD_PORT=28760 bun scripts/load.ts   # anderer Port
+bun scripts/load.ts            # 100 devices, 5 writes each
+bun scripts/load.ts 300 10     # 300 devices, 10 writes each
+KENNWORT_LOAD_PORT=28760 bun scripts/load.ts   # another port
 ```
 
-Das Skript gibt die Messwerte als JSON aus und endet mit Code 1, wenn ein Ziel verfehlt ist. Der
-Speicher wird unter Linux aus `/proc` gelesen.
+The script prints the measurements as JSON and exits with code 1 if a target is missed. On Linux,
+memory is read from `/proc`.
 
-Auf GitHub läuft der Test jede Nacht und von Hand unter **Actions → Lasttest → Run workflow** (mit
-wählbarer Zahl der Geräte); das Ergebnis liegt dem Lauf als Datei bei. In jedem CI-Lauf prüft ein
-kurzer Lauf mit zwölf Geräten in den Server-Tests, dass jede Änderung bei allen ankommt.
+On GitHub the test runs every night and by hand under **Actions → Lasttest → Run workflow** (with a
+selectable number of devices); the result is attached to the run as a file. In every CI run, a
+short run with twelve devices in the server tests checks that every change reaches everyone.

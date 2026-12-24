@@ -50,6 +50,27 @@ describe("literal", () => {
     expect(literal("\u0080\u009f")).toBe("(??)");
     expect(literal("~ ")).toBe("(~ )");
   });
+
+  // #178: the kit prints the company's name, which may hold any letter
+  it("prints every letter WinAnsi has beyond Latin-1", () => {
+    expect(literal("ŠšŽžŒœŸ")).toBe("(\\212\\232\\216\\236\\214\\234\\237)");
+  });
+
+  it("falls back to the base letter for the others, and to ? where there is none", () => {
+    expect(literal("Şahin Bau")).toBe("(Sahin Bau)");
+    // ó is WinAnsi and stays, Ł and ź are not
+    expect(literal("Kowalczyk-Łódź")).toBe("(Kowalczyk-L\\363dz)");
+    expect(literal("Yıldız İnşaat Đuro đł Ệ")).toBe("(Yildiz Insaat Duro dl E)");
+    expect(literal("GROẞMANN")).toBe("(GRO\\337MANN)");
+    // The same letters typed as base letter and accent
+    expect(literal("Şahin Müller".normalize("NFD"))).toBe("(Sahin M\\374ller)");
+    expect(literal("Иван й 建 🔑")).toBe("(???? ? ? ?)");
+  });
+
+  it("changes no character of a key or an address", () => {
+    const codes = "K1-0123456789ABCDEFGHJKMNPQRSTVWXYZ*~$=U/abcdefghijklmnopqrstuvwxyz_:.#?&%@+";
+    expect(literal(codes)).toBe(`(${codes})`);
+  });
 });
 
 describe("textString", () => {

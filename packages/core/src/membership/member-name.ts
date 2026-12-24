@@ -5,7 +5,7 @@
  *   name = NFC, white space joined to single spaces and trimmed, 1 to 64 UTF-16 units, and no
  *          character that shows nothing or changes the direction of the text
  *
- * The signer cleans what a person typed; everyone who checks takes only a name that is clean
+ * The company's name in the policy (F-07 v2, #178) follows the same rule. The signer cleans what a person typed; everyone who checks takes only a name that is clean
  * already. Letters of different scripts that look alike (Latin a, Cyrillic а) stay possible: only
  * an owner or admin signs a name, and they see it when they do.
  */

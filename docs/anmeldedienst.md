@@ -1,103 +1,103 @@
 ---
-title: Anmeldedienst und Deep Links
+title: Single sign-on and deep links
 description: >-
-  Kennwort mit einem vorhandenen Anmeldedienst verbinden (OpenID Connect): Keycloak, Authentik,
-  Entra ID. Neue Personen aufnehmen, warum der Anmeldedienst nie einen Schlüssel bekommt – und wie
-  andere Apps per Deep Link auf Tresore und Einträge verweisen.
+  Connect Kennwort to an existing identity provider (OpenID Connect): Keycloak, Authentik,
+  Entra ID. Let new people join, why the identity provider never gets a key – and how
+  other apps point to vaults and entries with a deep link.
 ---
 
-# Anmeldedienst und Deep Links
+# Single sign-on and deep links { #anmeldedienst-und-deep-links }
 
-Hat deine Firma schon einen Anmeldedienst – Keycloak, Authentik, Entra ID oder in der
-Speicherstadt-Suite Kontext –, kann Kennwort ihn nutzen. Das ist ein Zusatz: Kennwort hat weiter
-eigene Konten mit Passphrase, Secret Key und Passkey.
+If your company already has an identity provider – Keycloak, Authentik, Entra ID or, in the
+Speicherstadt suite, Kontext –, Kennwort can use it. This is an addition: Kennwort still has
+its own accounts with passphrase, Secret Key and passkey.
 
-## Was der Anmeldedienst darf – und was nicht
+## What the identity provider may do – and what not { #was-der-anmeldedienst-darf-und-was-nicht }
 
-Kennwort verschlüsselt Ende-zu-Ende. Daran ändert der Anmeldedienst nichts:
+Kennwort encrypts end to end. The identity provider changes nothing about that:
 
-- Er bestätigt nur, **wer** sich anmeldet.
-- Er bekommt nie einen Schlüssel und gibt nie einen heraus. Entsperrt wird immer mit deiner
-  Passphrase und deinem Secret Key, die der Anmeldedienst nie sieht.
-- Meldest du dich über ihn an, obwohl du schon ein Konto hast, gibt er dir **keine Sitzung**: Du
-  landest beim Entsperren und meldest dich wie immer an. Auch ein gekaperter Anmeldedienst kommt so
-  weder an Geheimtexte noch an Admin-Rechte in Kennwort.
-- Eine neue Person bekommt über ihn nur ein Konto **ohne Tresor**. Erst wenn eine Inhaberin oder
-  ein Admin den Code ihrer Schlüssel mit ihr verglichen hat, ist sie bestätigt.
+- It only confirms **who** is signing in.
+- It never gets a key and never hands one out. Unlocking always takes your
+  passphrase and your Secret Key, which the identity provider never sees.
+- If you sign in through it although you already have an account, it gives you **no session**: you
+  end up at the unlock screen and sign in as always. So even a hijacked identity provider gets
+  neither to your encrypted entries nor to admin rights in Kennwort.
+- Through it, a new person only gets an account **without a vault**. Only once an owner or
+  an admin has compared the code of their keys with them are they confirmed.
 
-Wie das im Einzelnen geschützt ist, steht im [Sicherheitsdesign](sicherheitsdesign.md#p-25-anmeldung-uber-openid-connect).
+How this is protected in detail is described in the [Security design](sicherheitsdesign.md#p-25-anmeldung-uber-openid-connect).
 
-## Für alle: Konto verknüpfen
+## For everyone: link your account { #fur-alle-konto-verknupfen }
 
-Unter **Einstellungen → Anmeldedienst** verknüpfst du dein Konto mit deiner Anmeldung beim
-Anmeldedienst. Kennwort erkennt dich am festen Kennzeichen des Anmeldedienstes (`sub`), nie an
-deiner Mail-Adresse. Wer beim Anmeldedienst gesperrt wird, kommt mit Passphrase weiter in Kennwort:
-Entferne die Person unter **Team → Mitglieder** aus der Firma.
+Under **Settings → Identity provider** you link your account to your sign-in at the
+identity provider. Kennwort recognizes you by the identity provider's fixed identifier (`sub`), never by
+your e-mail address. Someone who is blocked at the identity provider still gets into Kennwort with
+their passphrase: remove the person from the company under **Team → Members**.
 
-## Neue Personen aufnehmen
+## Letting new people join { #neue-personen-aufnehmen }
 
-1. Eine Inhaberin oder ein Admin schaltet unter **Einstellungen → Anmeldedienst** „Neue Personen
-   über … aufnehmen“ ein und gibt den **Link zum Beitreten** weiter.
-2. Die neue Person öffnet den Link, meldet sich beim Anmeldedienst an, legt ihre Passphrase fest
-   und sichert ihr Recovery-Kit – wie bei einer Einladung.
-3. Danach zeigt Kennwort ihr zwei Codes: **Dein Code** und den **Code der Firma**. Sie findet beide
-   später unter **Mitglieder → Dein Code**.
-4. In der Mitgliederliste steht sie mit „Code vergleichen“. Die Inhaberin oder der Admin öffnet das,
-   liest den Code der Firma vor und vergleicht den Code der Person, am besten persönlich oder am
-   Telefon. Stimmt jede Ziffer, bestätigt sie mit **Code stimmt**.
+1. An owner or an admin turns on “Let new people join via …” under **Settings → Identity
+   provider** and passes on the **Link to join**.
+2. The new person opens the link, signs in at the identity provider, sets their passphrase
+   and saves their recovery kit – as with an invitation.
+3. Kennwort then shows them two codes: **Your code** and **The company's code**. They find both
+   later under **Members → Your code**.
+4. In the member list they appear with “Compare code”. The owner or admin opens it,
+   reads out the company's code and compares the person's code, ideally in person or on the
+   phone. If every digit matches, they confirm with **Code matches**.
 
-Bis dahin hat die neue Person keinen Tresor der Firma und kann keinen bekommen. Ein Konto, das
-jemand anderes untergeschoben hat, hätte einen anderen Code.
+Until then the new person has no vault of the company and cannot get one. An account that
+someone else slipped in would have a different code.
 
-## Für Betreiber: Einstellungen
+## For operators: settings { #fur-betreiber-einstellungen }
 
-Den Anmeldedienst stellt der Betreiber des Servers ein:
+The identity provider is set up by the operator of the server:
 
-| Einstellung | Bedeutung |
+| Setting | Meaning |
 | --- | --- |
-| `KENNWORT_OIDC_ISSUER` | Adresse des Anmeldedienstes (Issuer), mit `https://`; ohne sie ist die Anmeldung über OpenID Connect aus |
-| `KENNWORT_OIDC_CLIENT_ID` | Client-ID, die du beim Anmeldedienst angelegt hast |
-| `KENNWORT_OIDC_CLIENT_SECRET` | Client-Geheimnis (vertraulicher Client); ohne es meldet sich Kennwort als öffentlicher Client mit PKCE an |
-| `KENNWORT_OIDC_SCOPES` | Scopes, Vorgabe `openid profile`; muss `openid` enthalten |
-| `KENNWORT_OIDC_NAME` | Beschriftung des Knopfs „Mit … anmelden“, Vorgabe „OpenID Connect“ |
+| `KENNWORT_OIDC_ISSUER` | Address of the identity provider (issuer), with `https://`; without it, sign-in with OpenID Connect is off |
+| `KENNWORT_OIDC_CLIENT_ID` | Client ID you created at the identity provider |
+| `KENNWORT_OIDC_CLIENT_SECRET` | Client secret (confidential client); without it Kennwort signs in as a public client with PKCE |
+| `KENNWORT_OIDC_SCOPES` | Scopes, default `openid profile`; must contain `openid` |
+| `KENNWORT_OIDC_NAME` | Label of the “Sign in with …” button, default “OpenID Connect” |
 
-Beim Anmeldedienst legst du einen Client vom Typ „Authorization Code“ an, mit der
-Weiterleitungsadresse `https://<deine Kennwort-Adresse>/auth/oidc/callback` (aus
-`KENNWORT_PUBLIC_URL`). Kennwort verlangt PKCE (S256) und ein signiertes ID-Token (RS256, PS256,
-ES256 oder EdDSA). Das Client-Geheimnis steht nie im Log und geht nie an einen Browser.
+At the identity provider you create a client of the type “Authorization Code”, with the
+redirect address `https://<your Kennwort address>/auth/oidc/callback` (from
+`KENNWORT_PUBLIC_URL`). Kennwort requires PKCE (S256) and a signed ID token (RS256, PS256,
+ES256 or EdDSA). The client secret is never in the log and never goes to a browser.
 
-### Keycloak
+### Keycloak { #keycloak }
 
-- Client anlegen: *Client authentication* an, *Standard flow* an, *Valid redirect URIs* wie oben,
-  unter *Advanced* „Proof Key for Code Exchange Code Challenge Method“ auf `S256`.
+- Create a client: *Client authentication* on, *Standard flow* on, *Valid redirect URIs* as above,
+  under *Advanced* set “Proof Key for Code Exchange Code Challenge Method” to `S256`.
 - `KENNWORT_OIDC_ISSUER=https://sso.example.de/realms/<realm>`
 
-### Authentik
+### Authentik { #authentik }
 
-- *Applications → Providers → OAuth2/OpenID Provider*, *Client type* „Confidential“, Redirect URI
-  wie oben, Signierschlüssel auswählen (sonst signiert Authentik mit HS256, das Kennwort ablehnt).
-- `KENNWORT_OIDC_ISSUER=https://auth.example.de/application/o/<slug>/` (mit Schrägstrich am Ende,
-  genau wie in der Discovery).
+- *Applications → Providers → OAuth2/OpenID Provider*, *Client type* “Confidential”, redirect URI
+  as above, choose a signing key (otherwise Authentik signs with HS256, which Kennwort rejects).
+- `KENNWORT_OIDC_ISSUER=https://auth.example.de/application/o/<slug>/` (with the slash at the end,
+  exactly as in the discovery).
 
-### Microsoft Entra ID
+### Microsoft Entra ID { #microsoft-entra-id }
 
-- *App registrations → New registration*, Plattform „Web“, Redirect URI wie oben; unter
-  *Certificates & secrets* ein Client-Geheimnis.
+- *App registrations → New registration*, platform “Web”, redirect URI as above; under
+  *Certificates & secrets* a client secret.
 - `KENNWORT_OIDC_ISSUER=https://login.microsoftonline.com/<tenant-id>/v2.0`
 
-## Deep Links
+## Deep links { #deep-links }
 
-Andere Apps können auf einen Tresor oder Eintrag verweisen, nur über seine ID:
+Other apps can point to a vault or an entry, only by its ID:
 
-- `https://<deine Kennwort-Adresse>/vaults/<tresor-id>` und `/vaults/<tresor-id>/<eintrag-id>`
-- `web+kennwort://vault/<tresor-id>/entry/<eintrag-id>` öffnet die installierte Web-App;
-  `web+kennwort://entry/<eintrag-id>` geht auch.
+- `https://<your Kennwort address>/vaults/<vault-id>` and `/vaults/<vault-id>/<entry-id>`
+- `web+kennwort://vault/<vault-id>/entry/<entry-id>` opens the installed web app;
+  `web+kennwort://entry/<entry-id>` works too.
 
-Ein Link trägt nie ein Geheimnis und öffnet nichts von selbst: Ist Kennwort gesperrt, kommt zuerst
-das Entsperren, und danach siehst du nur, was du ohnehin lesen darfst.
+A link never carries a secret and opens nothing by itself: if Kennwort is locked, unlocking comes
+first, and after that you see only what you may read anyway.
 
-## Noch nicht da
+## Not there yet { #noch-nicht-da }
 
-**SCIM** zum Anlegen und Entfernen von Konten aus dem Anmeldedienst ist zurückgestellt. Kennwort
-könnte ein Konto ohnehin nicht selbst entfernen, denn den Schlüsselwechsel macht das Gerät eines
-Admins.
+**SCIM** for creating and removing accounts from the identity provider is postponed. Kennwort
+could not remove an account on its own anyway, because the key change is made by the device of an
+admin.

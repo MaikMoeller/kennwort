@@ -84,9 +84,14 @@ const opened = async (device: Device, options: Options, deps: CliDeps): Promise<
   return loaded;
 };
 
-const openKnown = async (options: Options, deps: CliDeps) => {
+const openKnown = async (options: Options, deps: CliDeps): Promise<Result<Loaded>> => {
   const device = knownDevice(deps);
-  return device.ok ? opened(device.value, options, deps) : device;
+  if (!device.ok) return device;
+  const loaded = await opened(device.value, options, deps);
+  // Account and Secret Key were not asked for here, so the message does not name them
+  return !loaded.ok && loaded.error.code === "wrong-passphrase"
+    ? failed({ code: "wrong-passphrase-known" })
+    : loaded;
 };
 
 const vaultCount = (loaded: Loaded) => loaded.vaultNames.size;

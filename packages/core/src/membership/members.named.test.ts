@@ -138,6 +138,8 @@ describe("the name a client shows for a member", () => {
       status: "renewed",
     });
     expect(viewOf({ ...renewed, previous: [...previous].reverse() }).name).toBe("Anna Weber");
+    const sameTime = [annaNamed, cert(anna, { name: "Anna Alt" })];
+    expect(viewOf({ ...renewed, previous: sameTime }).name).toBe("Anna Weber");
     const unnamed = viewOf({ ...renewed, previous: [cert(anna)] });
     expect(unnamed).toMatchObject({ name: null, unconfirmedName: "Max Kaya", status: "renewed" });
   });

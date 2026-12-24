@@ -1,5 +1,5 @@
 /**
- * Every export Kennwort reads (docs/plan.md, Import und Export), for the import flow (K-501) to
+ * Every export Kennwort reads (docs/plan.md, Import and export), for the import flow (K-501) to
  * offer by vendor. The CSV of any table needs a mapping first and is `parseTableCsv` in table.ts.
  */
 import { checkKennwortExport, unlockKennwortExport } from "../export/kennwort-json.ts";
