@@ -47,7 +47,7 @@ describe("confirm across devices", () => {
       invitations: { [encodeBytes(invitation.id)]: encodeBytes(anna.id) },
     });
     // The laptop, unlocked before, is shown the intruder under the same invitation
-    const loaded = await loadMembers(s.api, c.opened);
+    const loaded = await loadMembers(s.api, c.opened, c.session.updateState);
     if (!loaded.ok) throw new Error(loaded.error);
     const shown = loaded.value.views[1];
     if (!shown) throw new Error("no member");

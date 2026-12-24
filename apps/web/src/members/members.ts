@@ -7,8 +7,10 @@
 
 import { loadPolicy } from "@kennwort/client/policy/policy.ts";
 import { makeRecoveryKey, ownRecoveryKey } from "@kennwort/client/policy/recovery.ts";
+import { rememberCertificates } from "@kennwort/client/root/certificates.ts";
 import { replaceRoot } from "@kennwort/client/root/root-change.ts";
 import type { MembersApi } from "@kennwort/client/session/members-api.ts";
+import type { UpdateState } from "@kennwort/client/session/open-account.ts";
 import type { PolicyApi } from "@kennwort/client/session/policy-api.ts";
 import type { RecoveryApi } from "@kennwort/client/session/recovery-api.ts";
 import type { StateDeps } from "@kennwort/client/session/state-sync.ts";
@@ -25,7 +27,6 @@ import {
   grantRecoveryKey,
   isNameTaken,
   type MemberView,
-  newerCertificates,
   newInvitation,
   openRootGrant,
   type PendingMember,
@@ -55,11 +56,13 @@ const seconds = () => Math.floor(Date.now() / 1000);
 
 /**
  * The list under the pinned root and the roots this account replaced; a new root the server serves
- * comes back as waiting for the person, never as trusted (P-07, K-307 part f)
+ * comes back as waiting for the person, never as trusted (P-07, K-307 part f). The newest
+ * certificates are remembered, so an earlier one the server plays back later does not count (#247)
  */
 export const loadMembers = async (
   api: MembersDeps,
   opened: Opened,
+  updateState: UpdateState,
 ): Promise<{ ok: true; value: Loaded } | LoadFailure> => {
   const [company, members] = await Promise.all([
     api.company(opened.token),
@@ -77,6 +80,7 @@ export const loadMembers = async (
   if (root.kind === "refused") return { ok: false, error: root.error };
   const { certificates, retiredRoots } = opened.state;
   const views = checkMembers(root.root, members, certificates, retiredRoots);
+  await rememberCertificates(api, opened, updateState, root.root, views);
   return { ok: true, value: { views, me: views.find((v) => same(v.accountId, opened.accountId)) } };
 };
 
@@ -130,13 +134,6 @@ export const adoptRoot = async (
   }));
   return saved.ok ? { ok: true } : { ok: false, error: "failed" };
 };
-
-/** Remembers the newest certificate seen per account, so an older one played back does not count */
-export const rememberCertificates = (api: MembersDeps, session: Session, views: MemberView[]) =>
-  session.updateState(api, (state) => {
-    const newer = newerCertificates(views, state.certificates);
-    return newer ? { ...state, certificates: newer } : undefined;
-  });
 
 /**
  * An owner left or is an owner no more (K-307 part c): it held the recovery key and with it every

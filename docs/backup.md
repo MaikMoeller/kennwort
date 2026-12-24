@@ -186,7 +186,9 @@ Whatever was written after the backup is then gone: new entries, changes, member
 the devices, an older backup looks like a server that rolls back to an old state: a
 device that has already checked a newer state of a vault's log or of its account state
 accepts no older one and does not show what it concerns, instead of trusting it (E-07, E-13 in the
-[security design](sicherheitsdesign.md)). The
+[security design](sicherheitsdesign.md)). A member whose name, role or keys were signed anew after
+the backup appears as **Not trustworthy** on every device that has already seen that
+([P-07](sicherheitsdesign.md#p-07-firmen-wurzelschlussel-und-zertifikate)). The
 [audit log](verwaltung.md#protokoll) too then reports to every account that had seen more of it that its end
 is missing or was written anew. So tell the owners and admins when you restored which
 backup: only with that can they tell the message from an attack and

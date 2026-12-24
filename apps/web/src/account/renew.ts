@@ -78,7 +78,7 @@ export const confirmRenewed = async (
 const certifyOwn = async (api: MembersDeps, session: Session) => {
   const opened = session.opened();
   if (!opened?.state.rootSecretKey) return false;
-  const loaded = await loadMembers(api, opened);
+  const loaded = await loadMembers(api, opened, session.updateState);
   const me = loaded.ok ? loaded.value.me : undefined;
   if (me?.status !== "renewed" || (me.role !== "owner" && me.role !== "admin")) return false;
   return confirmRenewed(api, session, me, me.previous?.at(-1)?.companyId);

@@ -4,7 +4,7 @@ import { certify, emptyState, encodeBytes } from "@kennwort/core";
 import { anna, id, jonas, type person } from "@kennwort/core/testing";
 import { ed25519KeyPair, rootFingerprint, signRootChange } from "@kennwort/crypto";
 import { expect, it } from "vitest";
-import type { Opened } from "../session/open-account.ts";
+import type { Opened, UpdateState } from "../session/open-account.ts";
 import { trustOf, type VaultDeps } from "./vaults.ts";
 
 const company = id(0xc0);
@@ -50,11 +50,18 @@ it("gives the audit log the certificates under a root replaced before this accou
     members: async () => [row(anna, now, [earlier]), row(jonas, left, [])],
   } as unknown as VaultDeps;
   const opened = { token: "t", state: emptyState(rootFingerprint(second.publicKey)) };
-  const checked = await trustOf(api, opened as unknown as Opened);
+  let { state } = opened;
+  const updateState: UpdateState = async (_api, change) => {
+    state = change(state) ?? state;
+    return { ok: true, value: state };
+  };
+  const checked = await trustOf(api, opened as unknown as Opened, updateState);
   expect(checked?.people).toMatchObject([
     { status: "certified", previous: [], earlier: [earlier] },
     { status: "invalid", earlier: [left] },
   ]);
   expect(checked?.trust.certificates.size).toBe(1);
   expect(checked?.trust.history?.size).toBe(0);
+  // Remembered is only what the root in force signed (#247)
+  expect(state.certificates).toEqual({ [encodeBytes(anna.id)]: 300 });
 });

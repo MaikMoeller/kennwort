@@ -197,7 +197,8 @@ export const MembersPage = (props: {
     const current = opened();
     return {
       queryKey: queryKeys.members,
-      queryFn: async () => (current ? loadMembers(props.api, current) : null),
+      queryFn: async () =>
+        current ? loadMembers(props.api, current, props.session.updateState) : null,
     };
   });
   const leaving = createLeaving({

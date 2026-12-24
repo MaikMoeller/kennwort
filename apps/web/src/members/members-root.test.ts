@@ -104,7 +104,7 @@ describe("loading the members after the root changed", () => {
     const s = server(c, [ownerRow(c), sandra.row]);
     await leaveCompany(s.api, c.session, sandra.account.accountId, [sandra.view]);
     // c.opened is this account as it was before the change: like Anna's device, it pinned the old root
-    expect(await loadMembers(s.api, c.opened)).toEqual({
+    expect(await loadMembers(s.api, c.opened, c.session.updateState)).toEqual({
       ok: false,
       error: "root-change",
       pending: {
@@ -121,9 +121,12 @@ describe("loading the members after the root changed", () => {
     await leaveCompany(s.api, c.session, sandra.account.accountId, [sandra.view]);
     const opened = c.session.opened();
     if (!opened) throw new Error("locked");
-    expect((await loadMembers(s.api, opened)).ok).toBe(true);
+    expect((await loadMembers(s.api, opened, c.session.updateState)).ok).toBe(true);
     s.company.rootPublicKey = c.rootPublicKey;
-    expect(await loadMembers(s.api, opened)).toEqual({ ok: false, error: "root-retired" });
+    expect(await loadMembers(s.api, opened, c.session.updateState)).toEqual({
+      ok: false,
+      error: "root-retired",
+    });
   });
 
   it("knows nothing without a company ID it can read", async () => {
@@ -133,6 +136,9 @@ describe("loading the members after the root changed", () => {
       ...s.api,
       company: async () => ({ ...(await s.api.company("t")), id: "weber" }),
     } as typeof s.api;
-    expect(await loadMembers(api, c.opened)).toEqual({ ok: false, error: "unreachable" });
+    expect(await loadMembers(api, c.opened, c.session.updateState)).toEqual({
+      ok: false,
+      error: "unreachable",
+    });
   });
 });

@@ -2,7 +2,7 @@ import { ed25519KeyPair, xwingKeyPair } from "@kennwort/crypto";
 import { describe, expect, it } from "vitest";
 import { encodeBytes } from "../sync/bytes.ts";
 import { type Certificate, certify } from "./certificate.ts";
-import { CompanyWire, checkMembers } from "./members.ts";
+import { CompanyWire, checkMembers, newerCertificates } from "./members.ts";
 
 // Weber Haustechnik after the root changed (K-307 part f): Anna got a certificate of the new root,
 // Sandra left before the change and keeps only the old root's
@@ -94,6 +94,27 @@ describe("certificates the old root issued after the change", () => {
     const [annaView, sandraView] = checkMembers(newRoot.publicKey, late(50 + 299), {}, retired);
     expect(annaView?.previous).toHaveLength(1);
     expect(sandraView?.status).toBe("former");
+  });
+});
+
+describe("what to remember after the root changed (#247)", () => {
+  const after = (rows: Parameters<typeof checkMembers>[1]) => {
+    const views = checkMembers(newRoot.publicKey, rows, {}, retired);
+    return newerCertificates(newRoot.publicKey, views, {});
+  };
+
+  it("is the new root's certificate, not the earlier one and not the departed admin's", () => {
+    expect(after(members)).toEqual([cert(anna, newRoot.secretKey, 60)]);
+  });
+
+  it("is never one the old root dated later than the account's own", () => {
+    // Sandra kept the old root, and the server lists what she dated within the clock skew
+    const forged = cert(anna, oldRoot.secretKey, 50 + 299);
+    expect(after([row(anna, forged, [])])).toEqual([]);
+    // The same while a renewed bundle of hers waits and only earlier certificates are listed
+    const own = cert(anna, newRoot.secretKey, 60);
+    const waiting = { ...row(anna, forged, [own, forged]), certificate: null };
+    expect(after([waiting])).toEqual([own]);
   });
 });
 

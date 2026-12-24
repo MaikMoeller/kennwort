@@ -22,9 +22,9 @@ export const followingPassphrase =
     opened: () => Opened | undefined,
     updateState: UpdateState,
   ): UpdateState =>
-  async (stateApi, change) => {
+  async (stateApi, change, options) => {
     const known = opened()?.state.retiredUnlock.length ?? 0;
-    const saved = await updateState(stateApi, change);
+    const saved = await updateState(stateApi, change, options);
     const latest = opened();
     if (saved.ok && latest && saved.value.retiredUnlock.length > known)
       await keepFromServer(api, copy, latest);

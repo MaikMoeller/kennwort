@@ -88,7 +88,7 @@ const withRecovery = (c: Company, rows: Row[], on: boolean) => {
 };
 
 const viewsOf = async (api: Parameters<typeof loadMembers>[0], c: Company) => {
-  const loaded = await loadMembers(api, c.session.opened() ?? c.opened);
+  const loaded = await loadMembers(api, c.session.opened() ?? c.opened, c.session.updateState);
   if (!loaded.ok) throw new Error(loaded.error);
   return loaded.value.views;
 };

@@ -4,7 +4,7 @@
  */
 import type { AccountState, Unlocked } from "@kennwort/core";
 import { encodeBytes, followRoot, mergeStates } from "@kennwort/core";
-import { keptWith } from "./kept-state.ts";
+import { keptWith, withKeptState } from "./kept-state.ts";
 import { type KeptState, type SaveError, type StateDeps, saveState } from "./state-sync.ts";
 
 /**
@@ -27,14 +27,38 @@ export type StateKeeper = {
   ) => Promise<unknown>;
 };
 
-/** Changes the account state, merged with the server's, and writes it back (state-sync.ts) */
+/**
+ * Changes the account state, merged with the server's, and writes it back (state-sync.ts). `seen`:
+ * the change is only what this device checked itself, so it counts here even if the write fails;
+ * otherwise a server that refuses the state would make the device forget it (P-07, #247)
+ */
 export type UpdateState = (
   api: StateDeps,
   change: (state: AccountState) => AccountState | undefined,
+  options?: { seen?: boolean },
 ) => Promise<{ ok: true; value: AccountState } | { ok: false; error: SaveError | "unreachable" }>;
 
 /** What shared logic needs of an open account */
 export type OpenAccount = { opened: () => Opened | undefined; updateState: UpdateState };
+
+const isSame = (a: Opened, b: Opened) => encodeBytes(a.accountId) === encodeBytes(b.accountId);
+
+/** What this device saw, kept on it alone; the next write that succeeds takes it to the server */
+const keepHere = async (
+  account: Opened,
+  change: (state: AccountState) => AccountState | undefined,
+  setOpened: (value: Opened) => void,
+  keeper: StateKeeper | undefined,
+) => {
+  const state = change(account.state);
+  if (!state) return;
+  const next = { ...account, state };
+  setOpened(next);
+  await keeper?.keepState(
+    encodeBytes(account.accountId),
+    (known) => withKeptState(next, known, 0).kept,
+  );
+};
 
 /**
  * The account state changed and written back; the open account sees the new one (state-sync.ts),
@@ -46,15 +70,20 @@ export const stateUpdater =
     setOpened: (value: Opened) => void,
     keeper?: StateKeeper,
   ): UpdateState =>
-  async (api, change) => {
+  async (api, change, options) => {
     const current = opened();
     if (!current) return { ok: false as const, error: "unreachable" as const };
     const saved = await saveState(api, current, change);
-    if (!saved.ok) return saved;
+    if (!saved.ok) {
+      const still = opened();
+      if (options?.seen && still && isSame(still, current))
+        await keepHere(still, change, setOpened, keeper);
+      return saved;
+    }
     // Another change of the same account may have replaced the open account meanwhile: the state
     // written here is merged into the newer one, so neither change is lost in memory (K-707)
     const latest = opened();
-    if (latest && encodeBytes(latest.accountId) === encodeBytes(current.accountId)) {
+    if (latest && isSame(latest, current)) {
       const merged =
         latest === current
           ? { ok: true as const, value: saved.value }

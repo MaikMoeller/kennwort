@@ -11,14 +11,7 @@ import { ed25519KeyPair } from "@kennwort/crypto";
 import { describe, expect, it } from "vitest";
 import { stateServer } from "../session/state-server.test-kit.ts";
 import { invitedDevice, jonasCompany, server } from "./members.test-kit.ts";
-import {
-  adoptRoot,
-  mayChangeRoles,
-  mayConfirm,
-  needsRoot,
-  rememberCertificates,
-  setRole,
-} from "./members.ts";
+import { adoptRoot, mayChangeRoles, mayConfirm, needsRoot, setRole } from "./members.ts";
 
 // K-304 part 3: Jonas makes Anna an admin; Anna's client takes the root key
 const company = new Uint8Array(16).fill(0xc0);
@@ -146,21 +139,5 @@ describe("adoptRoot", () => {
     expect(await adoptRoot(noState, anna.session, anna.me)).toEqual({ ok: false, error: "failed" });
     expect(state.current().stateCounter).toBe(0);
     expect(encodeBytes(anna.opened.accountId)).toHaveLength(22);
-  });
-});
-
-describe("rememberCertificates", () => {
-  it("keeps the newest certificate per account and writes nothing when none is newer", async () => {
-    const jonas = await jonasCompany();
-    const anna = await annaDevice(jonas, "member");
-    const s = server(jonas, []);
-    const id = encodeBytes(anna.opened.accountId);
-    expect((await rememberCertificates(s.api, jonas.session, [anna.me])).ok).toBe(true);
-    expect(jonas.session.opened()?.state.certificates[id]).toBe(1);
-    expect(await rememberCertificates(s.api, jonas.session, [anna.me])).toEqual({
-      ok: false,
-      error: "refused",
-    });
-    expect(s.calls).toEqual(["state"]);
   });
 });

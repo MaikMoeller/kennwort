@@ -151,7 +151,7 @@ does not exist.
 | E-02 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/membership/invitation.test.ts`, `packages/core/src/membership/members.enrolled.test.ts`, `apps/server/src/adversary/oidc-attacks.test.ts` | MAC does not match; through the identity provider only an account without a certificate until the codes are compared |
 | E-03 | `apps/server/src/adversary/oidc-attacks.test.ts`, `e2e/oidc.spec.ts` | no session, no key: the identity provider is not a key service |
 | E-04 | `packages/core/src/adversary/emergency.test.ts`, `packages/client/src/emergency/emergency.test.ts` | waiting time running, objected to, not one's own request, replayed |
-| E-05 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/adversary/root-check.test.ts`, `packages/core/src/adversary/emergency.test.ts`, `apps/server/src/account/emergency.test.ts`, `packages/core/src/adversary/name-swap.test.ts`, `apps/server/src/adversary/name-attacks.test.ts` | uncertified author, not for me; swapped names: the signed name stays with the key, one that is only claimed is shown as “Name unconfirmed” |
+| E-05 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/adversary/root-check.test.ts`, `packages/core/src/adversary/emergency.test.ts`, `apps/server/src/account/emergency.test.ts`, `packages/core/src/adversary/name-swap.test.ts`, `apps/server/src/adversary/name-attacks.test.ts`, `apps/web/src/members/certificate-rollback.test.ts` | uncertified author, not for me; swapped names: the signed name stays with the key, one that is only claimed is shown as “Name unconfirmed”; an earlier certificate replayed (name, role): invalid |
 | E-06 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/membership/verify-log.test.ts`, `packages/core/src/adversary/account-deletion.test.ts`, `packages/core/src/adversary/handover.test.ts`, `packages/core/src/membership/vault-life.test.ts`, `apps/server/src/adversary/vault-life-attacks.test.ts` | not a manager, wrong signature; also for renaming and deleting a vault |
 | E-07 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/membership/verify-log.test.ts`, `packages/core/src/adversary/exit.test.ts`, `packages/core/src/adversary/account-deletion.test.ts`, `packages/core/src/adversary/handover.test.ts`, `apps/web/src/session/offline-unlock.test.ts`, `apps/extension/src/account/popup-restart.test.ts`, `apps/server/src/adversary/passphrase-attacks.test.ts`, `apps/web/src/session/session-passphrase.test.ts`, `packages/core/src/account/change-passphrase.test.ts`, `apps/extension/src/account/popup-account.test.ts`, `apps/cli/src/account.test.ts`, `apps/server/src/adversary/vault-life-attacks.test.ts`, `apps/web/src/vaults/vault-life.test.ts` | gap, rollback, newer or unknown epoch; replayed name, faked or withdrawn deletion of a vault; a retired wrapped AK after a new passphrase: retired, stays locked |
 | E-08 | `packages/core/src/membership/verify-log.test.ts`, `packages/core/src/adversary/epoch-order.test.ts`, `packages/core/src/adversary/handover.test.ts`, `packages/core/src/account/merge-fork.test.ts` | fork, older epoch, not an editor |
@@ -1572,9 +1572,14 @@ has let through.
   After that it is in the account state, for every device of the account. Only an owner gives roles, and
   never to themselves: so there is always an owner left; for this the server checks the caller once more in
   the same transaction in which it writes. A new certificate is always issued later than
-  the one it replaces, and every client remembers for each account the newest one it has seen (in
-  the account state); an older one that the server replays no longer counts, not even for accepting a
-  root key. If an account has renewed its keys ([P-12](#p-12-recovery-kit)),
+  the one it replaces. When a client loads the members (for the members page, the vaults, emergency
+  access; extension and command line with the vaults), it remembers for each account the newest valid
+  one it has seen, in the account state (`rememberCertificates` in
+  `packages/client/src/root/certificates.ts`), and only one signed by the root key in force: with a
+  replaced one, whoever kept it could displace the real one. An older one that the server replays
+  afterwards no longer counts, neither for name and role nor for accepting a root key: the account is
+  then invalid, and nobody wraps anything to it. If the server does not accept the account state, what
+  the device has seen still counts on that device. If an account has renewed its keys ([P-12](#p-12-recovery-kit)),
   the server keeps the certificates of the replaced bundles (table `superseded_certificates`,
   in `GET /api/members` as `previous`), so that the logs and records signed by the old
   keys verify; every client checks these too under the pinned root key and
@@ -1583,9 +1588,10 @@ has let through.
   it has hidden or falsified the certificate that limits the previous ones: the account then counts as
   invalid, and the previous ones do not count, instead of the old keys signing without a limit
   again. A client accepts a new bundle for a known account
-  only with a newer certificate; in the account state, merging lets the
+  only with a newer certificate, which a bundle already known follows when it is remembered; in the
+  account state, merging lets the
   bundle of the side win that has seen the newer certificate, otherwise a different bundle remains an
-  attack. The server can still deceive a device that has never seen the newer role
+  attack. The server can still deceive a device that has never seen the newer certificate
   this way; only a signed log of the company roles will bring gapless proof. Whoever becomes an employee loses the
   root key on the server, but not a copy they already have; the new
   root key protects against that (below).
@@ -1638,11 +1644,9 @@ has let through.
       key”, or the previous certificate of a renewed bundle) counts like the server's
       word: whoever kept the old key can backdate a certificate with any
       name.
-    - Residual risks: if the server replays an earlier certificate of an account, a device shows
-      the earlier signed name or, for a certificate without a name, “Name unconfirmed”; never
-      the name of another account. So far only the account that signs itself (name, role, confirmation)
-      remembers the newest certificate seen for each account; the devices of the other
-      members do not detect the replay. Whoever adds a name without comparing the code
+    - Residual risks: if the server replays an earlier certificate of an account, a device that has
+      never seen the newer one shows the earlier signed name or, for a certificate without a name,
+      “Name unconfirmed”; never the name of another account. Whoever adds a name without comparing the code
       signs what they believe to be right; as with every comparison code, only the
       comparison protects. Letters of different scripts that look the same (Latin a,
       Cyrillic а) remain possible: only an owner or admin signs a name, and they
