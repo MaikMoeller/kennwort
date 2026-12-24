@@ -66,7 +66,9 @@ ab `lg`) mit Firma (ihr signierter Name, umbrechend; ohne einen „Eigene Firma�
 etwas geteilt hat), Tresoren (der persönliche zuerst, geteilte mit Users-Icon und Zahl der Personen), unten der
 Hinweis zur Verschlüsselung · Liste (340 px) mit Titel (bei einem geteilten Tresor daneben „Zugriff · N“, das zu ihm im Team
 führt), Suche (`/`), unter `lg`, wo die Seitenleiste fehlt, die Filter-Chips und die Tresorauswahl
-des Handys (auch hier 44 px hoch), und Einträgen · Detail mit
+des Handys (auch hier 44 px hoch), und Einträgen (rechts in der Zeile Icon-Knöpfe, 28 px, die Benutzername und
+Passwort kopieren, sichtbar bei Hover und Tastaturfokus; ihr Platz ist immer frei, damit nichts springt und
+„ändern“ stehen bleibt) · Detail mit
 Kopfzeile in einer Reihe (Icon, Titel, darunter Art, Tresor und letzte Änderung; rechts Stern,
 „Bearbeiten“ als einzige Hauptaktion und „⋯“ mit Teilen, Einmal-Link, Etikett und, nur für wer
 bearbeiten darf, zuletzt „Verschieben …“ und „Löschen …“, nur dieses in `--danger`, als Menü auf der Popover-API), Feldkarte (höchstens `max-w-2xl`, Zeilen mindestens 56 px hoch, Kopieren und Aufdecken
@@ -201,7 +203,7 @@ schmale Kopfzeile mit der Mitteilungen-Glocke (bei offenem Konto; 44 px, Zähler
 daneben dem Schloss zum Sperren (44 px), großer Titel, Suchfeld,
 Filter-Chips („Alle“, „Favoriten“, „Zum Ändern · 3“, „Mit mir geteilt“ wie in der Seitenleiste) und
 daneben die Auswahl „Alle Tresore“ für einen einzelnen Tresor,
-Liste mit 40-px-Icons, jede Zeile mit dem Namen ihres Tresors (bei einem mit mir geteilten Eintrag „Geteilt von …“) vor dem Benutzernamen; Eintrag mit Zurück-Link, großem Icon, Feldkarte; unten Tab-Leiste mit 5 Tabs
+Liste mit 40-px-Icons, jede Zeile mit dem Namen ihres Tresors (bei einem mit mir geteilten Eintrag „Geteilt von …“) vor dem Benutzernamen und rechts, immer sichtbar, einem Knopf „Kopieren“ für das Passwort (44 px; ebenso auf jedem breiten Bildschirm ohne Hover, etwa einem Tablet); Eintrag mit Zurück-Link, großem Icon, Feldkarte; unten Tab-Leiste mit 5 Tabs
 (Einträge, Generator, „Links“ für die Einmal-Links, Team, Einstellungen; gleich breit, außer ein
 Name braucht mehr, abgeschnitten wird keiner) und Safe-Area-Abstand.
 Berührungsziele mindestens 44 px. Der Hinweis „Offline – nur lesen“ schwebt hier nicht: Er ist ein

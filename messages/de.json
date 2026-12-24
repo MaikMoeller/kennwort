@@ -1403,6 +1403,7 @@
   "move_error_unreachable": "Der Server ist nicht erreichbar. Im alten Tresor wurde nichts gelöscht.",
   "list_select": "Auswählen",
   "list_select_done": "Fertig",
+  "list_copy": "Aus der Liste kopieren",
   "list_selected": "{count} ausgewählt",
   "trash_delete_many_title": "{count} Einträge löschen?",
   "trash_delete_many_text": "Die Einträge kommen in den Papierkorb ihres Tresors. Dort kannst du sie {days} Tage lang wiederherstellen, danach werden sie endgültig gelöscht.",

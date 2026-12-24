@@ -178,6 +178,7 @@ export const Frame = (props: FrameProps) => {
                   <main id="main-content" tabindex={-1} class="flex min-h-0 flex-1">
                     <EntryList
                       entries={props.entries?.()}
+                      toasts={toasts}
                       onNew={props.onNewEntry}
                       firstSteps={props.firstSteps}
                       waiting={props.waiting}

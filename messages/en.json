@@ -1403,6 +1403,7 @@
   "move_error_unreachable": "The server cannot be reached. Nothing was deleted in the old vault.",
   "list_select": "Select",
   "list_select_done": "Done",
+  "list_copy": "Copy from the list",
   "list_selected": "{count} selected",
   "trash_delete_many_title": "Delete {count} entries?",
   "trash_delete_many_text": "The entries go to the trash of their vault. You can restore them from there for {days} days; after that they are deleted for good.",

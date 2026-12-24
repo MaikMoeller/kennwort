@@ -17,6 +17,13 @@ The list shows the entries of all vaults or of a single one: in wide windows, ch
 sidebar. In narrower windows, use **All vaults** next to the filters above the list. On a phone, each row also names
 its vault or, for an entry shared with you, who shared it.
 
+You can **copy from the list** without opening the entry. With a mouse, point at a row: buttons for the
+username and the password appear on its right. With the keyboard, Tab leads from the list to these
+buttons: the up and down arrows change the row, left and right switch between username and password, and Enter copies. On a
+phone or tablet every row has one button, which copies the password. An entry without a username or
+password, such as a note, has no button for it. The password itself does not appear, and Kennwort
+[clears the clipboard](handy.md#zwischenablage-und-bildschirmschutz) as after copying in the open entry.
+
 ## Kinds of entries { #arten-von-eintragen }
 
 Each kind comes with its own fields:

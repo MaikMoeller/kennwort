@@ -1,5 +1,5 @@
 import { type ShownEntry, shown } from "@kennwort/client/entries/entries.ts";
-import { setLocale } from "@kennwort/ui";
+import { createToasts, setLocale } from "@kennwort/ui";
 import { render } from "@solidjs/web";
 import { createSignal, flush } from "solid-js";
 import { afterEach, describe, expect, it } from "vitest";
@@ -51,6 +51,7 @@ describe("EntryList: the badge of an expiring entry", () => {
           nav={createNavigation(window)}
           filter={{ kind: "all" }}
           selected={undefined}
+          toasts={createToasts()}
           entries={entries}
         />
       ),
@@ -97,6 +98,7 @@ describe("EntryList: choosing several entries", () => {
           nav={createNavigation(window)}
           filter={{ kind: "all" }}
           selected={undefined}
+          toasts={createToasts()}
           entries={list()}
           bulk={{ onDelete: () => {} }}
         />
