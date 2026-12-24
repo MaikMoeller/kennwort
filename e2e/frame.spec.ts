@@ -1,7 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page } from "@playwright/test";
 import { test } from "./account.ts";
-import { addEntry, unique } from "./entries.ts";
+import { createVault, openVaults } from "./company.ts";
+import { addEntry, goInApp, unique } from "./entries.ts";
 
 // K-302: every page opens on the desktop and on a phone, in light and dark, and axe finds nothing
 test.use({ locale: "de-DE" });
@@ -67,6 +68,51 @@ test("the desktop shows rail, sidebar, list and detail side by side", async ({ p
   await expect(page).toHaveURL(/\/entries\/[\w-]{22}$/);
   await page.getByRole("link", { name: "Zum Ändern" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Zum Ändern" })).toBeVisible();
+});
+
+// #250: from md to lg there is no sidebar, so the list carries the phone's filters there
+test("a tablet opens a single vault and the favorites", async ({ page, open }) => {
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await open("/entries");
+  const vault = unique("Baustellen");
+  await openVaults(page);
+  const vaultUrl = await createVault(page, vault);
+  await goInApp(page, "/entries");
+  const own = unique("Sparkasse");
+  await addEntry(page, { title: own });
+  const shared = unique("Tablet");
+  await addEntry(page, { title: shared, vault });
+  const star = page.getByRole("button", { name: "Favorit" });
+  await star.click();
+  await expect(star).toHaveAttribute("aria-pressed", "true");
+
+  const sidebar = page.getByRole("complementary", { name: "Bereiche" });
+  const filters = page.getByRole("navigation", { name: "Filter" });
+  const choice = filters.getByLabel("Tresor");
+  for (const width of [768, 1023]) {
+    await page.setViewportSize({ width, height: 1024 });
+    await goInApp(page, "/entries");
+    await expect(sidebar).toBeHidden();
+
+    await filters.getByRole("link", { name: "Favoriten" }).click();
+    const favorites = page.getByRole("listbox", { name: "Favoriten" });
+    await expect(favorites.getByRole("option", { name: new RegExp(shared) })).toBeVisible();
+    await expect(favorites.getByRole("option", { name: new RegExp(own) })).toHaveCount(0);
+
+    await choice.selectOption({ label: vault });
+    await expect(page).toHaveURL(vaultUrl);
+    await expect(page.getByRole("heading", { level: 1, name: vault })).toBeVisible();
+    await expect(page.getByRole("listbox", { name: vault }).getByRole("option")).toHaveCount(1);
+
+    // A tablet is tapped: every filter is at least 44 px high (DESIGN.md)
+    for (const target of [...(await filters.getByRole("link").all()), choice])
+      expect((await target.boundingBox())?.height, `${width}px`).toBeGreaterThanOrEqual(44);
+  }
+
+  // From lg the sidebar has these ways, not the list
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await expect(sidebar).toBeVisible();
+  await expect(filters).toBeHidden();
 });
 
 test("a phone shows one screen at a time with the tab bar @phone", async ({ page, open }) => {

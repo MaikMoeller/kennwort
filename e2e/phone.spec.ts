@@ -1,6 +1,6 @@
 /**
- * The phone (#191): the list narrows to a vault and every row names its vault; locking is one tap
- * away on every page; members, the offline notice and the monthly report show everything at 360
+ * The phone (#191): the list narrows to a vault and every row names its vault; every tab shows its
+ * whole name (#250); locking is one tap away on every page; members, the offline notice and the monthly report show everything at 360
  * and 390 px; the keyboard hint of the editor shows only where there is a keyboard.
  */
 import { expect, type Locator, type Page } from "@playwright/test";
@@ -110,6 +110,27 @@ test.describe("the phone", { tag: "@phone" }, () => {
         await expectNoSidewaysScroll(page);
       }
     }
+  });
+
+  test("shows every tab's name whole at 360 px", async ({ page, open }) => {
+    await page.setViewportSize({ width: 360, height: 780 });
+    await open("/entries");
+    const tabs = page.getByRole("navigation", { name: "Hauptnavigation" }).getByRole("link");
+    await expect(tabs).toHaveText(["Einträge", "Generator", "Links", "Team", "Einstellungen"]);
+    await page.evaluate(() => document.fonts.ready);
+    for (const tab of await tabs.all()) {
+      const box = await boxOf(tab);
+      expectInWidth(box, 360);
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      // Cut off with an ellipsis, the name would be wider than its box
+      const name = tab.locator("span");
+      expect(
+        await name.evaluate((el) => el.scrollWidth <= el.clientWidth),
+        (await name.textContent()) ?? "",
+      ).toBe(true);
+    }
+    await expectNoSidewaysScroll(page);
   });
 
   test("locks with one tap from every page, the target at least 44 px", async ({ page, open }) => {
