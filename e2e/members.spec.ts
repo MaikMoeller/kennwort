@@ -20,7 +20,7 @@ const acceptInvitation = async (device: Page, link: string, passphrase: string) 
   await device.getByLabel("Passphrase", { exact: true }).fill(passphrase);
   await device.getByLabel("Passphrase wiederholen").fill(passphrase);
   await device.getByRole("button", { name: "Konto anlegen" }).click();
-  await expect(heading(device, "Dein Recovery-Kit")).toBeVisible({ timeout: 20_000 });
+  await expect(heading(device, "Dein Notfall-Blatt")).toBeVisible({ timeout: 20_000 });
   await device.getByRole("checkbox").check();
   await device.getByRole("button", { name: "Weiter" }).click();
   await expect(heading(device, "Alle Einträge")).toBeVisible();
@@ -55,7 +55,7 @@ test.describe("members", { tag: "@phone" }, () => {
     await anna.getByLabel("Passphrase", { exact: true }).fill("Anna Heizung Bad Fliese");
     await anna.getByLabel("Passphrase wiederholen").fill("Anna Heizung Bad Fliese");
     await anna.getByRole("button", { name: "Konto anlegen" }).click();
-    await expect(heading(anna, "Dein Recovery-Kit")).toBeVisible({ timeout: 20_000 });
+    await expect(heading(anna, "Dein Notfall-Blatt")).toBeVisible({ timeout: 20_000 });
     await anna.getByRole("checkbox").check();
     await anna.getByRole("button", { name: "Weiter" }).click();
     await expect(heading(anna, "Alle Einträge")).toBeVisible();
@@ -85,7 +85,7 @@ test.describe("members", { tag: "@phone" }, () => {
   });
 
   // #190: a name is the person's only once the company key signed it with their keys
-  test("Jonas signs his own name and changes Anna's; names the server swaps change nothing", async ({
+  test("Jonas changes his own name and Anna's; names the server swaps change nothing", async ({
     page,
     browser,
   }) => {
@@ -95,19 +95,20 @@ test.describe("members", { tag: "@phone" }, () => {
     // Jonas is listed first; the role's text does not tell the rows apart (Anna's has a select)
     const row = (list: typeof members, role: "Inhaber" | "Mitarbeiter") =>
       list.getByRole("listitem").nth(role === "Inhaber" ? 0 : 1);
-    // Anna's name was signed when Jonas confirmed her; nothing signs his own yet
+    // Anna's name was signed when Jonas confirmed her, his own at the setup (#178)
     await expect(row(members, "Mitarbeiter")).toContainText("Anna");
     await expect(row(members, "Mitarbeiter")).not.toContainText("Name unbestätigt");
-    await expect(row(members, "Inhaber")).toContainText("Name unbestätigt");
+    await expect(row(members, "Inhaber")).toContainText("Jonas Krüger");
+    await expect(row(members, "Inhaber")).not.toContainText("Name unbestätigt");
 
-    await row(members, "Inhaber").getByRole("button", { name: "Namen bestätigen" }).click();
-    const naming = page.getByRole("dialog", { name: "Namen bestätigen" });
+    await page.getByRole("button", { name: "Namen von Jonas Krüger ändern" }).click();
+    const naming = page.getByRole("dialog", { name: "Namen ändern" });
     await naming.getByLabel("Name", { exact: true }).fill("Jonas\u202eWeber");
-    await naming.getByRole("button", { name: "Namen bestätigen" }).click();
+    await naming.getByRole("button", { name: "Namen ändern" }).click();
     await expect(naming.getByRole("alert")).toContainText("keine unsichtbaren Zeichen");
     await naming.getByLabel("Name", { exact: true }).fill("Jonas Weber");
     await axe(page);
-    await naming.getByRole("button", { name: "Namen bestätigen" }).click();
+    await naming.getByRole("button", { name: "Namen ändern" }).click();
     await expect(naming).toBeHidden();
     await expect(row(members, "Inhaber")).toContainText("Jonas Weber");
     await expect(row(members, "Inhaber")).not.toContainText("Name unbestätigt");

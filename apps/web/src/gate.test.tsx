@@ -112,7 +112,7 @@ describe("the gate", () => {
     flush();
     expect(heading(root)).toBe("Kennwort ist gesperrt");
     expect(root.textContent).toContain("Konto-ID");
-    expect(root.textContent).toContain("Secret Key");
+    expect(root.textContent).toContain("Geräteschlüssel (Secret Key)");
   });
 
   it("shows the frame only when unlocked, locks from the rail and counts every key press as use", () => {

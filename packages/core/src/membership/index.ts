@@ -18,6 +18,7 @@ export {
   certify,
   isCertified,
 } from "./certificate.ts";
+export { earlierRoots, withEarlierCertificates } from "./earlier-roots.ts";
 export {
   checkGrant,
   type GrantError,

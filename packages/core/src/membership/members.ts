@@ -58,7 +58,7 @@ export const MembersWire = z.object({
     }),
   ),
 });
-type MemberWire = z.infer<typeof MembersWire>["members"][number];
+export type MemberWire = z.infer<typeof MembersWire>["members"][number];
 
 /**
  * - certified: a certificate by the pinned root for this account, its keys and its role
@@ -82,13 +82,13 @@ export type MemberStatus =
   | "invalid";
 
 /** A root the account replaced, with the time of its change (P-07) */
-type Retired = { publicKey: Uint8Array; until: number };
+export type Retired = { publicKey: Uint8Array; until: number };
 
 /**
  * A certificate of a replaced root counts only if issued before the change: whoever left kept the
  * old root and could certify anything afterwards
  */
-const issuedBefore = (root: Retired, certificate: Certificate) =>
+export const issuedBefore = (root: Retired, certificate: Certificate) =>
   certificate.issuedAt < root.until + CLOCK_SKEW_SECONDS;
 
 /** A bundle an account made to replace its certified one (P-12), waiting for its certificate */
@@ -122,6 +122,11 @@ export type MemberView = {
   enrolled?: RenewedBundle;
   /** Earlier certificates the pinned root signed for this account, older than the current one */
   previous?: Certificate[];
+  /**
+   * Certificates under roots replaced before this account joined (earlier-roots.ts): only for whose
+   * signature stands in the audit log, never for trust in the account
+   */
+  earlier?: Certificate[];
   /**
    * When the account left the company (ms), by the server's word only: a manager's client then
    * removes it from its vaults and rotates their keys (K-307, P-11); null while it is in
@@ -274,11 +279,11 @@ const newestOf = (certificates: readonly Certificate[]) =>
  */
 const namesOf = (
   root: Uint8Array,
-  view: Pick<MemberView, "status" | "certificate" | "previous">,
+  view: Pick<MemberView, "status" | "certificate"> & { previous: readonly Certificate[] },
   listed: string | null,
 ): Pick<MemberView, "name" | "unconfirmedName"> => {
   if (view.status === "invalid") return { name: null, unconfirmedName: null };
-  const certificate = view.certificate ?? newestOf(view.previous ?? []);
+  const certificate = view.certificate ?? newestOf(view.previous);
   const claimed = certificate?.name ?? listed;
   return certificate?.name !== undefined && isCertified(root, certificate)
     ? { name: certificate.name, unconfirmedName: null }

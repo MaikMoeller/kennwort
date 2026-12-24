@@ -5,6 +5,8 @@
     "rootDir": "..",
     "types": ["bun"]
   },
+  // The audit chain, to forge a long log (e2e/audit.spec.ts)
+  "references": [{ "path": "../packages/core" }],
   // The security headers the server sends, checked against the same table (e2e/csp.spec.ts)
   "include": [
     "**/*.ts",

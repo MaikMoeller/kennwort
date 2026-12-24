@@ -77,7 +77,9 @@ describe("PassphrasePage", () => {
       "new-password",
       "new-password",
     ]);
-    expect(root.textContent).toContain("Secret Key, dein Recovery-Kit und deine Passkeys bleiben");
+    expect(root.textContent).toContain(
+      "Geräteschlüssel (Secret Key), dein Notfall-Blatt (Recovery Kit) und deine Passkeys bleiben",
+    );
     expect(root.textContent).toContain("Mindestens vier verschiedene Wörter oder 16 Zeichen");
   });
 
@@ -97,7 +99,7 @@ describe("PassphrasePage", () => {
   it("names a wrong current passphrase and sends nothing", async () => {
     const { submit, alert, sent, root } = await page();
     await submit("Vertippt Wasser Licht Kupfer", NEW);
-    expect(alert()).toBe("Passphrase oder Secret Key stimmt nicht.");
+    expect(alert()).toBe("Die Passphrase stimmt nicht.");
     expect(sent).toEqual([]);
     expect(root.querySelector('[role="status"]')).toBeNull();
   });

@@ -6,7 +6,7 @@
  * `android://<package>` (with or without the signing-certificate hash Chrome's export puts in front:
  * `android://<hash>@<package>/`). That is the form Chrome's password export and Bitwarden already
  * use, so an imported login keeps its app, and the entry format stays as it is: no new field, no
- * new format version (docs/plan.md, Entscheidungen "Autofill unter Android"). The extension never
+ * new format version (docs/plan.md, Decisions "Autofill on Android"). The extension never
  * reads such a value as a website: it is not http(s).
  */
 import type { ShownEntry } from "../entries/entries.ts";

@@ -15,6 +15,7 @@ import {
   checkMembers,
   createVault,
   derivedPersonalVault,
+  earlierRoots,
   encodeBytes,
   idKey,
   isMember,
@@ -29,6 +30,7 @@ import {
   trustedRoot,
   type VaultRole,
   verifyLog,
+  withEarlierCertificates,
 } from "@kennwort/core";
 import { overwritten } from "@kennwort/crypto";
 import type { MembersApi } from "../session/members-api.ts";
@@ -85,7 +87,13 @@ export const trustOf = async (api: VaultDeps, opened: Opened): Promise<Checked |
   const root = trustedRoot(opened.state.rootFingerprint, company.rootPublicKey);
   if (!root) return undefined;
   const retired = opened.state.retiredRoots;
-  const people = checkMembers(root, members, opened.state.certificates, retired);
+  const seen = opened.state.certificates;
+  const people = withEarlierCertificates(
+    checkMembers(root, members, seen, retired),
+    members,
+    earlierRoots(root, company.id, company.rootChanges),
+    seen,
+  );
   const certificates = new Map<string, Certificate>();
   // Earlier certificates of accounts that renewed their keys: what their old keys signed (P-12)
   const history = new Map<string, Certificate[]>();

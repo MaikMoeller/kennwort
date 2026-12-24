@@ -1,4 +1,4 @@
-// Review of K-303 part 6: "Zuletzt aktiv" (docs/konto.md, sicherheitsdesign.md: "letzter Aktivität")
+// Review of K-303 part 6: "Zuletzt aktiv" (docs/konto.md, sicherheitsdesign.md: "last activity")
 import { describe, expect, it } from "bun:test";
 import { signInWithPassphrase } from "@kennwort/core";
 import { ownerWithKeys, quick } from "../testing/owner-with-keys.ts";

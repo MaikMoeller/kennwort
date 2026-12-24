@@ -17,7 +17,7 @@ import {
 } from "../recovery/recover-device.ts";
 import type { NewKeys, Session } from "../session/session.ts";
 import { Card, errorText, passphraseProblem } from "./form.tsx";
-import { Kit } from "./kit.tsx";
+import { MadeKit } from "./kit.tsx";
 import { type PairDeps, POLL_MS } from "./pair-page.tsx";
 import { PassphraseFields } from "./setup-page.tsx";
 
@@ -163,7 +163,7 @@ export const RecoverCompanyPage = (props: {
         </Card>
       }
     >
-      {(made) => <Kit keys={made()} onDone={() => props.nav.go("/entries")} />}
+      {(made) => <MadeKit keys={made()} session={props.session} nav={props.nav} />}
     </Show>
   );
 };

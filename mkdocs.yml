@@ -2,20 +2,20 @@
 # Source is docs/, built with Zensical, which reads this file as it is
 # (https://zensical.org/docs/setup/basics/); .github/workflows/docs.yml publishes it.
 # Locally: pip install -r requirements-docs.txt && zensical serve
-# German only.
+# English only; the app itself speaks German and English.
 site_name: Kennwort
 site_description: >-
-  Kennwort: der selbst gehostete, Ende-zu-Ende-verschlüsselte Passwortmanager für Teams in kleinen
-  Betrieben – Web-App, Browser-Extension und App, ohne Kosten pro Benutzer.
+  Kennwort: the self-hosted, end-to-end encrypted password manager for teams in small businesses –
+  web app, browser extension and app, with no cost per user.
 site_author: Tristan Teufel
 site_url: https://kennwort.app/
 repo_url: https://github.com/Speicherstadt/kennwort
 repo_name: Speicherstadt/kennwort
 edit_uri: edit/main/docs/
 copyright: >-
-  Lizenz AGPL-3.0 · © Tristan Teufel und Mitwirkende ·
-  <a href="https://teufel-it.de/de/impressum/">Impressum</a> ·
-  <a href="https://speicherstadt.org/datenschutz/">Datenschutz</a>
+  License AGPL-3.0 · © Tristan Teufel and contributors ·
+  <a href="https://teufel-it.de/de/impressum/">Legal notice</a> ·
+  <a href="https://speicherstadt.org/datenschutz/">Privacy</a>
 use_directory_urls: false
 validation:
   anchors: warn
@@ -23,7 +23,7 @@ theme:
   name: material
   # Link previews and structured data for the start page (overrides/main.html)
   custom_dir: overrides
-  language: de
+  language: en
   icon:
     repo: fontawesome/brands/github
   features:
@@ -40,11 +40,11 @@ theme:
     - media: "(prefers-color-scheme: light)"
       scheme: default
       primary: black
-      toggle: { icon: material/weather-night, name: Dunkel }
+      toggle: { icon: material/weather-night, name: Dark }
     - media: "(prefers-color-scheme: dark)"
       scheme: slate
       primary: black
-      toggle: { icon: material/weather-sunny, name: Hell }
+      toggle: { icon: material/weather-sunny, name: Light }
 plugins:
   - search
 # The showcase start page (index.md)
@@ -66,31 +66,31 @@ exclude_docs: |
   solid-2.0/
 nav:
   - Kennwort: index.md
-  - Alle Funktionen: ueberblick.md
-  - Konto und Entsperren: konto.md
+  - All features: ueberblick.md
+  - Account and unlocking: konto.md
   - Team: team.md
-  - Tresore: tresore.md
-  - Einträge: eintraege.md
-  - Einmal-Links: einmal-links.md
-  - Mitteilungen: mitteilungen.md
-  - Anmeldedienst und Deep Links: anmeldedienst.md
-  - Handwerk und IT-Dienstleister: handwerk.md
-  - Datenschutz: datenschutz.md
-  - Sicherheits-Übersicht: sicherheit.md
-  - Browser-Extension: extension.md
-  - Kommandozeile: cli.md
-  - Handy und App: handy.md
-  - Import und Export: import-export.md
-  - Betrieb:
+  - Vaults: tresore.md
+  - Entries: eintraege.md
+  - One-time links: einmal-links.md
+  - Notifications: mitteilungen.md
+  - Single sign-on and deep links: anmeldedienst.md
+  - Trades and IT service providers: handwerk.md
+  - Privacy: datenschutz.md
+  - Security overview: sicherheit.md
+  - Browser extension: extension.md
+  - Command line: cli.md
+  - Phone and app: handy.md
+  - Import and export: import-export.md
+  - Operations:
       - Installation: installation.md
-      - Verwaltung: verwaltung.md
+      - Administration: verwaltung.md
       - Backups: backup.md
       - Updates: updates.md
-      - Lasttest: lasttest.md
-  - Kryptografie: kryptografie.md
-  - Sicherheitsdesign: sicherheitsdesign.md
+      - Load test: lasttest.md
+  - Cryptography: kryptografie.md
+  - Security design: sicherheitsdesign.md
   - FAQ: faq.md
-  - Entwicklung:
-      - Projektplan: plan.md
-      - Entwicklung: entwicklung.md
-      - Mitwirken: mitwirken.md
+  - Development:
+      - Project plan: plan.md
+      - Development: entwicklung.md
+      - Contributing: mitwirken.md

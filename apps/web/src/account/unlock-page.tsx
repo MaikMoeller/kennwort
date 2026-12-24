@@ -7,7 +7,7 @@ import { Button, Input, m, verbatim } from "@kennwort/ui";
 import { createSignal, Show } from "solid-js";
 import type { Navigation } from "../navigation.ts";
 import { OidcSignIn } from "../oidc/sign-in-button.tsx";
-import type { Session } from "../session/session.ts";
+import type { Session, SessionError } from "../session/session.ts";
 import { Card, errorText } from "./form.tsx";
 import { passkeyErrorText } from "./passkey-section.tsx";
 
@@ -36,11 +36,15 @@ export const UnlockPage = (props: {
   const [busy, setBusy] = createSignal(false);
   // A link from the kit names an account, which may not be the one this device knows
   const known = () => !props.link && props.session.device() !== undefined;
+  // Names only the fields on the screen (#192). Behind the passphrase alone the Secret Key this
+  // device remembers can also be the reason, once another device renewed the keys
+  const failure = (reason: SessionError) =>
+    errorText(reason !== "wrong-passphrase" ? reason : known() ? "unlock-known" : "unlock-new");
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
     if (busy()) return;
     const key = known() ? undefined : parseSecretKey(secretKey());
-    if (key && !key.ok) return setError(errorText("wrong-passphrase"));
+    if (key && !key.ok) return setError(failure("wrong-passphrase"));
     setBusy(true);
     const result = await props.session.unlock(
       passphrase(),
@@ -48,7 +52,7 @@ export const UnlockPage = (props: {
       known() ? undefined : accountId().trim(),
     );
     setBusy(false);
-    if (!result.ok) setError(errorText(result.error));
+    if (!result.ok) setError(failure(result.error));
     else props.onUnlocked?.();
   };
   /** The passkey this device set up (K-707); passphrase and Secret Key stay below */

@@ -67,6 +67,18 @@ export type RekeyDeps = {
 export const derivedPersonalVault = (accountKey: Uint8Array, accountId: Uint8Array) =>
   kdf(accountKey, new Uint8Array(), "kennwort/personal-vault/v1", accountId).slice(0, 16);
 
+/**
+ * Whether this AK came from a renewal (P-12), by the state sealed under it: rekeyAccount writes the
+ * personal vault's ID, which the first AK gave, into the first state under every new one, and no
+ * state sealed under that AK goes without it. The server can neither read nor change that.
+ */
+export const isRenewedAccount = (
+  { accountKey, state }: Pick<Current, "accountKey" | "state">,
+  accountId: Uint8Array,
+) =>
+  state.personalVault !== undefined &&
+  state.personalVault !== encodeBytes(derivedPersonalVault(accountKey, accountId));
+
 /** The vault keys this device holds, each wrapped anew to the new bundle (F-02) */
 const rewrapped = (accountId: Uint8Array, block: KeyBlock, rings: readonly Keyring[]) =>
   rings.map((ring) => ({

@@ -1,6 +1,13 @@
 // Schemas, sync, the membership log and the import parsers, shared by every client and the server.
 
 export {
+  type AuditSeen,
+  acceptAuditHead,
+  forkedAuditHead,
+  laterAuditSeen,
+  sameAuditSeen,
+} from "./account/audit-seen.ts";
+export {
   type ChangeDeps,
   type ChangingAccount,
   changePassphrase,
@@ -12,6 +19,7 @@ export {
 } from "./account/change-passphrase.ts";
 export {
   type AccountUpload,
+  type CompanyNames,
   type CreateDeps,
   createAccount,
   createCompany,
@@ -65,6 +73,7 @@ export {
 export {
   type Current,
   derivedPersonalVault,
+  isRenewedAccount,
   type RekeyDeps,
   type Rekeyed,
   type RekeyUpload,
@@ -125,6 +134,19 @@ export {
   StoredWire,
 } from "./account/wire.ts";
 export {
+  AUDIT_EXPORT_FORMATS,
+  type AuditExportFormat,
+  auditExportSubject,
+  parseAuditExportSubject,
+} from "./audit/audit-export-subject.ts";
+export {
+  type AuditFileHead,
+  type AuditRow,
+  signatureCheck,
+  writeAuditCsv,
+  writeAuditJson,
+} from "./audit/audit-file.ts";
+export {
   AUDIT_GENESIS,
   AuditAction,
   AuditEvent,
@@ -132,6 +154,7 @@ export {
   type AuditFailure,
   type AuditFields,
   type AuditHead,
+  type AuditPartCheck,
   type AuditProblem,
   AuditText,
   auditHash,
@@ -143,6 +166,15 @@ export {
   signAudit,
   verifyAudit,
 } from "./audit/chain.ts";
+export {
+  type AuditStretch,
+  addNewer,
+  addOlder,
+  compareSeen,
+  emptyStretch,
+  headOf,
+  isWhole,
+} from "./audit/stretch.ts";
 export {
   OidcLinkWire,
   OidcProviderWire,

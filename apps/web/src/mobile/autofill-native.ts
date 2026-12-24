@@ -1,5 +1,5 @@
 /**
- * The webview's side of the Android autofill (K-802, docs/plan.md, Entscheidungen "Autofill unter
+ * The webview's side of the Android autofill (K-802, docs/plan.md, Decisions "Autofill on
  * Android"): the Kotlin service holds what the system asked for in memory, and the Rust commands
  * hand it here as the JSON of the bridge (packages/client/src/autofill/bridge.ts). Everything that
  * comes in is parsed and refused if unexpected; what goes out is a fill response for exactly the

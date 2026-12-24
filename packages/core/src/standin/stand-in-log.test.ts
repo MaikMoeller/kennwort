@@ -9,6 +9,7 @@ import {
   renewedCertificate,
   renewedTrust,
 } from "../membership/test/renewed.ts";
+import { nameCommitment } from "../membership/vault-life.ts";
 import { type LogState, verifyLog } from "../membership/verify-log.ts";
 import { encodeBytes } from "../sync/bytes.ts";
 import {
@@ -132,6 +133,28 @@ describe("the stand-in's log", () => {
       vkCommitment: commitment,
     });
     expect(await s.append("t-anna", byAnna)).toEqual([403, { error: "forbidden" }]);
+  });
+});
+
+describe("a rename in the stand-in's log", () => {
+  it("carries a sealed name of 1 to 400 bytes: 42 to 441 with nonce and tag", async () => {
+    const s = await setup();
+    await s.append("t-jonas", genesis);
+    const rename = (prev: LogEntry, length: number) => {
+      const name = new Uint8Array(length).fill(3);
+      const entry = next(prev, jonas, jonas, {
+        action: "rename",
+        role: "",
+        nameCommitment: nameCommitment(name),
+      });
+      const body = { entry: toWire(entry), name: encodeBytes(name) };
+      return { entry, sent: s.call("t-jonas", "POST", `/api/vaults/${vault}/log`, body) };
+    };
+    for (const length of [41, 442])
+      expect(await rename(genesis, length).sent).toEqual([400, { error: "invalid" }]);
+    const shortest = rename(genesis, 42);
+    expect(await shortest.sent).toEqual([201, { seq: 1 }]);
+    expect(await rename(shortest.entry, 441).sent).toEqual([201, { seq: 2 }]);
   });
 });
 

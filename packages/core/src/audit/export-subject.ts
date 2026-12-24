@@ -15,8 +15,10 @@ export type ExportScope = { kind: "all" } | { kind: "vault"; vaultId: string };
 export type ExportSubject = { format: ExportFormat; scope: ExportScope; id: string };
 
 /** 16 bytes in base64url without padding */
-const ID = "[A-Za-z0-9_-]{21}[AQgw]";
-const SUBJECT = new RegExp(`^(${EXPORT_FORMATS.join("|")})/(all|vault:(${ID}))/(${ID})$`);
+export const SUBJECT_ID = "[A-Za-z0-9_-]{21}[AQgw]";
+const SUBJECT = new RegExp(
+  `^(${EXPORT_FORMATS.join("|")})/(all|vault:(${SUBJECT_ID}))/(${SUBJECT_ID})$`,
+);
 
 export const exportSubject = ({ format, scope, id }: ExportSubject): string =>
   `${format}/${scope.kind === "all" ? "all" : `vault:${scope.vaultId}`}/${id}`;

@@ -1,85 +1,89 @@
 ---
-title: Handwerk und IT-Dienstleister
+title: Trades and IT service providers
 description: >-
-  QR-Etiketten für Geräte und Anlagen, die Übergabe eines Tresors an den Kunden und mehrere Firmen
-  in einem Konto – für Handwerksbetriebe und IT-Dienstleister, die Zugänge ihrer Kunden verwalten.
+  QR labels for devices and installations, handing a vault over to the customer, and several
+  companies in one account – for trade businesses and IT service providers who manage their customers' logins.
 ---
 
-# Handwerk und IT-Dienstleister
+# Trades and IT service providers { #handwerk-und-it-dienstleister }
 
-Wer Heizungen, Netzwerke oder Server für Kunden einrichtet, hat ständig mit fremden Zugängen zu
-tun: der Router der Heizungsanlage, das WLAN im Laden, das Admin-Konto der Telefonanlage. Kennwort
-hilft an drei Stellen: ein Etikett am Gerät führt zum richtigen Eintrag, am Ende des Auftrags geht
-der Tresor an den Kunden, und wer für mehrere Firmen arbeitet, wechselt zwischen ihnen, ohne sich
-neu anzumelden.
+If you set up heating systems, networks or servers for customers, you constantly deal with other
+people's logins: the heating system's router, the shop's Wi-Fi, the phone system's admin account.
+Kennwort helps in three places: a label on the device leads to the right entry, at the end of the
+job the vault goes to the customer, and if you work for several companies, you switch between them
+without signing in again.
 
-## QR-Etiketten
+## QR labels { #qr-etiketten }
 
-Öffne einen Eintrag und wähle **Etikett**. Du siehst eine Vorschau mit QR-Code und Beschriftung:
+Open an entry and choose **Label**. You see a preview with QR code and caption:
 
-- **Beschriftung**: Am Anfang der Titel des Eintrags, z. B. „Router Heizung Müller“. Ändere sie, wenn
-  der Titel nicht an das Gerät gehört.
-- **Größe**: 62 × 29 mm, 89 × 36 mm oder 50 × 50 mm, die üblichen Größen von Etikettendruckern.
-- **Drucken** öffnet den Druckdialog des Browsers. Gedruckt wird nur das Etikett, auf einer Seite in
-  seiner Größe; wähle dort deinen Etikettendrucker.
+- **Caption**: At first the title of the entry, e.g. “Müller heating router”. Change it if
+  the title does not belong on the device.
+- **Size**: 62 × 29 mm, 89 × 36 mm or 50 × 50 mm, the usual sizes of label printers.
+- **Print** opens the browser's print dialog. Only the label is printed, on one page in
+  its size; choose your label printer there.
 
-Der QR-Code enthält **nur die Adresse des Eintrags** in Kennwort, kein Passwort, keinen
-Benutzernamen und auch nicht die Beschriftung. Scannt jemand das Etikett mit dem Handy, öffnet sich
-Kennwort; gezeigt wird der Eintrag erst nach dem Entsperren und nur, wenn das Konto ihn lesen darf.
-Wer das Etikett fotografiert, kommt damit an nichts heran. Der Code entsteht auf deinem Gerät, an
-den Server geht dabei nichts.
+The QR code contains **only the address of the entry** in Kennwort, no password, no
+username and not the caption either. If someone scans the label with a phone, Kennwort
+opens; the entry is shown only after unlocking and only if the account may read it.
+Whoever takes a photo of the label gets at nothing with it. The code is made on your device;
+nothing goes to the server in the process.
 
-## Mehrere Firmen in einem Konto
+## Several companies in one account { #mehrere-firmen-in-einem-konto }
 
-Ein IT-Dienstleister betreut viele Firmen, ein Handwerker ist oft auch in der Firma seines Kunden
-eingetragen. Unter **Einstellungen → Firmen** siehst du alle Firmen deines Kontos und wechselst mit
-**Wechseln** zwischen ihnen. Ab dem Desktop mit Seitenleiste wechselst du auch oben in der
-Seitenleiste.
+An IT service provider looks after many companies, and a tradesperson is often also registered in
+their customer's company. Under **Settings → Companies** you see all companies of your account and
+switch between them with **Switch**. From desktop size with a sidebar, you can also switch at the
+top of the sidebar.
 
-So kommt eine Firma dazu – immer aus deiner **eigenen Firma** heraus, der, mit der du dich
-entsperrst:
+This is how a company is added – always from your **own company**, the one you unlock
+with:
 
-- **Einer Firma beitreten**: Ein Inhaber oder Admin der anderen Firma lädt dich unter
-  **Mitglieder** ein. Füge den Einladungslink unter **Firmen** ein und gib der Firma einen Namen.
-  Danach bestätigt die andere Firma deine Schlüssel wie bei jedem neuen Mitglied.
-- **Neue Firma anlegen**: Mit dem Einrichtungs-Code des Servers legst du eine Firma an, deren
-  Inhaber du bist – etwa für einen Kunden, dem du Kennwort einrichtest.
+- **Join a company**: An owner or admin of the other company invites you under
+  **Members**. Paste the invitation link under **Companies** and give the company a name.
+  After that the other company confirms your keys as with every new member.
+- **Set up a new company**: With the server's setup code you create a company whose
+  owner you are – for example for a customer you set Kennwort up for. All its members see the
+  company's name and yours.
 
-Du brauchst dafür keine neue Passphrase und kein neues Recovery-Kit: Dein Konto merkt sich den Weg
-in jede Firma verschlüsselt und öffnet sie für dich. Jede Firma bleibt trotzdem für sich: eigene
-Schlüssel, eigene Tresore, eigene Mitglieder. Die Kollegen in der einen Firma sehen nicht, in
-welchen anderen Firmen du bist, und keine Firma kommt an die Daten einer anderen. Mit
-**Entfernen** nimmst du eine Firma aus deinem Konto; aus der Firma selbst nimmt dich deren
-Inhaber.
+If a further company renames itself, it keeps the name you gave it in your
+switcher.
 
-Gut zu wissen:
+You need no new passphrase and no new recovery kit for this: your account remembers the way
+into each company in encrypted form and opens it for you. Each company still stays separate: its own
+keys, its own vaults, its own members. The colleagues in one company do not see
+which other companies you are in, and no company gets at the data of another. With
+**Remove** you take a company out of your account; you are taken out of the company itself by its
+owner.
 
-- Sperrst du Kennwort, sind alle Firmen gesperrt. Nach dem Entsperren bist du wieder in deiner
-  eigenen Firma.
-- Ohne Server liest Kennwort nur deine eigene Firma (die Offline-Kopie gehört zu ihr).
-- Die Browser-Extension kennt nur das Konto, das du in ihr eingegeben hast.
-- Über den Anmeldedienst (OpenID Connect) bist du in einer Firma; weitere Firmen kommen über
-  Einladungen.
+Good to know:
 
-## Übergabe an den Kunden
+- If you lock Kennwort, all companies are locked. After unlocking you are back in your
+  own company.
+- Without the server, Kennwort reads only your own company (the offline copy belongs to it).
+- The browser extension knows only the account you entered in it.
+- Through the identity provider (OpenID Connect) you are in one company; further companies come
+  through invitations.
 
-Am Ende eines Auftrags gehören die Zugänge dem Kunden. So gibst du ihm einen Tresor:
+## Handing over to the customer { #ubergabe-an-den-kunden }
 
-1. Der Kunde hat eine eigene Firma in Kennwort, und du bist dort Mitglied und bestätigt (siehe
-   oben). Der Kunde selbst ist dort ebenfalls bestätigt.
-2. In deiner Firma wählst du unter **Team → Tresore** beim Tresor **Übergeben** und dann
-   die Firma des Kunden.
-3. Kennwort wechselt in die Firma des Kunden. Wähle, wer den Tresor übernimmt, und dann
-   **Übergeben**.
+At the end of a job the logins belong to the customer. This is how you give them a vault:
 
-Kennwort legt in der Firma des Kunden einen neuen Tresor an und verschlüsselt jeden Eintrag auf
-deinem Gerät neu, für den Kunden. Der Kunde wird Verwalter des Tresors; du bleibst mit
-**Bearbeiten**, etwa für die Wartung, verwaltest aber keine Mitglieder mehr. Ab dann entscheidet der
-Kunde: Unter **Mitglieder** des Tresors kann er dich jederzeit entfernen. Dann bekommt der Tresor
-einen neuen Schlüssel, und was der Kunde danach ändert, siehst du nicht mehr.
+1. The customer has a company of their own in Kennwort, and you are a member there and confirmed (see
+   above). The customer is confirmed there too.
+2. In your company, under **Team → Vaults**, choose **Hand over** at the vault and then
+   the customer's company.
+3. Kennwort switches to the customer's company. Choose who takes the vault over, and then
+   **Hand over**.
 
-Der Tresor in deiner eigenen Firma bleibt, wie er war. Was du vor der Übergabe kanntest, kennst du
-natürlich weiter – will der Kunde sichergehen, ändert er die Passwörter nach der Übergabe.
+Kennwort creates a new vault in the customer's company and encrypts every entry anew on
+your device, for the customer. The customer becomes a manager of the vault; you stay with
+**Edit**, for example for maintenance, but no longer manage its members. From then on the customer
+decides: under the vault's **Members** they can remove you at any time. Then the vault gets
+a new key, and you no longer see what the customer changes after that.
 
-Wie das alles abgesichert ist, steht im
-[Sicherheitsdesign](sicherheitsdesign.md#p-27-mehrere-firmen-ubergabe-an-den-kunden-und-qr-etiketten).
+The vault in your own company stays as it was. What you knew before the handover you of course
+still know – if the customer wants to be sure, they change the passwords after the handover.
+
+How all of this is secured is described in the
+[Security design](sicherheitsdesign.md#p-27-mehrere-firmen-ubergabe-an-den-kunden-und-qr-etiketten).

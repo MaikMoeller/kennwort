@@ -18,11 +18,17 @@ const FONTS: Record<Font, { name: string; base: string }> = {
   mono: { name: "F3", base: "Courier" },
 };
 
-/** WinAnsi beyond Latin-1, by code point: euro sign, quotes, ellipsis, bullet and dashes, as German and English texts use them (§D.2) */
+/**
+ * WinAnsi beyond Latin-1, by code point (§D.2): the euro sign, quotes, dashes and the letters of
+ * other European languages
+ */
 const WIN_ANSI: Record<number, number> = {
   8364: 0x80,
   8222: 0x84,
   8230: 0x85,
+  352: 0x8a,
+  338: 0x8c,
+  381: 0x8e,
   8216: 0x91,
   8217: 0x92,
   8220: 0x93,
@@ -30,13 +36,35 @@ const WIN_ANSI: Record<number, number> = {
   8226: 0x95,
   8211: 0x96,
   8212: 0x97,
+  353: 0x9a,
+  339: 0x9c,
+  382: 0x9e,
+  376: 0x9f,
 };
 
-/** WinAnsi codes for the text; what the encoding cannot print becomes "?" */
+/** Letters that Unicode does not take apart into a base letter and an accent */
+const BASE_LETTERS: Record<string, string> = {
+  Ł: "L",
+  ł: "l",
+  ı: "i",
+  Đ: "D",
+  đ: "d",
+  ẞ: "ß", // i18n-ignore: a letter, no text
+};
+
+const winAnsiCode = (char: string): number | undefined => {
+  const code = char.codePointAt(0) ?? 63;
+  return WIN_ANSI[code] ?? (code < 128 || (code >= 160 && code < 256) ? code : undefined);
+};
+
+/**
+ * WinAnsi codes for the text: a letter the encoding lacks becomes its base letter („Şahin“ prints
+ * as „Sahin“, #178), anything else „?“. Keys and addresses are ASCII and stay as they are
+ */
 const winAnsi = (text: string) =>
-  Array.from(text, (char) => {
-    const code = char.codePointAt(0) ?? 63;
-    return WIN_ANSI[code] ?? (code < 128 || (code >= 160 && code < 256) ? code : 63);
+  Array.from(text.normalize("NFC"), (char) => {
+    const base = BASE_LETTERS[char] ?? char.normalize("NFD").replace(/\p{M}/gu, "");
+    return winAnsiCode(char) ?? winAnsiCode(base) ?? 63;
   });
 
 /** A PDF literal string: backslash, parentheses and bytes outside ASCII escaped (§7.3.4.2) */

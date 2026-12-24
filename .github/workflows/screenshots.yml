@@ -1,4 +1,4 @@
-# K-705: takes the screenshots of README.md and docs/ („Rundgang“) against the e2e servers with the
+# K-705: takes the screenshots of README.md and docs/ against the e2e servers with the
 # test data of Weber Haustechnik (e2e/screenshots/screenshots.shot.ts): desktop and phone, light and
 # dark, at deviceScaleFactor 2, and the extension's popup at 360 × 600; turns them into WebP under
 # docs/assets/screenshots/. Never in CI. Runs after each successful release, but then only if

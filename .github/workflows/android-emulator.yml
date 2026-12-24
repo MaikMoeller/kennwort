@@ -4,7 +4,7 @@ name: Android emulator
 # AutofillServiceTest): Kennwort is chosen as the autofill service, another app's login form gets
 # its suggestion, and tapping it opens Kennwort without filling anything. Nightly and by hand
 # only, never on a pull request: an emulator run is slow and flaky, so it does not block a merge
-# (docs/plan.md, Entscheidungen "Autofill unter Android"). The JVM unit tests run in android.yml;
+# (docs/plan.md, Decisions "Autofill on Android"). The JVM unit tests run in android.yml;
 # filling after unlocking is checked on a real phone by a person.
 on:
   schedule:
@@ -55,12 +55,14 @@ jobs:
           target: google_apis
           disable-animations: true
           working-directory: apps/mobile/src-tauri/gen/android
-          # Install the app, choose Kennwort as the autofill service, then run the instrumented test
+          # Install the app, choose Kennwort as the autofill service, then run the instrumented test.
+          # -x: the Rust library is already in the app from the step above, and Gradle can only build
+          # it while `tauri android build` runs (it reads that command's cli-options-server.json)
           script: |
-            ./gradlew installUniversalDebug
+            ./gradlew installUniversalDebug -x rustBuildUniversalDebug
             adb shell settings put secure autofill_service app.kennwort/.autofill.KennwortAutofillService
             adb shell dumpsys autofill | grep -i kennwort
-            ./gradlew connectedUniversalDebugAndroidTest
+            ./gradlew connectedUniversalDebugAndroidTest -x rustBuildUniversalDebug
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

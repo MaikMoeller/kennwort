@@ -90,10 +90,8 @@ test.describe("first start", { tag: "@phone" }, () => {
       confirm: false,
       onKit: onPhone,
     });
-    // Jonas has no name yet, so the notice speaks of whoever invited her; no first steps, no „Neu“
-    await expect(waitingNotice(anna)).toHaveText(
-      `Wer dich eingeladen hat, muss dich noch bestätigen.${THEN}`,
-    );
+    // Jonas signed his name at the setup (#178), so the notice names him; no first steps, no „Neu“
+    await expect(waitingNotice(anna)).toHaveText(`Jonas Krüger muss dich noch bestätigen.${THEN}`);
     await expect(newEntry(anna)).toHaveCount(0);
     await expect(firstSteps(anna)).toHaveCount(0);
     await axe(anna);

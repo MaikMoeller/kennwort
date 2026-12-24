@@ -10,7 +10,8 @@
  * over several lines (a private key) goes into the notes instead, where a line break is no
  * separator (so does one whose value holds `: `). Several links are one CSV line in `login_uri`. Values are written as they are: a
  * leading `=` stays, so a password survives the round trip; open the file in a spreadsheet only
- * with care.
+ * with care. The CSV of the audit log is made for spreadsheets and guards against that
+ * (audit/audit-file.ts).
  */
 import { type FlatEntry, flatCarries, flatEntry } from "./flat.ts";
 import type { ExportVault } from "./payload.ts";
@@ -33,7 +34,8 @@ export const BITWARDEN_COLUMNS = [
 export const csvCell = (value: string): string =>
   /[",\r\n]|^\s|\s$/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
 
-const csvLine = (cells: readonly string[]) => cells.map(csvCell).join(",");
+/** The cells of a line, separated by commas */
+export const csvLine = (cells: readonly string[]) => cells.map(csvCell).join(",");
 
 /**
  * An extra field the `name: value` lines cannot hold: one over several lines, or one whose value
@@ -77,14 +79,15 @@ const rowOf = (folder: string, entry: FlatEntry) => [
   entry.totp,
 ];
 
-/** The vaults' entries as Bitwarden's CSV, one line per entry, CRLF as RFC 4180 has it */
+/** Lines of cells as a CSV file, CRLF after each as RFC 4180 has it */
+export const csvText = (lines: readonly (readonly string[])[]): string =>
+  lines.map(csvLine).join("\r\n").concat("\r\n");
+
+/** The vaults' entries as Bitwarden's CSV, one line per entry */
 export const writeBitwardenCsv = (vaults: readonly ExportVault[]): string =>
-  [
+  csvText([
     BITWARDEN_COLUMNS,
     ...vaults.flatMap((vault) =>
       vault.entries.filter(flatCarries).map((e) => rowOf(vault.name, flatEntry(e))),
     ),
-  ]
-    .map(csvLine)
-    .join("\r\n")
-    .concat("\r\n");
+  ]);

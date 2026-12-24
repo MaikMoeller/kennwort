@@ -22,7 +22,6 @@ import {
 } from "@kennwort/ui";
 import { Plus, Trash2, Users } from "@kennwort/ui/icons";
 import { createMemo, createSignal, For, Show } from "solid-js";
-import { entries as demoEntries, vaults as demoVaults, vaultName } from "../demo.ts";
 import { expiresUrgently, toChange } from "../entries/to-change.ts";
 import { shownEntries, toChangeCount } from "../filter.ts";
 import type { Waiting } from "../members/own-status.ts";
@@ -32,7 +31,7 @@ import { type Bulk, SelectList, SelectToggle, selectable } from "./entry-select.
 import { FirstSteps, WaitingNotice } from "./first-start.tsx";
 import { Link } from "./link.tsx";
 
-/** A vault the app loaded (K-305); the demo vaults stand in where there is none */
+/** A vault the app loaded (K-305) */
 export type ShownVault = { idText: string; name: string | undefined };
 
 /** How many people a vault has, where the app loaded its log; one (personal) where not */
@@ -43,17 +42,15 @@ export const membersOf = (vault: ShownVault) =>
 type ListedVault = { id: string; name: string; members: number };
 
 /**
- * The vaults the app loaded, or the demo's while there are none (K-305 replaces them): the
- * personal vault (only this account in it) first, then the shared ones
+ * The vaults the app loaded, none before: the personal vault (only this account in it) first, then
+ * the shared ones
  */
 export const listedVaults = (loaded: ShownVault[] | undefined): ListedVault[] => {
-  const all = loaded
-    ? loaded.map((v) => ({
-        id: v.idText,
-        name: v.name ?? m.vaults_unnamed(),
-        members: membersOf(v),
-      }))
-    : demoVaults.map((v) => ({ ...v, members: (v as { members?: number }).members ?? 1 }));
+  const all = (loaded ?? []).map((v) => ({
+    id: v.idText,
+    name: v.name ?? m.vaults_unnamed(),
+    members: membersOf(v),
+  }));
   return [...all.filter((v) => v.members <= 1), ...all.filter((v) => v.members > 1)];
 };
 
@@ -92,7 +89,7 @@ export const listTitle = (filter: ListFilter, vaults: ShownVault[] = []) =>
         ? m.nav_to_change()
         : filter.kind === "shared"
           ? m.nav_shared()
-          : (vaults.find((v) => v.idText === filter.id)?.name ?? vaultName(filter.id));
+          : (vaults.find((v) => v.idText === filter.id)?.name ?? m.vaults_unnamed());
 
 /** The phone's filters; "Mit mir geteilt" only once something is shared with this account */
 const chips = (entries: readonly ShownEntry[], security: boolean) => [
@@ -289,10 +286,10 @@ export const EntryList = (props: {
 }) => {
   const [search, setSearch] = createSignal("");
   const [selecting, setSelecting] = createSignal(false);
-  const all = () => props.entries ?? demoEntries;
+  const all = () => props.entries ?? [];
   const shown = createMemo(() => shownEntries(all(), props.filter, search()));
   const items = createMemo(() =>
-    shown().map((entry) => rowOf(entry, props.vaultName ?? vaultName)),
+    shown().map((entry) => rowOf(entry, props.vaultName ?? (() => m.vaults_unnamed()))),
   );
   return (
     <section

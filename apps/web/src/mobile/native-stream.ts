@@ -1,6 +1,6 @@
 /**
- * The live streams inside the mobile app (K-708; docs/plan.md, Entscheidungen, "Live-Sync in der
- * App"). The webview cannot open a socket to the server (`connect-src 'self'`), so the Rust command
+ * The live streams inside the mobile app (K-708; docs/plan.md, Decisions, "Live sync in the
+ * app"). The webview cannot open a socket to the server (`connect-src 'self'`), so the Rust command
  * `server_stream` opens one of the two SSE streams on the stored origin and sends its events back
  * through a Tauri channel, each checked for size and rate (apps/mobile/src-tauri: live.rs,
  * commands.rs, ServerPlugin.kt). Here they become a Response with an event-stream body again, so

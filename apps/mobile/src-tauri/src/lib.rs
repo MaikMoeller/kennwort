@@ -1,4 +1,4 @@
-//! The Rust side of Kennwort's mobile app stays thin (docs/plan.md, "Handy und Mobile-App"): it
+//! The Rust side of Kennwort's mobile app stays thin (docs/plan.md, "Phone and mobile app"): it
 //! opens one webview on the web app's bundled build and passes its API calls on to the one server
 //! the user set up (commands.rs, bridge.rs, server.rs), so the CSP keeps `connect-src 'self'`.
 //! Keys, unlocking and matching live in the TypeScript packages inside the webview; the native

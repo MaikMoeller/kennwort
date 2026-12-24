@@ -1,5 +1,5 @@
 /**
- * Brakes on guessing (docs/plan.md, Bedrohungsmodell: "Anmeldung durchprobieren"): a rate limit per
+ * Brakes on guessing (docs/plan.md, Threat model: "Trying out sign-ins"): a rate limit per
  * client address in memory, and a lock after failed sign-ins, kept in the database. The lock counts
  * per account and origin (#180), never per account alone: someone who only knows an account ID
  * uses up their own origin and locks nobody else out (docs/sicherheitsdesign.md, P-02).

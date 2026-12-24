@@ -4,7 +4,7 @@ name: CI
 # A pull request always runs, so a required check never stays "Pending"; there the job changes skips the checks.
 # The layout follows firsttris/haben (.github/workflows/ci.yml): a changes job, parts side by side, one result each.
 # Every run stays under five minutes (the user's rule): the mutation tests take far longer and run nightly in
-# mutation.yml instead, at the same 100 % (docs/plan.md, "Mutation-Tests nur nachts").
+# mutation.yml instead, at the same 100 % (docs/plan.md, "Mutation tests").
 on:
   push:
     branches: [main]
@@ -29,6 +29,7 @@ jobs:
   changes:
     if: ${{ github.event_name == 'pull_request' && !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     outputs:
       code: ${{ steps.filter.outputs.code }}
       image: ${{ steps.filter.outputs.image }}
@@ -58,6 +59,9 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && !github.event.pull_request.draft && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
+    # Every part has a limit of several times what it takes: a mirror that hangs ends red here, not
+    # after GitHub's six hours
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -95,6 +99,7 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && !github.event.pull_request.draft && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -129,6 +134,7 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && !github.event.pull_request.draft && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     # Both engines in one job: each runs in about a minute, and a job of its own would wait for a
     # free runner as long as it runs whenever several pull requests are open (five-minute rule)
     name: engines (firefox, webkit)
@@ -159,6 +165,7 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.image == 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -222,8 +229,9 @@ jobs:
     if: ${{ always() && !github.event.pull_request.draft }}
     needs: [changes, unit, e2e, engines, image]
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - run: |
-          for result in "${{ needs.unit.result }}" "${{ needs.e2e.result }}" "${{ needs.engines.result }}" "${{ needs.image.result }}"; do
+          for result in "${{ needs.changes.result }}" "${{ needs.unit.result }}" "${{ needs.e2e.result }}" "${{ needs.engines.result }}" "${{ needs.image.result }}"; do
             case "$result" in success | skipped) ;; *) echo "A part ended with: $result"; exit 1 ;; esac
           done

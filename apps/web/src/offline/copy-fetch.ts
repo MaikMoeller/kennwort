@@ -33,7 +33,10 @@ export const parseJson = (text: string | undefined): unknown => {
 export const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-/** A member's name is no ciphertext: the copy keeps the members without it */
+/**
+ * The name the server adds to a member unsigned: the copy leaves it out. The signed one stays in the
+ * certificate, whose signature would not verify without it (P-22)
+ */
 const withoutNames = (path: string, text: string) => {
   if (path !== "/api/members") return text;
   const parsed = parseJson(text);

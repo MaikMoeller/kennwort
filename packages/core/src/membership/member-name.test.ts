@@ -75,5 +75,7 @@ describe("sameMemberName", () => {
     expect(sameMemberName("Anna Weber", "anna  weber")).toBe(true);
     expect(sameMemberName("ﬁona", "Fiona")).toBe(true);
     expect(sameMemberName("Anna", "Anne")).toBe(false);
+    // Two surnames, though both are WEISS in capitals
+    expect(sameMemberName("Max Weiß", "Max Weiss")).toBe(false);
   });
 });

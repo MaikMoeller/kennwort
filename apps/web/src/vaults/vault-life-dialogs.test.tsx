@@ -68,7 +68,7 @@ describe("DeleteVaultDialog", () => {
     expect(root.textContent).toContain("12 Einträge werden gelöscht.");
     expect(root.textContent).toContain("4 Personen verlieren den Zugriff.");
     expect(root.textContent).toContain("Tresore haben keinen Papierkorb.");
-    expect(root.textContent).toContain("Audit-Log");
+    expect(root.textContent).toContain("Protokoll");
   });
 
   it("speaks of one entry and of a vault only this person is in", () => {

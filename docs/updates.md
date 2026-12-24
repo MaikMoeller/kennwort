@@ -1,95 +1,95 @@
 ---
 title: Updates
 description: >-
-  Kennwort aktualisieren und zurück auf die alte Version: feste Versionen des Images auf ghcr.io,
-  die Kopie vor jeder Migration, der Update-Hinweis für Inhaber und Admins und wie ein Release
-  entsteht.
+  Update Kennwort and go back to the old version: fixed versions of the image on ghcr.io,
+  the copy before every migration, the update notice for owners and admins and how a release
+  is made.
 ---
 
-# Updates
+# Updates { #updates }
 
-## Aktualisieren
+## Updating { #aktualisieren }
 
-Die Beispiele nennen eine feste Version des Images, nie `latest`: Ein Update geschieht, wenn du die
-Version anhebst, nicht von selbst.
+The examples name a fixed version of the image, never `latest`: an update happens when you raise the
+version, not by itself.
 
-1. Die Notizen des [Releases](https://github.com/Speicherstadt/kennwort/releases) lesen.
-2. Ein [Backup](backup.md) machen und vom Server holen.
-3. Die neue Version eintragen und starten:
+1. Read the notes of the [release](https://github.com/Speicherstadt/kennwort/releases).
+2. Make a [backup](backup.md) and fetch it from the server.
+3. Enter the new version and start it:
 
     ```sh
-    # Docker Compose: KENNWORT_VERSION=1.2.3 in .env, dann
+    # Docker Compose: KENNWORT_VERSION=1.2.3 in .env, then
     docker compose pull && docker compose up -d
 
     # Podman Quadlet: Image=ghcr.io/speicherstadt/kennwort:1.2.3 in
-    # /etc/containers/systemd/kennwort.container, dann
+    # /etc/containers/systemd/kennwort.container, then
     systemctl daemon-reload && systemctl restart kennwort
     ```
 
-4. Prüfen, dass der Server läuft: `docker compose ps` oder `podman ps` zeigt `healthy`.
+4. Check that the server is running: `docker compose ps` or `podman ps` shows `healthy`.
 
-Der Server migriert die Datenbank beim Start. Bringt die neue Version Migrationen mit, schreibt er
-vorher (ab 0.2.0) selbst eine Kopie des alten Stands neben die Datenbank,
-`/data/kennwort.db.before-migration-<zeit>`, so geprüft wie ein Backup und nur für den Besitzer
-lesbar; die letzten drei bleiben liegen. Den Namen nennt das Log in der Zeile
-`database copied before migrating`. Lässt sich die Kopie nicht schreiben, etwa weil der Platz
-fehlt, migriert er nicht und beendet sich mit einer Meldung; die Datenbank bleibt, wie sie war. Das
-Volume braucht also freien Platz in der Größe der Datenbank, auf Dauer für bis zu drei Kopien. Die
-Kopie liegt im selben Volume und ersetzt deshalb das Backup aus Schritt 2 nicht.
+The server migrates the database when it starts. If the new version brings migrations, it first
+(from 0.2.0 on) writes a copy of the old state next to the database by itself,
+`/data/kennwort.db.before-migration-<time>`, checked like a backup and readable only by its
+owner; the last three are kept. The log gives the name in the line
+`database copied before migrating`. If the copy cannot be written, for example because there is no
+space, the server does not migrate and exits with a message; the database stays as it was. The
+volume therefore needs free space the size of the database, in the long run for up to three copies. The
+copy is in the same volume and therefore does not replace the backup from step 2.
 
-Die Web-App aktualisiert sich danach von selbst, aber nur über das signierte Release-Manifest: Der
-Service Worker nimmt eine neue Version nur mit gültiger Signatur, passenden Hashes und höherer
-Folgenummer an ([Sicherheitsdesign](sicherheitsdesign.md#p-16-ausgelieferter-code)). Ein
-Server kann so keine ältere, signierte Version mit einer bekannten Lücke zurückspielen.
+The web app then updates itself, but only through the signed release manifest: the
+service worker accepts a new version only with a valid signature, matching hashes and a higher
+sequence number ([Security design](sicherheitsdesign.md#p-16-ausgelieferter-code)). This way a
+server cannot roll back to an older, signed version with a known vulnerability.
 
-## Zurück auf die alte Version
+## Back to the old version { #zuruck-auf-die-alte-version }
 
-Eine ältere Version (ab 0.2.0) startet nicht auf einer Datenbank, die eine neuere migriert hat: Sie
-beendet sich mit `the database was migrated by a newer Kennwort` und nennt die Version, die die
-Datenbank braucht. Zurück geht es deshalb nur mit dem Stand von vor dem Update. Was seit dem Update
-gespeichert wurde, ist danach weg ([was die Geräte dann zeigen](backup.md#wiederherstellen)).
+An older version (from 0.2.0 on) does not start on a database that a newer one has migrated: it
+exits with `the database was migrated by a newer Kennwort` and names the version the
+database needs. So the only way back is with the state from before the update. Whatever was saved since the
+update is then gone ([what the devices show then](backup.md#wiederherstellen)).
 
-1. Den Server stoppen: `docker compose stop kennwort` oder `systemctl stop kennwort-caddy kennwort`.
-2. Die alte Version wieder eintragen (`KENNWORT_VERSION` in `.env` oder `Image=` in der Unit, dann
+1. Stop the server: `docker compose stop kennwort` or `systemctl stop kennwort-caddy kennwort`.
+2. Enter the old version again (`KENNWORT_VERSION` in `.env` or `Image=` in the unit, then
    `systemctl daemon-reload`).
-3. Den alten Stand zurückspielen, mit der alten Version; `<zeit>` steht im Log des Updates:
+3. Restore the old state, with the old version; `<time>` is in the log of the update:
 
     ```sh
     # Docker Compose
     docker compose logs kennwort | grep "copied before migrating"
-    docker compose run --rm kennwort restore /data/kennwort.db.before-migration-<zeit>
+    docker compose run --rm kennwort restore /data/kennwort.db.before-migration-<time>
 
     # Podman Quadlet
     journalctl -u kennwort | grep "copied before migrating"
     podman run --rm -v kennwort-data:/data ghcr.io/speicherstadt/kennwort:1.2.2 \
-      restore /data/kennwort.db.before-migration-<zeit>
+      restore /data/kennwort.db.before-migration-<time>
     ```
 
-    Gab es beim Update keine Migration, gibt es keine Kopie und nichts zurückzuspielen: Die alte
-    Version startet dann wieder. Statt der Kopie geht auch das Backup aus Schritt 2
-    ([Wiederherstellen](backup.md#wiederherstellen)).
+    If the update had no migration, there is no copy and nothing to restore: the old
+    version then simply starts again. Instead of the copy, the backup from step 2 works too
+    ([Restoring](backup.md#wiederherstellen)).
 
-4. Starten: `docker compose up -d` oder `systemctl start kennwort-caddy`.
+4. Start: `docker compose up -d` or `systemctl start kennwort-caddy`.
 
-`restore` legt die neuere Datenbank als `kennwort.db.replaced-<zeit>` daneben, statt sie zu
-löschen, und nimmt selbst kein Backup einer neueren Version an.
+`restore` puts the newer database next to it as `kennwort.db.replaced-<time>` instead of
+deleting it, and itself does not accept a backup from a newer version.
 
-## Tags des Images
+## Tags of the image { #tags-des-images }
 
-| Tag | Inhalt |
+| Tag | Content |
 | --- | --- |
-| `x.y.z` | genau dieses Release |
-| `x.y` | das neueste Release von x.y, also mit Fehlerbehebungen |
-| `latest` | das neueste Release |
-| `x.y.z-rc.N`, `next` | Vorabversionen; `latest` bleibt dabei |
+| `x.y.z` | exactly this release |
+| `x.y` | the newest release of x.y, that is, with bug fixes |
+| `latest` | the newest release |
+| `x.y.z-rc.N`, `next` | pre-releases; `latest` stays where it is |
 
-## Der Update-Hinweis
+## The update notice { #der-update-hinweis }
 
-Erscheint ein neueres Release, bekommen Inhaber und Admins jeder Firma auf dem Server einmal die
-Mitteilung „Eine neuere Version von Kennwort ist erschienen“, in der Glocke und, wo eingeschaltet,
-als Push ([Mitteilungen](mitteilungen.md)). Mitglieder bekommen sie nicht.
+When a newer release is out, owners and admins of every company on the server get the
+notification “A newer version of Kennwort is out” once, in the bell and, where switched on,
+as a push ([Notifications](mitteilungen.md)). Members do not get it.
 
-Dafür fragt der Server zehn Minuten nach dem Start und dann einmal am Tag:
+For this, the server asks ten minutes after it starts and then once a day:
 
 ```text
 GET https://api.github.com/repos/Speicherstadt/kennwort/releases/latest
@@ -97,100 +97,100 @@ Accept: application/vnd.github+json
 User-Agent: Kennwort
 ```
 
-- **Nichts weiter**: kein Cookie, kein Token, keine Version, kein Hostname, keine Zahl von Firmen
-  oder Konten. GitHub sieht die Adresse des Servers und dass dort Kennwort läuft, nicht die der
-  Personen: Die Browser fragen nie selbst, die CSP bleibt bei `connect-src 'self'`.
-- **Fester Host**: Die Adresse steht im Code, und der Server folgt keiner Weiterleitung; eine Antwort
-  kommt von `api.github.com` oder gar nicht. Gelesen wird nur `tag_name` als `vX.Y.Z`, höchstens
-  256 KiB, nach 10 Sekunden ist Schluss. Vorabversionen und Entwürfe liefert GitHub hier nicht.
-- **Nur ein Hinweis**: Installiert wird nichts. Wer die Antwort fälscht, erreicht höchstens eine
-  überflüssige Mitteilung; ein Update der Web-App muss trotzdem signiert sein.
-- **Einmal je Release**: Die zuletzt gemeldete Version steht in der Datenbank; ein Neustart meldet
-  nichts doppelt.
+- **Nothing else**: no cookie, no token, no version, no host name, no number of companies
+  or accounts. GitHub sees the server's address and that Kennwort runs there, not the addresses of the
+  people: the browsers never ask themselves, the CSP stays at `connect-src 'self'`.
+- **Fixed host**: The address is in the code, and the server follows no redirect; an answer
+  comes from `api.github.com` or not at all. Only `tag_name` is read, as `vX.Y.Z`, at most
+  256 KiB, and after 10 seconds it gives up. GitHub does not deliver pre-releases and drafts here.
+- **Only a notice**: Nothing is installed. Whoever forges the answer achieves at most an
+  unnecessary notification; an update of the web app must still be signed.
+- **Once per release**: The version last reported is in the database; a restart does not report
+  anything twice.
 
-Abschalten, etwa wenn der Server keine Verbindung nach außen haben soll:
+To turn it off, for example if the server should have no connection to the outside:
 
 ```sh
 KENNWORT_UPDATE_CHECK=false
 ```
 
-Dann fragt der Server nie; Releases findest du unter
-[GitHub Releases](https://github.com/Speicherstadt/kennwort/releases), dort gibt es auch einen
-Atom-Feed.
+The server then never asks; you find releases under
+[GitHub Releases](https://github.com/Speicherstadt/kennwort/releases), where there is also an
+Atom feed.
 
-## Wie ein Release entsteht
+## How a release is made { #wie-ein-release-entsteht }
 
-Ein Release startest du unter **Actions → Bump version → Run workflow** mit `patch`, `minor` oder
-`major` (Release Candidates mit `preminor` und danach `prerelease`). Der Workflow hebt die Version in
-`package.json`, setzt das Tag `vX.Y.Z` mit dem Deploy Key und startet damit
-`.github/workflows/release.yml` (nach dem Muster von firsttris/workflows); Server und Extension lesen
-ihre Version aus derselben `package.json`:
+You start a release under **Actions → Bump version → Run workflow** with `patch`, `minor` or
+`major` (release candidates with `preminor` and then `prerelease`). The workflow raises the version in
+`package.json`, sets the tag `vX.Y.Z` with the deploy key and thereby starts
+`.github/workflows/release.yml` (modeled on firsttris/workflows); server and extension read
+their version from the same `package.json`:
 
-1. CI läuft noch einmal vollständig; das Tag muss zur Version in `package.json` passen.
-2. Aus der Geschichte des Commits kommt die Folgenummer des Releases (deshalb holt der Workflow die
-   ganze Geschichte), und alles wird damit gebaut: die Web-App mit `release.json` und `release.sig`,
-   zweimal gebaut und verglichen, der Server für Linux x64 und arm64, die
-   [Kommandozeile](cli.md) für Linux, macOS und Windows, dazu `SHA256SUMS`.
-3. Das Image entsteht je Plattform auf einem eigenen Runner (arm64 nativ) und geht nach
-   `ghcr.io/speicherstadt/kennwort`. Vorher baut der Workflow die Web-App im Image und vergleicht
-   `release.json` und `release.sig` Byte für Byte mit den Release-Dateien. Jedes Plattform-Image
-   bekommt beim Bauen eine Stückliste (SBOM).
-4. Die Plattform-Images werden zu einem Manifest verbunden, das auch nach Docker Hub
-   (`tristanteu/kennwort`) geht. Für dessen Digest stellt der Workflow eine signierte
-   Build-Provenance aus: [Ein Release prüfen](#ein-release-pruefen).
-5. Das GitHub-Release bekommt alle Dateien und die Notizen seit dem letzten Release.
-6. Nach einer fertigen Version (kein Release Candidate) hebt ein Pull Request die Version an, die
-   die Beispiele installieren: in `docker/compose.yaml`, `docker/quadlet/kennwort.container` und
-   `docker/kennwort.env.example`. Ein Test hält die drei gleich und lässt sie der Version in
-   `package.json` nie vorauslaufen; der Bump-Workflow hebt sie nicht an.
+1. CI runs in full once more; the tag must match the version in `package.json`.
+2. The release's sequence number comes from the history of the commit (which is why the workflow fetches the
+   whole history), and everything is built with it: the web app with `release.json` and `release.sig`,
+   built twice and compared, the server for Linux x64 and arm64, the
+   [command line](cli.md) for Linux, macOS and Windows, plus `SHA256SUMS`.
+3. The image is built per platform on a runner of its own (arm64 natively) and goes to
+   `ghcr.io/speicherstadt/kennwort`. Before that, the workflow builds the web app in the image and compares
+   `release.json` and `release.sig` byte for byte with the release files. Each platform image
+   gets a software bill of materials (SBOM) when it is built.
+4. The platform images are joined into one manifest, which also goes to Docker Hub
+   (`tristanteu/kennwort`). For its digest, the workflow issues a signed
+   build provenance: [Verifying a release](#ein-release-pruefen).
+5. The GitHub release gets all files and the notes since the last release.
+6. After a final version (not a release candidate), a pull request raises the version that
+   the examples install: in `docker/compose.yaml`, `docker/quadlet/kennwort.container` and
+   `docker/kennwort.env.example`. A test keeps the three equal and never lets them run ahead of the version in
+   `package.json`; the bump workflow does not raise them.
 
-Bis die echten Signatur-Schlüssel erzeugt sind, signiert der Workflow die Web-App mit dem
-Test-Schlüssel, und das Release sagt das. Die Schlüssel erzeugt und verwahrt ein Mensch; das ist
-eine Bedingung für Version 1.0
-([Bauliste](https://github.com/Speicherstadt/kennwort/blob/main/BAULISTE.md), „Schritte für
-Menschen“).
+Until the real signing keys have been generated, the workflow signs the web app with the
+test key, and the release says so. A human generates and keeps the keys; that is
+a condition for version 1.0
+([build list](https://github.com/Speicherstadt/kennwort/blob/main/BAULISTE.md), “Schritte für
+Menschen”).
 
-Was die Workflows dieses Repositorys aufrufen, ist festgenagelt: Jede Action und jeder
-wiederverwendete Workflow steht mit dem vollen Commit da, jedes Image mit seinem Digest (die
-Basis-Images und BuildKit, das die Images baut), und `bun run lint` scheitert an einem Tag. Renovate
-schlägt neue Stände vor; an den Workflows mergt es nichts selbst. Innerhalb der wiederverwendeten
-Workflows (Werkbank, `firsttris/workflows`) stehen die Actions noch per Tag.
+What this repository's workflows call is pinned: every action and every
+reused workflow is given with its full commit, every image with its digest (the
+base images and BuildKit, which builds the images), and `bun run lint` fails on a tag. Renovate
+proposes newer versions; for the workflows it merges nothing itself. Inside the reused
+workflows (Werkbank, `firsttris/workflows`) the actions are still given by tag.
 
-## Ein Release prüfen { #ein-release-pruefen }
+## Verifying a release { #ein-release-pruefen }
 
-Drei Dinge lassen sich prüfen, ohne dem Server zu vertrauen, auf dem Kennwort läuft.
+Three things can be verified without trusting the server that Kennwort runs on.
 
-**Wo das Image gebaut wurde.** Releases nach 0.2.0-rc.1 tragen eine signierte Build-Provenance
-(SLSA, über GitHubs Artifact Attestations und Sigstore, ohne langlebigen Schlüssel). Sie bindet den
-Digest des Images an dieses Repository, den Workflow `release.yml` und den Commit des Tags. Mit der
+**Where the image was built.** Releases after 0.2.0-rc.1 carry a signed build provenance
+(SLSA, through GitHub's Artifact Attestations and Sigstore, without a long-lived key). It binds the
+digest of the image to this repository, the workflow `release.yml` and the commit of the tag. With the
 [GitHub CLI](https://cli.github.com/):
 
 ```sh
 gh attestation verify oci://ghcr.io/speicherstadt/kennwort:1.2.3 --repo Speicherstadt/kennwort
 ```
 
-Mit `--source-ref refs/tags/v1.2.3` verlangt die Prüfung zusätzlich genau dieses Tag. Das Image
-auf Docker Hub hat denselben Digest und besteht dieselbe Prüfung
-(`oci://docker.io/tristanteu/kennwort:1.2.3`). Die Provenance sagt, woraus und wo das Image gebaut
-wurde, nicht, dass der Quelltext fehlerfrei ist.
+With `--source-ref refs/tags/v1.2.3` the check additionally requires exactly this tag. The image
+on Docker Hub has the same digest and passes the same check
+(`oci://docker.io/tristanteu/kennwort:1.2.3`). The provenance says from what and where the image was
+built, not that the source code is free of errors.
 
-**Was im Image steckt.** Die Stückliste (SBOM, SPDX) liegt als Attestierung neben dem Image, je
-Plattform: ein Dokument für das Image selbst und ein weiteres für die Bau-Stufe, in der Server und
-Web-App entstehen.
+**What is in the image.** The software bill of materials (SBOM, SPDX) is stored as an attestation next to the image, per
+platform: one document for the image itself and another for the build stage in which the server and
+web app are made.
 
 ```sh
-# das Image
+# the image
 docker buildx imagetools inspect ghcr.io/speicherstadt/kennwort:1.2.3 \
   --format '{{ json (index .SBOM "linux/amd64").SPDX }}'
-# die Bau-Stufe
+# the build stage
 docker buildx imagetools inspect ghcr.io/speicherstadt/kennwort:1.2.3 \
   --format '{{ json (index .SBOM "linux/amd64").AdditionalSPDXs }}'
 ```
 
-Die Stückliste ist nicht einzeln signiert; sie gehört zum Manifest, dessen Digest die Provenance
-nennt. Was der Server zur Laufzeit an Paketen enthält, steht verbindlich in `bun.lock` des Commits.
+The SBOM is not signed individually; it belongs to the manifest whose digest the provenance
+names. Which packages the server contains at runtime is stated authoritatively in `bun.lock` of the commit.
 
-**Dass die Web-App aus dem Quelltext stammt.** Der Build ist reproduzierbar, jeder kann ihn
-nachbauen und mit `release.json` vergleichen:
-[Nachbauen und vergleichen](sicherheitsdesign.md#nachbauen-und-vergleichen-k-408). Die übrigen
-Release-Dateien prüfst du mit `sha256sum -c SHA256SUMS`.
+**That the web app comes from the source code.** The build is reproducible, anyone can
+rebuild it and compare it with `release.json`:
+[Rebuilding and comparing](sicherheitsdesign.md#nachbauen-und-vergleichen-k-408). You check the other
+release files with `sha256sum -c SHA256SUMS`.

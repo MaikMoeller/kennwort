@@ -43,6 +43,10 @@ const tryUnlock = async (page: Page, passphrase: string) => {
   await page.locator("input[type=password]").press("Enter");
 };
 
+/** Behind the passphrase alone, keys renewed elsewhere can also be the reason (#192) */
+const UNLOCK_FAILED =
+  "Die Passphrase stimmt nicht, oder deine Schlüssel wurden auf einem anderen Gerät erneuert.";
+
 /** Jonas's other device: it knows the account and the Secret Key, as after pairing */
 const otherDevice = async (browser: Browser, device: string) => {
   const page = await newDevice(browser);
@@ -66,7 +70,7 @@ test("changes the passphrase in the settings; only the new one unlocks, on every
   await fill(page, PASSPHRASE, "passwort passwort passwort passwort");
   await expect(page.getByRole("alert")).toContainText("zu leicht zu erraten");
   await fill(page, "Falsche Kessel Rohr Ventil", NEW);
-  await expect(page.getByRole("alert")).toContainText("Passphrase oder Secret Key stimmt nicht.");
+  await expect(page.getByRole("alert")).toContainText("Die Passphrase stimmt nicht.");
 
   await fill(page, PASSPHRASE, NEW);
   // Argon2id runs for the current and the new passphrase (F-05)
@@ -85,7 +89,7 @@ test("changes the passphrase in the settings; only the new one unlocks, on every
   // This device, locked by loading the app anew: the old passphrase is refused, the new one opens
   await page.goto("/");
   await tryUnlock(page, PASSPHRASE);
-  await expect(page.getByRole("alert")).toContainText("Passphrase oder Secret Key stimmt nicht.");
+  await expect(page.getByRole("alert")).toContainText(UNLOCK_FAILED);
   await tryUnlock(page, NEW);
   await expect(page.locator("input[type=password]")).toHaveCount(0, { timeout: 20_000 });
   await expect(page.getByRole("navigation").first()).toBeAttached();
@@ -93,7 +97,7 @@ test("changes the passphrase in the settings; only the new one unlocks, on every
   // The other device asks for the new passphrase too
   const other = await otherDevice(browser, owner.device);
   await tryUnlock(other, PASSPHRASE);
-  await expect(other.getByRole("alert")).toContainText("Passphrase oder Secret Key stimmt nicht.");
+  await expect(other.getByRole("alert")).toContainText(UNLOCK_FAILED);
   await tryUnlock(other, NEW);
   await expect(other.locator("input[type=password]")).toHaveCount(0, { timeout: 20_000 });
   await expect(other.getByRole("navigation").first()).toBeAttached();
@@ -102,8 +106,10 @@ test("changes the passphrase in the settings; only the new one unlocks, on every
 test("setup refuses „a b c d“ and a common password", async ({ browser }) => {
   const page = await newDevice(browser);
   await page.goto("/setup");
-  // The setup names a missing code first (issue 199), so the passphrase is judged with one typed
+  // The setup names a missing code or name first (issue 199), so the passphrase is judged with them
   await page.getByLabel("Einrichtungs-Code").fill("weber-setup");
+  await page.getByLabel("Firmenname").fill("Fliesen Krüger");
+  await page.getByLabel("Dein Name").fill("Jonas Krüger");
   for (const [weak, says] of [
     ["a b c d", "zu kurz"],
     ["correct horse battery staple", "zu leicht zu erraten"],

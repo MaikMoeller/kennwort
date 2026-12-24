@@ -96,13 +96,16 @@ test.describe("several companies and the handover", { tag: "@phone" }, () => {
     test.setTimeout(180_000);
     // Max sets up his company Müller Elektro and invites Jonas, his heating installer
     const max = await newDevice(browser);
-    await setUpCompany(max, "Max Elektro Kabel Schalter");
+    await setUpCompany(max, "Max Elektro Kabel Schalter", {
+      company: "Müller Elektro",
+      owner: "Max Müller",
+    });
     await openTeam(max, "Mitglieder");
     await max.getByLabel("Name", { exact: true }).fill("Jonas");
     await max.getByRole("button", { name: "Einladen" }).click();
     const invitation = await max.getByLabel("Einladungslink").inputValue();
 
-    // Jonas runs Weber Haustechnik and keeps the heating's passwords in the vault Heizung Müller
+    // Jonas runs Fliesen Krüger and keeps the heating's passwords in the vault Heizung Müller
     await setUpCompany(page);
     await openVaults(page);
     await createVault(page, "Heizung Müller");
@@ -133,7 +136,7 @@ test.describe("several companies and the handover", { tag: "@phone" }, () => {
     await expect(jonasRow).toContainText("Bestätigt");
 
     // Back in his own company, Jonas hands the vault over to Müller Elektro
-    await page.getByRole("button", { name: "Zu Eigene Firma wechseln" }).click();
+    await page.getByRole("button", { name: "Zu Fliesen Krüger wechseln" }).click();
     await expect(heading(page, "Alle Einträge")).toBeVisible({ timeout: 30_000 });
     await openVaults(page);
     await selectVault(page, "Heizung Müller");
@@ -145,7 +148,7 @@ test.describe("several companies and the handover", { tag: "@phone" }, () => {
     await start.getByRole("button", { name: "Weiter" }).click();
     const finish = page.getByRole("dialog", { name: "Heizung Müller übernehmen lassen" });
     await expect(finish).toBeVisible({ timeout: 30_000 });
-    await finish.getByLabel("Ohne Namen").check();
+    await finish.getByLabel("Max Müller").check();
     await expect(finish).toContainText("„Bearbeiten“");
     await finish.getByRole("button", { name: "Übergeben" }).click();
     await expect(finish).toBeHidden({ timeout: 30_000 });
@@ -180,7 +183,7 @@ test.describe("several companies and the handover", { tag: "@phone" }, () => {
       .click();
     await page.getByRole("tab", { name: "Firma" }).click();
     await page.getByRole("button", { name: "Firmen", exact: true }).click();
-    await page.getByRole("button", { name: "Zu Eigene Firma wechseln" }).click();
+    await page.getByRole("button", { name: "Zu Fliesen Krüger wechseln" }).click();
     await expect(heading(page, "Alle Einträge")).toBeVisible({ timeout: 30_000 });
     await openVaults(page);
     await expect(page.getByRole("navigation", { name: "Tresore" })).toContainText("Heizung Müller");

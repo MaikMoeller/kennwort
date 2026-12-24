@@ -51,13 +51,13 @@ describe("fields that hold a key, a code or a link", () => {
   it("unlock: account ID and Secret Key", () => {
     const root = mount(() => <UnlockPage nav={nav} session={session()} />);
     expect(typing(field(root, "Konto-ID"))).toEqual(verbatim);
-    expect(typing(field(root, "Secret Key"))).toEqual(verbatim);
+    expect(typing(field(root, "Geräteschlüssel (Secret Key)"))).toEqual(verbatim);
   });
 
   it("recover: account ID and recovery key", () => {
     const root = mount(() => <RecoverPage nav={nav} session={session()} />);
     expect(typing(field(root, "Konto-ID"))).toEqual(verbatim);
-    expect(typing(field(root, "Recovery Key"))).toEqual(verbatim);
+    expect(typing(field(root, "Wiederherstellungsschlüssel (Recovery Key)"))).toEqual(verbatim);
   });
 
   it("setup: the setup code", () => {

@@ -80,6 +80,7 @@ describe("certifyEnrolled", () => {
     const made = certifyEnrolled(root.secretKey, viewOf(), company, 500);
     expect(made).toEqual(certificate(500));
     expect(made && isCertified(root.publicKey, made)).toBe(true);
+    expect(made).not.toHaveProperty("name");
   });
 
   it("certifies a member even when the server lists a higher role", () => {

@@ -1,4 +1,4 @@
-import type { AccountUpload } from "@kennwort/core";
+import type { AccountUpload, Policy } from "@kennwort/core";
 import { encodeBytes } from "@kennwort/core";
 import { flush } from "solid-js";
 import { describe, expect, it } from "vitest";
@@ -17,10 +17,12 @@ const INVITATION = {
 
 const jonasAtWeber = async (overrides: Parameters<typeof fakeApi>[0] = {}) => {
   const uploads: AccountUpload[] = [];
+  const policies: (Policy | undefined)[] = [];
   const base = fakeApi();
   const api = fakeApi({
-    setup: async (code, companyId, upload, root) => {
+    setup: async (code, companyId, upload, root, policy) => {
       uploads.push(upload);
+      policies.push(policy);
       return base.setup(code, companyId, upload, root);
     },
     accept: async (id, token, upload) => {
@@ -35,10 +37,32 @@ const jonasAtWeber = async (overrides: Parameters<typeof fakeApi>[0] = {}) => {
   await session.setUp("richtiger-code", PASSPHRASE);
   const home = uploads[0] as AccountUpload;
   const server = stateServer(home);
-  return { session, server, uploads };
+  return { session, server, uploads, policies };
 };
 
 describe("several companies in one account", () => {
+  // #178: a company made here gets both names signed, like the first one
+  it("sets up a company with both names signed, and refuses a missing or unclean one", async () => {
+    const certificates: unknown[] = [];
+    const { session, server, policies } = await jonasAtWeber({
+      uploadKeys: async (_token, _upload, certificate) => {
+        certificates.push(certificate);
+        return true;
+      },
+    });
+    const { companies } = session;
+    const setUp = (name: string, own: string) =>
+      companies.setUp(server.deps, name, "richtiger-code", own);
+    expect(await setUp("  ", "Jonas")).toEqual({ ok: false, error: "company-missing" });
+    expect(await setUp("Meier", " ")).toEqual({ ok: false, error: "name-missing" });
+    expect(await setUp("Mei\u202eer", "Jonas")).toEqual({ ok: false, error: "company-invalid" });
+    expect(await setUp("Meier", "Jo\u200bnas")).toEqual({ ok: false, error: "name-invalid" });
+    expect(policies).toHaveLength(1);
+    expect((await setUp(" Meier Bäder ", " Jonas Krüger ")).ok).toBe(true);
+    expect(policies.at(-1)).toMatchObject({ version: 1, name: "Meier Bäder" });
+    expect(certificates.at(-1)).toMatchObject({ name: "Jonas Krüger" });
+  });
+
   it("joins another company with an invitation: linked first, its own account made after", async () => {
     const { session, server, uploads } = await jonasAtWeber();
     const joined = await session.companies.join(server.deps, "Müller Elektro", INVITATION);
@@ -75,7 +99,7 @@ describe("several companies in one account", () => {
       ok: false,
       error: "not-home",
     });
-    expect(await session.companies.setUp(server.deps, "Meier", "richtiger-code")).toEqual({
+    expect(await session.companies.setUp(server.deps, "Meier", "richtiger-code", "Mia")).toEqual({
       ok: false,
       error: "not-home",
     });
@@ -139,7 +163,7 @@ describe("several companies in one account", () => {
       ok: false,
       error: "unexpected",
     });
-    expect(await session.companies.setUp(server.deps, "Meier", "richtiger-code")).toEqual({
+    expect(await session.companies.setUp(server.deps, "Meier", "richtiger-code", "Mia")).toEqual({
       ok: false,
       error: "unexpected",
     });
@@ -147,11 +171,13 @@ describe("several companies in one account", () => {
 
   it("sets up a further company with the setup code, and removes one", async () => {
     const { session, server, uploads } = await jonasAtWeber();
-    expect(await session.companies.setUp(server.deps, "Meier Bau", "falscher-code")).toEqual({
-      ok: false,
-      error: "wrong-code",
-    });
-    const made = await session.companies.setUp(server.deps, "Meier Bau", "richtiger-code");
+    expect(await session.companies.setUp(server.deps, "Meier Bau", "falscher-code", "Mia")).toEqual(
+      {
+        ok: false,
+        error: "wrong-code",
+      },
+    );
+    const made = await session.companies.setUp(server.deps, "Meier Bau", "richtiger-code", "Mia");
     const meierId = encodeBytes((uploads.at(-1) as AccountUpload).accountId);
     expect(made).toEqual({ ok: true, value: meierId });
     flush();

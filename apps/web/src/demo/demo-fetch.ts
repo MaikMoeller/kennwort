@@ -7,9 +7,9 @@
 import { route } from "./demo-routes.ts";
 import type { DemoStore } from "./demo-store.ts";
 
-const pathOf = (input: RequestInfo | URL) => {
+const urlOf = (input: RequestInfo | URL) => {
   const href = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-  return new URL(href, "https://demo.invalid").pathname;
+  return new URL(href, "https://demo.invalid");
 };
 
 const bearer = (headers: Headers) =>
@@ -44,12 +44,19 @@ const openStream = (signal: AbortSignal | null | undefined) =>
 export const demoFetch =
   (store: DemoStore, onUnavailable: () => void = () => {}): typeof fetch =>
   async (input, init) => {
-    const path = pathOf(input);
+    const { pathname: path, searchParams } = urlOf(input);
     if (!/^\/(api|auth)\//.test(path)) throw new TypeError("demo: no network"); // i18n-ignore
     const method = (init?.method ?? "GET").toUpperCase();
     const headers = new Headers(init?.headers);
     if (method === "GET" && path.endsWith("/events")) return openStream(init?.signal);
-    const { status, json } = route(store, method, path, bodyOf(init), bearer(headers));
+    const { status, json } = route(
+      store,
+      method,
+      path,
+      bodyOf(init),
+      bearer(headers),
+      searchParams,
+    );
     if (status === 501) onUnavailable();
     return new Response(JSON.stringify(json ?? {}), {
       status,

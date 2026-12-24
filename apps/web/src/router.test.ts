@@ -26,6 +26,7 @@ describe("routes", () => {
       ["/import", { page: "import" }],
       ["/renew", { page: "renew" }],
       ["/passphrase", { page: "passphrase" }],
+      ["/audit", { page: "audit" }],
       ["/setup", { page: "setup" }],
       ["/unlock", { page: "unlock" }],
       ["/recover", { page: "recover" }],

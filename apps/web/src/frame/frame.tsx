@@ -19,7 +19,12 @@ import { EntryList, type ShownVault } from "./entry-list.tsx";
 import type { Bulk } from "./entry-select.tsx";
 import { GeneratorPage, NotFoundPage } from "./pages.tsx";
 import { Rail } from "./rail.tsx";
-import { SettingsChild, SettingsPage, type SettingsProps } from "./settings-page.tsx";
+import {
+  type NameRows,
+  SettingsChild,
+  SettingsPage,
+  type SettingsProps,
+} from "./settings-page.tsx";
 import { type CompanySwitch, Sidebar } from "./sidebar.tsx";
 import { TabBar } from "./tab-bar.tsx";
 import { TeamPage } from "./team-page.tsx";
@@ -29,6 +34,9 @@ type FrameProps = {
   onLock: () => void;
   onLocale: (locale: Locale) => void;
   onAddDevice: () => void;
+  /** Whose account it is (#178), and the rows of the settings for its and the company's name */
+  account?: string | undefined;
+  names?: NameRows | undefined;
   /** The device list in the settings (K-303); the app passes it with the session's token */
   devices?: (() => JSX.Element) | undefined;
   /** The members page (K-304); the app passes it with session and API */
@@ -41,6 +49,8 @@ type FrameProps = {
   /** The export (K-504); the settings offer it only to owners and admins (`canExport`) */
   exportPage?: (() => JSX.Element) | undefined;
   canExport?: boolean | undefined;
+  /** „Protokoll“ (#184): the audit log; the settings offer it to whom `canExport` names */
+  auditPage?: (() => JSX.Element) | undefined;
   /** Konto → Notfallzugriff (K-307 part d); the app passes it with session, API and vaults */
   emergencyPage?: ((toasts: Toasts) => JSX.Element) | undefined;
   /** Konto → Schlüssel erneuern (K-307 part e); the app passes it with session, API and vaults */
@@ -89,13 +99,14 @@ type FrameProps = {
 };
 
 /** What the settings link to: only the pages the app hands to the frame */
-// The devices go apart from these: the spread is read anew on every change, which would build
-// their sections anew and lose what they show (a passkey just set up)
-const settingsLinks = (props: FrameProps): Omit<SettingsProps, "devices"> => ({
+// The devices and names go apart from these: the spread is read anew on every change, which would
+// build their sections anew and lose what they show (a passkey just set up)
+const settingsLinks = (props: FrameProps): Omit<SettingsProps, "devices" | "names"> => ({
   onLocale: props.onLocale,
   onAddDevice: props.onAddDevice,
   onImport: props.importPage ? () => props.nav.go("/import") : undefined,
   onExport: props.exportPage && props.canExport ? () => props.nav.go("/export") : undefined,
+  onAudit: props.auditPage && props.canExport ? () => props.nav.go("/audit") : undefined,
   onEmergency: props.emergencyPage ? () => props.nav.go("/emergency") : undefined,
   onPassphrase: props.passphrasePage ? () => props.nav.go("/passphrase") : undefined,
   onRenew: props.renewPage ? () => props.nav.go("/renew") : undefined,
@@ -145,6 +156,7 @@ export const Frame = (props: FrameProps) => {
       <Rail
         nav={props.nav}
         onLock={props.onLock}
+        account={props.account}
         bell={props.notifications ? () => props.notifications?.bell("rail") : undefined}
       />
       <Switch>
@@ -227,7 +239,7 @@ export const Frame = (props: FrameProps) => {
         </Match>
         <Match when={route().page === "settings"}>
           <main id="main-content" tabindex={-1} class="flex min-h-0 flex-1">
-            <SettingsPage {...settingsLinks(props)} devices={props.devices} />
+            <SettingsPage {...settingsLinks(props)} devices={props.devices} names={props.names} />
           </main>
         </Match>
         {/* /members and /team are separate matches, so going between them mounts the list anew
@@ -252,6 +264,9 @@ export const Frame = (props: FrameProps) => {
         </Match>
         <Match when={route().page === "export" && props.exportPage}>
           <SettingsChild nav={props.nav}>{props.exportPage?.()}</SettingsChild>
+        </Match>
+        <Match when={route().page === "audit" && props.auditPage}>
+          <SettingsChild nav={props.nav}>{props.auditPage?.()}</SettingsChild>
         </Match>
         <Match when={route().page === "emergency" && props.emergencyPage}>
           <SettingsChild nav={props.nav}>{props.emergencyPage?.(toasts)}</SettingsChild>

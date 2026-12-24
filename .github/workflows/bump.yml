@@ -5,7 +5,7 @@ name: Bump version
 # Release candidates: preminor (or prepatch, premajor) tags vX.Y.Z-rc.1, prerelease the next one,
 # patch afterwards the version itself. The server and the extension read their version from the
 # root package.json. The version the examples in docker/ install is raised by hand afterwards
-# (docs/updates.md, "Wie ein Release entsteht").
+# (docs/updates.md, "How a release is made").
 on:
   workflow_dispatch:
     inputs:

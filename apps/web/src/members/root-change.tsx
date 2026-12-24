@@ -11,7 +11,7 @@ import {
   replaceRoot,
 } from "@kennwort/client/root/root-change.ts";
 import { comparisonCode } from "@kennwort/crypto";
-import { Button, Dialog, m, panelClass, panelTitleClass } from "@kennwort/ui";
+import { Button, Dialog, Disclosure, m, panelClass, panelTitleClass } from "@kennwort/ui";
 import { createSignal, Show } from "solid-js";
 import type { Session } from "../session/session.ts";
 import type { PendingRoot } from "./members.ts";
@@ -81,7 +81,10 @@ const ReplaceDialog = (props: { busy: boolean; onConfirm: () => void; onClose: (
   />
 );
 
-/** The pinned root's code for everyone; for an owner with the root key, replacing it */
+/**
+ * The pinned root's code for everyone; for an owner with the root key, replacing it. Folded away
+ * (#192): nobody needs it to invite or confirm someone
+ */
 export const RootSection = (props: {
   session: Session;
   api: RootDeps;
@@ -105,29 +108,36 @@ export const RootSection = (props: {
   };
   return (
     <section aria-labelledby="root-title" class={panelClass}>
-      <h2 id="root-title" class={panelTitleClass}>
-        {m.root_title()}
-      </h2>
-      <p class="text-[13px] text-muted-foreground">{m.root_code_text()}</p>
-      <Show when={result() === "replaced"}>
-        <p role="status" class="text-[13px] text-success">
-          {m.root_replaced()}
-        </p>
-      </Show>
-      <p class="text-xs font-medium">{m.root_code()}</p>
-      <p class={codeClass} data-testid="root-code">
-        {code()}
-      </p>
-      <Show when={props.canReplace}>
-        <Button class="h-11 w-fit md:h-8" disabled={busy()} onClick={() => setAsking(true)}>
-          {m.root_replace()}
-        </Button>
-      </Show>
-      <Show when={result() === "failed"}>
-        <p role="alert" class={alertClass}>
-          {m.root_replace_failed()}
-        </p>
-      </Show>
+      <Disclosure
+        summary={
+          <h2 id="root-title" class={panelTitleClass}>
+            {m.root_title()}
+          </h2>
+        }
+      >
+        <div class="mt-3 grid gap-3">
+          <p class="text-[13px] text-muted-foreground">{m.root_code_text()}</p>
+          <Show when={result() === "replaced"}>
+            <p role="status" class="text-[13px] text-success">
+              {m.root_replaced()}
+            </p>
+          </Show>
+          <p class="text-xs font-medium">{m.root_code()}</p>
+          <p class={codeClass} data-testid="root-code">
+            {code()}
+          </p>
+          <Show when={props.canReplace}>
+            <Button class="h-11 w-fit md:h-8" disabled={busy()} onClick={() => setAsking(true)}>
+              {m.root_replace()}
+            </Button>
+          </Show>
+          <Show when={result() === "failed"}>
+            <p role="alert" class={alertClass}>
+              {m.root_replace_failed()}
+            </p>
+          </Show>
+        </div>
+      </Disclosure>
       <Show when={asking()}>
         <ReplaceDialog
           busy={busy()}

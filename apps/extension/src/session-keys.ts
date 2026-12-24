@@ -1,6 +1,6 @@
 /**
  * The only place the extension keeps unlocked keys: `chrome.storage.session`, which lives in memory
- * and is gone when the browser closes (docs/sicherheitsdesign.md, Schlüsselhierarchie; AGENTS.md,
+ * and is gone when the browser closes (docs/sicherheitsdesign.md, Key hierarchy; AGENTS.md,
  * "Nie"). The popup and the service worker both reach it, so a key survives the popup closing and
  * the worker being stopped, but never touches the disk. What does stay over a restart of the
  * browser is the account state sealed under AK, a ciphertext, and it is not kept here

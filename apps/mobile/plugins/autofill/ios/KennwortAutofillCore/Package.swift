@@ -1,5 +1,5 @@
 // swift-tools-version:5.9
-// The pure core of the iOS autofill (docs/plan.md, Entscheidungen "Autofill unter iOS"): the
+// The pure core of the iOS autofill (docs/plan.md, Decisions "Autofill on iOS"): the
 // bridge's JSON, the service identifiers and the one-shot hand-over, on Foundation alone, so
 // `swift test` runs it on Linux too. KennwortAutofillApple adds what only Apple's SDKs have
 // (CryptoKit's HPKE, the App Group container); it compiles to nothing elsewhere.

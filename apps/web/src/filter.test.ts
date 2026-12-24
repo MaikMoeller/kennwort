@@ -1,5 +1,6 @@
+import type { ShownEntry } from "@kennwort/client/entries/entries.ts";
 import { describe, expect, it } from "vitest";
-import { type DemoEntry, entries } from "./demo.ts";
+import { entries } from "./demo-entries.test-kit.ts";
 import { shownEntries, toChangeCount } from "./filter.ts";
 
 const titles = (list: { title: string }[]) => list.map((entry) => entry.title);
@@ -52,7 +53,7 @@ describe("entries shared with this account (P-10)", () => {
 
 // K-306 part 5: „Zum Ändern“ also for a reused password; the count leaves shared entries out
 describe("Zum Ändern in the list", () => {
-  const [first, second, third] = entries as [DemoEntry, DemoEntry, DemoEntry];
+  const [first, second, third] = entries as [ShownEntry, ShownEntry, ShownEntry];
   const list = [
     { ...first, weak: false, reused: 2 },
     { ...second, weak: false, reused: 0 },

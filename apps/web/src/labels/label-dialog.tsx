@@ -11,6 +11,7 @@ import { Portal } from "@solidjs/web";
 import { createSignal, createUniqueId, For, Show, untrack } from "solid-js";
 import { qrPath } from "../pairing/qr.ts";
 import { CAPTION_MAX, caption, LABEL_SIZES, type LabelSize, labelLink } from "./label.ts";
+import "../print.css";
 import "./label.css";
 
 /** The label itself: the code, the caption beside it and where it leads */
@@ -98,7 +99,7 @@ export const LabelDialog = (props: {
                   <Icon icon={Printer} /> {m.label_print()}
                 </Button>
               </DialogFooter>
-              {/* What the printer gets: the label alone, outside the app (label.css) */}
+              {/* What the printer gets: the label alone, outside the app (print.css) */}
               <Portal mount={document.body}>
                 <div class="kennwort-print">
                   <LabelView link={shown()} caption={text()} size={size()} />

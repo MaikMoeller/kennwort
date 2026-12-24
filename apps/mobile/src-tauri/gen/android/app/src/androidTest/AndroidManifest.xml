@@ -2,6 +2,7 @@
 <!-- K-802: a login screen in the test APK (package app.kennwort.test), another app to Kennwort -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application>
-        <activity android:name="app.kennwort.autofill.LoginScreenActivity" android:exported="false" />
+        <!-- exported: the test starts it from outside, through the shell -->
+        <activity android:name="app.kennwort.autofill.LoginScreenActivity" android:exported="true" />
     </application>
 </manifest>

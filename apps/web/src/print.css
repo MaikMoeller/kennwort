@@ -1,0 +1,17 @@
+/*
+ * What a page prints as its own sheet (QR labels, the recovery kit): a .kennwort-print element next
+ * to the app, off the screen, and in print the only thing on the paper. Without one the page prints
+ * as it is.
+ */
+.kennwort-print {
+  display: none;
+}
+
+@media print {
+  body:has(.kennwort-print) > :not(.kennwort-print, :has(.kennwort-print)) {
+    display: none;
+  }
+  .kennwort-print {
+    display: block;
+  }
+}

@@ -9,7 +9,9 @@ import {
   type Certificate,
   type Derive,
   encodeBytes,
+  type Policy,
   type Post,
+  policyToWire,
   type RenewalUpload,
   SessionWire,
   type Stored,
@@ -21,6 +23,7 @@ import {
   type UnlockUpload,
   unlockToWire,
 } from "@kennwort/core";
+import { auditCalls } from "./audit-api.ts";
 import type { DeviceIdentity } from "./device-identity.ts";
 import { deviceCalls } from "./devices-api.ts";
 import { emergencyCalls } from "./emergency-api.ts";
@@ -127,6 +130,7 @@ export const createApi = (send: typeof fetch = fetch, identity?: DeviceIdentity)
     ...memberCalls(call),
     ...policyCalls(call),
     ...recoveryCalls(call),
+    ...auditCalls(call),
     ...vaultCalls(call),
     ...requestCalls(call),
     ...shareCalls(call),
@@ -144,6 +148,8 @@ export const createApi = (send: typeof fetch = fetch, identity?: DeviceIdentity)
       companyId: Uint8Array,
       upload: AccountUpload,
       rootPublicKey: Uint8Array,
+      /** The first policy, which signs the company's name (F-07 v2, #178) */
+      policy?: Policy,
     ) =>
       session(
         await call("POST", "/auth/setup", {
@@ -151,6 +157,7 @@ export const createApi = (send: typeof fetch = fetch, identity?: DeviceIdentity)
           companyId: encodeBytes(companyId),
           ...enrolment(upload),
           rootPublicKey: encodeBytes(rootPublicKey),
+          ...(policy ? { policy: policyToWire(policy) } : {}),
         }),
       ),
     accept: async (invitationId: string, token: string, upload: AccountUpload) =>
@@ -212,6 +219,7 @@ export type AccountApi = Omit<
   | keyof ReturnType<typeof memberCalls>
   | keyof ReturnType<typeof policyCalls>
   | keyof ReturnType<typeof recoveryCalls>
+  | keyof ReturnType<typeof auditCalls>
   | keyof ReturnType<typeof vaultCalls>
   | keyof ReturnType<typeof requestCalls>
   | keyof ReturnType<typeof shareCalls>

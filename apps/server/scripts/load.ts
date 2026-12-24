@@ -1,6 +1,6 @@
 // The load test (K-702, docs/lasttest.md): starts the load server in its own process on its own
 // port, runs N devices against it, samples the server's memory and checks the targets of
-// docs/plan.md ("Lasttest"). `bun scripts/load.ts [devices] [writes per device]`; exits 1 on a miss
+// docs/plan.md ("Load test"). `bun scripts/load.ts [devices] [writes per device]`; exits 1 on a miss
 import { readFileSync } from "node:fs";
 import { type LoadResult, runLoad } from "../src/load/load-test.ts";
 import { startServer } from "../src/testing/start-server.ts";
@@ -8,7 +8,7 @@ import { startServer } from "../src/testing/start-server.ts";
 const devices = Number(process.argv[2] ?? 100);
 const writesPerDevice = Number(process.argv[3] ?? 5);
 const port = Number(process.env.KENNWORT_LOAD_PORT ?? 28750);
-/** The targets of docs/plan.md, "Lasttest" */
+/** The targets of docs/plan.md, "Load test" */
 const targets = { pushP95: 250, propagationP95: 500, propagationP99: 1000, rssMiB: 256 };
 
 const { child } = await startServer(["bun", "scripts/load-server.ts"], port);

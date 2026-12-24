@@ -1,5 +1,5 @@
-// The server's tables (Drizzle). It stores only ciphertexts, signed entries and public keys
-// (docs/sicherheitsdesign.md, P-15); the tables for those follow with K-202 and later.
+// The server's tables (Drizzle). Entries and vaults are ciphertext only; the signed names
+// of company and members are readable (docs/sicherheitsdesign.md, P-15); the tables for those follow with K-202 and later.
 import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
 /** One row: this installation, created on the first start */

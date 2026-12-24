@@ -160,3 +160,20 @@ describe("MembersPage names (#190)", () => {
     expect(anna?.textContent).not.toContain("‮");
   });
 });
+
+describe("MembersPage, the own name (#178)", () => {
+  // A company from before #178: nothing signs the owner's own name yet
+  it("lets Jonas sign his own first name", async () => {
+    const { c, s } = await oldCompany();
+    const page = await show(c, s.api);
+    const own = () => rows(page)[0] as HTMLLIElement;
+    [...own().querySelectorAll("button")]
+      .find((button) => button.textContent?.includes("Namen bestätigen"))
+      ?.click();
+    await settle();
+    await signIn(page, "Jonas Krüger");
+    expect(page.querySelector("dialog")).toBeNull();
+    expect(own().textContent).toContain("Jonas Krüger");
+    expect(own().textContent).not.toContain("Name unbestätigt");
+  });
+});

@@ -117,7 +117,7 @@ const connect = async (context: BrowserContext, accountId: string, secretKey: st
   const popup = await openPopup(context);
   await popup.getByLabel("Server", { exact: true }).fill(SERVER);
   await popup.getByLabel("Konto-ID", { exact: true }).fill(accountId);
-  await popup.getByLabel("Secret Key", { exact: true }).fill(secretKey);
+  await popup.getByLabel("Geräteschlüssel (Secret Key)", { exact: true }).fill(secretKey);
   await popup.getByLabel("Passphrase", { exact: true }).fill(PASSPHRASE);
   await popup.getByRole("button", { name: "Verbinden und entsperren" }).click();
   await expect(popup.getByRole("listitem")).toHaveText([/Großhandel Portal/], { timeout: 30_000 });

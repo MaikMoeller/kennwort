@@ -23,7 +23,7 @@ export const LockedScreen = (props: {
     setBusy(true);
     const result = await props.onUnlock(passphrase());
     setBusy(false);
-    setError(result.ok ? undefined : errorText(result.error));
+    setError(result.ok ? undefined : errorText(result.error, "locked"));
   };
   return (
     <main

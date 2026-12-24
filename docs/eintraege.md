@@ -1,334 +1,334 @@
 ---
-title: Einträge
+title: Entries
 description: >-
-  Wie Kennwort Zugänge in Tresoren speichert: die Arten von Einträgen und eigene Felder, einen
-  Eintrag anlegen, ändern, löschen, verschieben und einzeln teilen, das Ablaufdatum mit Erinnerung, frühere Passwörter,
-  Favoriten, Tags, die Suche und „Zum Ändern“, Passwörter und Passphrasen erzeugen, was ein Gerät prüft, bevor es einen Eintrag
-  zeigt, und was der Server davon sieht.
+  How Kennwort stores logins in vaults: the kinds of entries and custom fields, creating, changing,
+  deleting, moving and individually sharing an entry, the expiry date with a reminder, earlier passwords,
+  favorites, tags, search and “To change”, generating passwords and passphrases, what a device checks before it shows
+  an entry, and what the server sees of it.
 ---
 
-# Einträge
+# Entries { #eintrage }
 
-Ein Eintrag ist etwas, das die Firma geheim halten will, etwa der Online-Banking-Login, das
-WLAN-Passwort oder die Firmenkarte. Er liegt in genau einem Tresor; wer dort Mitglied ist, sieht
-ihn.
+An entry is something the company wants to keep secret, such as the online banking login, the
+Wi-Fi password or the company card. It lives in exactly one vault; whoever is a member there sees
+it.
 
-Die Liste zeigt die Einträge aller Tresore oder eines einzelnen: Am Desktop wählst du ihn in der
-Seitenleiste, am Handy mit der Auswahl **Alle Tresore** neben den Filtern; dort nennt auch jede Zeile
-ihren Tresor, bei einem mit dir geteilten Eintrag, wer ihn geteilt hat.
+The list shows the entries of all vaults or of a single one: on the desktop you choose it in the
+sidebar, on the phone with the selection **All vaults** next to the filters; there each row also names
+its vault or, for an entry shared with you, who shared it.
 
-## Arten von Einträgen
+## Kinds of entries { #arten-von-eintragen }
 
-Jede Art bringt ihre Felder mit:
+Each kind comes with its own fields:
 
-| Art | Felder |
+| Kind | Fields |
 | --- | --- |
-| Login | Benutzername, Passwort, Website, Einmalcode |
-| Notiz | Notiz (mehrzeilig) |
-| WLAN | Netzwerkname, Passwort, Sicherheit |
-| Karte | Karteninhaber, Kartennummer, Gültig bis, Prüfnummer, PIN |
-| SSH-Schlüssel | Privater Schlüssel, Öffentlicher Schlüssel, Passphrase |
-| API-Schlüssel | Schlüssel, Adresse |
-| Identität | Name, E-Mail, Telefon, Anschrift |
+| Login | Username, Password, Website, One-time code |
+| Note | Note (multi-line) |
+| Wi-Fi | Network name, Password, Security |
+| Card | Cardholder, Card number, Valid until, Security code, PIN |
+| SSH key | Private key, Public key, Passphrase |
+| API key | Key, Address |
+| Identity | Name, Email, Phone, Address |
 
-Geheime Felder – Passwort, Kartennummer, Prüfnummer, PIN, Schlüssel – zeigt Kennwort als Punkte,
-bis du sie aufdeckst. In der Liste steht unter dem Titel das erste ausgefüllte Feld, das nicht
-geheim ist, etwa der Benutzername oder der Netzwerkname. Neben einer Adresse wie **Website** öffnet
-**Öffnen** die Seite in einem neuen Tab, aber nur Adressen mit `http` oder `https`; eine Adresse
-ohne Angabe davor wie `sparkasse.de` öffnet Kennwort mit `https`. Alles andere bleibt Text zum
-Kopieren, auch eine Adresse mit Benutzername vor dem `@` (`sparkasse.de@beispiel.de` führt zu
+Kennwort shows secret fields – password, card number, security code, PIN, keys – as dots
+until you reveal them. In the list, the first filled-in field that is not secret stands below the
+title, such as the username or the network name. Next to an address such as **Website**,
+**Open** opens the page in a new tab, but only addresses with `http` or `https`; Kennwort opens an address
+without a scheme in front, such as `sparkasse.de`, with `https`. Everything else stays text to
+copy, including an address with a user name before the `@` (`sparkasse.de@beispiel.de` leads to
 `beispiel.de`).
 
-**Eigene Felder:** Mit **Feld hinzufügen** bekommt ein Eintrag weitere Felder mit eigenem Namen
-und einer Art: Text, Geheim, Adresse (URL), E-Mail, mehrzeiliger Text oder Einmalcode (TOTP). Ein eigenes Feld
-entfernst du mit dem Papierkorb daneben; ein neues Feld, dem du keinen Namen gibst, speichert
-Kennwort nicht.
+**Custom fields:** with **Add field**, an entry gets further fields with a name of their own
+and a kind: text, secret, address (URL), email, multi-line text or one-time code (TOTP). You remove
+a custom field with the trash can next to it; Kennwort does not save a new field that you give
+no name.
 
-## Ablaufdatum
+## Expiry date { #ablaufdatum }
 
-Zertifikate, Lizenzen, Domains und Zugänge mit Pflichtwechsel laufen ab. Jede Art von Eintrag hat
-dafür unter ihren Feldern **Läuft ab am**: Beim Bearbeiten wählst du den Tag, und leerst du das
-Feld wieder, ist das Ablaufdatum weg. Im Eintrag steht der Tag als Datum.
+Certificates, licenses, domains and logins with mandatory changes expire. For this, every kind of entry has
+**Expires on** below its fields: when editing, you choose the day, and if you clear the
+field again, the expiry date is gone. In the entry, the day is shown as a date.
 
-30 Tage vorher erscheint der Eintrag unter [Zum Ändern](#zum-andern) und in der
-[Sicherheits-Übersicht](sicherheit.md#was-die-seite-zeigt) unter „Läuft bald ab“, mit dem Hinweis
-„Läuft in 12 Tagen ab, am 31.12.2026.“; in den letzten 7 Tagen und nach dem Tag ist das Schild
-„ändern“ in der Liste rot. Der Hinweis bleibt, bis du einen späteren Tag einträgst oder das Feld
-leerst.
+30 days before, the entry appears under [To change](#zum-andern) and in the
+[security overview](sicherheit.md#was-die-seite-zeigt) under “Expiring soon”, with the note
+“Expires in 12 days, on Dec 31, 2026.”; in the last 7 days and after that day, the badge
+“change” in the list is red. The note stays until you enter a later day or clear the
+field.
 
-Die Tage zählt dein Gerät nach seinem eigenen Kalender, auch wenn die App über Mitternacht offen
-bleibt. Das Datum ist ein Feld des Eintrags wie jedes andere: verschlüsselt, für den Server
-unlesbar und im [Export](import-export.md#export) enthalten. Der Server weiß deshalb nicht, wann
-etwas abläuft, und schickt dafür weder Push noch E-Mail; du siehst die Erinnerung, wenn du
-Kennwort öffnest. Der [Import](import-export.md#formate) aus Team Password Manager und KeePass
-übernimmt das Ablaufdatum. „Gültig bis“ einer Karte bleibt ein eigenes Feld ohne Erinnerung.
+Your device counts the days by its own calendar, even if the app stays open past
+midnight. The date is a field of the entry like any other: encrypted, unreadable for the
+server and included in the [export](import-export.md#export). The server therefore does not know when
+something expires, and sends neither push nor email for it; you see the reminder when you
+open Kennwort. The [import](import-export.md#formate) from Team Password Manager and KeePass
+takes over the expiry date. “Valid until” on a card remains a separate field without a reminder.
 
-## Einmalcodes (TOTP)
+## One-time codes (TOTP) { #einmalcodes-totp }
 
-Viele Dienste verlangen beim Anmelden einen zweiten Faktor: einen sechsstelligen Code, der alle
-30 Sekunden wechselt. Kennwort erzeugt diese Codes selbst. Beim Einrichten zeigt der Dienst einen
-QR-Code und meist auch einen Schlüssel zum Abtippen. Neben dem Feld **Einmalcode** des Logins
-öffnet **QR-Code scannen** zwei Wege: **Kamera verwenden** (am Handy die Kamera auf der Rückseite)
-oder **Bild wählen**, etwa einen Screenshot der Einrichtungsseite; ein Bild aus der
-Zwischenablage kannst du auch einfügen. Das Bild bleibt auf deinem Gerät. Du kannst den Schlüssel
-oder den `otpauth://`-Link auch selbst eintragen. Passt er nicht, sagt Kennwort das sofort.
+Many services ask for a second factor when you sign in: a six-digit code that changes every
+30 seconds. Kennwort generates these codes itself. During setup, the service shows a
+QR code and usually also a key to type in. Next to the **One-time code** field of the login,
+**Scan QR code** opens two ways: **Use camera** (on the phone, the camera on the back)
+or **Choose image**, such as a screenshot of the setup page; you can also simply paste an image from the
+clipboard. The image stays on your device. You can also enter the key
+or the `otpauth://` link yourself. If it does not fit, Kennwort says so right away.
 
-Im Eintrag steht dann statt des Schlüssels der aktuelle Code und wie viele Sekunden er noch gilt.
-**Einmalcode kopieren** legt den Code in die Zwischenablage, nie den Schlüssel
-([wann Kennwort sie wieder leert](handy.md#zwischenablage-und-bildschirmschutz)). Der Schlüssel ist
-ein Feld des Eintrags wie das Passwort: auf deinem Gerät verschlüsselt, für den Server unlesbar.
-Die Codes rechnet dein Gerät aus (RFC 6238, mit SHA-1, SHA-256 oder SHA-512, sechs bis acht
-Stellen); es braucht dafür nur eine richtig gehende Uhr.
+The entry then shows, instead of the key, the current code and how many seconds it is still valid.
+**Copy One-time code** puts the code on the clipboard, never the key
+([when Kennwort clears it again](handy.md#zwischenablage-und-bildschirmschutz)). The key is
+a field of the entry like the password: encrypted on your device, unreadable for the server.
+Your device calculates the codes (RFC 6238, with SHA-1, SHA-256 or SHA-512, six to eight
+digits); all it needs for this is a clock that is right.
 
-Wer einen Eintrag lesen darf, sieht auch seine Codes. Liegen Passwort und Einmalcode im selben
-Eintrag, schützt der zweite Faktor nicht mehr vor dem, der Kennwort öffnet, wohl aber vor jedem,
-der nur das Passwort kennt.
+Whoever may read an entry also sees its codes. If the password and the one-time code are in the same
+entry, the second factor no longer protects against someone who opens Kennwort, but it does against anyone
+who knows only the password.
 
-## Einen Eintrag anlegen
+## Creating an entry { #einen-eintrag-anlegen }
 
-In der Liste der Einträge öffnet **Neu** das Formular **Neuer Eintrag** rechts neben der Liste, am
-Handy als eigener Screen. Du wählst den Tresor –
-angeboten werden nur Tresore, in denen du bearbeiten oder verwalten darfst – und die Art, gibst
-den Titel und die Felder ein und wählst **Speichern**. Wechselst du die Art, bevor du speicherst,
-bleiben Titel, eigene Felder und Felder, die beide Arten haben (etwa das Passwort), erhalten; was
-du in ein Feld geschrieben hast, das die neue Art nicht kennt, wird ein eigenes Feld. Kennwort
-verschlüsselt den Eintrag auf deinem Gerät und zeigt ihn danach an.
+In the list of entries, **New** opens the form **New entry** to the right of the list, on the
+phone as a screen of its own. You choose the vault –
+only vaults in which you may edit or manage are offered – and the kind, enter
+the title and the fields and choose **Save**. If you switch the kind before you save,
+the title, custom fields and fields that both kinds have (such as the password) are kept; what
+you wrote in a field that the new kind does not have becomes a custom field. Kennwort
+encrypts the entry on your device and then shows it.
 
-## Einen Eintrag ändern
+## Changing an entry { #einen-eintrag-andern }
 
-In einem Eintrag öffnet **Bearbeiten** dasselbe Formular an Ort und Stelle, mit den bisherigen
-Werten. Unten bleibt die Leiste mit **Abbrechen** und **Speichern** stehen; Esc bricht ab,
-Strg+Enter (am Mac Cmd+Enter) speichert. Hast du etwas geändert, fragt Kennwort vor dem Verlassen,
-ob es die Änderungen verwerfen soll. Die Art eines
-gespeicherten Eintrags bleibt. Jede Änderung
-wird eine neue Version; frühere Versionen bleiben auf dem Server erhalten. Haben zwei Geräte
-denselben Eintrag gleichzeitig geändert, führt Kennwort beide Stände zusammen, ohne einen
-stillschweigend zu verwerfen. In einem Tresor, in dem du nur lesen darfst, ist **Bearbeiten**
-ausgegraut.
+In an entry, **Edit** opens the same form in place, with the current
+values. The bar with **Cancel** and **Save** stays at the bottom; Esc cancels,
+Ctrl+Enter (Cmd+Enter on a Mac) saves. If you changed something, Kennwort asks before you leave
+whether it should discard the changes. The kind of a
+saved entry stays. Every change
+becomes a new version; earlier versions are kept on the server. If two devices
+changed the same entry at the same time, Kennwort merges both states without
+silently discarding either. In a vault in which you may only read, **Edit** is
+grayed out.
 
-Geheime Felder tippst du verdeckt; das Auge neben dem Feld zeigt, was dort steht, und verdeckt es
-wieder.
+You type secret fields hidden; the eye next to the field shows what is in it and hides it
+again.
 
-Verliert dein Gerät die Verbindung, während das Formular offen ist, zeigt Kennwort **Offline – nur
-lesen** und sperrt **Speichern**, bis der Server wieder antwortet. Deine Eingaben bleiben so lange
-im Formular stehen; gespeichert ist nichts, und nichts wartet im Hintergrund
-([Ohne Verbindung](konto.md#ohne-verbindung)).
+If your device loses the connection while the form is open, Kennwort shows **Offline – read
+only** and disables **Save** until the server answers again. Until then, what you entered stays
+in the form; nothing is saved, and nothing is waiting in the background
+([Without a connection](konto.md#ohne-verbindung)).
 
-### Frühere Passwörter
+### Earlier passwords { #fruhere-passworter }
 
-Änderst du ein Passwort oder ein anderes geheimes Feld, merkt sich der Eintrag den alten Wert mit
-dem Tag der Änderung. Im Eintrag stehen sie unter **Frühere Passwörter**, das neueste zuerst, als
-Punkte, bis du eines aufdeckst; kopieren kannst du sie wie das Passwort selbst. So kommst du noch
-an ein Konto, wenn eine Änderung beim Dienst nicht geklappt hat.
+When you change a password or another secret field, the entry remembers the old value with
+the day of the change. In the entry they are listed under **Earlier passwords**, newest first, as
+dots until you reveal one; you can copy them like the password itself. That way you can still get
+into an account if a change at the service did not work.
 
-Ein Eintrag behält je Feld die letzten zehn Werte; ein älterer fällt bei der nächsten Änderung
-weg. Leerst du ein geheimes Feld, kommt sein Wert ebenfalls dazu; entfernst du ein eigenes Feld
-ganz, nimmt es seine früheren Werte mit. Die früheren Werte liegen im selben Geheimtext wie der
-Eintrag: Wer den Eintrag lesen darf, sieht auch sie, der Server keinen davon. Den Schlüssel eines
-Einmalcodes zeigt Kennwort auch hier nie.
+An entry keeps the last ten values per field; an older one is dropped at the next
+change. If you clear a secret field, its value is added as well; if you remove a custom field
+entirely, it takes its earlier values with it. The earlier values are in the same encrypted data as the
+entry: whoever may read the entry sees them too, the server none of them. Here too, Kennwort never shows the key of a
+one-time code.
 
-Haben zwei Geräte dasselbe Feld gleichzeitig geändert, kommt der Wert, der nicht bleibt, ebenfalls
-in die früheren Werte des Eintrags; geheime Felder zeigt Kennwort davon unter
-**Frühere Passwörter**.
+If two devices changed the same field at the same time, the value that does not stay is also added
+to the earlier values of the entry; of these, Kennwort shows secret fields under
+**Earlier passwords**.
 
-## Einen Eintrag löschen
+## Deleting an entry { #einen-eintrag-loschen }
 
-**⋯ → Löschen …** im Eintrag fragt nach und legt ihn dann in den **Papierkorb** seines Tresors.
-Er verschwindet aus Liste, Suche, „Zum Ändern“ und Export, die Extension füllt ihn nicht mehr aus,
-und die CLI findet ihn nicht mehr. Auf anderen Geräten, die gerade offen sind, geschieht das sofort.
+**⋯ → Delete …** in the entry asks for confirmation and then puts it in the **Trash** of its vault.
+It disappears from the list, search, “To change” and export, the extension no longer fills it in,
+and the CLI no longer finds it. On other devices that are open at the time, this happens immediately.
 
-Unter der Liste eines Tresors (und unter „Alle Einträge“) steht **Papierkorb · N**, sobald dort etwas
-liegt. Darin stehen die gelöschten Einträge mit ihrem Tresor und dem letzten Tag:
+Below the list of a vault (and below “All entries”), **Trash · N** appears as soon as there is something
+in it. It holds the deleted entries with their vault and the last day:
 
-- **Wiederherstellen** holt den Eintrag zurück, mit allen Feldern, früheren Passwörtern, Tags und
-  seinen Freigaben.
-- Das Papierkorb-Symbol daneben löscht ihn nach einer zweiten Frage **endgültig**: auf allen
-  Geräten, und der Server wirft alle Versionen des Eintrags und seine Freigaben weg. Das lässt sich
-  nicht zurücknehmen.
+- **Restore** brings the entry back, with all its fields, earlier passwords, tags and
+  its shares.
+- The trash can icon next to it deletes the entry **for good** after a second question: on all
+  devices, and the server throws away all versions of the entry and its shares. This cannot be
+  undone.
 
-Nach 30 Tagen im Papierkorb wird ein Eintrag endgültig gelöscht: Kein Gerät zeigt ihn mehr, und die
-Web-App oder Handy-App der nächsten Person, die im Tresor bearbeiten darf, löscht ihn beim Öffnen
-auch auf dem Server.
+After 30 days in the trash, an entry is deleted for good: no device shows it any more, and the
+web app or phone app of the next person who may edit in the vault also deletes it on the server
+when opened.
 
-Löschen, wiederherstellen und endgültig löschen darf, wer im Tresor bearbeiten oder verwalten darf.
-Wer nur liest, sieht weder **Löschen …** noch den Papierkorb, und der Server nimmt es von ihm nicht
-an. Wer das Passwort eines gelöschten Eintrags gesehen hat, kennt es weiter: Ändere es beim Dienst,
-wenn das eine Rolle spielt.
+Deleting, restoring and deleting for good is allowed for whoever may edit or manage in the vault.
+Whoever only reads sees neither **Delete …** nor the trash, and the server does not accept it from
+them. Whoever has seen the password of a deleted entry still knows it: change it at the service
+if that matters.
 
-## Einen Eintrag verschieben
+## Moving an entry { #einen-eintrag-verschieben }
 
-**⋯ → Verschieben …** legt einen Eintrag in einen anderen Tresor, in dem du bearbeiten darfst. Er
-kommt dort mit allem an, was er hat: Feldern, früheren Passwörtern, Tags, Favorit, dem Hinweis „Zum
-Ändern“ und, bei einem Passkey, seinem Schlüssel. Kennwort verschlüsselt ihn auf deinem Gerät unter
-dem Schlüssel des Ziel-Tresors neu und löscht ihn im alten Tresor endgültig; im Papierkorb dort
-liegt er nicht.
+**⋯ → Move …** puts an entry into another vault in which you may edit. It
+arrives there with everything it has: fields, earlier passwords, tags, favorite, the “To
+change” note and, for a passkey, its key. Kennwort re-encrypts it on your device under
+the key of the target vault and deletes it in the old vault for good; it is not in the trash
+there.
 
-- Freigaben des Eintrags und QR-Etiketten gelten danach nicht mehr: Im neuen Tresor ist er ein neuer
-  Eintrag. Teile ihn dort neu und drucke das Etikett neu.
-- Wer den Eintrag bisher lesen konnte, kennt das Passwort weiter, auch wenn der neue Tresor weniger
-  Mitglieder hat. Ändere es beim Dienst, wenn das eine Rolle spielt.
-- Die früheren Versionen auf dem Server gehen mit dem alten Eintrag; die früheren Passwörter stehen
-  im Eintrag selbst und kommen mit.
+- Shares of the entry and QR labels are no longer valid afterwards: in the new vault it is a new
+  entry. Share it again there and print the label again.
+- Whoever could read the entry before still knows the password, even if the new vault has fewer
+  members. Change it at the service if that matters.
+- The earlier versions on the server go with the old entry; the earlier passwords are
+  in the entry itself and come along.
 
-Verschieben gibt es, sobald du in mindestens zwei Tresoren bearbeiten darfst. Kennwort legt den
-Eintrag zuerst im neuen Tresor an und löscht ihn erst dann im alten. Klappt das Anlegen nicht, bleibt
-alles, wie es war. Klappt das Löschen im alten Tresor nicht, etwa weil der Server gerade nicht
-antwortet, nennt der Dialog die Einträge: Sie stehen dann in beiden Tresoren, und Kennwort holt das
-Löschen nicht von selbst nach. Lösche sie im alten Tresor, wenn du sie dort nicht mehr brauchst.
+Moving is available as soon as you may edit in at least two vaults. Kennwort first creates the
+entry in the new vault and only then deletes it in the old one. If creating it fails, everything stays
+as it was. If deleting it in the old vault fails, for example because the server is not answering
+at the moment, the dialog names the entries: they are then in both vaults, and Kennwort does not catch up on
+the deletion by itself. Delete them in the old vault if you no longer need them there.
 
-Ändert jemand anderes den Eintrag im alten Tresor, während du ihn verschiebst, geht diese Änderung
-mit dem Löschen verloren.
+If someone else changes the entry in the old vault while you are moving it, that change
+is lost with the deletion.
 
-### Mehrere Einträge auf einmal
+### Several entries at once { #mehrere-eintrage-auf-einmal }
 
-**Auswählen** über der Liste macht aus jeder Zeile ein Kästchen. Unter der Liste steht dann, wie
-viele gewählt sind, mit **Verschieben …** und **Löschen …** für alle zusammen, etwa um nach einem
-Import aufzuräumen. Wählen lässt sich nur, was du ändern darfst; **Fertig** beendet die Auswahl.
-Kommt nur ein Teil an, sagt der Dialog, wie viele Einträge im Papierkorb sind oder welche nicht
-verschoben wurden; ein zweiter Versuch schickt nur die übrigen.
+**Select** above the list turns each row into a checkbox. Below the list it then says how
+many are selected, with **Move …** and **Delete …** for all of them together, for example to clean up after an
+import. You can only select what you may change; **Done** ends the selection.
+If only some of them get through, the dialog says how many entries are in the trash or which ones were not
+moved; a second attempt sends only the remaining ones.
 
-## Favoriten und Tags
+## Favorites and tags { #favoriten-und-tags }
 
-Der Stern im Eintrag macht ihn zum **Favoriten**; in der Seitenleiste (am Handy als Filter über
-der Liste) zeigt **Favoriten** nur diese Einträge. Der Favorit gehört zum Eintrag, nicht zu dir:
-Wer im Tresor Mitglied ist, sieht dieselben Favoriten, und markieren kann nur, wer dort bearbeiten
-oder verwalten darf. Für die anderen ist der Stern ausgegraut. Eigene Favoriten für jede Person
-sind noch nicht gebaut.
+The star in the entry makes it a **favorite**; in the sidebar (on the phone as a filter above
+the list), **Favorites** shows only these entries. The favorite belongs to the entry, not to you:
+whoever is a member of the vault sees the same favorites, and only someone who may edit
+or manage there can mark them. For the others, the star is grayed out. Personal favorites for each person
+are not built yet.
 
-**Tags** fasst Einträge über Tresore hinweg zusammen, etwa „Steuer“ oder „Baustelle“. Du
-vergibst sie beim Bearbeiten des Eintrags unter **Tags**: einen Namen eingeben und Enter oder
-**Tag hinzufügen**; das Kreuz am Tag entfernt ihn wieder. Im Eintrag stehen die Tags unter dem
-Titel, und die Suche findet einen Eintrag auch über seine Tags. Groß- und Kleinschreibung zählt
-dabei nicht: „Büro“ und „büro“ sind derselbe Tag.
+**Tags** group entries across vaults, for example “Taxes” or “Site”. You
+assign them when editing the entry under **Tags**: enter a name and press Enter or
+**Add tag**; the cross on the tag removes it again. In the entry, the tags stand below the
+title, and search also finds an entry by its tags. Upper and lower case do not
+matter: “Office” and “office” are the same tag.
 
-## Suchen
+## Searching { #suchen }
 
-Die Suche über der Liste (Taste `/`) findet Einträge über den Titel, die Art (etwa „WLAN“), die
-Tags und den Inhalt jedes Felds, das nicht geheim ist: Benutzername, Website, E-Mail, Notizen,
-eigene Textfelder. Groß- und Kleinschreibung und Akzente zählen nicht, „buro“ findet „Büro“ und
-„strasse“ findet „Straße“. Passwörter, andere geheime Felder, frühere Passwörter und Schlüssel von
-Einmalcodes durchsucht Kennwort nie; wer ein Passwort eintippt, erfährt so nicht, in welchem
-Eintrag es steht. Die Suche läuft auf deinem Gerät, der Server sieht sie nicht. Enter oder die
-Pfeiltaste nach unten öffnet aus dem Suchfeld den ersten Treffer.
+The search above the list (key `/`) finds entries by title, kind (such as “Wi-Fi”),
+tags and the content of every field that is not secret: username, website, email, notes,
+custom text fields. Upper and lower case and accents do not matter, “buro” finds “Büro” and
+“strasse” finds “Straße”. Kennwort never searches passwords, other secret fields, earlier passwords and keys of
+one-time codes; so someone who types in a password does not learn which
+entry it is in. The search runs on your device, the server does not see it. Enter or the
+down arrow key opens the first match from the search field.
 
-## Zum Ändern
+## To change { #zum-andern }
 
-**Zum Ändern** sammelt Einträge, deren Passwort schwach ist oder in mehr als einem Eintrag steht,
-den du sehen kannst, Einträge, deren geheime Felder jemand lesen konnte, der den Tresor
-verlassen hat, und Einträge, die in höchstens 30 Tagen [ablaufen](#ablaufdatum) oder abgelaufen
-sind; die Seitenleiste zeigt, wie viele es sind, am Handy der Filter „Zum Ändern · N“
-(ohne Zahl, solange es keine gibt). In
-der Liste tragen sie den Hinweis „ändern“, und im Eintrag steht, warum: „Das Passwort ist schwach
-…“, „Dasselbe Passwort steht in N Einträgen.“ mit Links zu den anderen Einträgen, „Anna hatte Zugriff bis 20.11.2026. Ändere:
-Passwort.“ oder „Läuft in 12 Tagen ab, am 31.12.2026.“ Sobald du das Passwort änderst oder das
-Ablaufdatum verlängerst, verschwindet der Eintrag aus der Liste.
+**To change** collects entries whose password is weak or is in more than one entry
+that you can see, entries whose secret fields could be read by someone who has left the
+vault, and entries that [expire](#ablaufdatum) in at most 30 days or have
+expired; the sidebar shows how many there are, on the phone the filter “To change · N”
+(without a number as long as there are none). In
+the list they carry the badge “change”, and the entry says why: “The password is weak
+…”, “The same password is used in N entries.” with links to the other entries, “Anna had access until Nov 20, 2026. Change:
+Password.” or “Expires in 12 days, on Dec 31, 2026.” As soon as you change the password or extend the
+expiry date, the entry disappears from the list.
 
-Den Hinweis auf jemanden, der gegangen ist, setzt das Gerät, das nach dem Austritt den
-Tresor-Schlüssel wechselt ([Wenn jemand geht](tresore.md#wenn-jemand-geht)), und danach jedes
-Gerät, das einen Eintrag aus der Zeit vor dem Austritt ändert. Er steht verschlüsselt im Eintrag
-selbst, alle Mitglieder sehen ihn, und er bleibt bei jeder anderen Änderung erhalten. Jedes Feld
-geht aus ihm heraus, sobald sein Wert sich ändert; mit dem letzten Feld verschwindet der Hinweis.
-Einen PIN oder einen TOTP-Schlüssel nennt er ebenso wie ein Passwort.
+The note about someone who has left is set by the device that changes the vault key after
+they leave ([When someone leaves](tresore.md#wenn-jemand-geht)), and after that by every
+device that changes an entry from the time before they left. It is stored encrypted in the entry
+itself, all members see it, and it is kept through every other change. Each field
+drops out of it as soon as its value changes; with the last field, the note disappears.
+It names a PIN or a TOTP key just like a password.
 
-Geprüft werden die Passwörter von Logins und WLAN und die Passphrase eines SSH-Schlüssels. Eine
-PIN, eine Prüfnummer oder ein API-Schlüssel ist kurz oder vom Dienst vorgegeben; die prüft
-Kennwort nicht, ebenso wenig eigene geheime Felder.
+Kennwort checks the passwords of logins and Wi-Fi and the passphrase of an SSH key. A
+PIN, a security code or an API key is short or set by the service; Kennwort does not check
+those, nor custom secret fields.
 
-Als **schwach** gilt ein Passwort,
+A password counts as **weak** if
 
-- das in einer Liste der 1000 häufigsten Passwörter steht, auch mit Ziffern oder Zeichen davor
-  oder dahinter und in beliebiger Schreibung („Password1!“ wie „password“), oder
-- das nach Länge und Art der Zeichen unter 60 Bit kommt, der Grenze des Generators. Dabei zählt
-  jede Art von Zeichen, die vorkommt (Klein- und Großbuchstaben, Ziffern, Sonderzeichen,
-  Umlaute), und eine Folge desselben Zeichens nur einmal.
+- it is in a list of the 1000 most common passwords, also with digits or symbols before
+  or after it and in any capitalization (“Password1!” like “password”), or
+- by length and kinds of characters it comes to less than 60 bits, the generator's threshold. Here
+  every kind of character that occurs counts (lowercase and uppercase letters, digits, symbols,
+  umlauts), and a run of the same character counts only once.
 
-Das ist eine grobe Schätzung. Die Liste stammt aus englischsprachigen Datenlecks; deutsche Wörter
-wie „Passwort“ oder „Hallo“, Namen, die deutsche Tastaturreihe „qwertz“ oder Daten erkennt sie
-nicht. „Sommer2019“ fällt nur wegen seiner Länge auf, „Sommer2019!xyz“ nicht. Ein Passwort, das hier nicht auftaucht, ist darum nicht
-sicher stark; der Generator macht eines, das es ist. Ob ein Passwort in einem Datenleck
-aufgetaucht ist, prüft auf Wunsch die [Sicherheits-Übersicht](sicherheit.md#prufung-gegen-datenlecks).
+This is a rough estimate. The list comes from English-language data breaches; it does not recognize German words
+such as “Passwort” or “Hallo”, names, the German keyboard row “qwertz” or
+dates. “Sommer2019” is flagged only because of its length, “Sommer2019!xyz” is not. So a password that does not show up here is not
+necessarily strong; the generator makes one that is. Whether a password has appeared in a data
+breach is checked, if you want, by the [security overview](sicherheit.md#prufung-gegen-datenlecks).
 
-**Doppelt** ist ein Passwort, das genau so in mindestens einem anderen Eintrag steht, auch in
-einem, der mit dir geteilt ist. Dein Gerät vergleicht die entschlüsselten Einträge im Speicher,
-jedes Mal, wenn sie sich ändern. Weder die Passwörter noch Prüfsummen davon noch das Ergebnis
-gehen an den Server oder werden gespeichert; ein anderes Mitglied sieht seine eigene Liste, je
-nachdem, welche Einträge es lesen kann.
+A password is **reused** if exactly the same one is in at least one other entry, including
+one that is shared with you. Your device compares the decrypted entries in memory
+every time they change. Neither the passwords nor checksums of them nor the result
+go to the server or are stored; another member sees their own list, depending
+on which entries they can read.
 
-## Einen einzelnen Eintrag teilen
+## Sharing a single entry { #einen-einzelnen-eintrag-teilen }
 
-Manchmal braucht jemand aus der Firma nur einen Zugang aus einem Tresor, nicht den ganzen Tresor.
-Dann wählst du im Eintrag **Teilen**. Der Dialog zeigt, mit wem der Eintrag schon geteilt ist, und
-bietet alle bestätigten Personen der Firma an, die nicht Mitglied des Tresors sind. Du wählst eine
-Person, auf Wunsch einen letzten Tag, und **Teilen**. Teilen darf, wer im Tresor bearbeiten oder
-verwalten darf; wer nur lesen darf, sieht **Teilen** ausgegraut.
+Sometimes someone in the company needs only one login from a vault, not the whole vault.
+Then you choose **Share** in the entry. The dialog shows who the entry is already shared with and
+offers all confirmed people of the company who are not members of the vault. You choose a
+person, a last day if you want, and **Share**. Whoever may edit or
+manage in the vault may share; whoever may only read sees **Share** grayed out.
 
-Die Person kann den Eintrag nur lesen, nicht ändern und nicht weiter teilen. Sie sieht auch
-spätere Änderungen, bis der letzte Tag vorbei ist oder du die Freigabe entfernst. Vom übrigen
-Tresor sieht sie nichts, auch nicht seinen Namen.
+The person can only read the entry, not change it and not share it further. They also see
+later changes, until the last day has passed or you remove the share. They see nothing of the rest of the
+vault, not even its name.
 
-**Entfernen** nimmt die Freigabe zurück. Kennwort verschlüsselt den Eintrag dabei mit einem neuen
-Schlüssel neu und speichert ihn als neue Version; mit dem Schlüssel, den die Person hatte, öffnet
-sich keine spätere Version mehr. Wer den Eintrag sonst noch geteilt bekommen hat, bekommt den
-neuen Schlüssel automatisch. Erst danach verschwindet die Freigabe; klappt das Neuverschlüsseln
-nicht, etwa weil der Server nicht erreichbar ist, bleibt sie stehen, und du entfernst sie einfach
-noch einmal. Was die Person vorher lesen konnte, kennt sie weiter: Ändere das Passwort, wenn das
-nicht so bleiben soll.
+**Remove** takes the share back. In doing so, Kennwort re-encrypts the entry with a new
+key and saves it as a new version; the key that the person had no longer opens
+any later version. Anyone else the entry is shared with gets the
+new key automatically. Only then does the share disappear; if the re-encryption
+fails, for example because the server cannot be reached, it stays, and you simply remove it
+once more. What the person could read before, they still know: change the password if
+that should not stay so.
 
-### Mit mir geteilt
+### Shared with me { #mit-mir-geteilt }
 
-Was andere mit dir geteilt haben, steht in der Seitenleiste unter **Mit mir geteilt**, am Handy
-als eigener Filter über der Liste. Diese Einträge erscheinen nicht unter „Alle Einträge“; im
-Eintrag steht, wer ihn geteilt hat, und **Bearbeiten** und **Teilen** sind ausgegraut. Bevor
-Kennwort einen geteilten Eintrag zeigt, prüft dein Gerät, dass ihn jemand aus deiner Firma mit
-zertifiziertem Schlüssel an dich geteilt hat, dass der Schlüssel dazu passt und dass er nicht
-älter ist als eine Version, die du schon gesehen hast. Eine Freigabe, die entfernt wurde, zeigt
-es nicht mehr. Wie das geschützt ist und wo Grenzen bleiben, steht im
-[Sicherheitsdesign](sicherheitsdesign.md#p-10-einzelnen-eintrag-teilen).
+What others have shared with you is in the sidebar under **Shared with me**, on the phone
+as a separate filter above the list. These entries do not appear under “All entries”; the
+entry says who shared it, and **Edit** and **Share** are grayed out. Before
+Kennwort shows a shared entry, your device checks that someone from your company with a
+certified key shared it with you, that the key fits it and that it is not
+older than a version you have already seen. It no longer shows a share that has been
+removed. How this is protected and where limits remain is described in the
+[security design](sicherheitsdesign.md#p-10-einzelnen-eintrag-teilen).
 
-## Passwörter und Passphrasen erzeugen
+## Generating passwords and passphrases { #passworter-und-passphrasen-erzeugen }
 
-Der **Generator** erzeugt auf deinem Gerät ein zufälliges Passwort oder eine Passphrase:
+The **Generator** creates a random password or a passphrase on your device:
 
-- **Passwort**: 8 bis 64 Zeichen aus Klein- und Großbuchstaben, nach Wahl mit Ziffern und
-  Sonderzeichen (`!#$%&*+-=?@^_`); von jeder gewählten Art ist mindestens ein Zeichen dabei.
-  Für Ziffern und Sonderzeichen stellst du ein, wie viele mindestens vorkommen (0 bis 9, sonst
-  eines); passen sie mit je einem Klein- und Großbuchstaben nicht in die Länge, zählen weniger
-  Sonderzeichen, dann weniger Ziffern. **Mehrdeutige Zeichen vermeiden** lässt `0 O o 1 I i l |`
-  weg, die sich in vielen Schriften gleichen. Jedes Passwort, das die Vorgaben erfüllt, ist gleich
-  wahrscheinlich, und die Pflichtzeichen stehen an zufälligen Stellen. Im Ergebnis sind Ziffern
-  blau und Sonderzeichen rot gefärbt; kopiert wird der reine Text.
-- **Passphrase**: 3 bis 10 Wörter aus der Wortliste der Electronic Frontier Foundation (7776
-  englische Wörter), getrennt durch Bindestrich, Punkt, Unterstrich oder Leerzeichen, nach Wahl
-  groß beginnend und mit einer angehängten Ziffer.
+- **Password**: 8 to 64 characters from lowercase and uppercase letters, optionally with digits and
+  symbols (`!#$%&*+-=?@^_`); at least one character of each chosen kind is included.
+  For digits and symbols you set how many occur at least (0 to 9, otherwise
+  one); if they do not fit into the length together with one lowercase and one uppercase letter, fewer
+  symbols count, then fewer digits. **Avoid ambiguous characters** leaves out `0 O o 1 I i l |`,
+  which look alike in many fonts. Every password that meets the requirements is equally
+  likely, and the required characters are at random positions. In the result, digits are
+  blue and symbols red; what is copied is the plain text.
+- **Passphrase**: 3 to 10 words from the word list of the Electronic Frontier Foundation (7776
+  English words), separated by a hyphen, period, underscore or space, optionally
+  capitalized and with a digit added at the end.
 
-Unter dem Ergebnis steht, wie stark es ist, in Bit: so viele Ja-Nein-Fragen müsste jemand
-erraten, der deine Einstellungen kennt. Unter 60 Bit gilt als schwach, ab 80 Bit als stark; ein
-Passwort mit 20 Zeichen und allen Arten hat 124 Bit, eine Passphrase aus fünf Wörtern 64 Bit.
-**Neu erzeugen** würfelt neu, **Kopieren** legt das Ergebnis in die Zwischenablage.
+Below the result it says how strong it is, in bits: that is how many yes-or-no questions someone who knows
+your settings would have to guess. Below 60 bits counts as weak, from 80 bits as strong; a
+password with 20 characters and all kinds has 124 bits, a passphrase of five words 64 bits.
+**Generate again** rolls a new one, **Copy** puts the result on the clipboard.
 
-Ob und wann Kennwort wieder aus der Zwischenablage leert, was du mit einem Kopierknopf aus einem
-Eintrag oder dem Generator kopierst, hängt von App und Browser ab:
-[Zwischenablage und Bildschirmschutz](handy.md#zwischenablage-und-bildschirmschutz).
+Whether and when Kennwort clears from the clipboard what you copied with a copy button from an
+entry or the generator depends on the app and the browser:
+[Clipboard and screen protection](handy.md#zwischenablage-und-bildschirmschutz).
 
-Kennwort merkt sich auf diesem Gerät die Einstellungen, nie ein erzeugtes Passwort. Im Formular
-eines Eintrags füllt **Passwort erzeugen** (bei SSH-Schlüsseln **Passphrase erzeugen**) das Feld
-mit den zuletzt gewählten Einstellungen für Passwörter und zeigt es an. Darunter stehen dann Länge
-und Zeichenarten wie im Generator; änderst du sie, würfelt Kennwort neu und merkt sich die
-Einstellung.
+Kennwort remembers the settings on this device, never a generated password. In the form
+of an entry, **Generate Password** (for SSH keys, **Generate Passphrase**) fills the field
+using the settings last chosen for passwords and shows it. Below it you then see the length
+and kinds of characters as in the generator; if you change them, Kennwort rolls a new one and remembers the
+setting.
 
-## Was dein Gerät prüft
+## What your device checks { #was-dein-gerat-pruft }
 
-Bevor Kennwort einen Eintrag zeigt, prüft dein Gerät, dass ihn ein Mitglied mit dem Recht zu
-bearbeiten signiert hat, dass er zu diesem Tresor und dieser Stelle gehört und dass er nicht
-älter ist als eine Version, die das Gerät schon kannte. Einen Eintrag, der nicht passt, zeigt es
-nicht. Auch dass ein Eintrag endgültig gelöscht ist, glaubt es nur einem Mitglied, das bearbeiten
-darf, und nicht dem Server: Verschwindet ein Eintrag ohne eine solche Löschung, zeigt dein Gerät ihn
-weiter, wie es ihn kannte; taucht ein endgültig gelöschter wieder auf, zeigt es ihn nicht. Wie das
-im Einzelnen geschützt ist, steht im
-[Sicherheitsdesign](sicherheitsdesign.md#p-09-eintrage-speichern-und-lesen).
+Before Kennwort shows an entry, your device checks that a member with the right to
+edit signed it, that it belongs to this vault and this place, and that it is not
+older than a version the device already knew. It does not show an entry that does not
+fit. That an entry is deleted for good, it also believes only from a member who may edit,
+and not from the server: if an entry disappears without such a deletion, your device keeps showing it
+as it knew it; if one that was deleted for good turns up again, it does not show it. How this
+is protected in detail is described in the
+[security design](sicherheitsdesign.md#p-09-eintrage-speichern-und-lesen).
 
-Der Server bekommt nur Geheimtexte: Er sieht, dass es einen Eintrag gibt, wie groß er ist, wann
-er sich geändert hat und dass er endgültig gelöscht wurde, aber weder Titel noch Benutzername,
-Passwort oder Website, und auch nicht, ob er im Papierkorb liegt. Einträge und
-ihre Änderungen gibt er nur an Mitglieder des Tresors und einen geteilten Eintrag an die Person,
-mit der er geteilt ist.
+The server receives entries only encrypted: it sees that there is an entry, how large it is, when
+it changed and that it was deleted for good, but not the title, the username, the
+password or the website, and not whether it is in the trash either. It gives entries and
+their changes only to members of the vault, and a shared entry to the person
+it is shared with.

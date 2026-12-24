@@ -3,7 +3,7 @@
  * Google Authenticator's QR codes, K-503, or open a KeePass database or a password-protected
  * Bitwarden export with its password, K-502),
  * map a table's columns (or open Kennwort's own encrypted export, K-504), check the preview, import into a vault, then delete the file. The file is read and
- * parsed on the device only (docs/plan.md, Import und Export). The plaintext lives in this page's
+ * parsed on the device only (docs/plan.md, Import and export). The plaintext lives in this page's
  * state while the mapping or the preview needs it and no longer: the import's end keeps only
  * counts, and leaving the page drops the rest. The file's bytes are zeroed once parsed; strings
  * JavaScript cannot wipe, so they wait for the garbage collector like every decrypted entry.

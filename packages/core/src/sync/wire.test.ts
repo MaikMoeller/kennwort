@@ -82,7 +82,10 @@ describe("vault wire schemas", () => {
       name: null,
       nameEpoch: null,
     });
+    const gone = { id, name: null, nameEpoch: null, deleted: true };
+    expect(VaultListWire.parse({ vaults: [gone] }).vaults[0]?.deleted).toBe(true);
     for (const vault of [
+      { ...gone, deleted: false },
       { name, nameEpoch: 0 },
       { id: encodeBytes(new Uint8Array(15)), name, nameEpoch: 0 },
       { id, nameEpoch: 0 },

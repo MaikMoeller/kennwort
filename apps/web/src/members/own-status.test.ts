@@ -118,6 +118,33 @@ describe("createOwnStatus", () => {
   });
   const max = view(3, { status: "waiting", invitedBy: id(2) });
 
+  // #178: the own name for the rail and the settings
+  it("knows the own row and name, marked unless signed, and keeps them while a load fails", () => {
+    setLocale("de", { reload: false });
+    const [shown, setShown] = createSignal<VaultsShown>({ state: "loading" });
+    let dispose = () => {};
+    const status = createRoot((d) => {
+      dispose = d;
+      return createOwnStatus(
+        { shown, reload: () => {} },
+        () => id(2),
+        () => true,
+      );
+    });
+    expect(status.name()).toBeUndefined();
+    setShown(ready([jonas, anna]));
+    flush();
+    expect(status.me()).toEqual(anna);
+    expect(status.name()).toBe("Anna");
+    setShown({ state: "failed", error: "unreachable" });
+    flush();
+    expect(status.name()).toBe("Anna");
+    setShown(ready([jonas, view(2, { unconfirmedName: "Anna" })]));
+    flush();
+    expect(status.name()).toBe("Anna (Name unbestätigt)");
+    dispose();
+  });
+
   it("loads the vaults anew every few seconds while the account waits, and stops once confirmed", () => {
     vi.useFakeTimers();
     const [shown, setShown] = createSignal<VaultsShown>({ state: "loading" });

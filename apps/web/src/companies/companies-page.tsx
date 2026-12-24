@@ -5,6 +5,7 @@
  * that they belong together from anything but the requests of one device.
  */
 import type { StateDeps } from "@kennwort/client/session/state-sync.ts";
+import { MEMBER_NAME_LENGTH } from "@kennwort/core";
 import {
   Badge,
   Button,
@@ -38,23 +39,29 @@ const linkErrorText = (error: LinkError | "link") =>
 
 type Done = { ok: true; value: string } | { ok: false; error: LinkError | "link" };
 
-/** A form that links a company: its name and one more field, then the switch to it */
+/**
+ * A form that links a company: its name and one more field, then the switch to it. For a new
+ * company also what its members will see its owner called: both names get signed (#178)
+ */
 export const LinkForm = (props: {
   title: string;
   field: string;
   hint: string;
   submit: string;
-  onLink: (name: string, value: string) => Promise<Done>;
+  nameHint?: string;
+  asksOwnName?: boolean;
+  onLink: (name: string, value: string, ownName: string) => Promise<Done>;
   onLinked: (accountId: string) => void;
 }) => {
   const [name, setName] = createSignal("");
   const [value, setValue] = createSignal("");
+  const [ownName, setOwnName] = createSignal("");
   const [error, setError] = createSignal<LinkError | "link">();
   const [busy, setBusy] = createSignal(false);
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
     setBusy(true);
-    const done = await props.onLink(name(), value());
+    const done = await props.onLink(name(), value(), ownName());
     setBusy(false);
     if (!done.ok) return setError(done.error);
     setError(undefined);
@@ -65,11 +72,21 @@ export const LinkForm = (props: {
       <h2 class={panelTitleClass}>{props.title}</h2>
       <Input
         label={m.companies_name()}
-        hint={m.companies_name_hint()}
-        maxlength={100}
+        hint={props.nameHint ?? m.companies_name_hint()}
+        maxlength={props.asksOwnName ? MEMBER_NAME_LENGTH : 100}
         required
         onInput={(event) => setName(event.currentTarget.value)}
       />
+      <Show when={props.asksOwnName}>
+        <Input
+          label={m.setup_name()}
+          hint={m.setup_name_hint()}
+          autocomplete="name"
+          maxlength={MEMBER_NAME_LENGTH}
+          required
+          onInput={(event) => setOwnName(event.currentTarget.value)}
+        />
+      </Show>
       <Input
         label={props.field}
         hint={props.hint}
@@ -187,7 +204,9 @@ export const CompaniesPage = (props: {
             field={m.setup_code()}
             hint={m.companies_setup_hint()}
             submit={m.companies_setup_submit()}
-            onLink={(name, code) => companies().setUp(props.api, name, code)}
+            nameHint={m.companies_setup_name_hint()}
+            asksOwnName
+            onLink={(name, code, ownName) => companies().setUp(props.api, name, code, ownName)}
             onLinked={linked}
           />
         </div>

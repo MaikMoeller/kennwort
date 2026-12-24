@@ -3,6 +3,7 @@ import type { JSX } from "@solidjs/web";
 import { render } from "@solidjs/web";
 import { flush } from "solid-js";
 import { afterEach, describe, expect, it } from "vitest";
+import { entries, vaultName, vaults } from "./demo-entries.test-kit.ts";
 import { Frame } from "./frame/frame.tsx";
 import { createNavigation, type Navigation } from "./navigation.ts";
 
@@ -35,6 +36,9 @@ const open = (
         onLocale={() => {}}
         onAddDevice={() => {}}
         members={members}
+        entries={() => entries}
+        vaults={() => vaults}
+        vaultName={vaultName}
         vaultsPage={vaultsPage}
       />
     ),

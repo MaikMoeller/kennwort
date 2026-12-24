@@ -100,13 +100,10 @@ const pickFrom = (chars: string, below: RandomBelow) => chars[below(chars.length
 
 const binomials = (n: number) => {
   const rows: bigint[][] = [[1n]];
-  for (let i = 1; i <= n; i++)
-    rows.push(
-      Array.from(
-        { length: i + 1 },
-        (_, k) => (rows[i - 1]?.[k - 1] ?? 0n) + (rows[i - 1]?.[k] ?? 0n),
-      ),
-    );
+  for (let i = 1; i <= n; i++) {
+    const above = rows[i - 1] as bigint[];
+    rows.push(Array.from({ length: i + 1 }, (_, k) => (above[k - 1] ?? 0n) + (above[k] ?? 0n)));
+  }
   return rows;
 };
 
@@ -145,7 +142,7 @@ const countSplits = (length: number, kinds: Kind[]) => {
         at + 1,
         left - n,
         [...counts, n],
-        weight * (choose[left]?.[n] ?? 0n) * BigInt(kind.chars.length) ** BigInt(n),
+        weight * ((choose[left] as bigint[])[n] as bigint) * BigInt(kind.chars.length) ** BigInt(n),
       );
   };
   walk(0, length, [], 1n);

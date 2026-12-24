@@ -93,7 +93,7 @@ describe("E-20: the server and a one-time link", () => {
     expect((await openLinkContent(stripped, secret)).ok).toBe(false);
   });
 
-  // Restrisiko (P-18): the count and the expiry are the server's to keep. One that ignores them
+  // Residual risk (P-18): the count and the expiry are the server's to keep. One that ignores them
   // hands the same ciphertext out again, and it still opens; this test pins that down honestly.
   it("can replay a ciphertext past its count, which still opens: limits hold only on an honest server", async () => {
     const { ciphertext, secret } = await madeLink();
