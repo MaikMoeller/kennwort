@@ -283,6 +283,12 @@ Auf deinem bekannten Gerät bleibt der Secret Key gleich, deine anderen Geräte 
 der neuen Passphrase weiter. Auf einem fremden Gerät bekommst du einen neuen Secret Key; deine
 anderen Geräte brauchen ihn dann zusammen mit der neuen Passphrase.
 
+Liefert der Server später den Stand mit der vergessenen Passphrase wieder aus, bleibt jedes Gerät
+gesperrt, das von der neuen schon weiß, wie nach [Passphrase ändern](#passphrase-andern). Setz die
+Passphrase am besten auf einem Gerät zurück, das dein Konto kennt: Es weiß noch, welcher Stand bisher
+galt, auch wenn der Server schon beim Zurücksetzen einen falschen liefert
+([Sicherheitsdesign](sicherheitsdesign.md#p-12-recovery-kit)).
+
 ## Schlüssel erneuern
 
 Ist dein Recovery-Kit in fremde Hände geraten, erneuerst du unter **Einstellungen → Schlüssel

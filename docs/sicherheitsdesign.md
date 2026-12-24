@@ -133,7 +133,7 @@ nicht existiert.
 | E-04 | `packages/core/src/adversary/emergency.test.ts`, `packages/client/src/emergency/emergency.test.ts` | Wartezeit läuft, widersprochen, nicht die eigene Anfrage, wiederholt |
 | E-05 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/adversary/root-check.test.ts`, `packages/core/src/adversary/emergency.test.ts`, `apps/server/src/account/emergency.test.ts`, `packages/core/src/adversary/name-swap.test.ts`, `apps/server/src/adversary/name-attacks.test.ts` | nicht zertifizierter Autor, nicht für mich; vertauschte Namen: der signierte Name bleibt beim Schlüssel, ein nur behaupteter heißt „Name unbestätigt“ |
 | E-06 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/membership/verify-log.test.ts`, `packages/core/src/adversary/account-deletion.test.ts`, `packages/core/src/adversary/handover.test.ts`, `packages/core/src/membership/vault-life.test.ts`, `apps/server/src/adversary/vault-life-attacks.test.ts` | kein Verwalter, falsche Signatur; auch für Umbenennen und Löschen eines Tresors |
-| E-07 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/membership/verify-log.test.ts`, `packages/core/src/adversary/exit.test.ts`, `packages/core/src/adversary/account-deletion.test.ts`, `packages/core/src/adversary/handover.test.ts`, `apps/web/src/session/offline-unlock.test.ts`, `apps/extension/src/account/popup-restart.test.ts`, `apps/server/src/adversary/passphrase-attacks.test.ts`, `apps/web/src/session/session-passphrase.test.ts`, `packages/core/src/account/change-passphrase.test.ts`, `apps/extension/src/account/popup-account.test.ts`, `apps/cli/src/account.test.ts`, `apps/server/src/adversary/vault-life-attacks.test.ts`, `apps/web/src/vaults/vault-life.test.ts` | Lücke, Rückfall, neuere oder unbekannte Epoche; zurückgespielter Name, vorgetäuschtes oder zurückgenommenes Löschen eines Tresors; ein abgelöster verpackter AK nach einer neuen Passphrase: abgelöst, bleibt gesperrt |
+| E-07 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/membership/verify-log.test.ts`, `packages/core/src/adversary/exit.test.ts`, `packages/core/src/adversary/account-deletion.test.ts`, `packages/core/src/adversary/handover.test.ts`, `apps/web/src/session/offline-unlock.test.ts`, `apps/extension/src/account/popup-restart.test.ts`, `apps/server/src/adversary/passphrase-attacks.test.ts`, `apps/server/src/adversary/forgotten-passphrase-attacks.test.ts`, `apps/web/src/session/session-passphrase.test.ts`, `packages/core/src/account/change-passphrase.test.ts`, `packages/core/src/account/renew.test.ts`, `apps/extension/src/account/popup-account.test.ts`, `apps/cli/src/account.test.ts`, `apps/server/src/adversary/vault-life-attacks.test.ts`, `apps/web/src/vaults/vault-life.test.ts` | Lücke, Rückfall, neuere oder unbekannte Epoche; zurückgespielter Name, vorgetäuschtes oder zurückgenommenes Löschen eines Tresors; ein abgelöster verpackter AK nach einer neuen Passphrase: abgelöst, bleibt gesperrt |
 | E-08 | `packages/core/src/membership/verify-log.test.ts`, `packages/core/src/adversary/epoch-order.test.ts`, `packages/core/src/adversary/handover.test.ts`, `packages/core/src/account/merge-fork.test.ts` | Gabelung, ältere Epoche, kein Bearbeiter |
 | E-09 | `packages/core/src/adversary/catalog.test.ts`, `apps/web/src/pairing/pairing.test.ts`, `apps/server/src/auth/pairing.test.ts`, `apps/server/src/adversary/pairing-attacks.test.ts`, `apps/web/src/account/add-device-page.test.tsx`, `apps/web/src/recovery/recovery.test.ts` | ein Gerät des Servers bekommt kein AK: Fingerabdruck aus dem QR-Code passt nicht, Paket öffnet nicht ohne das Kopplungs-Geheimnis. Ein Gerät, dessen Link jemand schickt, bekommt auch keins: Gerätecode stimmt nicht, Passphrase stimmt nicht, vor der Bestätigung kein Paket. Kennwort hat keine Geräteschlüssel, an die geteilt würde; geteilt wird nur an zertifizierte Kontoschlüssel (E-05) |
 | E-10 | `packages/core/src/adversary/eth.test.ts`, `apps/server/src/adversary/root-attacks.test.ts`, `packages/core/src/membership/root-change.test.ts`, `packages/core/src/membership/verify-log.root.test.ts`, `apps/server/src/account/root.test.ts` | nicht zertifizierter Unterzeichner, Gabelung, ersetzter Wurzelschlüssel |
@@ -558,8 +558,9 @@ Firmen-Wurzelschlüssels, bekannte Schlüsselbündel, der letzte Stand jedes Mit
 die höchste Version jedes Eintrags, die Einladungen, die das Konto zertifiziert hat, mit dem Konto
 dazu, je Konto das Ausstellungsdatum des neuesten Zertifikats, das es gesehen hat, und die
 höchste Version der Firmen-Richtlinie mit ihrer Sperrzeit und die bestätigten Wechsel des
-Wurzelschlüssels (`retiredRoots`, P-07), dazu der Name jedes verpackten AK, den eine in den
-Einstellungen geänderte Passphrase abgelöst hat (`retiredUnlock`, [P-03](#p-03-entsperren)); dazu die Zugänge zu den weiteren Firmen des Kontos
+Wurzelschlüssels (`retiredRoots`, P-07), dazu der Name jedes verpackten AK, den eine neue Passphrase
+abgelöst hat, in den Einstellungen geändert ([P-03](#p-03-entsperren)) oder nach dem Recovery Key gesetzt
+([P-12](#p-12-recovery-kit); `retiredUnlock`); dazu die Zugänge zu den weiteren Firmen des Kontos
 (`linked`, [P-27](#p-27-mehrere-firmen-ubergabe-an-den-kunden-und-qr-etiketten)); dazu, keine Prüfung, sondern eine
 Einstellung, die auf keinem Gerät im Klartext auf die Festplatte soll: die Hosts, für die die Extension nie das
 Speichern anbietet (K-404, P-17). Er ist ein F-01-Geheimtext unter AK (Zweck `account-state`,
@@ -933,8 +934,8 @@ den Wechsel erfahren hat, öffnet sie nur mit der neuen; bricht seine Verbindung
 Geheimtexte neu geholt hat, öffnet sie mit keiner, bis es wieder mit dem Server entsperrt. Ein
 Gerät ohne behaltenen Kontozustand, oder eines, das seit dem Wechsel weder entsperrt noch den
 Kontozustand geschrieben hat, erkennt einen Server nicht, der Geheimtext, Salt und Kontozustand von vor dem
-Wechsel zusammen zurückspielt. Eine neue Passphrase nach dem Recovery Key (P-12) trägt den
-abgelösten Geheimtext nicht in den Kontozustand ein. Ein Client von vor dieser Version kennt das
+Wechsel zusammen zurückspielt. Nach der Firmen-Recovery (P-13) steht der abgelöste Geheimtext
+nicht im Kontozustand. Ein Client von vor dieser Version kennt das
 Feld `retiredUnlock` nicht und lässt es weg, wenn er den Kontozustand zurückschreibt; Geräte, die
 ihren Kontozustand behalten haben, führen es wieder ein.
 
@@ -2033,17 +2034,37 @@ legt danach einen neuen Recovery Key an.
 
 Passphrase vergessen: Das Gerät meldet sich mit dem Recovery Key an ([P-02](#p-02-anmelden)), lädt
 die Geheimtexte und öffnet AK mit dem Recovery Key. Dann wählt der Benutzer eine neue Passphrase,
-und das Gerät erzeugt ein neues Konto-Salt und einen neuen Recovery Key, verpackt AK unter beiden neu
-und ersetzt in einem Schritt (`PUT /api/account/unlock`) beide Geheimtexte, das Salt und beide
-Anmelde-Schlüssel. Der Server nimmt das nur mit einer Signatur des bisherigen Recovery-Anmelde-
-Schlüssels über Konto und alle neuen Werte an (Zweck `unlock-renewal`) und nur mit Geheimtexten in
-der Größe eines verpackten AK: Eine Sitzung allein, etwa ein gestohlenes Token, ersetzt nichts.
+und das Gerät (`renewUnlock` in `packages/core/src/account/renew.ts`) erzeugt ein neues Konto-Salt und
+einen neuen Recovery Key, verpackt AK unter beiden neu und trägt den Namen des verpackten AK, den die
+neue Passphrase ablöst, in den Kontozustand ein (`retiredUnlock`, wie in [P-03](#p-03-entsperren)). In
+einem Schritt (`PUT /api/account/unlock`) ersetzt es beide Geheimtexte, das Salt, beide
+Anmelde-Schlüssel und den Kontozustand. Der Server nimmt alles zusammen in einer Transaktion oder
+nichts:
+
+- nur mit dem Beweis des bisherigen Recovery-Anmelde-Schlüssels über jeden neuen Wert,
+  `sign("unlock-renewal", konto-ID, salt, anmelde-pk, recovery-anmelde-pk, AK unter der Passphrase,
+  AK unter dem Recovery Key, kontozustand, zähler)` (F-03): Eine Sitzung allein, etwa ein gestohlenes
+  Token, ersetzt nichts. Ein Client von vor #248 schickt und signiert keinen Kontozustand; das lehnt
+  der Server ab (`403`), denn der abgelöste Geheimtext bliebe sonst ohne Namen;
+- nur auf dem Zähler des Kontozustands, den er hält (sonst `409`; das Gerät lädt neu und beginnt noch
+  einmal auf dem neueren Stand);
+- nur mit Geheimtexten in der Größe eines verpackten AK.
 
 Danach melden die alte Passphrase und der alte Recovery Key nicht mehr an. AK bleibt aber derselbe,
 damit nichts anderes neu verpackt werden muss; wer den alten Recovery-Geheimtext aufbewahrt hat –
 der Server oder wer eine frühere Antwort mitgelesen hat –, öffnet AK mit dem alten Recovery Key
-weiterhin. Ist das Kit in fremde Hände geraten, schützt erst die Erneuerung von AK und der
+weiterhin, und `retiredUnlock` nennt diesen Geheimtext nicht. Ist das Kit in fremde Hände geraten, schützt erst die Erneuerung von AK und der
 Benutzer-Schlüssel (unten, K-307 Teil e).
+
+**Rollback-Schutz (#248).** Liefert ein Server den abgelösten verpackten AK der vergessenen Passphrase
+wieder aus, öffnet ihn kein Gerät, dessen Kontozustand ihn nennt; geprüft wird an denselben Stellen
+wie nach einer Änderung in den Einstellungen ([P-03](#p-03-entsperren), E-07), und deren Restrisiken
+gelten auch hier. Eines kommt dazu: Beim Zurücksetzen kann das Gerät nicht prüfen, ob der gelieferte
+Geheimtext der echte ist, denn die Passphrase dazu ist vergessen. Ein Server, der schon dann lügt,
+könnte einen anderen liefern und den echten für später behalten. Darum trägt das Gerät auch den
+Geheimtext aus seiner Offline-Kopie ([P-22](#p-22-offline-kopie)) ein. **Restrisiko:** Ein Gerät ohne
+diese Kopie kennt nur den gelieferten. Setzt jemand die Passphrase auf einem solchen Gerät zurück,
+während der Server lügt, fällt der echte Geheimtext später nicht auf.
 
 Ein Gerät, das das Konto kennt, behält seinen Secret Key, sodass die übrigen Geräte weiter
 funktionieren; ein fremdes Gerät kennt ihn nicht und erzeugt einen neuen, den das neue Kit zeigt.
@@ -2237,9 +2258,9 @@ Hash des Kontozustands passen zu dem, was der Server liefert, AK öffnet Schlüs
 Kontozustand, und der Wurzelschlüssel der Firma hat den Fingerabdruck aus dem Schlüsselblock und hat
 genau dessen Schlüssel für dieses Konto zertifiziert (`checkRecovered`). Danach wählt der
 Mitarbeiter eine neue Passphrase; das Gerät erzeugt einen neuen Secret Key und einen neuen Recovery
-Key und ersetzt die Entsperr-Wege wie in P-12 (`PUT /api/account/unlock`), bewiesen mit dem
-Ed25519-Schlüssel des Kontos aus dem Schlüsselblock (Zweck `unlock-renewal-account`), da weder
-Passphrase noch Recovery Key da sind. Das neue Recovery-Kit wird gezeigt. AK bleibt derselbe; der
+Key und ersetzt die Entsperr-Wege wie in P-12 (`PUT /api/account/unlock`), aber ohne den
+Kontozustand, bewiesen mit dem Ed25519-Schlüssel des Kontos aus dem Schlüsselblock (Zweck
+`unlock-renewal-account`), da weder Passphrase noch Recovery Key da sind. Das neue Recovery-Kit wird gezeigt. AK bleibt derselbe; der
 Inhaber kannte ihn ohnehin (das ist der Sinn der Hinterlegung).
 
 **Neuer Schlüssel, wenn ein Inhaber geht.** Er hatte den privaten Recovery-Schlüssel und damit jeden

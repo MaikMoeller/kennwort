@@ -185,7 +185,9 @@ vor jedem Update.
 Hat jemand nach dem Backup seine [Passphrase geändert](konto.md#passphrase-andern), kennt der
 Server wieder nur die alte: Die neue lehnt er ab, und die alte nehmen die Geräte nicht mehr, die
 von der Änderung wissen. Die Person entsperrt mit ihrem Passkey oder über **Passphrase vergessen?**
-mit dem Recovery-Kit und wählt dabei eine neue Passphrase.
+mit dem Recovery-Kit und wählt dabei eine neue Passphrase. Hat sie die Passphrase nach dem Backup
+über **Passphrase vergessen?** neu gesetzt, gilt dasselbe, aber der Server kennt dann nur das
+Recovery-Kit von davor.
 
 ## Die Wiederherstellung proben
 
