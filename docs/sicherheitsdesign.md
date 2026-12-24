@@ -974,10 +974,10 @@ Kontozustand führt sie wie Web-App und Extension in jeden ein, den der Server l
    daraus verlässt das Gerät. Das gilt für jeden Weg, auf dem der Link in den Dialog kommt, ob
    geöffnet (`/link#…`) oder eingefügt. Ohne beides wird nichts verpackt und nichts gesendet
    (siehe „Ein fremder Link“ unten).
-4. Dann verpackt es AK, Konto-ID, Secret Key und den Hash seines aktuellen Kontozustands – die des
-   Stammkontos, auch wenn eine weitere Firma offen ist –
+4. Dann verpackt es AK, Konto-ID, Secret Key und den Hash seines aktuellen Kontozustands
    (`SHA-512/256` über den versiegelten Kontozustand) an den Einmal-Schlüssel (F-02, Zweck `device`,
-   Kontext `r`) und schickt das Paket an den Server. Weil `r` in Schlüsselableitung und AAD
+   Kontext `r`) und schickt das Paket an den Server. Verpackt wird das Stammkonto, auch wenn eine
+   weitere Firma offen ist. Weil `r` in Schlüsselableitung und AAD
    eingeht, öffnet das neue Gerät kein Paket, das der Server selbst verpackt hat: Er kennt den
    Einmal-Schlüssel, aber nicht `r`, und kann so auch keinen passenden Vergleichscode erzwingen; die erste Antwort gilt, danach ändert sich die Kopplung
    nicht mehr. Der Secret Key reist mit, damit das neue Gerät später wie jedes andere mit der
