@@ -968,14 +968,16 @@ Kontozustand führt sie wie Web-App und Extension in jeden ein, den der Server l
    Satz, dass das andere Gerät das ganze Konto bekommt und vor ihr liegen muss, und verlangt den
    Gerätecode, den sie vom neuen Gerät abliest und eintippt, und ihre Passphrase. Den Code rechnet
    das entsperrte Gerät aus `pk` und `r` nach. Die Passphrase prüft es selbst: Sie muss mit dem
-   Secret Key des Geräts den versiegelten AK des offenen Kontos öffnen (wie beim Löschen des
-   Kontos, [P-28](#p-28-konto-loschen-und-daten-herunterladen)); weder sie noch ein Schlüssel
+   Secret Key des Geräts den versiegelten AK des Stammkontos öffnen, auch wenn eine weitere Firma
+   offen ist ([P-27](#p-27-mehrere-firmen-ubergabe-an-den-kunden-und-qr-etiketten); geprüft wie beim
+   Löschen des Kontos, [P-28](#p-28-konto-loschen-und-daten-herunterladen)); weder sie noch ein Schlüssel
    daraus verlässt das Gerät. Das gilt für jeden Weg, auf dem der Link in den Dialog kommt, ob
    geöffnet (`/link#…`) oder eingefügt. Ohne beides wird nichts verpackt und nichts gesendet
    (siehe „Ein fremder Link“ unten).
 4. Dann verpackt es AK, Konto-ID, Secret Key und den Hash seines aktuellen Kontozustands
    (`SHA-512/256` über den versiegelten Kontozustand) an den Einmal-Schlüssel (F-02, Zweck `device`,
-   Kontext `r`) und schickt das Paket an den Server. Weil `r` in Schlüsselableitung und AAD
+   Kontext `r`) und schickt das Paket an den Server. Verpackt wird das Stammkonto, auch wenn eine
+   weitere Firma offen ist. Weil `r` in Schlüsselableitung und AAD
    eingeht, öffnet das neue Gerät kein Paket, das der Server selbst verpackt hat: Er kennt den
    Einmal-Schlüssel, aber nicht `r`, und kann so auch keinen passenden Vergleichscode erzwingen; die erste Antwort gilt, danach ändert sich die Kopplung
    nicht mehr. Der Secret Key reist mit, damit das neue Gerät später wie jedes andere mit der

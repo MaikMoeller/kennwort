@@ -182,30 +182,33 @@ export const AddDevicePage = (props: {
     const link = readPairingLink(text);
     if (!link) return setError(m.add_error_link());
     const opened = props.session.opened();
+    // The passphrase and this device's Secret Key are the home's, whichever company is on screen
+    // (K-605); the own new device gets the home account too, which holds the ways into the others
+    const home = props.session.companies.home();
     const secretKey = props.session.device()?.secretKey;
-    if (!opened || !secretKey) return setError(m.error_unexpected());
+    if (!opened || !home || !secretKey) return setError(m.error_unexpected());
     setBusy(true);
     const result = member
       ? await approveMember(props.api, opened, member, link, {
           ...consent,
           secretKey,
-          // The passphrase is the home's, whichever company is on screen (K-605)
-          home: props.session.companies.home(),
+          home,
           ...(props.derive ? { derive: props.derive } : {}),
         })
-      : await answerPairing(props.api, opened, secretKey, link, consent, props.derive);
+      : await answerPairing(props.api, home, secretKey, link, consent, props.derive);
     setBusy(false);
     if (!result.ok) return setError(answerError(result.error));
     setError(undefined);
     setAnswered({ link, code: result.code, ...(member ? { member } : {}) });
   };
   const confirm = async (shown: Answered) => {
-    const opened = props.session.opened();
+    // The account that answered confirms: the company's for a member, the home for the own device
+    const from = shown.member ? props.session.opened() : props.session.companies.home();
     const confirmed =
-      opened !== undefined &&
+      from !== undefined &&
       (shown.member
-        ? await confirmRecovery(props.api, opened, shown.member, shown.link)
-        : await props.api.confirmPairing(opened.token, shown.link.id));
+        ? await confirmRecovery(props.api, from, shown.member, shown.link)
+        : await props.api.confirmPairing(from.token, shown.link.id));
     if (!confirmed) return setError(m.add_error_gone());
     setDone(true);
   };

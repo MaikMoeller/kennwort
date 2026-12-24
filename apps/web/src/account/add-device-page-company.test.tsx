@@ -9,6 +9,7 @@ import {
   grantRecoveryKey,
   type MemberView,
   newCompanyRecoveryKey,
+  openDevicePackage,
   recoveryPolicy,
   standardPolicy,
 } from "@kennwort/core";
@@ -125,6 +126,9 @@ const jonasAtMueller = async () => {
 
   const device = xwingKeyPair();
   const answered: Uint8Array[] = [];
+  // The own new device (P-04): who answered with which package, and who confirmed
+  const paired: { token: string; pkg: Uint8Array }[] = [];
+  const confirmedBy: string[] = [];
   const api = {
     keys,
     pairingKey: async () => device.publicKey,
@@ -145,8 +149,17 @@ const jonasAtMueller = async () => {
       answered.push(pkg);
       return true;
     },
+    answerPairing: async (token: string, _id: string, pkg: Uint8Array) => {
+      paired.push({ token, pkg });
+      return true;
+    },
+    auditAction: async () => true,
+    confirmPairing: async (token: string) => {
+      confirmedBy.push(token);
+      return true;
+    },
   } as unknown as AddDeviceDeps;
-  return { session, api, answered, keys: device, anna, bernd, home, owner };
+  return { session, api, answered, paired, confirmedBy, keys: device, anna, bernd, home, owner };
 };
 
 const field = (root: ParentNode, label: string) => {
@@ -193,6 +206,18 @@ const mount = async (made: Awaited<ReturnType<typeof jonasAtMueller>>) => {
   await until(() => !!field(root, "Gerät für"));
   return root;
 };
+/** What the new device shows: its link, pasted here, and its entry code, typed here */
+const enterLink = (root: ParentNode, publicKey: Uint8Array) => {
+  const link = { id: "p1", fingerprint: deviceFingerprint(publicKey), secret: randomBytes(32) };
+  set(field(root, "Link vom neuen Gerät"), pairingLink("https://kennwort.example", link), "input");
+  return link;
+};
+const enterCode = (root: ParentNode, publicKey: Uint8Array, secret: Uint8Array) =>
+  set(field(root, "Gerätecode vom neuen Gerät"), deviceEntryCode(publicKey, secret), "input");
+const clickConfirm = (root: ParentNode) =>
+  [...root.querySelectorAll("button")]
+    .find((button) => button.textContent?.startsWith("Code stimmt"))
+    ?.click();
 const stakes = (name: string) =>
   `Das andere Gerät bekommt damit das ganze Konto von ${name} und muss jetzt bei ${name} liegen; hat dir jemand anderes den Link oder den Code geschickt, brich ab.`;
 
@@ -233,22 +258,9 @@ describe("the add-device page with a further company on screen", () => {
     expect(encodeBytes(made.owner.accountId)).not.toBe(encodeBytes(made.home.accountId));
     const root = await mount(made);
 
-    const link = {
-      id: "p1",
-      fingerprint: deviceFingerprint(made.keys.publicKey),
-      secret: randomBytes(32),
-    };
-    set(
-      field(root, "Link vom neuen Gerät"),
-      pairingLink("https://kennwort.example", link),
-      "input",
-    );
+    const link = enterLink(root, made.keys.publicKey);
     set(field(root, "Gerät für"), encodeBytes(made.anna.accountId), "change");
-    set(
-      field(root, "Gerätecode vom neuen Gerät"),
-      deviceEntryCode(made.keys.publicKey, link.secret),
-      "input",
-    );
+    enterCode(root, made.keys.publicKey, link.secret);
     // A passphrase that is not his: nothing is opened, nothing sent
     set(field(root, "Deine Passphrase"), "Falsche Worte hier drin", "input");
     await submit(root, () => !!alert(root));
@@ -260,5 +272,39 @@ describe("the add-device page with a further company on screen", () => {
     expect(alert(root)).toBeUndefined();
     expect(code(root)?.textContent).toMatch(/^\d{3} \d{3}$/);
     expect(made.answered).toHaveLength(1);
+    clickConfirm(root);
+    await until(() => made.confirmedBy.length > 0);
+    expect(made.confirmedBy).toEqual([made.owner.token]);
+  });
+});
+
+describe("the own new device with a further company on screen", () => {
+  // Issue 249: the own new device is answered and confirmed by the home account
+  it("adds the own device with the home account while a further company is on screen", async () => {
+    const made = await jonasAtMueller();
+    const root = await mount(made);
+    const link = enterLink(root, made.keys.publicKey);
+    enterCode(root, made.keys.publicKey, link.secret);
+    set(field(root, "Deine Passphrase"), "Falsche Worte hier drin", "input");
+    await submit(root, () => !!alert(root));
+    expect(alert(root)).toBe("Die Passphrase stimmt nicht. Es wurde nichts gesendet.");
+    expect(made.paired).toEqual([]);
+
+    set(field(root, "Deine Passphrase"), PASSPHRASE, "input");
+    await submit(root, () => !!code(root));
+    expect(alert(root)).toBeUndefined();
+    expect(made.paired).toHaveLength(1);
+    const [sent] = made.paired;
+    if (!sent) throw new Error("nothing sent");
+    expect(sent.token).toBe(made.home.token);
+    const { secretKey, publicKey } = made.keys;
+    const opened = openDevicePackage(secretKey, publicKey, link.secret, sent.pkg);
+    if (!opened.ok) throw new Error("package");
+    expect(encodeBytes(opened.value.accountId)).toBe(encodeBytes(made.home.accountId));
+    expect(encodeBytes(opened.value.accountKey)).toBe(encodeBytes(made.home.accountKey));
+
+    clickConfirm(root);
+    await until(() => made.confirmedBy.length > 0);
+    expect(made.confirmedBy).toEqual([made.home.token]);
   });
 });
