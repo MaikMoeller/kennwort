@@ -83,6 +83,33 @@ export const annaRow = (c: Awaited<ReturnType<typeof jonasCompany>>, secret?: Ui
   return { row, invitation, account: anna };
 };
 
+/** The device someone accepted Jonas's invitation on: the open session, its upload and its bundle */
+export const invitedDevice = async (c: Awaited<ReturnType<typeof jonasCompany>>) => {
+  let upload: AccountUpload | undefined;
+  const api = fakeApi({
+    accept: async (_id, _token, u) => {
+      upload = u;
+      return { ok: true, value: "token-2" };
+    },
+  });
+  const session = createSession({ api, storage: memory(), derive });
+  await session.accept(
+    "BQUFBQUFBQUFBQUFBQUFBQ",
+    "einladung",
+    c.opened.state.rootFingerprint,
+    new Uint8Array(32).fill(8),
+    PASSPHRASE,
+  );
+  const opened = session.opened();
+  if (!opened || !upload) throw new Error("accept");
+  const bundle = {
+    accountId: opened.accountId,
+    xwingPublicKey: opened.keyBlock.xwing.publicKey,
+    edPublicKey: opened.keyBlock.ed.publicKey,
+  };
+  return { session, opened, upload, bundle };
+};
+
 /** A company without company recovery (K-307 part c): no key, no grant, no deposit */
 export const noRecovery: RecoveryApi = {
   saveRecoveryKey: async () => false,
