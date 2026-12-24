@@ -165,7 +165,7 @@ does not exist.
 | E-20 | `apps/server/src/adversary/link-attacks.test.ts`, `packages/crypto/src/one-time-link.test.ts`, `apps/server/src/links/links.test.ts` | key and content never at the server; does not match; delivered more often, it still opens – residual risk, see [P-18](#p-18-einmal-links) |
 | E-21 | `packages/core/src/adversary/catalog.test.ts`, `apps/web/src/export/export.test.ts` | a slipped-in entry is not certified and does not end up in the export; import and export run only in the client, only the audit event goes to the server |
 | E-22 | `apps/web/src/sw/worker.test.ts`, `apps/web/src/sw/worker.review.test.ts`, `apps/web/src/sw/server-paths.test.ts`, `e2e/pwa.spec.ts` | wrong hash, wrong signature, missing file, older release |
-| E-23 | `packages/core/src/audit/chain.test.ts`, `packages/core/src/audit/stretch.test.ts`, `packages/core/src/audit/evidence.test.ts`, `packages/core/src/account/audit-seen.test.ts`, `apps/server/src/audit/audit.test.ts`, `apps/web/src/audit/audit-page.test.tsx`, `apps/web/src/audit/audit-seen.test.tsx`, `apps/web/src/audit/audit-live.test.tsx` | see [P-20](#p-20-audit-log) |
+| E-23 | `packages/core/src/audit/chain.test.ts`, `packages/core/src/audit/stretch.test.ts`, `packages/core/src/audit/evidence.test.ts`, `packages/core/src/audit/replaced-key.test.ts`, `packages/core/src/account/audit-seen.test.ts`, `apps/server/src/audit/audit.test.ts`, `apps/web/src/audit/audit-page.test.tsx`, `apps/web/src/audit/audit-seen.test.tsx`, `apps/web/src/audit/audit-live.test.tsx` | see [P-20](#p-20-audit-log) |
 | E-24 | `packages/core/src/adversary/catalog.test.ts`, `apps/server/src/auth/auth.test.ts` | – the server gets only the account ID and a signature, never the passphrase, the Secret Key or a key derived from them |
 | E-25 | `packages/core/src/adversary/catalog.test.ts`, `packages/core/src/account/pairing.test.ts`, `apps/web/src/pairing/pairing.test.ts` | not authentic, different account state, different account |
 | E-26 | `packages/core/src/adversary/exit.test.ts`, `packages/core/src/adversary/epoch-order.test.ts`, `packages/core/src/membership/rotation.test.ts`, `apps/server/src/sync/rotation-routes.test.ts`, `apps/web/src/offline/local-copy.test.ts` | key change due, key withheld, newer epoch, not an editor |
@@ -3287,7 +3287,7 @@ signed `delete` of a manager, P-06), a changed passphrase
 client signs `sign("audit", company, actor, action, subject)` with its
 Ed25519 key (actions: `export`, `recovery`, `key-rotation`, `emergency-access`, since
 K-307 part e `account-rekey` and `audit-export`); after a renewal of the keys (P-12) `verifyAudit` checks an
-action against every key that the account had; `subject` is an ID that it chooses once, the same action with the same ID
+action against every key that the account had (the audit log page also checks their order, below); `subject` is an ID that it chooses once, the same action with the same ID
 twice counts as replayed. For an export, `subject` also names format and scope
 (`format/scope/export ID`, P-19, `packages/core/src/audit/export-subject.ts`), so the signature
 covers who exported what; the time comes from the server. The export of the audit log itself is `audit-export` with
@@ -3377,6 +3377,62 @@ pages are added, the device decides anew.
 *Limit:* Whoever recomputes the chain can put a forged action in a place before the current
 certificate or withhold the certificate. Then it stands there as “Signature cannot be checked”, never as
 checked; if the account had already seen the log, the head stands out as well.
+
+**Signatures with a replaced key** (`packages/core/src/audit/replaced-key.ts`): Whoever renews their keys
+because the kit is in the wrong hands ([P-12](#p-12-recovery-kit)) wants the old ones to sign nothing
+any more. The page orders an account's keys by their newest certificates, because each one after a renewal
+is issued later than those before it; a key confirmed under the current company root comes last. For someone
+who left only the dates count, because which key was their last one is the server's word. A signature with a replaced key is **wrong** if
+
+- a line of the account with a later key already stands before it, whatever the times say; or
+- the log has, up to this line, reached the time of the next certificate (plus 5 minutes) and fewer
+  `member-certified` for the account follow than it has later keys.
+
+Real actions from before the renewal stay checked. An honest server accepts none with the old key
+afterwards: the renewal ends every other session and every old way to sign in within the same
+transaction, no device has a queue for signed actions, and `POST /api/audit` accepts only
+signatures with the key that the account has right now (otherwise `bad-signature`, `403`). This also
+applies to what the renewing device itself signed shortly before and what arrives only afterwards, and
+to a key that was replaced before anyone confirmed it.
+
+The time in the certificate comes from the clock of the owner or admin who issues it. If that clock is slow,
+the time lies before real actions with the old key; but then their confirmation still follows in the log, and
+there is no alarm if it is loaded.
+
+If the server withholds the certificate of a key that was valid between two others, the
+signature with it matches no known key. A line of the same account with a replaced key
+after it therefore also counts as **cannot be checked**, not as checked. The exception is a key that was
+confirmed only after the unknown line (by more than 5 minutes, after the latest time in the log up to
+there): Then the unknown one was its predecessor, for example because someone renewed twice before an admin
+confirmed. This counts only once the log is loaded back to the first event; before that the page may also
+mark real lines as “cannot be checked”, and likewise if the admin's clock was slow.
+
+*Limits:* Whoever has the old key and controls the server can still put an action in a place before
+the renewal by recomputing the chain; only accounts that already knew the log notice this.
+If they also withhold every line with the new key, including `account-rekey`, they can make up a
+confirmation after the forged action; then it counts as checked. Between the renewal and the new certificate
+no other device knows the new key, and the alarm comes only with the certificate. If an account has
+renewed twice and the server withholds the certificate and every line of the middle key, a
+forgery with the first one counts as checked up to the certificate of the third: Nothing then shows that the
+middle one existed. The same applies if the admin's clock was so far ahead when confirming the first key, or
+the server wrote such early times into the log from the start, that the middle one seems to lie before it.
+
+If the server leaves out a certificate that it showed before, the key no longer counts as a later one. Lines
+that it signed then “cannot be checked”, and neither can those with an older key after them; but if the server
+withholds those lines too, a forgery with the older key counts as checked. As with every alarm of this page, a server that
+then delivers a clean log makes it disappear when the page is opened again, when the log is loaded anew
+because another device has seen more, or when it refuses the pages after the problem during an export.
+Against a shortened or rewritten log that this account has already seen, the remembered head helps.
+
+Whoever left keeps a replaced company root (P-07) and can date certificates under it back, up to its replacement.
+A member's key confirmed under the current root still comes last. But between several older keys they can change the order: with the server they then make
+a forgery with the oldest key count as checked before the first line with today's key, or make the page warn wrongly.
+
+The page can also warn wrongly in two rare cases, both only if the admin's clock was slow by more than 5 minutes
+when confirming, or the server's clock was ahead by as much. The admin confirms new keys while the page is loading or open, and the confirmation is still
+missing in the loaded lines: then it helps to open the audit log again. Or someone renewed twice before
+the confirmation, and an action with the middle key stands after the time of the certificate: it looks like a
+signature with a foreign key, and this alarm stays. In both cases, ask the person the line is said to come from.
 
 Before the file of an export, the
 device looks for its `audit-export` in the newly loaded log, with the members as of now, in case someone has just renewed

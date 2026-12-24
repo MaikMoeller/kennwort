@@ -150,6 +150,7 @@ export {
   type AuditFailure,
   type AuditFields,
   type AuditHead,
+  type AuditKey,
   type AuditPartCheck,
   type AuditProblem,
   AuditText,
@@ -160,6 +161,7 @@ export {
   isCanonical,
   isClientAction,
   signAudit,
+  signerOf,
   verifyAudit,
 } from "./audit/chain.ts";
 export {

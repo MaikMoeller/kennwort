@@ -19,7 +19,7 @@ import {
 
 type Certificate = NonNullable<MemberView["certificate"]>;
 type Keys = typeof anna;
-const [k1, k2, k3] = [anna, person(0x21), person(0x22)];
+const [k1, k2, k3, k4] = [anna, person(0x21), person(0x22), person(0x23)];
 const cert = (keys: Keys, day: number) =>
   ({ edPublicKey: keys.ed.publicKey, issuedAt: dayOf(day) / 1000 }) as Certificate;
 const withAnna = (over: Partial<MemberView>) =>
@@ -29,6 +29,11 @@ const signed = (keys: Keys, day: number, n: number): Step => ({
   actor: ids.anna,
   subject: idOf(n),
   signedBy: keys.ed.secretKey,
+  time: dayOf(day),
+});
+const confirmed = (day: number): Step => ({
+  action: "member-certified",
+  subject: ids.anna,
   time: dayOf(day),
 });
 
@@ -118,6 +123,137 @@ describe("keys renewed, honest server", () => {
     await until(() => rowText(root, 2) !== "");
     expect(alertText(root)).toBe("");
     expect(rowText(root, 1)).not.toContain("nicht prüfbar");
+  });
+});
+
+describe("the old key after a renewal (P-12)", () => {
+  it("attack: a line with the old key after the new one is an alarm, across pages too", async () => {
+    // The kit was stolen, Anna renewed: who has it and the server signs an export in her name
+    const now = withAnna({ certificate: cert(k2, 5), previous: [cert(k1, 1)] });
+    const steps = [signed(k1, 2, 1), signed(k2, 4, 2), {}, signed(k1, 2, 3), {}];
+    const root = await show(depsOf(serverOf(steps, { size: 2 }), { people: () => now }).deps);
+    await until(() => alertText(root) !== "");
+    expect(alertText(root)).toContain("Nr. 3 trägt nicht die Unterschrift");
+  });
+
+  it("attack: so is one after her new certificate, though the server hides the renewal", async () => {
+    const now = withAnna({ certificate: cert(k2, 5), previous: [cert(k1, 1)] });
+    const steps = [signed(k1, 2, 1), { time: dayOf(6) }, signed(k1, 2, 3)];
+    const root = await show(depsOf(serverOf(steps), { people: () => now }).deps);
+    expect(alertText(root)).toContain("Nr. 2 trägt nicht die Unterschrift");
+  });
+
+  it("renewed twice, a new role and a new root in between: every line stays checked", async () => {
+    const now = withAnna({
+      certificate: cert(k3, 12),
+      previous: [cert(k2, 8), cert(k3, 10)],
+      earlier: [cert(k1, 1), cert(k1, 3), cert(k2, 6)],
+    });
+    const steps = [signed(k1, 2, 1), signed(k1, 5, 2), signed(k2, 6, 3), signed(k2, 9, 4)];
+    const last = [signed(k3, 10, 5), signed(k3, 13, 6)];
+    const { deps } = depsOf(serverOf([...steps, ...last]), { people: () => now });
+    expect(status(await show(deps))).toContain("Alle 6 Ereignisse geprüft");
+  });
+
+  it("attack: the server hides the second of three keys: the first counts no more behind it", async () => {
+    const steps = [signed(k2, 4, 2), {}, signed(k1, 7, 3), signed(k3, 9, 4)];
+    const now = withAnna({ certificate: cert(k3, 10), previous: [cert(k1, 1)] });
+    const root = await show(depsOf(serverOf(steps), { people: () => now }).deps);
+    expect(alertText(root)).toBe("");
+    expect(status(root)).not.toContain("Alle 4 Ereignisse geprüft");
+    // The line with the hidden key, and the one with the first key behind it
+    expect(rowText(root, 0)).toContain("nicht prüfbar");
+    expect(rowText(root, 2)).toContain("nicht prüfbar");
+    expect(rowText(root, 3)).not.toContain("nicht prüfbar");
+  });
+
+  it("honest: a key never confirmed casts no doubt on the one confirmed after it", async () => {
+    const now = withAnna({ certificate: cert(k4, 20), previous: [cert(k1, 1), cert(k3, 6)] });
+    const before = [signed(k1, 2, 1), signed(k2, 3, 2), signed(k3, 4, 3), confirmed(6)];
+    const steps = [...before, signed(k3, 8, 4), signed(k4, 19, 5), confirmed(20)];
+    const root = await show(depsOf(serverOf(steps), { people: () => now }).deps);
+    expect(alertText(root)).toBe("");
+    expect(rowText(root, 1)).toContain("nicht prüfbar");
+    for (const line of [2, 4]) expect(rowText(root, line)).not.toContain("nicht prüfbar");
+  });
+});
+
+describe("certificates made with a replaced root, and the old key", () => {
+  const steps = [signed(k2, 4, 2), confirmed(5), signed(k1, 7, 3)];
+  const alarm = async (over: Partial<MemberView>) =>
+    alertText(await show(depsOf(serverOf(steps), { people: () => withAnna(over) }).deps));
+
+  it("attack: one of today's key dated back does not make it the older one", async () => {
+    const earlier = [cert(k2, 1)];
+    const text = await alarm({ certificate: cert(k2, 5), previous: [cert(k1, 2)], earlier });
+    expect(text).toContain("trägt nicht die Unterschrift");
+  });
+
+  it("attack: nor does one of the old key with a late date", async () => {
+    const earlier = [cert(k1, 6)];
+    const text = await alarm({ certificate: cert(k2, 5), previous: [cert(k1, 2)], earlier });
+    expect(text).toContain("trägt nicht die Unterschrift");
+  });
+});
+
+describe("the old key while the page is open", () => {
+  it("attack: a forged line that comes with an export is an alarm, and the file says so", async () => {
+    const now = withAnna({ certificate: cert(k2, 5), previous: [cert(k1, 1)] });
+    const clean = [signed(k2, 4, 2), confirmed(5)];
+    const server = serverOf(clean);
+    const { deps, saved } = depsOf(server, { people: () => now });
+    const { sign } = deps;
+    deps.sign = (subject) => {
+      server.state.events = serverOf([...clean, signed(k1, 7, 3)]).state.events;
+      return sign(subject);
+    };
+    const root = await show(deps);
+    await click(root, "JSON");
+    await until(() => saved.length === 1);
+    expect(alertText(root)).toContain("Nr. 2 trägt nicht die Unterschrift");
+    expect(JSON.parse(new TextDecoder().decode(saved[0]?.bytes)).chain.whole).toBe(false);
+  });
+
+  it("attack: a certificate left out during an export makes the old key count no more", async () => {
+    const box = { people: withAnna({ certificate: cert(k2, 5), previous: [cert(k1, 1)] }) };
+    const clean = [signed(k2, 4, 2), confirmed(5)];
+    const server = serverOf(clean);
+    const { deps, saved } = depsOf(server, { people: () => box.people });
+    const { sign } = deps;
+    deps.sign = (subject) => {
+      server.state.events = serverOf([...clean, signed(k1, 7, 3)]).state.events;
+      box.people = withAnna({ status: "waiting", previous: [cert(k1, 1)] });
+      return sign(subject);
+    };
+    const root = await show(deps);
+    await click(root, "JSON");
+    await until(() => saved.length === 1);
+    expect(JSON.parse(new TextDecoder().decode(saved[0]?.bytes)).chain.whole).toBe(false);
+    expect(rowText(root, 2)).toContain("nicht prüfbar");
+    expect(status(root)).not.toContain("Alle 4 Ereignisse geprüft");
+  });
+
+  it("limit: confirmed by a slow clock between page and people it warns, until opened again", async () => {
+    // Her new keys were confirmed on day 5 by an admin whose clock said day 4
+    const server = serverOf([{ time: dayOf(3) }, signed(k1, 5, 1), signed(k2, 5, 2)]);
+    const after = withAnna({ certificate: cert(k2, 4), previous: [cert(k1, 1)] });
+    const box = { people: withAnna({ status: "waiting", previous: [cert(k1, 1)] }) };
+    const open = async () => {
+      if (box.people === after) return;
+      box.people = after;
+      server.append({
+        actor: ids.jonas,
+        action: "member-certified",
+        subject: ids.anna,
+        signature: new Uint8Array(),
+      });
+    };
+    const { deps } = depsOf(server, { people: () => box.people, open });
+    expect(alertText(await show(deps))).toContain("Nr. 1 trägt nicht die Unterschrift");
+    leave();
+    const again = await show(deps);
+    expect(alertText(again)).toBe("");
+    expect(status(again)).toContain("Alle 4 Ereignisse geprüft");
   });
 });
 

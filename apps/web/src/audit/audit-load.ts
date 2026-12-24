@@ -4,6 +4,7 @@
  */
 import {
   type AuditFailure,
+  type AuditKey,
   type AuditPartCheck,
   type AuditSeen,
   type AuditStretch,
@@ -57,21 +58,46 @@ const currentKeyOf = ({ certificate, previous = [], earlier = [] }: MemberView) 
   return { key, since: (same.at(-1) ?? certificate).issuedAt * 1000 };
 };
 
-/** The keys that count for an account: those of its certificates, also under a replaced root */
+/**
+ * The keys of an account in the order they replaced each other: every certificate after a renewal
+ * is issued later than the ones before (P-12), so a key's newest one gives its place. A key
+ * certified under today's root comes last: whoever has a replaced root can date a certificate back
+ * and would otherwise make it the older one. For someone who left it is only the server's word which
+ * key was the last one, so there the dates alone count
+ */
+const historyOf = ({
+  status,
+  certificate,
+  previous = [],
+  earlier = [],
+}: MemberView): AuditKey[] => {
+  const served = certificate ? [certificate] : [];
+  const all = [...previous, ...earlier, ...served].toSorted((a, b) => b.issuedAt - a.issuedAt);
+  const newestFirst = status === "certified" ? [...served, ...all] : all;
+  const keys = new Map(newestFirst.map((c) => [encodeBytes(c.edPublicKey), c.edPublicKey]));
+  return [...keys.values()].toReversed().map((key) => {
+    const since = newestFirst.filter((c) => sameKey(c.edPublicKey, key)).map((c) => c.issuedAt);
+    return { key, since: Math.min(...since) * 1000 };
+  });
+};
+
+/**
+ * The keys that count for an account: those of its certificates, also under a replaced root. Worked
+ * out once for each person, since the check asks for every line
+ */
 const checkOf = (companyId: string, people: readonly MemberView[]): AuditPartCheck => {
-  const byId = new Map(people.map((person) => [encodeBytes(person.accountId), person]));
+  const byId = new Map(
+    people.map((person) => {
+      const history = historyOf(person);
+      const keys = history.map(({ key }) => key);
+      return [encodeBytes(person.accountId), { keys, history, current: currentKeyOf(person) }];
+    }),
+  );
   return {
     companyId,
-    publicKeysOf: (actor) => {
-      const { certificate, previous = [], earlier = [] } = byId.get(actor) ?? {};
-      const all = [...(certificate ? [certificate] : []), ...previous, ...earlier];
-      const keys = new Map(all.map((c) => [encodeBytes(c.edPublicKey), c.edPublicKey]));
-      return [...keys.values()];
-    },
-    currentOf: (actor) => {
-      const person = byId.get(actor);
-      return person && currentKeyOf(person);
-    },
+    publicKeysOf: (actor) => byId.get(actor)?.keys ?? [],
+    currentOf: (actor) => byId.get(actor)?.current,
+    historyOf: (actor) => byId.get(actor)?.history ?? [],
   };
 };
 

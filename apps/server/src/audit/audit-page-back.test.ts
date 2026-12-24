@@ -9,6 +9,7 @@ import {
   isWhole,
 } from "@kennwort/core";
 import { signInSetup } from "../testing/sign-in-setup.ts";
+import { giveSigningKey, signedAction } from "../testing/signing.ts";
 import { syncSetup } from "../testing/sync-setup.ts";
 import { AUDIT_PAGE } from "./routes.ts";
 import { recordAudit } from "./store.ts";
@@ -82,7 +83,6 @@ describe("GET /api/audit backwards (#184)", () => {
 });
 
 describe("the export of the log in the log (#184)", () => {
-  const signature = encodeBytes(new Uint8Array(65).fill(1));
   const subject = auditExportSubject({
     format: "csv",
     rows: 12,
@@ -90,34 +90,38 @@ describe("the export of the log in the log (#184)", () => {
   });
   const weber = async () => {
     const setup = await signInSetup();
-    const post = (token: string, text: string) =>
-      setup.request("/api/audit", {
-        token,
-        body: { action: "audit-export", subject: text, signature },
-      });
-    return { setup, post };
+    const person = async (role: "owner" | "admin" | "member", seed: number) => {
+      const { id: actor, token } = await setup.member("weber", role);
+      const { secretKey } = giveSigningKey(setup.db, actor, seed);
+      const post = (subject: string) => {
+        const event = { companyId: "weber", actor, action: "audit-export", subject } as const;
+        return setup.request("/api/audit", { token, body: signedAction(secretKey, event) });
+      };
+      return { id: actor, token, post };
+    };
+    return { setup, person };
   };
 
   it("takes it from owners and admins, signed, and holds it as the newest event", async () => {
-    const { setup, post } = await weber();
-    const jonas = await setup.member("weber", "owner");
-    expect((await post(jonas.token, subject)).status).toBe(201);
+    const { setup, person } = await weber();
+    const jonas = await person("owner", 1);
+    expect((await jonas.post(subject)).status).toBe(201);
     const log = AuditExport.parse(
       await (await setup.request("/api/audit?before=end", { token: jonas.token })).json(),
     );
     expect(log.events.at(-1)).toMatchObject({ actor: jonas.id, action: "audit-export", subject });
-    const sandra = await setup.member("weber", "admin");
-    expect((await post(sandra.token, subject)).status).toBe(409);
-    expect((await post(sandra.token, subject.replace("12", "13"))).status).toBe(201);
+    const sandra = await person("admin", 3);
+    expect((await sandra.post(subject)).status).toBe(409);
+    expect((await sandra.post(subject.replace("12", "13"))).status).toBe(201);
   });
 
   it("attack: refuses a member, and a subject that does not say what left", async () => {
-    const { setup, post } = await weber();
-    const jonas = await setup.member("weber", "owner");
-    const max = await setup.member("weber", "member");
-    expect((await post(max.token, subject)).status).toBe(403);
+    const { person } = await weber();
+    const jonas = await person("owner", 1);
+    const max = await person("member", 2);
+    expect((await max.post(subject)).status).toBe(403);
     for (const bad of ["export", "=cmd", subject.replace("csv", "kdbx")])
-      expect((await post(jonas.token, bad)).status).toBe(400);
+      expect((await jonas.post(bad)).status).toBe(400);
   });
 });
 

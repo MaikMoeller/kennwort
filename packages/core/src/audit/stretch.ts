@@ -12,15 +12,20 @@ import {
   type AuditHead,
   type AuditPartCheck,
   firstReplay,
+  isClientAction,
   signerOf,
   verifyAuditPart,
 } from "./chain.ts";
 import { forgedLine } from "./evidence.ts";
+import { doubtfulLines, replacedLine } from "./replaced-key.ts";
 
 export type AuditStretch = {
   /** Every line loaded, oldest first */
   events: readonly AuditEvent[];
-  /** Signed lines whose signature fits no key this client knows, and that nothing shows forged */
+  /**
+   * Signed lines nobody can check and nothing shows forged: those by a key this client does not
+   * know, and those of the same account by a replaced key behind them
+   */
   unchecked: readonly number[];
   /** The first and last line of what holds: gapless, chained and signed */
   checked?: { from: number; to: number };
@@ -41,16 +46,23 @@ const joined = (
   if (stretch.problem || !first) return { ...stretch, events };
   const found = verifyAuditPart(part, check);
   if (found.problem) return { ...stretch, events, problem: found.problem };
-  const unchecked = [...new Set([...stretch.unchecked, ...found.unchecked])];
-  const forged = forgedLine(events, unchecked, check);
-  if (forged !== undefined)
-    return { ...stretch, events, problem: { problem: "bad-signature", seq: forged } };
+  // Of all lines, not only the new ones: the people may be loaded anew since, and a key known now, or
+  // one left out that signed a line here
+  const unknown = events
+    .filter((event) => isClientAction(event.action) && !signerOf(event, check))
+    .map((event) => event.seq);
+  const forged = [forgedLine(events, unknown, check), replacedLine(events, unknown, check)].filter(
+    (seq) => seq !== undefined,
+  );
+  if (forged.length > 0)
+    return { ...stretch, events, problem: { problem: "bad-signature", seq: Math.min(...forged) } };
   const replay = firstReplay(events);
   if (replay !== undefined)
     return { ...stretch, events, problem: { problem: "replayed", seq: replay } };
+  const doubtful = doubtfulLines(events, unknown, check);
   return {
     events,
-    unchecked,
+    unchecked: [...unknown, ...doubtful].toSorted((a, b) => a - b),
     checked: { from: first.seq, to: first.seq + events.length - 1 },
   };
 };
@@ -82,16 +94,7 @@ export const addNewer = (
   const newest = stretch.events.at(-1);
   if (!newest) return joined(stretch, page, page, check);
   const newer = page.filter((event) => event.seq > newest.seq);
-  // The people may be loaded anew since, and a key known now
-  const unchecked = stretch.events
-    .filter((event) => stretch.unchecked.includes(event.seq) && !signerOf(event, check))
-    .map((event) => event.seq);
-  return joined(
-    { ...stretch, unchecked },
-    [...stretch.events, ...newer],
-    [newest, ...newer],
-    check,
-  );
+  return joined(stretch, [...stretch.events, ...newer], [newest, ...newer], check);
 };
 
 /** Whether every line down to the first event is loaded and holds */

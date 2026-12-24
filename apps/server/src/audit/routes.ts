@@ -1,11 +1,12 @@
 /**
  * The audit log under /api (K-205, P-20): the log for owners, admins and auditors, and the
  * client actions a client signs itself. The server checks who may read and that a signed action
- * names the session as actor, and takes an export only from owners and admins (K-504, #184); the
- * signature is checked by whoever verifies the chain. It offers no filter: the page filters on
- * the device, over lines it checked, so the server cannot leave out one unseen (#184). The log is read in pages, and an account
- * signs only so many actions a day (#181): both keep one request, and one account, from costing
- * the server more than a page of memory or a bounded part of the disk.
+ * names the session as actor and carries the account's current key, and takes an export only from
+ * owners and admins (K-504, #184); whoever verifies the chain checks the signature again.
+ * It offers no filter: the page filters on the device, over lines it checked, so the server cannot
+ * leave out one unseen (#184). The log is read in pages, and an account signs only so many actions
+ * a day (#181): both keep one request, and one account, from costing the server more than a page of
+ * memory or a bounded part of the disk.
  */
 import { AuditText, bytes, CLIENT_ACTIONS, toWire } from "@kennwort/core";
 import { Hono } from "hono";
@@ -14,6 +15,7 @@ import type { Db } from "../db/database.ts";
 import { AUDIT_EVENTS_PER_DAY } from "../limits/limits.ts";
 import type { TenantEnv } from "../tenancy/routes.ts";
 import type { CompanyScope } from "../tenancy/scope.ts";
+import { signedWithCurrentKey } from "./current-key.ts";
 import { refusalOf } from "./export-access.ts";
 
 const REFUSAL_STATUS = { invalid: 400, forbidden: 403, "not-found": 404 } as const;
@@ -89,6 +91,9 @@ export const auditRoutes = ({ db, now }: { db: Db; now: () => number }) =>
       const at = now();
       const today = c.var.scope.auditCount(c.var.session.accountId, CLIENT_ACTIONS, at - DAY_MS);
       if (today >= AUDIT_EVENTS_PER_DAY) return c.json({ error: "too-many-requests" }, 429);
+      const { accountId, companyId } = c.var.session;
+      if (!signedWithCurrentKey(db, { companyId, actor: accountId, action, subject, signature }))
+        return c.json({ error: "bad-signature" }, 403);
       const event = c.var.scope.audit({
         time: at,
         actor: c.var.session.accountId,

@@ -13,6 +13,7 @@ import {
   rekeyAccount,
   rekeyMember,
   rekeyToWire,
+  signAudit,
   signInWithPassphrase,
   signInWithRecoveryKey,
   toWire,
@@ -26,6 +27,7 @@ import {
   emergencyGrants,
   entryShares,
   recoveryDeposits,
+  supersededCertificates,
   vaultKeys,
 } from "../db/schema.ts";
 import { weberWithBuero } from "../testing/emergency-setup.ts";
@@ -260,6 +262,67 @@ describe("PUT /api/account/rekey", () => {
       body: {},
     });
     expect(answer.status).toBe(400);
+  });
+});
+
+describe("the audit log after the renewal (P-20)", () => {
+  it("takes no action signed with a replaced key, also by the session that stays", async () => {
+    const { s, w, rekeyed, send } = await renewal();
+    const post = (subject: string, edSecretKey: Uint8Array) => {
+      const companyId = encodeBytes(w.annaCert.companyId);
+      const event = { companyId, actor: w.annaIdText, action: "recovery", subject } as const;
+      return s.request("/api/audit", {
+        token: w.annaToken,
+        body: {
+          action: event.action,
+          subject,
+          signature: encodeBytes(signAudit(edSecretKey, event)),
+        },
+      });
+    };
+    const old = w.anna.keyBlock.ed.secretKey;
+    expect((await post("before", old)).status).toBe(201);
+    const made = rekeyed();
+    await send(made);
+    // Signed before the renewal and sent after it: clients would take the line for a forgery
+    const late = await post("late", old);
+    expect([late.status, await late.json()]).toEqual([403, { error: "bad-signature" }]);
+    expect((await post("new", made.keyBlock.ed.secretKey)).status).toBe(201);
+  });
+
+  it("takes none by a replaced key that was never certified", async () => {
+    const { s, w, rekeyed, send } = await renewal();
+    const post = (subject: string, edSecretKey: Uint8Array) => {
+      const companyId = encodeBytes(w.annaCert.companyId);
+      const event = { companyId, actor: w.annaIdText, action: "recovery", subject } as const;
+      const signature = encodeBytes(signAudit(edSecretKey, event));
+      const body = { action: event.action, subject, signature };
+      return s.request("/api/audit", { token: w.annaToken, body });
+    };
+    // Renewed twice before anyone confirmed the first renewal
+    const second = rekeyed();
+    expect((await send(second)).status).toBe(200);
+    const third = rekeyAccount({ ...w.anna, ...second, stateCounter: 1 }, ANNA, [], {
+      derive: quick,
+    });
+    expect((await send(third)).status).toBe(200);
+    expect((await post("late", second.keyBlock.ed.secretKey)).status).toBe(403);
+    expect((await post("new", third.keyBlock.ed.secretKey)).status).toBe(201);
+  });
+
+  it("goes by the key, not the certificate: a new root replaces only the latter", async () => {
+    const { s, w } = await renewal();
+    const certificate = JSON.stringify(toWire(w.annaCert));
+    w.o.setup.db
+      .insert(supersededCertificates)
+      .values({ accountId: w.annaIdText, certificate, supersededAt: 1 })
+      .run();
+    const companyId = encodeBytes(w.annaCert.companyId);
+    const event = { companyId, actor: w.annaIdText, action: "recovery", subject: "r" } as const;
+    const signature = encodeBytes(signAudit(w.anna.keyBlock.ed.secretKey, event));
+    const body = { action: event.action, subject: event.subject, signature };
+    const taken = await s.request("/api/audit", { token: w.annaToken, body });
+    expect(taken.status).toBe(201);
   });
 });
 

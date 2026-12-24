@@ -4,6 +4,7 @@ import { describe, expect, it } from "bun:test";
 import { encodeBytes, recordToWire, sealRecord, sealTombstone } from "@kennwort/core";
 import { anna, bank, contextFor, id, jonas, withField } from "@kennwort/core/testing";
 import { entryRecords } from "../db/schema.ts";
+import { signedAction } from "../testing/signing.ts";
 import { syncSetup, vaultId } from "../testing/sync-setup.ts";
 import { AUDIT_EVENTS_PER_DAY, USAGE_MAX_AGE_MS, usageMeter } from "./limits.ts";
 
@@ -220,14 +221,15 @@ describe("storage per company (#181)", () => {
 });
 
 describe("audit events of clients per account and day (#181)", () => {
-  const event = (setup: Setup, token: string, n: number) =>
+  const event = (setup: Setup, who: typeof anna, n: number) =>
     answer(
-      setup.request("/api/audit", token, {
-        body: {
+      setup.request("/api/audit", who === anna ? "t-anna" : "t-jonas", {
+        body: signedAction(who.ed.secretKey, {
+          companyId: "weber",
+          actor: encodeBytes(who.id),
           action: "recovery",
           subject: `geraet-${n}`,
-          signature: encodeBytes(new Uint8Array(65).fill(n & 0xff)),
-        },
+        }),
       }),
     );
 
@@ -235,15 +237,14 @@ describe("audit events of clients per account and day (#181)", () => {
     const setup = syncSetup();
     expect(AUDIT_EVENTS_PER_DAY).toBe(1000);
     const statuses = new Set<unknown>();
-    for (let n = 1; n <= AUDIT_EVENTS_PER_DAY; n++)
-      statuses.add((await event(setup, "t-anna", n))[0]);
+    for (let n = 1; n <= AUDIT_EVENTS_PER_DAY; n++) statuses.add((await event(setup, anna, n))[0]);
     expect([...statuses]).toEqual([201]);
     const over = AUDIT_EVENTS_PER_DAY + 1;
-    expect(await event(setup, "t-anna", over)).toEqual([429, { error: "too-many-requests" }]);
+    expect(await event(setup, anna, over)).toEqual([429, { error: "too-many-requests" }]);
     // Others still can, and the server's own events are not counted against anyone
-    expect((await event(setup, "t-jonas", over + 1))[0]).toBe(201);
+    expect((await event(setup, jonas, over + 1))[0]).toBe(201);
     expect((await create(setup, "t-anna", 1))[0]).toBe(201);
     setup.advance(24 * 60 * 60 * 1000);
-    expect((await event(setup, "t-anna", over))[0]).toBe(201);
+    expect((await event(setup, anna, over))[0]).toBe(201);
   });
 });

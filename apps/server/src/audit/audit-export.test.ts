@@ -1,9 +1,15 @@
 // K-504: only owners and admins sign an export into the audit log, naming format and scope
 import { describe, expect, it } from "bun:test";
-import { AuditExport, type ExportScope, encodeBytes, exportSubject } from "@kennwort/core";
+import {
+  AuditExport,
+  type ClientAction,
+  type ExportScope,
+  encodeBytes,
+  exportSubject,
+} from "@kennwort/core";
 import { signInSetup } from "../testing/sign-in-setup.ts";
+import { giveSigningKey, signedAction } from "../testing/signing.ts";
 
-const signature = encodeBytes(new Uint8Array(65).fill(1));
 const id = (byte: number) => encodeBytes(new Uint8Array(16).fill(byte));
 const subject = (scope: ExportScope, byte = 1) =>
   exportSubject({ format: "kdbx", scope, id: id(byte) });
@@ -17,11 +23,15 @@ const weber = async () => {
   expect(
     (await setup.request("/api/vaults", { token: jonas.token, body: { id: vaultId } })).status,
   ).toBe(201);
-  const post = (token: string, subjectText: string) =>
-    setup.request("/api/audit", {
-      token,
-      body: { action: "export", subject: subjectText, signature },
-    });
+  const signers = [jonas, sandra, max].map((who, i) => {
+    const { secretKey } = giveSigningKey(setup.db, who.id, i + 1);
+    return { ...who, secretKey };
+  });
+  const post = (token: string, subject: string, action: ClientAction = "export") => {
+    const { id: actor, secretKey } = signers.find((s) => s.token === token) as (typeof signers)[0];
+    const body = signedAction(secretKey, { companyId: "weber", actor, action, subject });
+    return setup.request("/api/audit", { token, body });
+  };
   return { setup, jonas, sandra, max, vaultId, post };
 };
 
@@ -73,11 +83,7 @@ describe("export in the audit log", () => {
   });
 
   it("leaves other client actions to members as before", async () => {
-    const { setup, max } = await weber();
-    const posted = await setup.request("/api/audit", {
-      token: max.token,
-      body: { action: "recovery", subject: "r-1", signature },
-    });
-    expect(posted.status).toBe(201);
+    const { max, post } = await weber();
+    expect((await post(max.token, "r-1", "recovery")).status).toBe(201);
   });
 });
