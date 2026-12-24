@@ -1576,10 +1576,13 @@ has let through.
   access; extension and command line with the vaults), it remembers for each account the newest valid
   one it has seen, in the account state (`rememberCertificates` in
   `packages/client/src/root/certificates.ts`), and only one signed by the root key in force: with a
-  replaced one, whoever kept it could displace the real one. An older one that the server replays
+  replaced one, whoever kept it could displace the real one. For the same reason the account state
+  forgets, once a new root key is confirmed, what it had remembered from the change on
+  (`forgetSinceRetired`). An older one that the server replays
   afterwards no longer counts, neither for name and role nor for accepting a root key: the account is
   then invalid, and nobody wraps anything to it. If the server does not accept the account state, what
-  the device has seen still counts on that device. If an account has renewed its keys ([P-12](#p-12-recovery-kit)),
+  the device has seen still counts there: until the lock, and after it where the device keeps the account
+  state itself (the home account's offline copy, extension, command line). If an account has renewed its keys ([P-12](#p-12-recovery-kit)),
   the server keeps the certificates of the replaced bundles (table `superseded_certificates`,
   in `GET /api/members` as `previous`), so that the logs and records signed by the old
   keys verify; every client checks these too under the pinned root key and
@@ -1588,8 +1591,7 @@ has let through.
   it has hidden or falsified the certificate that limits the previous ones: the account then counts as
   invalid, and the previous ones do not count, instead of the old keys signing without a limit
   again. A client accepts a new bundle for a known account
-  only with a newer certificate, which a bundle already known follows when it is remembered; in the
-  account state, merging lets the
+  only with a newer certificate and remembers the two together; in the account state, merging lets the
   bundle of the side win that has seen the newer certificate, otherwise a different bundle remains an
   attack. The server can still deceive a device that has never seen the newer certificate
   this way; only a signed log of the company roles will bring gapless proof. Whoever becomes an employee loses the

@@ -16,8 +16,9 @@ import type { Opened, UpdateState } from "../session/open-account.ts";
 import type { StateDeps } from "../session/state-sync.ts";
 
 /**
- * A bundle known for the account follows its newer certificate, as when states merge (mergeStates):
- * the same certificate beside two bundles would look like an attack to the account's other devices
+ * Each certificate with its bundle, also for an account whose bundle was not known: the time alone
+ * would end up beside the earlier bundle another device knows, and the same certificate beside two
+ * bundles looks like an attack when the account's devices merge their states (mergeStates)
  */
 const remembering = (state: AccountState, newer: readonly Certificate[]): AccountState => {
   const certificates = { ...state.certificates };
@@ -25,7 +26,7 @@ const remembering = (state: AccountState, newer: readonly Certificate[]): Accoun
   for (const certificate of newer) {
     const id = encodeBytes(certificate.accountId);
     certificates[id] = certificate.issuedAt;
-    if (bundles[id]) bundles[id] = certificateFingerprint(certificate);
+    bundles[id] = certificateFingerprint(certificate);
   }
   return { ...state, certificates, bundles };
 };

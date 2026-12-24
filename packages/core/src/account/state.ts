@@ -5,7 +5,7 @@
  */
 import { assertNotOverwritten, constantTimeEqual, open, overwritten, seal } from "@kennwort/crypto";
 import { z } from "zod";
-import { type RetiredRoot, successorOf } from "../membership/root-change.ts";
+import { forgetSinceRetired, type RetiredRoot, successorOf } from "../membership/root-change.ts";
 import { err, ok, type Result } from "../result.ts";
 import { bytes, encodeBytes } from "../sync/bytes.ts";
 import { parseJson } from "../sync/record.ts";
@@ -266,7 +266,9 @@ export const mergeStates = (
   const retiredRoots = mergeRetired(mine.retiredRoots, theirs.retiredRoots);
   const root = retiredRoots && newerRoot(mine, theirs, retiredRoots);
   if (!retiredRoots || !root) return err("other-root");
-  const bundles = mergeBundles(mine, theirs);
+  const seenHere = forgetSinceRetired(mine, retiredRoots);
+  const seenThere = forgetSinceRetired(theirs, retiredRoots);
+  const bundles = mergeBundles(seenHere, seenThere);
   if (!bundles) return err("other-bundle");
   const logs = newerLogs(mine.logs, theirs.logs);
   if (!logs) return err("other-log");
@@ -288,7 +290,7 @@ export const mergeStates = (
     ),
     invitations: { ...theirs.invitations, ...mine.invitations },
     invitationNames: { ...theirs.invitationNames, ...mine.invitationNames },
-    certificates: newest(mine.certificates, theirs.certificates),
+    certificates: newest(seenHere.certificates, seenThere.certificates),
     ...newerPolicy(mine, theirs),
     neverSave: [...new Set([...mine.neverSave, ...theirs.neverSave])].sort(),
     emergency: mergeEmergency(mine.emergency, theirs.emergency),

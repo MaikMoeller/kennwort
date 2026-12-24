@@ -187,7 +187,10 @@ describe("confirm", () => {
     expect(state.ok && state.value.invitations).toEqual({
       [encodeBytes(invitation.id)]: encodeBytes(row.id),
     });
-    expect(state.ok && Object.keys(state.value.bundles)).toEqual([encodeBytes(row.id)]);
+    // Jonas's own came with the load before (#247)
+    expect(state.ok && Object.keys(state.value.bundles).sort()).toEqual(
+      [encodeBytes(row.id), encodeBytes(c.opened.accountId)].sort(),
+    );
     expect(c.session.opened()?.state.invitations).toEqual({
       [encodeBytes(invitation.id)]: encodeBytes(row.id),
     });

@@ -121,9 +121,29 @@ export const rootOf = (pinned: Pinned, served: ServedRoot, now: number): RootVie
 };
 
 /**
+ * What a state that still pins a replaced root remembers of the certificates it saw: nothing from
+ * the change on. Whoever left kept that root and could date a certificate later than the account's
+ * new one, which would then pass for one played back (#247). Nothing real is lost: whoever stays
+ * was certified anew, never earlier than the change (rotateRoot)
+ */
+export const forgetSinceRetired = (
+  state: AccountState,
+  retired: readonly RetiredRoot[],
+): AccountState => {
+  const own = retired.find((r) => same(rootFingerprint(r.publicKey), state.rootFingerprint));
+  if (!own) return state;
+  const isKept = ([id]: [string, unknown]) => (state.certificates[id] ?? 0) < own.until;
+  return {
+    ...state,
+    certificates: Object.fromEntries(Object.entries(state.certificates).filter(isKept)),
+    bundles: Object.fromEntries(Object.entries(state.bundles).filter(isKept)),
+  };
+};
+
+/**
  * The account state once the person confirmed the changes: the new root pinned, each old one
- * retired with its successor and time, the old root's private key gone. The rotating owner passes
- * the new private key. Undefined when the changes do not start at the pinned root (another device
+ * retired with its successor and time, the old root's private key gone, and with it what it could
+ * have certified since. The rotating owner passes the new private key. Undefined when the changes do not start at the pinned root (another device
  * of the account confirmed something else meanwhile).
  */
 export const acceptRootChange = (
@@ -135,15 +155,16 @@ export const acceptRootChange = (
   const chain = (target && chainOf(state.rootFingerprint, newOf(target), changes)) || [];
   const end = chain.at(-1);
   if (!end) return undefined;
-  const { rootSecretKey: _, ...rest } = state;
+  const retiredRoots = [
+    ...state.retiredRoots,
+    ...chain.map((c) => ({ publicKey: c.oldRootPublicKey, next: newOf(c), until: c.time })),
+  ];
+  const { rootSecretKey: _, ...rest } = forgetSinceRetired(state, retiredRoots);
   return {
     ...rest,
     ...(rootSecretKey ? { rootSecretKey } : {}),
     rootFingerprint: newOf(end),
-    retiredRoots: [
-      ...state.retiredRoots,
-      ...chain.map((c) => ({ publicKey: c.oldRootPublicKey, next: newOf(c), until: c.time })),
-    ],
+    retiredRoots,
   };
 };
 
