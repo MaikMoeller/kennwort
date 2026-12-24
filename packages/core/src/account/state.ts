@@ -1,5 +1,5 @@
 /**
- * The account state (docs/sicherheitsdesign.md, Schlüsselhierarchie): what a client remembers to
+ * The account state (docs/sicherheitsdesign.md, Key hierarchy): what a client remembers to
  * check the server, sealed under AK with the account ID and a counter (purpose account-state).
  * Every device merges it with its own: the higher state wins, another root key is an attack.
  */

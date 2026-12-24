@@ -1,209 +1,209 @@
 ---
-title: Verwaltung
+title: Administration
 description: >-
-  Kennwort für Inhaber und Admins: Mitglieder, Rollen, Firmen-Richtlinien, Tresore, Protokoll,
-  Sicherheitsbericht, die Grenzen des Servers und sein Betrieb.
+  Kennwort for owners and admins: members, roles, company policies, vaults, audit log,
+  security report, the server's limits and how to run it.
 ---
 
-# Verwaltung
+# Administration { #verwaltung }
 
-Diese Seite ist der Überblick für Inhaber und Admins: was es zu verwalten gibt und wo es steht.
-Jede Änderung an Mitgliedschaften unterschreibt ein Gerät; der Server speichert sie nur und kann
-niemandem heimlich Zugriff geben.
+This page is the overview for owners and admins: what there is to manage and where to find it.
+Every change to memberships is signed by a device; the server only stores it and cannot
+give anyone access in secret.
 
-## Mitglieder und Rollen
+## Members and roles { #mitglieder-und-rollen }
 
-| Aufgabe | Wer | Wo |
+| Task | Who | Where |
 | --- | --- | --- |
-| Jemanden einladen und bestätigen | Inhaber, Admin | [Mitglieder einladen](konto.md#mitglieder-einladen) |
-| Rolle ändern (Inhaber, Admin, Mitarbeiter) | Inhaber | [Rollen](konto.md#rollen) |
-| Jemanden aus der Firma entfernen | Inhaber, Admin | [Austritt aus der Firma](konto.md#austritt-aus-der-firma) |
-| Neuen Firmenschlüssel anlegen | Inhaber, Admin | [Neuer Firmenschlüssel](konto.md#neuer-firmenschlussel) |
-| Neue Personen über den Anmeldedienst aufnehmen | Inhaber, Admin | [Anmeldedienst](anmeldedienst.md#neue-personen-aufnehmen) |
+| Invite and confirm someone | Owner, Admin | [Invite members](konto.md#mitglieder-einladen) |
+| Change a role (Owner, Admin, Employee) | Owner | [Roles](konto.md#rollen) |
+| Remove someone from the company | Owner, Admin | [Leaving the company](konto.md#austritt-aus-der-firma) |
+| Create a new company key | Owner, Admin | [New company key](konto.md#neuer-firmenschlussel) |
+| Let new people join through the identity provider | Owner, Admin | [Single sign-on](anmeldedienst.md#neue-personen-aufnehmen) |
 
-## Firmen-Richtlinien
+## Company policies { #firmen-richtlinien }
 
-Unter **Team → Mitglieder → Firmen-Richtlinien** legt ein Inhaber fest, was für alle gilt:
-die Zeit bis zum automatischen Sperren ([Automatisch sperren](konto.md#automatisch-sperren)) und
-die Wiederherstellung durch die Firma ([Wiederherstellung durch die Firma](konto.md#firmen-recovery)). Die
-Richtlinien sind mit dem Firmenschlüssel unterschrieben; der Server kann sie nicht ändern.
+Under **Team → Members → Company policies** an owner sets what applies to everyone:
+the time until automatic locking ([Lock automatically](konto.md#automatisch-sperren)) and
+company recovery ([Company recovery](konto.md#firmen-recovery)). The
+policies are signed with the company key; the server cannot change them.
 
-## Tresore
+## Vaults { #tresore }
 
-Tresore ordnen die Zugänge. Wer einen Tresor verwaltet, gibt Personen direkt Zugriff – auch
-mehreren auf einmal oder auf Zeit –, beantwortet Zugriffsanfragen und nimmt Personen wieder heraus;
-danach wechselt Kennwort den Tresor-Schlüssel und setzt alles, was die Person lesen konnte, auf
-„Zum Ändern“. Mehr unter [Tresore](tresore.md) und [Team](team.md).
+Vaults organize the logins. Whoever manages a vault gives people access directly – also
+several at once or for a limited time –, answers access requests and takes people out again;
+after that, Kennwort changes the vault key and puts everything the person could read under
+“To change”. More under [Vaults](tresore.md) and [Team](team.md).
 
-## Nachvollziehen und prüfen
+## Tracing and checking { #nachvollziehen-und-prufen }
 
-- **Protokoll**: wer wann was getan hat, als Hash-Kette, die sich nicht stellenweise ändern lässt, zu
-  lesen unter [Protokoll](#protokoll);
-  Exporte, Einmal-Links und Wiederherstellungen stehen darin, ebenso die Sperre einer Herkunft nach
-  einer Serie falscher Anmeldungen (`sign-in-locked`, höchstens ein Eintrag je Konto in 15 Minuten).
-- **Neues Gerät**: Meldet sich ein Gerät an, das ein Konto noch nicht kannte, bekommt die Person
-  eine [Mitteilung](mitteilungen.md) mit Link zu ihrer Geräteliste.
-- **Sicherheits-Übersicht und Monatsbericht**: schwache, mehrfach verwendete und geleakte
-  Passwörter, für Inhaber und Admins jeden Monat als Bericht ([Sicherheits-Übersicht](sicherheit.md)).
-- **Export**: Inhaber und Admins exportieren Tresore verschlüsselt, als KeePass-Datei oder CSV
-  ([Import und Export](import-export.md)).
+- **Audit log**: who did what and when, as a hash chain that cannot be changed in places, to be
+  read under [Audit log](#protokoll);
+  exports, one-time links and recoveries are in it, as is the lock of an origin after
+  a series of wrong sign-ins (`sign-in-locked`, at most one entry per account in 15 minutes).
+- **New device**: When a device signs in that an account did not know yet, the person gets
+  a [notification](mitteilungen.md) with a link to their device list.
+- **Security overview and monthly report**: weak, reused and leaked
+  passwords, for owners and admins every month as a report ([Security overview](sicherheit.md)).
+- **Export**: Owners and admins export vaults encrypted, as a KeePass file or CSV
+  ([Import and export](import-export.md)).
 
-## Protokoll
+## Audit log { #protokoll }
 
-**Einstellungen → Firma → Protokoll** zeigt Inhabern und Admins das Protokoll der Firma (auch Audit-Log genannt): Zeit,
-Person, Aktion und worum es ging, das Neueste zuerst. Mitglieder sehen den Punkt nicht, und der
-Server gibt ihnen das Log auch nicht heraus. Wer einen einzelnen Eintrag geöffnet hat, steht nicht
-darin.
+**Settings → Company → Audit log** shows owners and admins the company's audit log: time,
+person, action and what it was about, the newest first. Members do not see the item, and the
+server does not hand the log out to them either. Who opened a single entry is not
+in it.
 
-- **Filter**: Zeitraum (ganze Tage nach der Uhr deines Geräts), Person (wer etwas getan hat oder wen
-  es betrifft), Aktion und Tresor (auch Exporte, die alle Tresore enthielten). Dein Gerät filtert
-  selbst: Der Server erfährt nicht, wonach du suchst, und kann nichts mit dem Filter begründen, was er
-  weglässt.
-- **Seitenweise**: Kennwort lädt zuerst die neuesten 500 Ereignisse und ältere erst, wenn der Filter,
-  „Weitere anzeigen“, ein Export oder „Ganzes Protokoll prüfen“ sie braucht.
-- **Namen**: Ein Name ohne Zusatz ist mit dem Firmenschlüssel unterschrieben. Hat ihn niemand
-  unterschrieben, steht „(Name unbestätigt)“ dabei. Konten und Tresore, die dein Gerät nicht kennt,
-  stehen mit dem Anfang ihrer ID da.
+- **Filter**: period (whole days by your device's clock), person (who did something or whom
+  it concerns), action and vault (including exports that contained all vaults). Your device filters
+  itself: the server does not learn what you are looking for, and cannot use the filter to justify what it
+  leaves out.
+- **Page by page**: Kennwort first loads the newest 500 events, and older ones only when the filter,
+  “Show more”, an export or “Check the whole log” needs them.
+- **Names**: A name without an addition is signed with the company key. If nobody has signed
+  it, “(name unconfirmed)” is next to it. Accounts and vaults your device does not know
+  are shown with the beginning of their ID.
 
-### Was dein Gerät prüft
+### What your device checks { #was-dein-gerat-pruft }
 
-Dein Gerät rechnet die Hash-Kette über alles Geladene selbst nach, auch von einer Seite zur nächsten,
-und sagt unter **Prüfung**, wie weit es gekommen ist: „Alle … Ereignisse geprüft“ erst, wenn das erste
-Ereignis dabei ist, sonst die Nummern von bis. Fehlt eine Zeile, wurde eine geändert oder passt eine
-Unterschrift nicht, steht dort rot **„Das Protokoll stimmt nicht.“** mit der Nummer. Außerdem merkt
-sich dein Konto, wie lang das Protokoll war und womit es endete. Ist es beim nächsten Mal kürzer oder
-anders, meldet die Seite auch das, zusätzlich zu allem, was sie in der Kette findet.
+Your device recomputes the hash chain over everything loaded itself, also from one page to the next,
+and says under **Check** how far it got: “All … events checked” only once the first
+event is included, otherwise the numbers from and to. If a line is missing, was changed or a
+signature does not match, it says **“The log is wrong.”** there in red, with the number. In addition, your
+account remembers how long the log was and what it ended with. If it is shorter or different
+the next time, the page reports that too, in addition to everything it finds in the chain.
 
-### Neuen Stand annehmen
+### Accept the new state { #neuen-stand-annehmen }
 
-Wurde der Server aus einem [Backup](backup.md#wiederherstellen) wiederhergestellt, ist das Protokoll
-kürzer oder anders, als dein Konto es kennt. Die Meldung bleibt, bis du **Neuen Stand annehmen** wählst.
+If the server was restored from a [backup](backup.md#wiederherstellen), the log is
+shorter than or different from what your account knows. The message stays until you choose **Accept the new state**.
 
-1. Frag, wer den Server betreibt, ob ein Backup eingespielt wurde und wann.
-2. Wenn ja: **Neuen Stand annehmen**, den Dialog lesen und bestätigen. Er sagt, wie viele Ereignisse
-   dein Konto gesehen hatte und wie viele der Server noch zeigt, oder ab wo sie ersetzt sein können.
-3. Wenn nein: Brich ab. Dann hat jemand das Protokoll gekürzt oder umgeschrieben, und nach dem
-   Annehmen meldet dein Konto das nicht mehr.
+1. Ask whoever runs the server whether a backup was restored, and when.
+2. If so: **Accept the new state**, read the dialog and confirm. It says how many events
+   your account had seen and how many the server still shows, or from where on they may have been replaced.
+3. If not: cancel. Then someone cut or rewrote the log, and once you have
+   accepted, your account no longer reports it.
 
-Den Knopf gibt es nur, wenn die Kette selbst bis zum ersten Ereignis stimmt. Er gilt für dein Konto auf
-allen Geräten; andere Inhaber und Admins entscheiden selbst. Wird das Protokoll danach wieder kürzer,
-meldet die Seite es neu.
+The button exists only if the chain itself is right back to the first event. It applies to your account on
+all devices; other owners and admins decide for themselves. If the log gets shorter again after that,
+the page reports it anew.
 
-### Was die Prüfung nicht beweist
+### What the check does not prove { #was-die-prufung-nicht-beweist }
 
-Auch wenn alles grün ist, weißt du nicht,
+Even if everything is green, you do not know
 
-- ob am Ende etwas fehlt, wovon dieses Gerät noch nichts weiß: Die neuesten Ereignisse kann der
-  Server zurückhalten;
-- ob der Server alles aufgeschrieben und nichts erfunden hat: Die meisten Zeilen schreibt er selbst.
-  Nur Exporte, Wiederherstellungen, erneuerte Schlüssel und geöffnete Notfallzugriffe hat ein Gerät
-  unterschrieben;
-- ob die Zeiten stimmen: Sie sind die Uhr des Servers.
+- whether something is missing at the end that this device does not know of yet: the server can
+  hold back the newest events;
+- whether the server wrote everything down and made nothing up: it writes most lines itself.
+  Only exports, recoveries, renewed keys and opened emergency access were signed by a
+  device;
+- whether the times are right: they are the server's clock.
 
-**„Unterschrift nicht prüfbar“** heißt: Dein Gerät kennt den Schlüssel nicht, mit dem die Zeile
-unterschrieben ist. Das kommt vor, wenn ein Konto oder seine neuen Schlüssel noch nicht
-bestätigt sind oder jemand sie zweimal erneuert hat, bevor sie bestätigt waren. Es kann auch eine Fälschung sein; frag die Person, ob
-sie das war. Unter **Prüfung** steht, wie viele es sind, und grün wird sie dann nicht. Kann der Schlüssel
-an dieser Stelle nur ein anderer gewesen sein, meldet die Seite die Zeile als falsch.
+**“Signature cannot be checked”** means: your device does not know the key the line
+is signed with. That happens when an account or its new keys are not
+confirmed yet or someone renewed them twice before they were confirmed. It can also be a forgery; ask the person whether
+it was them. Under **Check** it says how many there are, and then it does not turn green. If the key
+at this point can only have been a different one, the page reports the line as wrong.
 
-### Protokoll exportieren
+### Exporting the audit log { #protokoll-exportieren }
 
-**Als CSV** und **Als JSON** schreiben genau die Ereignisse der gefilterten Ansicht in eine Datei, auch
-die noch nicht angezeigten, das älteste zuerst. Davor lädt und prüft dein Gerät das ganze Protokoll. Der
-Export steht selbst im Protokoll, mit Format und Zahl der Zeilen und von deinem Gerät unterschrieben;
-ohne diesen Eintrag gibt es keine Datei.
+**As CSV** and **As JSON** write exactly the events of the filtered view to a file, including
+those not shown yet, the oldest first. Before that, your device loads and checks the whole log. The
+export itself is in the log, with the format and number of lines and signed by your device;
+without this entry there is no file.
 
-- **CSV** ist für die Tabellenkalkulation. Zellen, die dort eine Formel wären, beginnen mit einem
-  Hochkomma, damit ein Name wie `=…` nichts ausführt.
-- **JSON** enthält dazu den Filter, das Ergebnis der Prüfung und jedes Ereignis so, wie es in der Kette
-  steht. Ungefiltert lässt sich die Kette damit ohne Kennwort nachrechnen
+- **CSV** is for the spreadsheet. Cells that would be a formula there start with an
+  apostrophe, so that a name like `=…` executes nothing.
+- **JSON** also contains the filter, the result of the check and every event as it is in the
+  chain. Unfiltered, the chain can be recomputed from it without Kennwort
   ([P-20](sicherheitsdesign.md#p-20-audit-log)).
 
-Stimmt das Protokoll nicht oder ist eine Unterschrift nicht prüfbar, gibt es den Export trotzdem; das
-JSON nennt beides. In der CSV sagt die Spalte `signature_check` je Zeile `checked` (geprüft), `unchecked`
-(nicht prüfbar), `wrong` (falsch), `unknown` (die Prüfung kam nicht bis dorthin) oder `none` (vom Server
-geschrieben, ohne Unterschrift). Ob die Kette stimmt, steht nur im JSON. Sperrst du Kennwort, während der Export läuft, entsteht keine Datei.
+If the log is wrong or a signature cannot be checked, the export is still available; the
+JSON states both. In the CSV, the column `signature_check` says for each line `checked`, `unchecked`
+(cannot be checked), `wrong`, `unknown` (the check did not get that far) or `none` (written by the
+server, without a signature). Whether the chain is right is only in the JSON. If you lock Kennwort while the export is running, no file is created.
 
-## Grenzen
+## Limits { #grenzen }
 
-Der Server nimmt und speichert nicht beliebig viel. So kann ein einzelnes Konto, oder wer eine
-Sitzung gestohlen hat, weder den Arbeitsspeicher noch die Platte für alle Firmen des Servers füllen.
+The server does not accept and store unlimited amounts. This way a single account, or whoever stole a
+session, can fill neither the memory nor the disk for all companies on the server.
 
-Fest sind:
+These are fixed:
 
-- **Anfragen**: höchstens 2 MiB je Anfrage, auf jeder Route und auch ohne Anmeldung. Mehr lehnt der
-  Server mit `413` ab; mit `docker/Caddyfile` reicht schon Caddy nicht mehr weiter.
-- **Einträge**: höchstens 1 MiB je Version eines Eintrags, gemessen an der Anfrage, wie sie
-  übertragen wird; der verschlüsselte Inhalt selbst darf damit rund 780 KB haben. Dateien gehören
-  nicht in einen Eintrag.
-- **Audit-Ereignisse**, die ein Konto selbst unterschreibt (Export, Recovery, Schlüsselwechsel,
-  Notfallzugriff): höchstens 1 000 je Konto in 24 Stunden.
-- **Schlüssel erneuern**: Wer seine Konto-Schlüssel erneuert ([Schlüssel erneuern](konto.md#schlussel-erneuern)), schickt
-  alle seine Tresor-Schlüssel in einer Anfrage, einen je Tresor und Schlüsselwechsel. In 2 MiB passen
-  rund 1 200 davon.
-- **Protokoll lesen**: `GET /api/audit` antwortet in Seiten von höchstens 500 Ereignissen;
-  `next` nennt die Folgenummer für `?from=`, `null` nach der letzten Seite. Rückwärts ab dem neuesten
-  geht es mit `?before=end`, dann mit `?before=` und der Nummer aus `previous`.
-- **Anmeldung**: Abgelaufene Anmelde-Anfragen und Fehlversuche, die für die Sperre nicht mehr zählen,
-  löscht der Server beim Start und danach jede Stunde.
+- **Requests**: at most 2 MiB per request, on every route and also without signing in. The
+  server rejects more with `413`; with `docker/Caddyfile`, Caddy already does not pass more on.
+- **Entries**: at most 1 MiB per version of an entry, measured by the request as it is
+  transmitted; the encrypted content itself may thus have around 780 KB. Files do not belong
+  in an entry.
+- **Audit events** that an account signs itself (export, recovery, key change,
+  emergency access): at most 1,000 per account in 24 hours.
+- **Renewing keys**: Whoever renews their account keys ([Renew keys](konto.md#schlussel-erneuern)) sends
+  all their vault keys in one request, one per vault and key change. Around
+  1,200 of them fit in 2 MiB.
+- **Reading the audit log**: `GET /api/audit` answers in pages of at most 500 events;
+  `next` gives the sequence number for `?from=`, `null` after the last page. To go backwards from the newest,
+  use `?before=end`, then `?before=` and the number from `previous`.
+- **Signing in**: The server deletes expired sign-in requests, and failed attempts that no longer count toward the
+  lock, when it starts and every hour after that.
 
-Einstellbar je Server, als Umgebungsvariable ([Installation](installation.md#einstellungen)):
+Adjustable per server, as an environment variable ([Installation](installation.md#einstellungen)):
 
-| Grenze | Einstellung | Standard |
+| Limit | Setting | Default |
 | --- | --- | --- |
-| Tresore je Firma | `KENNWORT_LIMIT_VAULTS` | 1 000 |
-| Tresore, die ein Konto angelegt hat | `KENNWORT_LIMIT_VAULTS_PER_ACCOUNT` | 200 |
-| Versionen je Eintrag | `KENNWORT_LIMIT_VERSIONS` | 1 000 |
-| Speicher für Einträge je Firma, in MiB | `KENNWORT_LIMIT_STORAGE_MB` | 1 024 |
+| Vaults per company | `KENNWORT_LIMIT_VAULTS` | 1,000 |
+| Vaults created by one account | `KENNWORT_LIMIT_VAULTS_PER_ACCOUNT` | 200 |
+| Versions per entry | `KENNWORT_LIMIT_VERSIONS` | 1,000 |
+| Storage for entries per company, in MiB | `KENNWORT_LIMIT_STORAGE_MB` | 1,024 |
 
-Jede Grenze ist eine ganze Zahl ab 1. Der Speicher zählt die verschlüsselten Daten und Unterschriften aller
-Versionen aller Einträge der Firma. Der persönliche Tresor jedes Mitglieds zählt zu den Tresoren.
+Every limit is a whole number from 1 up. Storage counts the encrypted data and signatures of all
+versions of all entries of the company. The personal vault of each member counts toward the vaults.
 
-Ist eine Grenze erreicht, lehnt der Server ab, und die App sagt, welche es ist: beim Speichern
-eines Eintrags (zu groß, zu viele Versionen, Speicher voll) und beim Anlegen eines Tresors. Bei vollem Speicher bleibt eine abgelehnte Änderung auf dem Gerät
-und wird gespeichert, sobald wieder Platz ist. Der Server löscht von sich aus keine Version: Platz
-entsteht erst, wenn Einträge endgültig gelöscht werden (dann fallen frühere Versionen weg, auch über
-einer vollen Grenze) oder du die Grenze anhebst und den Server neu startest. Ein Eintrag, der seine
-höchste Zahl an Versionen erreicht hat, lässt sich nicht mehr ändern; lege ihn dann neu an.
+When a limit is reached, the server refuses, and the app says which one it is: when saving
+an entry (too large, too many versions, storage full) and when creating a vault. When storage is full, a refused change stays on the device
+and is saved as soon as there is room again. The server never deletes a version on its own: room
+is only made when entries are deleted permanently (then earlier versions are dropped, even above
+a full limit) or when you raise the limit and restart the server. An entry that has reached its
+maximum number of versions can no longer be changed; create it anew then.
 
-Eine Ausnahme macht der Schlüsselwechsel: Verlässt jemand einen Tresor, schreibt Kennwort jeden
-Eintrag unter dem neuen Schlüssel neu ([Team](team.md)). Diese eine neue Version je Eintrag nimmt
-der Server auch über der Versions- und der Speicher-Grenze an und zählt sie mit, bis die Firma das
-Doppelte ihrer Speicher-Grenze belegt. Sicherheit geht hier vor: Kein Eintrag bleibt wegen einer
-vollen Grenze mit dem alten Schlüssel lesbar. Die Decke braucht es, weil sich ein Schlüssel
-beliebig oft wechseln lässt; über ihr sagt die App „Speicher voll“, und der Eintrag bleibt mit dem
-alten Schlüssel lesbar, bis du die Grenze anhebst.
+The key change is an exception: when someone leaves a vault, Kennwort rewrites every
+entry under the new key ([Team](team.md)). The server accepts this one new version per entry
+even above the version and storage limits and counts it, until the company takes up
+twice its storage limit. Security comes first here: no entry stays readable with the old key because of a
+full limit. The ceiling is needed because a key can be changed any number of
+times; above it the app says “Your company's storage on the server is full.”, and the entry stays readable with the
+old key until you raise the limit.
 
-Der Speicher gilt für die Firma als Ganzes: Ein einzelnes Mitglied mit Schreibrecht, oder wer
-dessen Sitzung gestohlen hat, kann ihn ausschöpfen. Danach speichert in der Firma niemand mehr, bis
-Einträge endgültig gelöscht werden oder du die Grenze anhebst.
+Storage applies to the company as a whole: a single member with write permission, or whoever
+stole their session, can use it up. After that, nobody in the company can save any more until
+entries are deleted permanently or you raise the limit.
 
-## Den Server betreiben
+## Running the server { #den-server-betreiben }
 
-[Installation](installation.md), [Backups](backup.md) und [Updates](updates.md) beschreiben den
-Betrieb. Erscheint ein neues Release, bekommen Inhaber und Admins eine Mitteilung in der App.
-Wer Daten zu einer Person herausgeben oder löschen muss, findet das unter
-[Datenschutz](datenschutz.md).
+[Installation](installation.md), [Backups](backup.md) and [Updates](updates.md) describe how to
+run it. When a new release is out, owners and admins get a notification in the app.
+If you have to hand out or delete data about a person, see
+[Privacy](datenschutz.md).
 
-Der Server läuft als **ein Prozess mit einer Datenbank**: Die Live-Verbindungen der Geräte und die
-Zähler der Anmelde-Limits liegen in seinem Speicher. Zwei Server auf derselben Datenbank oder
-mehrere Instanzen hinter einem Lastverteiler sind nicht vorgesehen. Auf `docker stop`, `systemctl
-stop` und Strg+C (SIGTERM, SIGINT) beendet er sich sofort und sauber: Er schließt die offenen
-Verbindungen und schreibt alles in die Datenbank-Datei zurück.
+The server runs as **one process with one database**: the devices' live connections and the
+counters of the sign-in limits are in its memory. Two servers on the same database or
+several instances behind a load balancer are not intended. On `docker stop`, `systemctl
+stop` and Ctrl+C (SIGTERM, SIGINT) it exits at once and cleanly: it closes the open
+connections and writes everything back to the database file.
 
-### Die Betreiber-Auskunft { #betreiber-auskunft }
+### The operator status { #betreiber-auskunft }
 
-`/health` sagt nur, ob der Server antwortet. Mehr erfährt, wer ihn betreibt: Version, Stand des
-Schemas, Größe der Datenbank, freien Platz daneben, Zeitpunkt des letzten
-[Backups](backup.md) und die Zahl der Firmen. Dafür setzt du ein eigenes Token aus mindestens
-32 zufälligen Zeichen (nicht das Sitzungsgeheimnis), etwa mit `openssl rand -base64 48`, und
-startest neu:
+`/health` only says whether the server answers. Whoever runs it can learn more: version, state of the
+schema, size of the database, free space next to it, time of the last
+[backup](backup.md) and the number of companies. For this, you set a token of its own made of at least
+32 random characters (not the session secret), for example with `openssl rand -base64 48`, and
+restart:
 
 ```sh
 KENNWORT_OPERATOR_TOKEN=…
 ```
 
-Dann auf dem Server:
+Then on the server:
 
 ```sh
 docker compose exec kennwort /app/kennwort-server status    # Podman: podman exec kennwort …
@@ -220,50 +220,50 @@ docker compose exec kennwort /app/kennwort-server status    # Podman: podman exe
 }
 ```
 
-Weicht `schema.applied` von `known` ab, passt die Datenbank nicht zur Version des Servers
-([Updates](updates.md)); `lastBackupAt` ist `null`, solange nie ein Backup lief. Der Befehl fragt
-`GET /operator/status` auf dem Server selbst mit dem Token als `Authorization: Bearer …`; ein
-Monitoring im selben Container-Netz kann das genauso.
+If `schema.applied` differs from `known`, the database does not match the server's version
+([Updates](updates.md)); `lastBackupAt` is `null` as long as no backup has ever run. The command asks
+`GET /operator/status` on the server itself with the token as `Authorization: Bearer …`;
+monitoring in the same container network can do the same.
 
-- **Ohne Token keine Auskunft.** Ohne die Einstellung gibt es den Pfad nicht (404), mit falschem
-  oder fehlendem Token antwortet er 401. Woher eine Anfrage zu kommen behauptet, zählt nicht: weder
-  die Adresse der Gegenstelle noch `Host` oder ein `Forwarded`-Header.
-- **Nicht von außen.** Das mitgelieferte Caddyfile reicht `/operator` nicht durch, und der Server
-  beantwortet keine Anfrage, die ein Proxy weitergereicht hat (`Forwarded`, `X-Forwarded-*`,
-  `X-Real-IP`, `Via`), auch nicht mit Token. `kennwort-server status` folgt keiner Weiterleitung und
-  fragt gar nicht erst, wenn für den Container ein Proxy eingestellt ist (`HTTP_PROXY`,
-  `ALL_PROXY`), der `127.0.0.1` nicht über `NO_PROXY` ausnimmt (sind `NO_PROXY` und `no_proxy`
-  beide gesetzt, in beiden). Das Token verlässt den Server so nicht.
-- **Keine Geheimnisse, keine Namen.** Die Antwort enthält nur die Felder oben; das Token steht
-  in keinem Log.
+- **No status without a token.** Without the setting the path does not exist (404); with a wrong
+  or missing token it answers 401. Where a request claims to come from does not count: neither
+  the peer's address nor `Host` or a `Forwarded` header.
+- **Not from outside.** The Caddyfile that comes with Kennwort does not pass `/operator` on, and the server
+  answers no request that a proxy has forwarded (`Forwarded`, `X-Forwarded-*`,
+  `X-Real-IP`, `Via`), not even with the token. `kennwort-server status` follows no redirect and
+  does not even ask if a proxy is configured for the container (`HTTP_PROXY`,
+  `ALL_PROXY`) that does not exempt `127.0.0.1` through `NO_PROXY` (if `NO_PROXY` and `no_proxy`
+  are both set, in both). This way the token does not leave the server.
+- **No secrets, no names.** The answer contains only the fields above; the token is
+  in no log.
 
-### Angriffe erkennen: Sicherheits-Log und fail2ban { #sicherheits-log }
+### Detecting attacks: security log and fail2ban { #sicherheits-log }
 
-Der Server schreibt für jeden Angriffsversuch auf eine Anmeldung eine eigene Log-Zeile (JSON, Stufe
-`warn`, `"message":"security"`), getrennt vom Anfrage-Log:
+For every attempted attack on a sign-in, the server writes a log line of its own (JSON, level
+`warn`, `"message":"security"`), separate from the request log:
 
-| `event` | Wann |
+| `event` | When |
 | --- | --- |
-| `sign-in-failed` | eine Anmeldung mit falscher Passphrase oder falschem Wiederherstellungsschlüssel (Recovery Key), auch die falsche Passphrase beim Löschen des Kontos |
-| `sign-in-locked` | der Fehlversuch, der diese Herkunft an diesem Konto sperrt (fünf in 15 Minuten); dazu ein Eintrag im Protokoll, höchstens einer je Konto in 15 Minuten |
-| `sign-in-while-locked` | ein weiterer Versuch aus einer gesperrten Herkunft |
-| `rate-limited` | eine Adresse hat das Limit einer Anmelde-Route erreicht (Antwort 429), mit `path` |
+| `sign-in-failed` | a sign-in with a wrong passphrase or wrong Recovery Key, also the wrong passphrase when deleting the account |
+| `sign-in-locked` | the failed attempt that locks this origin at this account (five in 15 minutes); plus an entry in the audit log, at most one per account in 15 minutes |
+| `sign-in-while-locked` | another attempt from a locked origin |
+| `rate-limited` | an address has reached the limit of a sign-in route (answer 429), with `path` |
 
 ```json
 {"time":"2026-12-11T09:14:03.512Z","level":"warn","message":"security","event":"sign-in-failed","address":"203.0.113.7","account":"3q2-7wAAAAAAAAAAAAAAAA"}
 ```
 
-`address` ist die Adresse der Verbindung, hinter einem Reverse Proxy (`KENNWORT_BEHIND_PROXY=true`)
-die, die der Proxy selbst angehängt hat; was ein Fremder in `X-Forwarded-For` schreibt, kommt nie
-ins Log. Das gilt nur, solange niemand außer dem Proxy den Port des Servers erreicht – wie in
-`docker/compose.yaml` und den Quadlet-Units. `account` steht nur da, wenn es das Konto gibt; was
-jemand als Kontonamen eintippt, schreibt der Server nicht mit. Token, Schlüssel und Passphrasen
-stehen in keinem Log. Mit `KENNWORT_LOG_ADDRESSES=false` lässt der Server die Adresse weg
-([Datenschutz](datenschutz.md#das-log-des-servers)); mit `KENNWORT_LOG_LEVEL=error` fehlen die
-Zeilen ganz.
+`address` is the address of the connection; behind a reverse proxy (`KENNWORT_BEHIND_PROXY=true`)
+it is the one the proxy itself appended; what a stranger writes in `X-Forwarded-For` never gets
+into the log. That holds only as long as nobody except the proxy can reach the server's port – as in
+`docker/compose.yaml` and the Quadlet units. `account` is only there if the account exists; the
+server does not record what someone types as an account name. Tokens, keys and passphrases
+are in no log. With `KENNWORT_LOG_ADDRESSES=false` the server leaves the address out
+([Privacy](datenschutz.md#das-log-des-servers)); with `KENNWORT_LOG_LEVEL=error` the
+lines are missing altogether.
 
-Ein Beispiel für [fail2ban](https://github.com/fail2ban/fail2ban), das eine Adresse nach zehn
-Fehlversuchen in zehn Minuten für eine Stunde sperrt. Der Filter:
+An example for [fail2ban](https://github.com/fail2ban/fail2ban) that bans an address for one hour after ten
+failed attempts in ten minutes. The filter:
 
 ```ini
 # /etc/fail2ban/filter.d/kennwort.conf
@@ -271,19 +271,20 @@ Fehlversuchen in zehn Minuten für eine Stunde sperrt. Der Filter:
 failregex = ^(?:\S+ \S+ )?\{"time":"[^"]*","level":"warn","message":"security","event":"sign-in-failed","address":"<ADDR>"
 ```
 
-Der Anfang `^(?:\S+ \S+ )?` gehört dazu: Der Filter passt nur auf eine Zeile, die mit der
-Sicherheitszeile beginnt (im Journal stehen Rechner und Unit davor), nie auf denselben Text
-mitten in einer anderen Zeile. Er zählt mit Absicht nur `sign-in-failed`, denn die beiden anderen
-Zeilen entstehen auch bei Unbeteiligten, und die würden mit ausgesperrt:
+The beginning `^(?:\S+ \S+ )?` is part of it: the filter matches only a line that starts with the
+security line (in the journal, host and unit come before it), never the same text
+in the middle of another line. It deliberately counts only `sign-in-failed`: `sign-in-locked` always
+comes together with such a line, and the two others are also caused by uninvolved people, who would be
+locked out as well:
 
-- `sign-in-while-locked` schreibt auch die Person selbst auf einem neuen Gerät ohne Sitzung, wenn
-  jemand dieselbe Adresse (etwa im selben Büronetz oder /64) gesperrt hat.
-- `rate-limited` kann eine fremde Webseite auslösen: Sie lässt den Browser ihrer Besucher Anfragen
-  an deinen Server schicken, und die kommen von deren Adresse. Einen Fehlversuch bringt sie so
-  nicht zustande; die Anmeldung nimmt nur JSON an, und das schickt ein Browser nicht ungefragt an
-  eine fremde Seite.
+- `sign-in-while-locked` is also written by the person themselves on a new device without a session, if
+  someone has locked the same address (for example in the same office network or /64).
+- `rate-limited` can be triggered by another website: it makes its visitors' browsers send requests
+  to your server, and those come from the visitors' addresses. It cannot bring about a failed attempt
+  this way; the sign-in accepts only JSON, and a browser does not send that to
+  another site without asking first.
 
-Und das Jail, hier für Podman Quadlet oder Docker mit dem Log-Treiber `journald`:
+And the jail, here for Podman Quadlet or Docker with the log driver `journald`:
 
 ```ini
 # /etc/fail2ban/jail.d/kennwort.conf
@@ -298,15 +299,15 @@ findtime = 10m
 bantime = 1h
 ```
 
-Passe es an deine Installation an und prüfe es mit `fail2ban-regex`, bevor du dich darauf verlässt:
+Adapt it to your installation and check it with `fail2ban-regex` before you rely on it:
 
-- Sieh zuerst im Log nach, dass `address` die Adresse des Clients zeigt und nicht die des Proxys;
-  sonst stimmt `KENNWORT_BEHIND_PROXY` nicht, und fail2ban sperrte den Proxy.
-- Pakete an einen Container laufen nicht durch die Kette `INPUT`. Bei Docker gehört die Sperre in
-  `DOCKER-USER` (`chain = DOCKER-USER`), sonst in die Kette für weitergeleitete Pakete.
-- Das mitgelieferte `compose.yaml` schreibt die Logs mit dem Treiber `json-file`, nicht ins
-  Journal, und der Container heißt dort anders (`docker ps`). Stell dafür den Treiber des Dienstes
-  `kennwort` auf `journald` um, oder lass fail2ban eine Datei lesen, in die du das Log des
-  Containers schreibst: eine Zeile des Servers je Zeile, ohne Präfix davor.
-- Teilen sich mehrere Personen eine Adresse, etwa das Büro hinter einem Router, zählen ihre
-  Fehlversuche zusammen: Trag eure eigene Adresse unter `ignoreip` ein.
+- First look in the log to see that `address` shows the client's address and not the proxy's;
+  otherwise `KENNWORT_BEHIND_PROXY` is wrong, and fail2ban would ban the proxy.
+- Packets to a container do not go through the chain `INPUT`. With Docker the ban belongs in
+  `DOCKER-USER` (`chain = DOCKER-USER`), otherwise in the chain for forwarded packets.
+- The `compose.yaml` that comes with Kennwort writes the logs with the driver `json-file`, not to the
+  journal, and the container has a different name there (`docker ps`). For this, switch the driver of the service
+  `kennwort` to `journald`, or let fail2ban read a file to which you write the container's
+  log: one line of the server per line, without a prefix before it.
+- If several people share an address, such as the office behind one router, their
+  failed attempts add up: enter your own address under `ignoreip`.

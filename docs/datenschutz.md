@@ -1,115 +1,115 @@
 ---
-title: Datenschutz
+title: Privacy
 description: >-
-  Was der Kennwort-Server über ein Konto speichert, was er nie sieht, wie du deine Daten
-  herunterlädst und dein Konto löschst (DSGVO, Art. 15, 17 und 20).
+  What the Kennwort server stores about an account, what it never sees, how you
+  download your data and delete your account (GDPR, Art. 15, 17 and 20).
 ---
 
-# Datenschutz
+# Privacy { #datenschutz }
 
-Kennwort ist Ende-zu-Ende-verschlüsselt: Der Server speichert verschlüsselte Einträge und Tresore, öffentliche Schlüssel und
-das, was er braucht, um Anfragen zu beantworten. Was verschlüsselt ist, kann er nicht lesen. Diese
-Seite sagt genau, was das ist, wie du es herunterlädst und wie du dein Konto löschst. In der App
-findest du dasselbe unter **Einstellungen → Datenschutz**.
+Kennwort is end-to-end encrypted: the server stores encrypted entries and vaults, public keys and
+what it needs to answer requests. It cannot read anything that is encrypted. This
+page says exactly what that is, how you download it and how you delete your account. In the app
+you find the same under **Settings → Privacy**.
 
-## Was der Server speichert
+## What the server stores { #was-der-server-speichert }
 
-| Was | Wozu | Lesbar für den Server |
+| What | What for | Readable by the server |
 | --- | --- | --- |
-| Konto: eine zufällige ID, die Firma mit ihrem Namen (in den signierten Firmen-Richtlinien), die Rolle, wann es angelegt wurde und wann es ausgetreten ist | Anmelden, Rechte prüfen | ja |
-| öffentlicher Anmeldeschlüssel und Salt, fehlgeschlagene Anmeldungen (Zeitpunkt und Herkunft: Geräte-ID, Sitzung oder ein Schlüssel-Hash der Adresse, nie die Adresse selbst) | Anmelden mit der Passphrase, Sperre nach zu vielen Versuchen | ja (aus dem Schlüssel lässt sich die Passphrase nicht erraten) |
-| öffentliche Schlüssel und Zertifikat mit deinem Namen, frühere Zertifikate nach einer Schlüsselerneuerung | damit andere prüfen können, was du signiert hast | ja |
-| Schlüsselbund, Kontozustand und die beiden Kopien des Kontoschlüssels | Entsperren auf jedem Gerät | nein, verschlüsselt |
-| Geräte und Sitzungen: Name des Geräts, Browser, IP-Adresse, wann angemeldet und zuletzt gesehen | Geräteliste, Abmelden einzelner Geräte | ja |
-| bekannte Geräte: die zufällige ID jedes Geräts, von dem du dich angemeldet und das du nicht von einem anderen aus abgemeldet hast, und seit wann | Mitteilung „Neues Gerät“, wenn sich ein unbekanntes anmeldet | ja, statt der ID ihre SHA-256-Prüfsumme |
-| Passkeys: Name, Gerätetyp, ID des Schlüssels | Anmelden mit Passkey | ja |
-| Push-Adressen deiner Geräte | Push-Mitteilungen | ja (ein Push trägt keinen Inhalt) |
-| Mitteilungen: Art, IDs, Zeit, gelesen | die Glocke in der App | ja, nur IDs, keine Namen |
-| Tresore und Einträge, jede Version; von einem endgültig gelöschten Eintrag nur der signierte Löschvermerk | Abgleich zwischen Geräten und Mitgliedern | nein, verschlüsselt; sichtbar sind IDs, Größen, Zeiten und wer geschrieben hat |
-| Mitgliedschafts-Logs der Tresore | wer Mitglied ist, signiert von den Verwaltern | ja |
-| Zugriffsanfragen, geteilte Einträge, Notfallzugriff, Einmal-Links, Einladungen | die Funktionen dahinter | IDs und Zeiten; die Inhalte nur verschlüsselt; die Beschriftung einer Einladung im Klartext |
-| mit OpenID Connect: Issuer, `sub` und Name beim Anmeldedienst | Anmelden über den Anmeldedienst | ja |
-| Protokoll der Firma (Audit-Log): wer wann was getan hat, auch wenn eine Herkunft nach falschen Anmeldungen gesperrt wurde | Nachvollziehbarkeit für Inhaber und Admins | ja, mit Konto-IDs, ohne IP-Adressen |
+| Account: a random ID, the company with its name (in the signed company policies), the role, when it was created and when it left | Signing in, checking rights | yes |
+| public sign-in key and salt, failed sign-ins (time and origin: device ID, session or a keyed hash of the address, never the address itself) | Signing in with the passphrase, lock after too many attempts | yes (the passphrase cannot be guessed from the key) |
+| public keys and certificate with your name, earlier certificates after keys were renewed | so that others can check what you signed | yes |
+| keyring, account state and the two copies of the account key | Unlocking on every device | no, encrypted |
+| Devices and sessions: name of the device, browser, IP address, when signed in and last seen | Device list, signing out individual devices | yes |
+| known devices: the random ID of every device you signed in from and did not sign out from another one, and since when | Notification “New device signed in” when an unknown one signs in | yes, instead of the ID its SHA-256 checksum |
+| Passkeys: name, device type, ID of the key | Signing in with a passkey | yes |
+| Push addresses of your devices | Push notifications | yes (a push carries no content) |
+| Notifications: kind, IDs, time, read | the bell in the app | yes, only IDs, no names |
+| Vaults and entries, every version; of a permanently deleted entry only the signed deletion record | Sync between devices and members | no, encrypted; visible are IDs, sizes, times and who wrote |
+| Membership logs of the vaults | who is a member, signed by the managers | yes |
+| Access requests, shared entries, emergency access, one-time links, invitations | the features behind them | IDs and times; the contents only encrypted; the label of an invitation in plaintext |
+| with OpenID Connect: issuer, `sub` and name at the identity provider | Signing in through the identity provider | yes |
+| The company's audit log: who did what when, including when an origin was blocked after wrong sign-ins | Traceability for owners and admins | yes, with account IDs, without IP addresses |
 
-## Das Log des Servers { #das-log-des-servers }
+## The server's log { #das-log-des-servers }
 
-Neben der Datenbank schreibt der Server ein Log, das der Betreiber liest und nach seiner eigenen
-Frist löscht:
+Besides the database, the server writes a log that the operator reads and deletes after a retention
+period of their own:
 
-- **Anfragen**: Zeit, Methode, Pfad, Status und Dauer – ohne IP-Adresse und Inhalt. Im Pfad können
-  IDs stehen, etwa die eines Kontos, eines Tresors oder der Sitzung, die ein Gerät abmeldet.
-- **Sicherheitsereignisse**: fehlgeschlagene Anmeldungen, Sperren und erreichte Limits, mit Zeit,
-  der IP-Adresse, von der der Versuch kam, und der Konto-ID, wenn es das Konto gibt. Damit erkennt
-  der Betreiber einen Angriff und kann die Adresse sperren
-  ([Verwaltung](verwaltung.md#sicherheits-log)).
+- **Requests**: time, method, path, status and duration – without IP address and content. The path
+  may contain IDs, such as that of an account, a vault or the session that a device signs out.
+- **Security events**: failed sign-ins, locks and limits reached, with time,
+  the IP address the attempt came from, and the account ID if the account exists. With this
+  the operator recognizes an attack and can block the address
+  ([Administration](verwaltung.md#sicherheits-log)).
 
-Wer keine IP-Adressen im Log speichern will, startet den Server mit
-`KENNWORT_LOG_ADDRESSES=false`: Die Zeilen bleiben, die Adresse fehlt; sperren lässt sich damit
-niemand mehr automatisch. Token, Schlüssel und Passphrasen stehen in keinem Log. Das Log ist nicht
-Teil von „Daten herunterladen“; frag dafür den Betreiber.
+If you do not want to store IP addresses in the log, start the server with
+`KENNWORT_LOG_ADDRESSES=false`: the lines stay, the address is missing; nobody can be blocked
+automatically with it any more. Tokens, keys and passphrases are in no log. The log is not
+part of “Download data”; ask the operator for it.
 
-## Was der Server nie sieht
+## What the server never sees { #was-der-server-nie-sieht }
 
-- deine Passphrase, deinen Geräteschlüssel (Secret Key) und deinen Wiederherstellungsschlüssel (Recovery Key)
-- Passwörter, Benutzernamen, Adressen, Notizen und alle anderen Inhalte deiner Einträge
-- die Namen von Tresoren und Einträgen
+- your passphrase, your Secret Key and your Recovery Key
+- passwords, usernames, addresses, notes and all other contents of your entries
+- the names of vaults and entries
 
-Den Namen deiner Firma und deinen eigenen kann der Server lesen. Unbemerkt ändern kann er beide nicht,
-weil sie signiert sind.
+The server can read the name of your company and your own. It cannot change either unnoticed,
+because they are signed.
 
-Wie das technisch gesichert ist, steht im [Sicherheitsdesign](sicherheitsdesign.md#p-15-was-der-server-sieht).
+How this is secured technically is described in the [Security design](sicherheitsdesign.md#p-15-was-der-server-sieht).
 
-## Daten herunterladen
+## Download data { #daten-herunterladen }
 
-Unter **Einstellungen → Datenschutz → Daten herunterladen** lädst du alles, was der Server über dein
-Konto speichert, als JSON-Datei herunter (Auskunft und Datenübertragbarkeit nach Art. 15 und 20
-DSGVO). Verschlüsseltes steht darin so, wie der Server es hat; öffnen kann es nur ein Gerät deines
-Kontos. Nicht darin sind Sitzungs-Token und Daten anderer Personen; andere Konten erscheinen nur mit
-ihrer ID.
+Under **Settings → Privacy → Download data** you download everything the server stores about your
+account as a JSON file (access and data portability under Art. 15 and 20
+GDPR). Encrypted data is in it just as the server has it; only a device of your
+account can open it. Not in it are session tokens and other people's data; other accounts appear only
+with their ID.
 
-Deine Einträge selbst stehen im verschlüsselten [Export](import-export.md) der App, den nur ein Gerät
-machen kann. Exportieren dürfen Inhaber und Admins der Firma; als Mitarbeiter fragst du sie.
+Your entries themselves are in the app's encrypted [export](import-export.md), which only a device
+can make. Owners and admins of the company may export; as an employee, you ask them.
 
-## Konto löschen
+## Delete account { #konto-loschen }
 
-Unter **Einstellungen → Datenschutz → Konto löschen** löschst du dein Konto (Art. 17 DSGVO). Du
-bestätigst mit deiner Passphrase; eine falsche Passphrase löscht nichts. Danach vergisst das Gerät
-das Konto und zeigt die Begrüßung.
+Under **Settings → Privacy → Delete account** you delete your account (Art. 17 GDPR). You
+confirm with your passphrase; a wrong passphrase deletes nothing. After that the device forgets
+the account and shows the welcome screen.
 
-Gelöscht werden:
+Deleted are:
 
-- deine Sitzungen, Geräte (auch die Liste der bekannten), Passkeys, Push-Adressen und Mitteilungen
-- dein Anmeldeschlüssel, dein verschlüsselter Schlüsselbund und Kontozustand
-- deine Verknüpfung mit dem Anmeldedienst, Notfallzugriffe von und für dich, deine Einmal-Links,
-  offene Einladungen von dir und die Einladung, mit der du gekommen bist
-- jeder Tresor, in dem nur du Mitglied bist, mit allen Einträgen
+- your sessions, devices (including the list of known ones), passkeys, push addresses and notifications
+- your sign-in key, your encrypted keyring and account state
+- your link to the identity provider, emergency access from and for you, your one-time links,
+  open invitations from you and the invitation you came with
+- every vault in which only you are a member, with all entries
 
-Aus geteilten Tresoren nimmt dich das Gerät eines Verwalters heraus und wechselt den Schlüssel, so
-wie beim [Austritt aus der Firma](konto.md#austritt-aus-der-firma). Verwaltest du einen geteilten
-Tresor mit, trägt dein Gerät dein Austreten vorher selbst signiert ein. Was du beim Löschen schon
-entschlüsselt hattest, kann kein Protokoll zurückholen; die Einträge, die du lesen konntest, stehen
-bei den anderen unter „Zum Ändern“.
+A manager's device takes you out of shared vaults and changes the key, just
+as when [leaving the company](konto.md#austritt-aus-der-firma). If you are one of the managers of a
+shared vault, your device itself signs and records your leaving beforehand. No protocol can
+take back what you had already decrypted when you deleted your account; the entries you could read appear
+under “To change” for the others.
 
-Es bleiben, solange die Firma besteht:
+What stays, as long as the company exists:
 
-- deine Konto-ID mit Firma, Rolle und dem Zeitpunkt des Austritts
-- deine öffentlichen Schlüssel und Zertifikate, darin dein signierter Name: Ohne sie könnten die anderen nicht mehr prüfen, was
-  du signiert hast, und jedes Log und jeder Eintrag von dir würde ungültig
-- das [Protokoll](verwaltung.md#protokoll) der Firma mit deiner Konto-ID: Es ist eine Hash-Kette und lässt sich nicht stellenweise
-  kürzen, ohne dass es jedem Prüfenden auffällt
+- your account ID with company, role and the time you left
+- your public keys and certificates, including your signed name: without them the others could no longer check what
+  you signed, and every log and every entry of yours would become invalid
+- the company's [audit log](verwaltung.md#protokoll) with your account ID: it is a hash chain and cannot be shortened in
+  places without everyone who checks it noticing
 
-Dein Name bleibt also in den Zertifikaten stehen. Gelöscht wird er in der Beschriftung deiner Einladung
-und beim Eintrag des Anmeldedienstes auf dem Kennwort-Server.
+So your name stays in the certificates. It is deleted in the label of your invitation
+and in the identity provider's record on the Kennwort server.
 
-**Grenzen:**
+**Limits:**
 
-- Der letzte Inhaber einer Firma kann sein Konto nicht löschen, solange noch jemand in der Firma ist.
-  Mach zuerst jemand anderen zum Inhaber.
-- Wer als einziger einen geteilten Tresor verwaltet, macht zuerst ein anderes Mitglied zum Verwalter.
-- Bist du der Letzte in deiner Firma, wird die ganze Firma mit allem gelöscht, das Protokoll
-  eingeschlossen.
-- Hast du [mehrere Firmen](handwerk.md) in deinem Konto, löschst du es in deiner eigenen Firma; die
-  Konten der weiteren Firmen werden zuerst gelöscht, mit denselben Grenzen. Lässt sich eine davon
-  nicht löschen, wird gar nichts gelöscht.
-- In Backups des Servers bleiben gelöschte Daten, bis der Betreiber die Backups nach seiner eigenen
-  Frist löscht ([Backups](backup.md)).
+- The last owner of a company cannot delete their account as long as someone else is still in the company.
+  Make someone else an owner first.
+- Whoever is the only manager of a shared vault first makes another member a manager.
+- If you are the last one in your company, the whole company is deleted with everything, including the
+  audit log.
+- If you have [several companies](handwerk.md) in your account, you delete it in your own company; the
+  accounts in the other companies are deleted first, with the same limits. If one of them cannot
+  be deleted, nothing at all is deleted.
+- In backups of the server, deleted data remains until the operator deletes the backups after
+  a retention period of their own ([Backups](backup.md)).

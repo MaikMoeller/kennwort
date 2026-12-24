@@ -3,7 +3,7 @@
   import KennwortAutofillCore
 
   /// The App Group shared by the app and its extension; both carry it in their entitlements
-  /// (docs/handy.md, "iOS-AutoFill bauen")
+  /// (docs/handy.md, "Building iOS AutoFill")
   public enum AppGroup {
     public static let id = "group.app.kennwort"
     public static let requestSlot = "autofill-request.json"

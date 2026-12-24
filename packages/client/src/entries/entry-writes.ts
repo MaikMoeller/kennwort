@@ -59,7 +59,7 @@ export const entryWrites = (
      * The same from the entry's form, saved now or not at all: whatever the server did not take
      * (no answer, or a refusal) leaves the queue, and a change that waited before stays as it was.
      * The form keeps what was typed and says it is not saved, so it must not go out later with
-     * another save (docs/plan.md, „Offline lesbar“: no queue offline; as the import does).
+     * another save (docs/plan.md, “Readable offline”: no queue offline; as the import does).
      */
     saveNow: (vaultIdText: string, content: EntryContent, entryIdText?: string) => {
       const before = current(vaultIdText)?.device.queue ?? [];

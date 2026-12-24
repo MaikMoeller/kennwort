@@ -4,7 +4,7 @@ import KennwortAutofillApple
 import KennwortAutofillCore
 import UIKit
 
-/// The AutoFill Credential Provider of Kennwort (docs/plan.md, Entscheidungen "Autofill unter iOS";
+/// The AutoFill Credential Provider of Kennwort (docs/plan.md, Decisions "Autofill on iOS";
 /// the Android counterpart is AutofillAuthActivity.kt). iOS opens it only when the person picks
 /// Kennwort in the password menu, which is the user action every fill needs. It never holds a key
 /// or an entry: it names the host (ServiceIdentifiers.swift), leaves a request without any secret

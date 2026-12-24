@@ -1,5 +1,5 @@
 /**
- * Writing the account state back (docs/sicherheitsdesign.md, Schlüsselhierarchie): load the newest
+ * Writing the account state back (docs/sicherheitsdesign.md, Key hierarchy): load the newest
  * state from the server, merge it with this device's, apply the change and write it under the next
  * counter. Another device that wrote first makes the server answer stale: then once more from the
  * top. A state that does not open or does not merge is an attack, never overwritten. The change sees

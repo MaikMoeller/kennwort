@@ -1,6 +1,6 @@
 /**
  * The security headers of every answer from Kennwort's origin (docs/sicherheitsdesign.md, P-16,
- * "CSP und Sicherheits-Kopfzeilen"):
+ * "CSP and security headers"):
  * the server sends them with the web app's files and with its own answers, and the service worker
  * puts them on the verified files it serves from its caches (P-16), whose stored copies carry no
  * headers of the network. One table, so the server and the worker cannot drift apart.

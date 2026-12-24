@@ -1,7 +1,7 @@
 import Foundation
 
 /// The one-shot hand-over between the extension and the app through the App Group
-/// (docs/plan.md, Entscheidungen "Autofill unter iOS"). An iOS extension cannot open its app, so
+/// (docs/plan.md, Decisions "Autofill on iOS"). An iOS extension cannot open its app, so
 /// the person switches to Kennwort, picks an entry and switches back. Each side writes one slot and
 /// the other takes it: read and removed in one step, whatever it holds. The request holds no
 /// secret; the answer holds the bridge's answer sealed with HPKE to a key only the waiting

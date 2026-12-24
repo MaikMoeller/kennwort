@@ -1,4 +1,4 @@
-//! The live streams of the app (K-708; docs/plan.md, Entscheidungen, "Live-Sync in der App"): the
+//! The live streams of the app (K-708; docs/plan.md, Decisions, "Live sync in the app"): the
 //! same narrowness as the request bridge (server.rs, bridge.rs), for the two SSE streams the server
 //! has and nothing else. The webview names a path; it must be one of those streams, on the stored
 //! origin, with only `accept` and `authorization`. What comes back is checked event by event: only

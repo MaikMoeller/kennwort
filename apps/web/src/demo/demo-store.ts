@@ -1,5 +1,5 @@
 /**
- * The demo's server stand-in (K-706, docs/plan.md, Demo ohne Server): what the real server keeps
+ * The demo's server stand-in (K-706, docs/plan.md, Demo without a server): what the real server keeps
  * for one company, held in this tab's memory only and gone with a reload. Like the real server it
  * holds IDs, public keys and ciphertexts; it decides nothing the client relies on, because the
  * client checks every signature and every binding itself (packages/client, P-09).

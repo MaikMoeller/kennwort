@@ -4,7 +4,7 @@ name: Android emulator
 # AutofillServiceTest): Kennwort is chosen as the autofill service, another app's login form gets
 # its suggestion, and tapping it opens Kennwort without filling anything. Nightly and by hand
 # only, never on a pull request: an emulator run is slow and flaky, so it does not block a merge
-# (docs/plan.md, Entscheidungen "Autofill unter Android"). The JVM unit tests run in android.yml;
+# (docs/plan.md, Decisions "Autofill on Android"). The JVM unit tests run in android.yml;
 # filling after unlocking is checked on a real phone by a person.
 on:
   schedule:

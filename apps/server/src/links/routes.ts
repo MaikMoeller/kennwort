@@ -6,7 +6,7 @@
  * that opens the ciphertext stays in the address's fragment, which never reaches the server.
  *
  * What only an honest server does: count, expire and delete. A malicious one can hand the
- * ciphertext out more often or keep it; it still cannot open it (P-18, "Restrisiko").
+ * ciphertext out more often or keep it; it still cannot open it (P-18, "Residual risk").
  */
 import { createHash } from "node:crypto";
 import { encodeBytes, LinkCreate, LinkIdText } from "@kennwort/core";

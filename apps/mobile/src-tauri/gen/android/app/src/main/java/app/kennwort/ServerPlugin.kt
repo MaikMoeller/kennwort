@@ -1,6 +1,6 @@
 package app.kennwort
 
-// The app's HTTP client for its one server (docs/plan.md, Entscheidungen, "Server der App"). Only
+// The app's HTTP client for its one server (docs/plan.md, Decisions, "Server of the app"). Only
 // the Rust side calls it (src-tauri/src/commands.rs), after it built the address on the stored
 // origin and checked method, headers and body (bridge.rs, server.rs); the plugin has no permission
 // in the capabilities, so the webview cannot reach it directly. Android's own TLS and trust store,

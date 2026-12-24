@@ -1,5 +1,5 @@
-//! Which requests may leave the app for the company's server (docs/plan.md, Entscheidungen, "Server
-//! der App"). The web app inside the webview keeps `connect-src 'self'`; it hands each API call to
+//! Which requests may leave the app for the company's server (docs/plan.md, Decisions, "Server
+//! of the app"). The web app inside the webview keeps `connect-src 'self'`; it hands each API call to
 //! the `server_fetch` command (commands.rs), and only what passes here goes out, to the one origin
 //! the user set up. The rules mirror packages/client (server-url.ts, server-fetch.ts): HTTPS only,
 //! plain HTTP only on this machine, no user info, no other origin, and (in the native client) no

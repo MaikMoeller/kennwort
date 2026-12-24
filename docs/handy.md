@@ -1,282 +1,282 @@
 ---
-title: Handy und App
+title: Phone and app
 description: >-
-  Kennwort am Handy: die Web-App zum Installieren (PWA), die Extension in Firefox für Android und
-  die App für Android (noch auf keinem Gerät erprobt) mit systemweitem Ausfüllen; der Code für iOS liegt bereit.
+  Kennwort on your phone: the web app to install (PWA), the extension in Firefox for Android and
+  the app for Android (not yet tried on any device) with system-wide filling; the code for iOS is ready.
 ---
 
-# Handy und App
+# Phone and app { #handy-und-app }
 
-Am Handy gibt es Kennwort auf zwei Wegen, dauerhaft nebeneinander: die Web-App, die du ohne App
-Store installierst, und eine App für Android und iOS, die in allen Apps ausfüllt. In Firefox für
-Android läuft zusätzlich die [Browser-Extension](extension.md).
+On the phone, Kennwort comes in two ways, side by side for good: the web app, which you install
+without an app store, and an app for Android and iOS that fills in all apps. In Firefox for
+Android, the [browser extension](extension.md) runs as well.
 
-| Angebot | Stand | Ausfüllen am Handy |
+| Offering | Status | Filling on the phone |
 | --- | --- | --- |
-| Web-App (PWA) | da | Kopieren mit einem Tipp |
-| Extension in Firefox für Android ab 142 | da | Inline-Menü zeigt Treffer; kopieren aus dem Popup |
-| App für Android und iOS | unter Android mit dem Server verbunden und mit Autofill-Dienst, noch ohne Release (letzte Bauphase) | unter Android in anderen Apps und Browsern; iOS und Passkeys folgen |
+| Web app (PWA) | available | Copy with one tap |
+| Extension in Firefox for Android 142 and later | available | Inline menu shows matches; copy from the popup |
+| App for Android and iOS | on Android connected to the server and with an autofill service, no release yet (last build phase) | on Android in other apps and browsers; iOS and passkeys to follow |
 
-## Die Web-App
+## The web app { #die-web-app }
 
-Öffne die Adresse deines Kennwort-Servers im Browser und installiere sie:
+Open the address of your Kennwort server in the browser and install it:
 
-- **Android**: im Browsermenü **App installieren** oder **Zum Startbildschirm hinzufügen**.
-- **iPhone und iPad**: in Safari **Teilen → Zum Home-Bildschirm**.
+- **Android**: in the browser menu **Install app** or **Add to Home screen**.
+- **iPhone and iPad**: in Safari **Share → Add to Home Screen**.
 
-Am Handy zeigt Kennwort einen Bildschirm nach dem anderen und unten die Tab-Leiste. Die Web-App
-nimmt nur Updates an, die vom Kennwort-Projekt signiert sind und Datei für Datei der Signatur
-entsprechen; liefert dein Server etwas anderes aus, bleibt die bisherige Version aktiv
-([Als App installieren](konto.md#als-app-installieren)). Ohne Verbindung entsperrst du trotzdem
-und liest deine Einträge ([Ohne Verbindung](konto.md#ohne-verbindung)).
+On the phone, Kennwort shows one screen at a time and the tab bar at the bottom. The web app
+accepts only updates that are signed by the Kennwort project and match the signature file by
+file; if your server delivers anything else, the previous version stays active
+([Installing as an app](konto.md#als-app-installieren)). Without a connection you can still unlock
+and read your entries ([Without a connection](konto.md#ohne-verbindung)).
 
-Die Web-App passt für Aushilfen, geteilte Geräte, Baustellen-Tablets und alle, die nichts
-installieren wollen oder dürfen.
+The web app suits temporary staff, shared devices, site tablets and everyone who does not want to
+or may not install anything.
 
-## Die App
+## The app { #die-app }
 
-Die App für Android und iOS ist die letzte Bauphase im [Projektplan](plan.md#handy-und-mobile-app).
-Sie ist eine Tauri-3-App (3.0.0-alpha.6; Tauri 3 ist noch nicht stabil) in `apps/mobile`, die genau
-den Build der Web-App zeigt, mit derselben Oberfläche und derselben
-[Kryptografie](kryptografie.md).
+The app for Android and iOS is the last build phase in the [project plan](plan.md#handy-und-mobile-app).
+It is a Tauri 3 app (3.0.0-alpha.6; Tauri 3 is not stable yet) in `apps/mobile` that shows exactly
+the build of the web app, with the same interface and the same
+[cryptography](kryptografie.md).
 
-### Stand
+### Status { #stand }
 
-| Was | Android | iOS |
+| What | Android | iOS |
 | --- | --- | --- |
-| Verbindung zum eigenen Server | da | fehlt, kommt mit dem Bau auf dem Mac |
-| Live-Sync von Mitteilungen und Tresoren | da | – |
-| Ausfüllen in anderen Apps und Browsern | da (Autofill-Dienst) | AutoFill-Erweiterung mit Passkeys folgt |
-| Zwischenablage leeren, Bildschirmschutz | da | kopiert wie die Web-App |
-| Entsperren mit Fingerabdruck oder Gesicht | noch nicht (siehe [unten](#ausfullen-in-anderen-apps)) | noch nicht |
-| Anmeldung über OIDC | noch nicht | noch nicht |
-| Release | noch keins, nur Debug-APKs zum Testen | noch nie gebaut |
+| Connection to your own server | available | missing, comes with the build on the Mac |
+| Live sync of notifications and vaults | available | – |
+| Filling in other apps and browsers | available (autofill service) | AutoFill extension with passkeys to follow |
+| Clearing the clipboard, screen protection | available | copies like the web app |
+| Unlocking with fingerprint or face | not yet (see [below](#ausfullen-in-anderen-apps)) | not yet |
+| Sign-in via OIDC | not yet | not yet |
+| Release | none yet, only debug APKs for testing | never built yet |
 
-Bis zum ersten Release ist die Web-App der Weg am Handy.
+Until the first release, the web app is the way to go on the phone.
 
-### Mit dem Server verbinden
+### Connecting to the server { #mit-dem-server-verbinden }
 
-Beim ersten Start fragt die App nach der Adresse deines Kennwort-Servers, wie die
-[Extension](extension.md): Sie steht auf deinem Notfall-Blatt (Recovery Kit), etwa
-`https://kennwort.weber-haustechnik.de`. Nur HTTPS geht; die App merkt sich nur den Server selbst
-(Schema, Host und Port), nicht den Pfad. Danach meldest du dich an wie in der Web-App.
+At first start the app asks for the address of your Kennwort server, like the
+[extension](extension.md): it is on your recovery kit, for example
+`https://kennwort.weber-haustechnik.de`. Only HTTPS works; the app remembers only the server itself
+(scheme, host and port), not the path. After that you sign in as in the web app.
 
-Die App spricht von da an nur mit diesem einen Server. Die Oberfläche schickt ihre Anfragen nicht
-selbst ins Netz, sondern an den Kern der App, und der sendet sie nur an den eingerichteten Server,
-nur an dessen Schnittstelle und ohne einer Weiterleitung zu folgen; das Zertifikat prüft Android
-wie bei jeder anderen App. Ihre Inhaltsrichtlinie erlaubt deshalb weiterhin keine Verbindung zu
-irgendeinem Host. Für einen **anderen Server** löschst du die Daten der App (unter Android
-**Einstellungen → Apps → Kennwort → Speicher → Daten löschen**) und richtest sie neu ein.
+From then on the app talks only to this one server. The interface does not send its requests
+to the network itself but to the core of the app, which sends them only to the configured server,
+only to its API and without following a redirect; Android checks the certificate
+as for any other app. Its content security policy therefore still allows no connection to
+any host. For a **different server** you delete the app's data (on Android
+**Settings → Apps → Kennwort → Storage → Clear data**) and set it up anew.
 
-Neue Mitteilungen und Änderungen anderer kommen **live**, wie in der Web-App. Auch dafür öffnet
-nicht die Oberfläche die Verbindung, sondern der Kern der App: nur zu den beiden Live-Strömen des
-eingerichteten Servers, ohne Weiterleitung, und jede Nachricht darf höchstens 4 KiB groß sein und
-nicht schneller kommen als 20 je Sekunde (kurz bis zu 200 auf einmal). Schickt der Server mehr,
-beendet die App den Strom und verbindet nach einer Pause neu: erst nach 2 Sekunden, dann jeweils
-doppelt so lange, höchstens nach 30 Sekunden. Beim Sperren und Abmelden schließt die App den Strom.
-Protokolliert wird davon nichts.
+New notifications and changes by others arrive **live**, as in the web app. For this, too, it is
+not the interface that opens the connection but the core of the app: only to the two live streams of
+the configured server, without a redirect, and each message may be at most 4 KiB in size and
+come no faster than 20 per second (briefly up to 200 at once). If the server sends more,
+the app ends the stream and reconnects after a pause: first after 2 seconds, then each time
+twice as long, at most after 30 seconds. When locking and signing out, the app closes the stream.
+None of this is logged.
 
-Noch nicht in der App: die Anmeldung über den Identitätsanbieter deiner Firma (OIDC). Auf dem
-iPhone fehlt die Verbindung noch ganz, sie kommt mit dem Bau auf dem Mac.
+Not in the app yet: sign-in through your company's identity provider (OIDC). On the
+iPhone the connection is still missing entirely; it comes with the build on the Mac.
 
-### Backup und neues Handy
+### Backup and a new phone { #backup-und-neues-handy }
 
-Die App liegt nicht im Backup von Android. Auf dem Handy stehen dein Geräteschlüssel (Secret Key) und die
-Offline-Kopie deiner Tresore, und der Geräteschlüssel soll nur auf deinen Geräten und auf dem Notfall-Blatt
-liegen. Darum nimmt die App alle ihre Daten vom Cloud-Backup (etwa in Google Drive) und vom Umzug
-von einem Handy auf ein anderes aus. Nach dem Umzug oder dem Zurücksetzen ist die App leer; ob
-Android sie selbst wieder installiert, hängt vom Gerät ab.
+The app is not in Android's backup. The phone holds your Secret Key and the
+offline copy of your vaults, and the Secret Key should be only on your devices and on the recovery
+kit. That is why the app excludes all its data from the cloud backup (for example in Google Drive) and
+from the move from one phone to another. After the move or a reset the app is empty; whether
+Android reinstalls the app itself depends on the device.
 
-Ein neues Handy richtest du so ein:
+This is how you set up a new phone:
 
-1. Die App installieren und die Adresse deines Servers eingeben
-   ([Mit dem Server verbinden](#mit-dem-server-verbinden)).
-2. **Mit einem anderen Gerät verbinden** wählen und den QR-Code mit einem Gerät scannen, auf dem
-   Kennwort entsperrt ist ([Neues Gerät verbinden](konto.md#neues-gerat-verbinden)). Hast du kein
-   entsperrtes Gerät mehr, gibst du Konto-ID und Geräteschlüssel vom
-   [Notfall-Blatt](konto.md#das-recovery-kit) und deine Passphrase ein.
+1. Install the app and enter the address of your server
+   ([Connecting to the server](#mit-dem-server-verbinden)).
+2. Choose **Connect with another device** and scan the QR code with a device on which
+   Kennwort is unlocked ([Connecting a new device](konto.md#neues-gerat-verbinden)). If you no longer
+   have an unlocked device, you enter account ID and Secret Key from the
+   [recovery kit](konto.md#das-recovery-kit) and your passphrase.
 
-Deine Einträge liegen verschlüsselt auf dem Server und sind danach wieder da; verloren geht durch
-den Umzug nichts. Das alte Handy meldest du unter [Geräte](konto.md#gerate) ab.
+Your entries are stored encrypted on the server and are back afterwards; nothing is lost through
+the move. You sign the old phone out under [Devices](konto.md#gerate).
 
-### Ausfüllen in anderen Apps
+### Filling in other apps { #ausfullen-in-anderen-apps }
 
-Unter Android füllt Kennwort Benutzername und Passwort in anderen Apps und in Browsern aus.
-Einschalten: **Einstellungen → Passwörter, Passkeys und Konten** (je nach Gerät auch **System →
-Sprachen und Eingabe → Autofill-Dienst**) und dort **Kennwort** wählen.
+On Android, Kennwort fills in username and password in other apps and in browsers.
+To turn it on: **Settings → Passwords, passkeys & accounts** (depending on the device also **System →
+Languages & input → Autofill service**) and choose **Kennwort** there.
 
-So läuft es:
+This is how it works:
 
-1. Du tippst in ein Anmeldefeld. Android zeigt **Mit Kennwort ausfüllen**; noch steht nichts im
-   Feld.
-2. Du tippst darauf. Kennwort öffnet sich; ist es gesperrt, entsperrst du es wie gewohnt mit
-   Passphrase.
-3. Kennwort zeigt nur die Einträge, die genau für diese App oder Website gespeichert sind. Du
-   wählst einen, und Kennwort springt zurück und füllt Benutzername und Passwort aus. Mit
-   **Nicht ausfüllen** bleibt das Feld leer.
+1. You tap a sign-in field. Android shows **Fill with Kennwort**; nothing is in the field
+   yet.
+2. You tap it. Kennwort opens; if it is locked, you unlock it as usual with your
+   passphrase.
+3. Kennwort shows only the entries stored for exactly this app or website. You
+   choose one, and Kennwort jumps back and fills in username and password. With
+   **Don't fill** the field stays empty.
 
-Welche Einträge passen:
+Which entries match:
 
-- **Websites** im Browser (Chrome, Firefox, Edge, Brave, Samsung Internet und andere): nur der
-  exakte Host, wie in der [Extension](extension.md), ohne Eltern- oder Subdomain. Eine Seite über
-  http bekommt nichts, und ein Feld in einem eingebetteten Frame einer anderen Domain auch nicht.
-- **Apps**: Trag im Eintrag als Website `android://` und den Paketnamen der App ein, etwa
-  `android://com.heizungsapp.monteur`. Den Paketnamen siehst du in der Adresse der App im Play
-  Store (`id=…`). Logins aus dem Passwort-Export von Chrome bringen ihn schon mit. Eine App
-  bekommt nie die Einträge einer Website, auch wenn sie so heißt wie die Website.
+- **Websites** in the browser (Chrome, Firefox, Edge, Brave, Samsung Internet and others): only the
+  exact host, as in the [extension](extension.md), without parent domain or subdomain. A page over
+  http gets nothing, and neither does a field in an embedded frame of another domain.
+- **Apps**: In the entry, enter `android://` and the app's package name as the website, for example
+  `android://com.heizungsapp.monteur`. You see the package name in the app's address in the Play
+  Store (`id=…`). Logins from Chrome's password export already bring it along. An app
+  never gets the entries of a website, even if it has the same name as the website.
 
-Speichern: Tippst du ein neues Login in einer App oder auf einer Website ein, fragt Android, ob
-Kennwort es speichern soll. Sagst du ja, öffnet Kennwort den Editor mit Benutzername, Passwort und
-App oder Website; gespeichert wird erst, wenn du dort auf **Speichern** tippst.
+Saving: If you type a new login in an app or on a website, Android asks whether
+Kennwort should save it. If you say yes, Kennwort opens the editor with username, password and
+app or website; it is saved only when you tap **Save** there.
 
-Noch nicht: Entsperren mit Fingerabdruck oder Gesicht. Dafür müsste die App einen Schlüssel auf
-dem Gerät ablegen, und das [Sicherheitsdesign](sicherheitsdesign.md#p-17-ausfullen) erlaubt das
-erst mit einer eigenen, geprüften Regel. Einmal-Codes füllt Kennwort nicht aus; die kopierst du aus
-dem Eintrag.
+Not yet: unlocking with fingerprint or face. For that the app would have to store a key on
+the device, and the [security design](sicherheitsdesign.md#p-17-ausfullen) allows that
+only with a reviewed rule of its own. Kennwort does not fill in one-time codes; you copy those from
+the entry.
 
-### Zwischenablage und Bildschirmschutz
+### Clipboard and screen protection { #zwischenablage-und-bildschirmschutz }
 
-Kopierst du ein Passwort, einen Einmalcode oder ein anderes Feld, leert Kennwort die
-Zwischenablage wieder: die App unter Android nach 30 Sekunden, die Web-App nach 30 Sekunden oder
-mit deinem nächsten Klick danach. Der Hinweis nach dem Kopieren sagt, was gilt.
+If you copy a password, a one-time code or another field, Kennwort clears the
+clipboard again: the app on Android after 30 seconds, the web app after 30 seconds or
+with your next click after that. The notice after copying says which applies.
 
-- **App unter Android**: Die App leert nur, wenn in der Zwischenablage noch genau der kopierte
-  Wert liegt; hast du inzwischen etwas anderes kopiert, bleibt es unangetastet. Die Kopie ist als
-  sensibel markiert; ab Android 13 zeigt das System
-  dann keine Vorschau des Inhalts. Die App lässt keine Screenshots und Bildschirmaufnahmen zu, und
-  in der Übersicht der zuletzt genutzten Apps erscheint sie leer. Android erlaubt das Lesen der
-  Zwischenablage nur der App im Vordergrund: Bist du nach 30 Sekunden in einer anderen App, bleibt
-  die Kopie liegen, bis Android sie selbst entfernt.
-- **Web-App im Browser**: Kein Browser lässt eine Seite von sich aus in die Zwischenablage
-  schreiben; es braucht einen Klick oder Tastendruck von dir. Deshalb leert Kennwort so:
-    - Sind die 30 Sekunden um und du hast gerade noch in Kennwort geklickt oder getippt, leert es
-      sofort.
-    - Sonst leert es mit deinem nächsten Klick oder Tastendruck in Kennwort, egal wie viel später.
-      Tastenkürzel mit Strg oder Cmd zählen nicht, damit ein Einfügen oder Kopieren nicht leer
-      ausgeht. Kommst du nicht zu Kennwort zurück, bleibt die Kopie liegen.
-    - Die Web-App liest die Zwischenablage nie, sie sieht also nicht, was darin liegt. Hast du
-      inzwischen anderswo etwas kopiert (in einem anderen Programm, auf einer anderen Seite, in
-      einem zweiten Tab von Kennwort oder im Popup der Extension), leert der nächste Klick auch
-      das. Willst du es in Kennwort einfügen, kopiere es nach dem ersten Klick noch einmal.
-    - Was du danach im selben Fenster von Kennwort kopierst, bleibt: ein weiteres Feld mit
-      Kopierknopf bekommt seine eigenen 30 Sekunden, ein Einladungs- oder Einmal-Link und
-      markierter Text (Strg+C, Ausschneiden aus einem Feld) werden nicht geleert.
-    - Lädst du die Seite neu, bleibt das Leeren vorgemerkt, aber nur in dem Tab, in dem du kopiert
-      hast: Schließt du ihn oder die installierte Web-App, bleibt die Kopie liegen. Gemerkt wird
-      nur der Zeitpunkt, nie der kopierte Wert.
-- **Popup der Browser-Extension**: wie die Web-App, solange das Popup offen ist; in Chrome und
-  anderen Chromium-Browsern leert es nach 30 Sekunden auch ohne Klick. Es schließt sich, sobald du
-  daneben klickst, etwa um das Passwort einzufügen; dann leert nichts mehr, und die Kopie bleibt
-  liegen, bis du etwas anderes kopierst.
-- **Inline-Menü der Browser-Extension**: Einen Einmalcode, den das Menü kopiert (**Kopieren** oder
-  „Einmalcode nach dem Ausfüllen kopieren“), nimmt die Extension nicht wieder aus der
-  Zwischenablage ([Extension](extension.md#einmalcodes)).
-- **App unter iOS**: kopiert vorerst wie die Web-App im Browser.
+- **App on Android**: The app clears only if the clipboard still holds exactly the copied
+  value; if you have copied something else in the meantime, that is left untouched. The copy is marked as
+  sensitive; from Android 13 on, the system
+  then shows no preview of the content. The app allows no screenshots or screen recordings, and
+  in the overview of recently used apps it appears empty. Android allows only the app in the
+  foreground to read the clipboard: if you are in another app after 30 seconds, the copy
+  stays until Android removes it itself.
+- **Web app in the browser**: No browser lets a page write to the clipboard on its own;
+  it takes a click or key press from you. So Kennwort clears like this:
+    - If the 30 seconds are over and you have just clicked or typed in Kennwort, it clears
+      immediately.
+    - Otherwise it clears with your next click or key press in Kennwort, no matter how much later.
+      Keyboard shortcuts with Ctrl or Cmd do not count, so that a paste or copy does not come up
+      empty. If you do not come back to Kennwort, the copy stays.
+    - The web app never reads the clipboard, so it does not see what is in it. If you have
+      copied something elsewhere in the meantime (in another program, on another page, in
+      a second tab of Kennwort or in the extension's popup), the next click clears that
+      too. If you want to paste it into Kennwort, copy it once more after the first click.
+    - What you copy after that in the same Kennwort window stays: a further field with a
+      copy button gets 30 seconds of its own, an invitation link or one-time link and
+      selected text (Ctrl+C, cutting from a field) are not cleared.
+    - If you reload the page, the clearing stays scheduled, but only in the tab in which you
+      copied: if you close it or the installed web app, the copy stays. Only the
+      time is remembered, never the copied value.
+- **Popup of the browser extension**: like the web app as long as the popup is open; in Chrome and
+  other Chromium browsers it also clears after 30 seconds without a click. It closes as soon as you
+  click next to it, for example to paste the password; then nothing clears any more, and the copy
+  stays until you copy something else.
+- **Inline menu of the browser extension**: A one-time code that the menu copies (**Copy** or
+  “Copy the one-time code after filling in”) is not taken back out of the clipboard by the
+  extension ([Extension](extension.md#einmalcodes)).
+- **App on iOS**: for now copies like the web app in the browser.
 
-### Updates der App
+### Updates of the app { #updates-der-app }
 
-Die App lädt nie Code von einem Server. Ihre Oberfläche liegt fertig gebaut in der App, und neue
-Versionen kommen nur als ganzes App-Paket, signiert mit dem Schlüssel des Kennwort-Projekts: unter
-Android als APK aus den GitHub-Releases (etwa über Obtainium oder ein F-Droid-Repo) oder aus dem
-Play Store, auf dem iPhone aus dem App Store. Android und iOS nehmen ein Update nur an, wenn es mit
-demselben Schlüssel signiert ist wie die installierte App. Darum hat die App
-keinen Service Worker: Der Weg, auf dem die Web-App signierte Releases annimmt
-([Als App installieren](konto.md#als-app-installieren)), gilt nur für die Web-App und bleibt dort
-unverändert. Einträge und Tresore gehen wie bei der Web-App nur verschlüsselt an den
-Server und zurück.
+The app never loads code from a server. Its interface is in the app, already built, and new
+versions come only as a whole app package, signed with the Kennwort project's key: on
+Android as an APK from the GitHub releases (for example through Obtainium or an F-Droid repo) or from
+the Play Store, on the iPhone from the App Store. Android and iOS accept an update only if it is
+signed with the same key as the installed app. That is why the app has
+no service worker: the way in which the web app accepts signed releases
+([Installing as an app](konto.md#als-app-installieren)) applies only to the web app and stays
+unchanged there. As with the web app, entries and vaults go to the
+server and back only encrypted.
 
-Die Inhaltsrichtlinie (CSP) der App ist mindestens so streng wie die der Web-App: dieselben Regeln,
-dazu nur der interne Kanal zwischen Oberfläche und App; der Server kommt darin nicht vor. Ein Test vergleicht beide bei jedem Lauf.
+The app's content security policy (CSP) is at least as strict as the web app's: the same rules,
+plus only the internal channel between interface and app; the server does not appear in it. A test compares the two on every run.
 
-### Selbst bauen
+### Building it yourself { #selbst-bauen }
 
-Die App baut aus dem Repository heraus:
+The app builds from the repository:
 
 ```sh
 bun install
-bun run --cwd apps/mobile build          # Web-App im Modus "mobile" nach apps/mobile/dist
-bun run --cwd apps/mobile android:debug  # Debug-APK, braucht Android SDK, NDK und Rust
-cd apps/mobile/src-tauri && cargo test --lib --no-default-features  # Regeln für den Server, ohne SDK
-cd apps/mobile/src-tauri/gen/android && ./gradlew testUniversalDebugUnitTest  # Autofill-Logik, nach dem APK-Build
+bun run --cwd apps/mobile build          # web app in mode "mobile" to apps/mobile/dist
+bun run --cwd apps/mobile android:debug  # debug APK, needs Android SDK, NDK and Rust
+cd apps/mobile/src-tauri && cargo test --lib --no-default-features  # rules for the server, without SDK
+cd apps/mobile/src-tauri/gen/android && ./gradlew testUniversalDebugUnitTest  # autofill logic, after the APK build
 ```
 
-Für Android brauchst du Rust mit den Zielen `aarch64-linux-android` und `x86_64-linux-android`,
-das Android SDK (`ANDROID_HOME`), das NDK (`NDK_HOME`) und ein JDK ab 17. Der Workflow „Android“
-auf GitHub baut die Debug-APK bei jeder Änderung an `apps/mobile` und auf Knopfdruck
-(**Actions → Android → Run workflow**); die APK liegt danach als Artefakt am Lauf. Sie ist mit dem
-Debug-Schlüssel von Gradle signiert und nur zum Testen gedacht. Derselbe Lauf führt die
-Unit-Tests des Autofill-Dienstes aus. Der Workflow „Android emulator“ startet nachts und auf
-Knopfdruck einen Android-Emulator, wählt Kennwort als Autofill-Dienst und prüft, dass ein
-Anmeldeformular den Vorschlag bekommt und vor dem Entsperren nichts ausgefüllt wird; er hält keinen
-Merge auf. Das Ausfüllen nach dem Entsperren prüft vor einem Release eine Person auf einem echten
-Handy.
+For Android you need Rust with the targets `aarch64-linux-android` and `x86_64-linux-android`,
+the Android SDK (`ANDROID_HOME`), the NDK (`NDK_HOME`) and a JDK 17 or later. The “Android” workflow
+on GitHub builds the debug APK on every change to `apps/mobile` and at the push of a button
+(**Actions → Android → Run workflow**); the APK is then attached to the run as an artifact. It is
+signed with Gradle's debug key and meant only for testing. The same run executes the
+unit tests of the autofill service. The “Android emulator” workflow starts an Android emulator at
+night and at the push of a button, selects Kennwort as the autofill service and checks that a
+sign-in form gets the suggestion and that nothing is filled in before unlocking; it does not hold up
+a merge. Filling after unlocking is checked before a release by a person on a real
+phone.
 
-### iOS auf einem Mac
+### iOS on a Mac { #ios-auf-einem-mac }
 
-Die iOS-App baut kein automatischer Lauf; das macht ein Mensch auf einem Mac. Das Projekt in
-`apps/mobile/src-tauri/gen/apple` ist aus der Vorlage von Tauri angelegt, aber noch nie gebaut.
-Auf dem Mac:
+No automatic run builds the iOS app; a human does that on a Mac. The project in
+`apps/mobile/src-tauri/gen/apple` was created from Tauri's template but has never been built.
+On the Mac:
 
-1. Xcode, die Xcode-Kommandozeilenwerkzeuge, [XcodeGen](https://github.com/yonaskolb/XcodeGen),
-   Bun und Rust mit `rustup target add aarch64-apple-ios aarch64-apple-ios-sim` installieren.
-2. Im Repository `bun install`, dann in `apps/mobile` `bun run tauri ios init`. Das erzeugt das
-   Xcode-Projekt neu aus `project.yml`; Änderungen gegenüber dem Stand im Repository prüfen und nur
-   übernehmen, was gewollt ist.
-3. `bun run tauri ios dev` startet die App im Simulator, `bun run tauri ios build` baut sie.
-4. In Xcode das Team für die Signatur wählen (`bundle.iOS.developmentTeam` in
-   `src-tauri/tauri.conf.json`) und die Bundle-ID `app.kennwort` im Apple-Konto anlegen.
+1. Install Xcode, the Xcode command line tools, [XcodeGen](https://github.com/yonaskolb/XcodeGen),
+   Bun and Rust with `rustup target add aarch64-apple-ios aarch64-apple-ios-sim`.
+2. In the repository `bun install`, then in `apps/mobile` `bun run tauri ios init`. This generates the
+   Xcode project anew from `project.yml`; check changes against the state in the repository and take
+   over only what is wanted.
+3. `bun run tauri ios dev` starts the app in the simulator, `bun run tauri ios build` builds it.
+4. In Xcode, choose the team for signing (`bundle.iOS.developmentTeam` in
+   `src-tauri/tauri.conf.json`) and create the bundle ID `app.kennwort` in the Apple account.
 
-### iOS-AutoFill bauen
+### Building iOS AutoFill { #ios-autofill-bauen }
 
-Die AutoFill-Erweiterung (Credential Provider) liegt fertig geschrieben in
-`apps/mobile/plugins/autofill/ios`, aber noch nie übersetzt: Ohne Mac gibt es weder Xcode noch
-einen Swift-Compiler im automatischen Lauf. Sie nutzt dieselbe Brücke wie der Android-Autofill-Dienst
-(siehe [Projektplan](plan.md#entscheidungen), „Autofill unter iOS“). Drei Teile:
+The AutoFill extension (credential provider) is fully written in
+`apps/mobile/plugins/autofill/ios` but has never been compiled: without a Mac there is neither Xcode nor
+a Swift compiler in the automatic run. It uses the same bridge as the Android autofill service
+(see [project plan](plan.md#entscheidungen), “Autofill on iOS”). Three parts:
 
-- `KennwortAutofillCore`: ein Swift-Paket mit den Regeln (Anfrage bauen, Host aus den
-  Service-Identifiern, Antwort streng prüfen, Übergabe über die App Group) und seinen Tests.
-- `Plugin`: das Tauri-Plugin der App. `src-tauri/build.rs` bindet es beim Bauen für iOS selbst
-  ein, dafür ist in Xcode nichts zu tun.
-- `Extension`: der View-Controller der Erweiterung mit `Info.plist` und Entitlements.
+- `KennwortAutofillCore`: a Swift package with the rules (build the request, host from the
+  service identifiers, check the answer strictly, handoff through the App Group) and its tests.
+- `Plugin`: the app's Tauri plugin. `src-tauri/build.rs` links it in itself when building for
+  iOS; there is nothing to do for it in Xcode.
+- `Extension`: the extension's view controller with `Info.plist` and entitlements.
 
-Auf dem Mac, nach den Schritten oben:
+On the Mac, after the steps above:
 
-1. Die Tests des Kerns laufen lassen: in `apps/mobile/plugins/autofill/ios/KennwortAutofillCore`
-   `swift test`. Auf dem Mac laufen dabei auch die Tests der Versiegelung mit CryptoKit.
-2. Das Target anlegen: Xcode-Projekt aus `apps/mobile/src-tauri/gen/apple` öffnen, **File → New →
-   Target… → iOS → AutoFill Credential Provider Extension**, Name `KennwortAutofill`, Sprache
-   Swift, Bundle-ID `app.kennwort.autofill`, **Embed in Application** `kennwort_mobile_iOS`. Die
-   Dateien, die Xcode dafür anlegt (View-Controller, Storyboard, `Info.plist`, Entitlements),
-   löschen und stattdessen die drei aus `apps/mobile/plugins/autofill/ios/Extension` per **Add
-   Files… → Reference files in place** dem Target hinzufügen.
-3. Den Kern einbinden: **File → Add Package Dependencies… → Add Local…**, den Ordner
-   `KennwortAutofillCore` wählen und die Produkte `KennwortAutofillCore` und
-   `KennwortAutofillApple` dem Target `KennwortAutofill` hinzufügen (nicht der App, die bekommt sie
-   über das Plugin).
-4. Einstellungen des Targets `KennwortAutofill`:
+1. Run the tests of the core: in `apps/mobile/plugins/autofill/ios/KennwortAutofillCore`
+   `swift test`. On the Mac this also runs the tests of the sealing with CryptoKit.
+2. Create the target: open the Xcode project from `apps/mobile/src-tauri/gen/apple`, **File → New →
+   Target… → iOS → AutoFill Credential Provider Extension**, name `KennwortAutofill`, language
+   Swift, bundle ID `app.kennwort.autofill`, **Embed in Application** `kennwort_mobile_iOS`. Delete
+   the files Xcode creates for it (view controller, storyboard, `Info.plist`, entitlements)
+   and instead add the three from `apps/mobile/plugins/autofill/ios/Extension` to the target with **Add
+   Files… → Reference files in place**.
+3. Link the core: **File → Add Package Dependencies… → Add Local…**, choose the folder
+   `KennwortAutofillCore` and add the products `KennwortAutofillCore` and
+   `KennwortAutofillApple` to the target `KennwortAutofill` (not to the app, which gets them
+   through the plugin).
+4. Settings of the target `KennwortAutofill`:
    - **General**: Minimum Deployments iOS 17.0.
-   - **Build Settings**: `INFOPLIST_FILE` auf `…/Extension/Info.plist`,
-     `CODE_SIGN_ENTITLEMENTS` auf `…/Extension/KennwortAutofill.entitlements` (Pfade relativ zum
-     Projekt), `GENERATE_INFOPLIST_FILE` auf `NO`.
-   - **Signing & Capabilities**: dasselbe Team wie die App, **AutoFill Credential Provider** und
-     **App Groups** mit `group.app.kennwort`.
-5. Bei der App (`kennwort_mobile_iOS`) unter **Signing & Capabilities** ebenfalls **App Groups** mit
-   `group.app.kennwort` einschalten; die Entitlements der App tragen die Gruppe schon. Im
-   Apple-Konto die App-ID `app.kennwort.autofill` und die App Group anlegen.
-6. Die `Info.plist` der Erweiterung trägt schon, was iOS liest: `NSExtensionPointIdentifier`
+   - **Build Settings**: `INFOPLIST_FILE` to `…/Extension/Info.plist`,
+     `CODE_SIGN_ENTITLEMENTS` to `…/Extension/KennwortAutofill.entitlements` (paths relative to the
+     project), `GENERATE_INFOPLIST_FILE` to `NO`.
+   - **Signing & Capabilities**: the same team as the app, **AutoFill Credential Provider** and
+     **App Groups** with `group.app.kennwort`.
+5. For the app (`kennwort_mobile_iOS`), also turn on **App Groups** with
+   `group.app.kennwort` under **Signing & Capabilities**; the app's entitlements already carry the
+   group. In the Apple account, create the app ID `app.kennwort.autofill` and the App Group.
+6. The extension's `Info.plist` already carries what iOS reads: `NSExtensionPointIdentifier`
    `com.apple.authentication-services-credential-provider-ui`, `NSExtensionPrincipalClass`
-   `$(PRODUCT_MODULE_NAME).CredentialProviderViewController` und unter `NSExtensionAttributes` →
+   `$(PRODUCT_MODULE_NAME).CredentialProviderViewController` and under `NSExtensionAttributes` →
    `ASCredentialProviderExtensionCapabilities` `ProvidesPasswords` = YES, `ProvidesPasskeys` = NO.
-   Nichts davon ändern, ohne das Sicherheitsdesign anzupassen.
-7. Bauen und auf ein Gerät oder in den Simulator bringen: `bun run tauri ios dev` oder in Xcode
-   **Product → Run** mit dem Schema der App.
-8. Einschalten: **Einstellungen → Allgemein → AutoFill & Passwörter** (vor iOS 18:
-   **Einstellungen → Passwörter → Passwortoptionen**) und dort **Kennwort** wählen.
-9. Ausprobieren: In Safari eine Anmeldeseite über https öffnen, ins Passwortfeld tippen, über der
-   Tastatur **Passwörter** und dann **Kennwort** wählen. Die Erweiterung bittet, zu Kennwort zu
-   wechseln; dort entsperren, den Eintrag wählen und über den Pfeil oben links zurückspringen.
-   Benutzername und Passwort stehen dann im Formular. **Nicht ausfüllen** bricht ab.
+   Change none of this without adapting the security design.
+7. Build it and bring it to a device or the simulator: `bun run tauri ios dev` or in Xcode
+   **Product → Run** with the app's scheme.
+8. Turn it on: **Settings → General → AutoFill & Passwords** (before iOS 18:
+   **Settings → Passwords → Password Options**) and choose **Kennwort** there.
+9. Try it out: in Safari, open a sign-in page over https, tap the password field, and above the
+   keyboard choose **Passwords** and then **Kennwort**. The extension asks you to switch to
+   Kennwort; unlock there, choose the entry and jump back with the arrow at the top left.
+   Username and password are then in the form. **Don't fill** cancels.
 
-Was die Erweiterung absichtlich nicht tut: Sie füllt nie ohne Auswahl in der App, schlägt nichts
-über der Tastatur vor (keine Einträge im Speicher von iOS) und legt keinen Schlüssel im
-Schlüsselbund ab. Passkeys kommen später.
+What the extension deliberately does not do: it never fills without a choice in the app, suggests
+nothing above the keyboard (no entries in iOS's store) and puts no key in the
+keychain. Passkeys come later.

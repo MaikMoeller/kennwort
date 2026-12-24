@@ -1,5 +1,5 @@
 /**
- * The pages of the web app as a TanStack Router route tree (docs/plan.md, Entscheidungen): every
+ * The pages of the web app as a TanStack Router route tree (docs/plan.md, Decisions): every
  * address the app knows is a route here, and the page a route stands for is read from its match.
  * The router keeps the address and the history; what a page shows still decides the app, which
  * opens most of them only with an unlocked account (app.tsx). Code-based routes, no codegen.

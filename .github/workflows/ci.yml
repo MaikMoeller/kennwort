@@ -4,7 +4,7 @@ name: CI
 # A pull request always runs, so a required check never stays "Pending"; there the job changes skips the checks.
 # The layout follows firsttris/haben (.github/workflows/ci.yml): a changes job, parts side by side, one result each.
 # Every run stays under five minutes (the user's rule): the mutation tests take far longer and run nightly in
-# mutation.yml instead, at the same 100 % (docs/plan.md, "Mutation-Tests nur nachts").
+# mutation.yml instead, at the same 100 % (docs/plan.md, "Mutation tests").
 on:
   push:
     branches: [main]

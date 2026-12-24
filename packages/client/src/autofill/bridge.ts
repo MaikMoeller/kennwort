@@ -1,6 +1,6 @@
 /**
  * The one contract between the native autofill code and the shared TypeScript (K-801 lays it out,
- * K-802 fills it; docs/plan.md, Entscheidungen "Autofill-Brücke der App"). Android's
+ * K-802 fills it; docs/plan.md, Decisions "Autofill bridge of the app"). Android's
  * AutofillService (Kotlin) and, later, iOS's Credential Provider (Swift) only collect what the
  * system asks for and fill what comes back; unlocking, the exact-host match and the choice of entry
  * run here, in the webview, on the same packages as the web app and the extension. Both platforms

@@ -1,6 +1,6 @@
 /**
  * An owner creates a company (P-07) with the setup code the operator put into the server's
- * settings; one server carries many companies (docs/plan.md, Entscheidungen), so the code is the
+ * settings; one server carries many companies (docs/plan.md, Decisions), so the code is the
  * operator's key to new companies, never to existing ones. The company ID and the account come from the device,
  * which also makes the root key; the server gets only IDs, the sign-in key and the salt, and the
  * first policy, in which the root signed the company's name (F-07 v2, #178).

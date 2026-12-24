@@ -1,252 +1,255 @@
 <div align="center">
 
-<h1>Kennwort: Die Zugänge deines Teams, nur für euch lesbar.</h1>
+<h1>Kennwort: self-hosted, end-to-end encrypted password manager for small teams</h1>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/entry-desktop-dark.webp">
-  <img src="docs/assets/screenshots/entry-desktop-light.webp" alt="Kennwort mit den Testdaten von Weber Haustechnik: Liste der Einträge und der Eintrag Sparkasse" width="900">
+  <img src="docs/assets/screenshots/entry-desktop-light.webp" alt="Kennwort with the test data of Weber Haustechnik: the list of entries and the entry Sparkasse" width="900">
 </picture>
 
-**Der Passwortmanager für kleine Betriebe, selbst gehostet und Ende-zu-Ende-verschlüsselt.**
+**Your team's logins, readable only by you.**
 
-Bank, Lieferantenportale, WLAN und Kundengeräte an einem Ort: im Browser, als Extension, am Handy und im Terminal.
-Open Source, ohne Kosten pro Benutzer, mit Post-Quanten-Schutz und sicher auch dann, wenn der Server selbst angegriffen wird.
+For small businesses: bank, supplier portals, Wi-Fi and customer devices in one place, in the browser, as an extension, on the phone and in the terminal.
+Open source, with no cost per user, with post-quantum protection and secure even when the server itself is attacked.
 
-![Status: In Entwicklung](https://img.shields.io/badge/Status-In%20Entwicklung-red)
+![Status: In development](https://img.shields.io/badge/Status-In%20development-red)
 [![CI](https://github.com/Speicherstadt/kennwort/actions/workflows/ci.yml/badge.svg)](https://github.com/Speicherstadt/kennwort/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/Speicherstadt/kennwort?logo=github&label=release)](https://github.com/Speicherstadt/kennwort/releases/latest)
-[![Lizenz: AGPL-3.0](https://img.shields.io/badge/Lizenz-AGPL--3.0-blue)](LICENSE)
-[![Doku](https://img.shields.io/badge/Doku-kennwort.app-4f46e5?logo=zensical&logoColor=white)](https://kennwort.app/)
+[![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-blue)](LICENSE)
+[![Docs](https://img.shields.io/badge/Docs-kennwort.app-4f46e5?logo=zensical&logoColor=white)](https://kennwort.app/)
 [![Docker Pulls](https://img.shields.io/docker/pulls/tristanteu/kennwort?logo=docker&logoColor=white)](https://hub.docker.com/r/tristanteu/kennwort)
 
-[Warum?](#warum-kennwort) •
-[Funktionen](#funktionen) •
-[Kryptografie](#kryptografie) •
+[Why?](#why-kennwort) •
+[Features](#features) •
+[Cryptography](#cryptography) •
 [Installation](#installation) •
 [FAQ](#faq) •
-[Dokumentation](https://kennwort.app/) •
-[Entwicklung](#entwicklung)
+[Documentation](https://kennwort.app/) •
+[Development](#development)
 
-🖱️ **[Demo ausprobieren](https://kennwort.app/demo/)**: mit Beispieldaten, im Browser, ohne Installation •
-🖼️ **[Rundgang in Bildern](https://kennwort.app/)**
+🖱️ **[Try the demo](https://kennwort.app/demo/)**: with sample data, in the browser, without installation •
+🖼️ **[Tour in pictures](https://kennwort.app/)**
 
-<sub>English: a self-hosted, end-to-end encrypted password manager for small business teams, with post-quantum key wrapping (X-Wing), a client that verifies everything a malicious server sends, a browser extension, a CLI and an Android app. The app is in German and English; its [documentation](https://kennwort.app/) is in German.</sub>
+<sub>Deutsch: App und Extension sprechen Deutsch und Englisch, die Dokumentation ist auf Englisch.</sub>
 
 </div>
 
 > [!WARNING]
-> **In Entwicklung: zum Ausprobieren, noch nicht extern geprüft.** Die Kryptografie folgt offenen Standards (X-Wing,
-> XChaCha20-Poly1305, Argon2id) und nutzt nur geprüfte Bibliotheken; die 27 Angriffe der ETH-Studie laufen als Tests,
-> die Krypto-Bausteine zusätzlich mit Testvektoren und Mutation-Tests
-> ([Kryptografie](https://kennwort.app/kryptografie.html), [Sicherheitsdesign](https://kennwort.app/sicherheitsdesign.html)).
-> Ein externer Audit fehlt aber noch, und Tests finden nicht jede Schwachstelle. Wer Kennwort schon nutzt, behält bitte
-> eine zweite Kopie seiner Passwörter, etwa einen verschlüsselten Export. Schwachstellen bitte vertraulich melden
-> ([SECURITY.md](SECURITY.md)). Ohne Gewährleistung, siehe [Lizenz](LICENSE).
+> **In development: for trying out, not yet externally audited.** The cryptography follows open standards (X-Wing,
+> XChaCha20-Poly1305, Argon2id) and uses only the `@noble` libraries, audited except for Argon2 and the post-quantum one;
+> 27 attacks based on the ETH study run as tests,
+> the crypto building blocks additionally with test vectors and mutation tests
+> ([Cryptography](https://kennwort.app/kryptografie.html), [Security design](https://kennwort.app/sicherheitsdesign.html)).
+> But an external audit is still missing, and tests do not find every vulnerability. If you already use Kennwort, please
+> keep a second copy of your passwords, such as an encrypted export. Please report vulnerabilities confidentially
+> ([SECURITY.md](SECURITY.md)). Without warranty, see [License](LICENSE).
 >
-> **Apps:** Die Android-App wird in CI gebaut, ist aber noch auf keinem Gerät erprobt; der Code für iOS liegt im Repo,
-> wurde aber noch nie gebaut. Web-App, Browser-Extension und CLI sind der erprobte Weg. Ausprobieren ohne Server: die
-> [Demo](https://kennwort.app/demo/) mit Testdaten.
+> **Apps:** The Android app is built in CI but has not been tried on any device yet; the code for iOS is in the repo
+> but has never been built. Web app, browser extension and CLI are the proven way. To try it without a server: the
+> [demo](https://kennwort.app/demo/) with test data.
 
-## Warum Kennwort?
+## Why Kennwort?
 
-**Eure Passwörter gehören auf euren Server, nicht in eine Excel-Liste.** 🇩🇪 🇪🇺
+Kennwort is the German word for password.
 
-In vielen Betrieben liegen die gemeinsamen Zugänge in einer Tabelle, auf Zetteln oder in einem Abo-Tool, das pro
-Kopf kostet. Kennwort ist die Open-Source-Alternative dazu, die du auf deinem eigenen Server betreibst.
+**Your passwords belong on your server, not in an Excel list.** 🇩🇪 🇪🇺
 
-**Für wen?** Handwerksbetriebe, Praxen, Kanzleien, Agenturen und IT-Dienstleister mit ein paar bis ein paar
-Dutzend Leuten.
+In many businesses the shared logins sit in a spreadsheet, on slips of paper or in a subscription tool that charges
+per head. Kennwort is the open-source alternative that you run on your own server.
 
-- **Nur ihr könnt es lesen**: Ende-zu-Ende-verschlüsselt, mit Post-Quanten-Schutz; der Server
-  kann eure Einträge nicht lesen und niemandem heimlich Zugriff geben, siehe [Kryptografie](#kryptografie).
-- **Entsperren mit Passkey**: in der Web-App mit einem Passkey (WebAuthn PRF) statt der Passphrase, die daneben
-  weiter funktioniert; der Server sieht nur den mit dem Passkey verschlüsselten Kontoschlüssel. Passkeys für
-  Websites speichert Kennwort gleich mit.
-- **Für Teams gebaut**: Tresore, Rechte, Zugriff auf Zeit, Freigabe durch Verwalter, Protokoll (Audit-Log).
-- **Für Handwerk und IT-Dienstleister**: QR-Etiketten für Geräte, Übergabe der Zugänge an den Kunden, mehrere
-  Firmen in einem Konto.
-- **Keine Kosten pro Kopf**: zehn Mitarbeiter kosten so viel wie einer; bezahlt wird nur der Server.
+**Who is it for?** Trade businesses, medical practices, law firms, agencies and IT service providers with a few to a few
+dozen people.
 
-## Funktionen
+- **Only you can read it**: end-to-end encrypted, with post-quantum protection; the server
+  cannot read your entries or secretly give anyone access, see [Cryptography](#cryptography).
+- **Unlock with a passkey**: in the web app with a passkey (WebAuthn PRF) instead of the passphrase, which keeps
+  working alongside it; the server sees only the account key encrypted with the passkey. Kennwort also stores
+  passkeys for websites.
+- **Built for teams**: vaults, permissions, time-limited access, approval by managers, audit log.
+- **For trades and IT service providers**: QR labels for devices, handover of the logins to the customer, several
+  companies in one account.
+- **No cost per head**: ten employees cost as much as one; you pay only for the server.
 
-Kurz je Bereich; die Details stehen auf der verlinkten Seite der [Dokumentation](https://kennwort.app/).
+## Features
 
-| Bereich | Was Kennwort kann |
+In brief for each area; the details are on the linked page of the [documentation](https://kennwort.app/).
+
+| Area | What Kennwort can do |
 |---|---|
-| 🔑 [Konto und Entsperren](https://kennwort.app/konto.html) | Firma mit Einrichtungs-Code anlegen, Mitglieder per Einladungslink einladen und bestätigen, offene Einladungen zurücknehmen, Rollen (Inhaber, Admin, Mitarbeiter), signierte Firmen-Richtlinien; entsperren mit Passphrase und Geräteschlüssel (Secret Key) oder mit Passkey, Passphrase in den Einstellungen ändern; Notfall-Blatt (Recovery Kit) zum Drucken und als PDF, Wiederherstellung durch die Firma über einen Inhaber, Notfallzugriff mit Wartezeit, alle Schlüssel erneuern, wenn das Blatt in fremde Hände geraten ist; neues Gerät per QR-Code und Gerätecode, Geräteliste, automatisches Sperren, ohne Verbindung lesen |
-| 🔐 [Tresore](https://kennwort.app/tresore.html) · [Einträge](https://kennwort.app/eintraege.html) | Logins, Notizen, WLAN, Karten, SSH- und API-Schlüssel, TOTP, Passkeys; Generator für Passwörter und Passphrasen; frühere Passwörter, Ablaufdatum mit Erinnerung, Favoriten, Tags und Suche über alles; Papierkorb mit Wiederherstellen, Verschieben zwischen Tresoren; Live-Sync zwischen allen Geräten |
-| 👥 [Team](https://kennwort.app/team.html) | Rollen, Zugriff anfragen, Zugriff auf Zeit, Tresore umbenennen und löschen, einzelnen Eintrag teilen, aus Tresor oder Firma entfernen mit Schlüsselwechsel, „Zum Ändern“ für alles, was die Person lesen konnte, und ein neuer Firmenschlüssel, wenn ein Inhaber oder Admin geht |
-| 🛠️ [Handwerk und IT-Dienstleister](https://kennwort.app/handwerk.html) | QR-Etiketten für Geräte und Anlagen (der Code führt nur zum Eintrag, nie zu einem Passwort), mehrere Firmen in einem Konto, strikt getrennt; Übergabe eines Tresors an die Firma des Kunden, neu verschlüsselt auf dem Gerät |
-| 🪪 [Anmeldedienst und Deep Links](https://kennwort.app/anmeldedienst.html) | Optional OpenID Connect mit Keycloak, Authentik, Entra ID oder Kontext; der Anmeldedienst bekommt nie einen Schlüssel. Deep Links auf Tresor und Eintrag (`web+kennwort:`) |
-| 🔗 [Einmal-Links](https://kennwort.app/einmal-links.html) | Ein Eintrag oder freier Text für Externe ohne Konto, bis zu sieben Tage und zehn Abrufe, auf Wunsch mit Passphrase, jederzeit widerrufbar |
-| 🧩 [Browser-Extension](https://kennwort.app/extension.html) | Chrome und Edge, Firefox ab 140 (auch Android), Safari ab 18; Popup mit Treffern für den exakten Host, Inline-Menü, das erst nach Klick ausfüllt und nie in fremde iFrames, auch den Einmalcode; Tastenkürzel für das Popup; neue Logins speichern, Phishing-Warnung, Passkey-Anbieter für Websites |
-| ⌨️ [Kommandozeile](https://kennwort.app/cli.html) | `kennwort` für Terminal und Skripte: suchen, Passwort oder Einmal-Code erst nach Bestätigung ausgeben; entsperrt je Befehl, nichts bleibt entsperrt |
-| 📱 [Handy und App](https://kennwort.app/handy.html) | Web-App zum Installieren (PWA), die nur signierte Updates annimmt und offline entsperrt; App für Android (in CI gebaut, noch auf keinem Gerät erprobt) mit eigenem Server, Live-Sync und Autofill-Dienst, der erst nach Tippen, Entsperren und Wahl eines Eintrags ausfüllt; der Code für iOS mit AutoFill liegt bereit, gebaut wird er auf einem Mac |
-| 🔁 [Import und Export](https://kennwort.app/import-export.html) | Import aus Bitwarden (auch passwortgeschützt), LastPass, 1Password, KeePass (KDBX), Team Password Manager, Passbolt, FIDO CXF (auch Passkeys), den Browsern, Tabellen und Authenticator-Apps, alles auf dem Gerät; Export als verschlüsseltes JSON, KDBX 4 oder CSV, im Audit-Log |
-| 🛡️ [Sicherheits-Übersicht](https://kennwort.app/sicherheit.html) | Schwache, mehrfach verwendete und geleakte Passwörter mit „Jetzt ändern“; Prüfung gegen Datenlecks nur auf Wunsch, per k-Anonymität; Monatsbericht für Inhaber und Admins |
+| 🔑 [Account and unlocking](https://kennwort.app/konto.html) | Create a company with a setup code, invite members by invitation link and confirm them, withdraw open invitations, roles (owner, admin, employee), signed company policies; unlock with passphrase and Secret Key or with a passkey, change the passphrase in the settings; recovery kit to print and as a PDF, company recovery through an owner, emergency access with a waiting period, renew all keys if the kit has fallen into the wrong hands; new device by QR code and device code, device list, automatic locking, reading without a connection |
+| 🔐 [Vaults](https://kennwort.app/tresore.html) · [Entries](https://kennwort.app/eintraege.html) | Logins, notes, Wi-Fi, cards, SSH and API keys, TOTP, passkeys; generator for passwords and passphrases; earlier passwords, expiry date with reminder, favorites, tags and search across everything; trash with restore, moving between vaults; live sync between all devices |
+| 👥 [Team](https://kennwort.app/team.html) | Roles, requesting access, time-limited access, renaming and deleting vaults, sharing a single entry, removal from a vault or the company with a key change, “To change” for everything the person could read, and a new company key when an owner or admin leaves |
+| 🛠️ [Trades and IT service providers](https://kennwort.app/handwerk.html) | QR labels for devices and installations (the code leads only to the entry, never to a password), several companies in one account, strictly separated; handover of a vault to the customer's company, re-encrypted on the device |
+| 🪪 [Single sign-on and deep links](https://kennwort.app/anmeldedienst.html) | Optionally OpenID Connect with Keycloak, Authentik, Entra ID or Kontext; the identity provider never gets a key. Deep links to vault and entry (`web+kennwort:`) |
+| 🔗 [One-time links](https://kennwort.app/einmal-links.html) | An entry or free text for outsiders without an account, up to seven days and ten retrievals, with a passphrase if you like, revocable at any time |
+| 🧩 [Browser extension](https://kennwort.app/extension.html) | Chrome and Edge, Firefox from 140 (also Android), Safari from 18; popup with matches for the exact host, inline menu that fills in only after a click and never into foreign iframes, the one-time code too; keyboard shortcut for the popup; saving new logins, phishing warning, passkey provider for websites |
+| ⌨️ [Command line](https://kennwort.app/cli.html) | `kennwort` for terminal and scripts: search, output a password or one-time code only after confirmation; unlocks per command, nothing stays unlocked |
+| 📱 [Phone and app](https://kennwort.app/handy.html) | Installable web app (PWA) that accepts only signed updates and unlocks offline; app for Android (built in CI, not yet tried on any device) with your own server, live sync and an autofill service that fills in only after tapping, unlocking and choosing an entry; the code for iOS with AutoFill is ready, it is built on a Mac |
+| 🔁 [Import and export](https://kennwort.app/import-export.html) | Import from Bitwarden (also password-protected), LastPass, 1Password, KeePass (KDBX), Team Password Manager, Passbolt, FIDO CXF (also passkeys), the browsers, spreadsheets and authenticator apps, all on the device; export as encrypted JSON, KDBX 4 or CSV, in the audit log |
+| 🛡️ [Security overview](https://kennwort.app/sicherheit.html) | Weak, reused and leaked passwords with “Change now”; breach check only on request, by k-anonymity; monthly report for owners and admins |
 
-Außerdem: [Mitteilungen](https://kennwort.app/mitteilungen.html) für alles, was auf dich wartet, und wenn sich ein
-neues Gerät bei deinem Konto anmeldet, live in der App und auf Wunsch als Push, der nur „Neue Mitteilung in Kennwort“
-sagt; [Datenschutz](https://kennwort.app/datenschutz.html): was der Server sieht, gespeicherte Daten als JSON
-herunterladen, Konto löschen mit der Passphrase; für Betreiber ein
-[Sicherheits-Log](https://kennwort.app/verwaltung.html#sicherheits-log) mit fehlgeschlagenen Anmeldungen und Sperren,
-samt Beispiel für fail2ban.
+Also: [notifications](https://kennwort.app/mitteilungen.html) for everything that is waiting for you, and when a
+new device signs in to your account, live in the app and, if you like, as a push that says only “New notification in
+Kennwort”; [privacy](https://kennwort.app/datenschutz.html): what the server sees, download stored data as JSON,
+delete the account with the passphrase; for operators a
+[security log](https://kennwort.app/verwaltung.html#sicherheits-log) with failed sign-ins and lockouts,
+including an example for fail2ban.
 
 ## Screenshots
 
 <table>
   <tr>
-    <td width="50%"><a href="docs/assets/screenshots/vaults-desktop-light.webp?raw=true"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/vaults-desktop-dark.webp"><img src="docs/assets/screenshots/vaults-desktop-light.webp" alt="Tresore von Weber Haustechnik mit Mitgliedern und Rechten"></picture></a><br><sub><b>Tresore</b>: wer was sehen und ändern darf</sub></td>
-    <td width="50%"><a href="docs/assets/screenshots/members-desktop-light.webp?raw=true"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/members-desktop-dark.webp"><img src="docs/assets/screenshots/members-desktop-light.webp" alt="Mitglieder der Firma mit Rollen"></picture></a><br><sub><b>Mitglieder</b>: einladen, per Code bestätigen, Rollen</sub></td>
+    <td width="50%"><a href="docs/assets/screenshots/vaults-desktop-light.webp?raw=true"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/vaults-desktop-dark.webp"><img src="docs/assets/screenshots/vaults-desktop-light.webp" alt="Vaults of Weber Haustechnik with members and permissions"></picture></a><br><sub><b>Vaults</b>: who may see and change what</sub></td>
+    <td width="50%"><a href="docs/assets/screenshots/members-desktop-light.webp?raw=true"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/members-desktop-dark.webp"><img src="docs/assets/screenshots/members-desktop-light.webp" alt="Members of the company with roles"></picture></a><br><sub><b>Members</b>: invite, confirm by code, roles</sub></td>
   </tr>
   <tr>
-    <td width="50%"><a href="docs/assets/screenshots/security-desktop-light.webp?raw=true"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/security-desktop-dark.webp"><img src="docs/assets/screenshots/security-desktop-light.webp" alt="Sicherheits-Übersicht mit schwachen, doppelten und geleakten Passwörtern"></picture></a><br><sub><b>Sicherheits-Übersicht</b>: was geändert werden sollte</sub></td>
-    <td width="50%"><a href="docs/assets/screenshots/notifications-desktop-light.webp?raw=true"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/notifications-desktop-dark.webp"><img src="docs/assets/screenshots/notifications-desktop-light.webp" alt="Mitteilungen mit Zugriffsanfragen und geteilten Einträgen"></picture></a><br><sub><b>Mitteilungen</b>: Anfragen und Freigaben, live</sub></td>
+    <td width="50%"><a href="docs/assets/screenshots/security-desktop-light.webp?raw=true"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/security-desktop-dark.webp"><img src="docs/assets/screenshots/security-desktop-light.webp" alt="Security overview with weak, duplicate and leaked passwords"></picture></a><br><sub><b>Security overview</b>: what should be changed</sub></td>
+    <td width="50%"><a href="docs/assets/screenshots/notifications-desktop-light.webp?raw=true"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/notifications-desktop-dark.webp"><img src="docs/assets/screenshots/notifications-desktop-light.webp" alt="Notifications with access requests and shared entries"></picture></a><br><sub><b>Notifications</b>: requests and shares, live</sub></td>
   </tr>
   <tr>
-    <td width="50%" align="center"><a href="docs/assets/screenshots/entries-phone-light.webp?raw=true"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/entries-phone-dark.webp"><img src="docs/assets/screenshots/entries-phone-light.webp" alt="Liste der Einträge am Handy" width="220"></picture></a><br><sub><b>Am Handy</b>: ein Bildschirm nach dem anderen</sub></td>
-    <td width="50%" align="center"><a href="docs/assets/screenshots/popup-extension-light.webp?raw=true"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/popup-extension-dark.webp"><img src="docs/assets/screenshots/popup-extension-light.webp" alt="Das Popup der Extension mit Treffern für die Seite" width="220"></picture></a><br><sub><b>Extension</b>: Treffer nur für den exakten Host</sub></td>
+    <td width="50%" align="center"><a href="docs/assets/screenshots/entries-phone-light.webp?raw=true"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/entries-phone-dark.webp"><img src="docs/assets/screenshots/entries-phone-light.webp" alt="List of entries on the phone" width="220"></picture></a><br><sub><b>On the phone</b>: one screen at a time</sub></td>
+    <td width="50%" align="center"><a href="docs/assets/screenshots/popup-extension-light.webp?raw=true"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/popup-extension-dark.webp"><img src="docs/assets/screenshots/popup-extension-light.webp" alt="The extension popup with matches for the page" width="220"></picture></a><br><sub><b>Extension</b>: matches only for the exact host</sub></td>
   </tr>
 </table>
 
-## Kryptografie
+## Cryptography
 
-**Gebaut für den Fall, dass der Server selbst angreift.** Kennwort verschlüsselt auf deinem Gerät, und dein Gerät
-prüft alles, was der Server schickt. Die Studie der ETH Zürich zu Passwortmanagern mit bösartigem Server
-(USENIX Security 2026) zeigte, dass das bei verbreiteten Produkten nicht selbstverständlich ist.
+**Built for the case that the server itself attacks.** Kennwort encrypts on your device, and your device
+checks everything the server sends. The ETH Zurich study of password managers with a malicious server
+(USENIX Security 2026) showed that this cannot be taken for granted in widely used products.
 
-- 🛰️ **Post-Quanten-Schutz**: Tresor-Schlüssel werden mit X-Wing verpackt, X25519 und ML-KEM-768 (FIPS 203)
-  zusammen. Wer heute Daten stiehlt, um sie mit einem künftigen Quantenrechner zu öffnen, hat nichts davon.
-- 🔒 **XChaCha20-Poly1305 mit AAD**: Jeder Geheimtext ist an Tresor, Eintrag und Version gebunden; alle Felder eines
-  Eintrags liegen in einem Geheimtext. Der Server kann nichts vertauschen, verschieben oder umbiegen.
-- 🧂 **Argon2id plus Geräteschlüssel**: 128 zufällige Bit, die nie auf den Server gehen, wie 1Passwords
-  Secret Key. Eine gestohlene Datenbank lässt sich auch bei schwacher Passphrase nicht raten; die
-  Parameter kann der Server nicht senken.
-- ✍️ **Signierte Mitgliedschaften**: Wer in einem Tresor ist, steht in einer Hash-Kette mit Ed25519-Unterschriften;
-  öffentliche Schlüssel kommen nur aus Zertifikaten der Firma. Der Server kann niemanden und keinen Schlüssel unterschieben.
-- ⏪ **Kein Zurückspielen**: Ältere Stände von Einträgen, Logs und der Web-App selbst lehnt das Gerät ab.
-- 🧪 **[27 Angriffe als Tests](https://kennwort.app/sicherheitsdesign.html#angriffe-als-tests)**, nur geprüfte
-  `@noble`-Bibliotheken ohne eigene Primitive, unabhängige Testvektoren, Property-Tests und
-  [Mutation-Tests mit 100 %](https://kennwort.app/kryptografie.html#wenige-geprufte-bausteine-und-strenge-tests).
-- 📦 **Signierte, reproduzierbare Web-App**: Der Service Worker nimmt ein Update nur mit gültiger Signatur und
-  passenden Hashes; jeder kann den Build Byte für Byte nachbauen.
-- 🔑 **Entsperren mit Passkey** über die PRF-Erweiterung von WebAuthn; der Server sieht den PRF-Wert nie.
+- 🛰️ **Post-quantum protection**: vault keys are wrapped with X-Wing, X25519 and ML-KEM-768 (FIPS 203)
+  together. Anyone who steals data today to open it with a future quantum computer gains nothing from it.
+- 🔒 **XChaCha20-Poly1305 with AAD**: every ciphertext is bound to vault, entry and version; all fields of an
+  entry are in one ciphertext. The server cannot swap, move or redirect anything.
+- 🧂 **Argon2id plus Secret Key**: 128 random bits that never go to the server, like 1Password's
+  Secret Key. A stolen database cannot be guessed even with a weak passphrase; the server cannot
+  lower the parameters.
+- ✍️ **Signed memberships**: who is in a vault is recorded in a hash chain with Ed25519 signatures;
+  public keys come only from the company's certificates. The server cannot slip in a person or a key.
+- ⏪ **No rollback**: the device rejects older states of entries, logs and the web app itself.
+- 🧪 **[27 attacks as tests](https://kennwort.app/sicherheitsdesign.html#angriffe-als-tests)**, only
+  `@noble` libraries (audited except for Argon2 and the post-quantum one) and no primitives of our own, independent test vectors, property tests and
+  [mutation tests at 100%](https://kennwort.app/kryptografie.html#wenige-geprufte-bausteine-und-strenge-tests).
+- 📦 **Signed, reproducible web app**: the service worker accepts an update only with a valid signature and
+  matching hashes; anyone can rebuild the build byte for byte.
+- 🔑 **Unlocking with a passkey** through the PRF extension of WebAuthn; the server never sees the PRF value.
 
-Ehrlich dazu: Ein externes Audit gibt es noch nicht, `@noble/post-quantum` ist anders als die übrigen
-`@noble`-Bibliotheken noch nicht unabhängig geprüft (darum nur zusammen mit X25519), und Signaturen sind nicht
-quantensicher. Alles im Detail, mit dem Vergleich zu Bitwarden, 1Password und Passbolt und allen Grenzen:
-**[Kryptografie](https://kennwort.app/kryptografie.html)**; die Formate und Protokolle im
-[Sicherheitsdesign](https://kennwort.app/sicherheitsdesign.html). Lücken bitte privat melden, siehe
+To be honest: there is no external audit yet, `@noble/post-quantum`, unlike the other
+`@noble` libraries, has not been independently audited yet (which is why it is used only together with X25519), and
+signatures are not quantum-safe. Everything in detail, with the comparison to Bitwarden, 1Password and Passbolt and all
+limits: **[Cryptography](https://kennwort.app/kryptografie.html)**; the formats and protocols in the
+[Security design](https://kennwort.app/sicherheitsdesign.html). Please report vulnerabilities privately, see
 [SECURITY.md](SECURITY.md).
 
-## Kennwort und die Alternativen
+## Kennwort and the alternatives
 
-| | Was es ist | Wo Kennwort anders ist |
+| | What it is | Where Kennwort differs |
 |---|---|---|
-| [Bitwarden](https://bitwarden.com/) | verbreiteter Open-Source-Passwortmanager, extern geprüft | für kleine Teams einfacher, Post-Quanten-Schutz beim Teilen, gegen einen bösartigen Server gebaut; dafür noch ohne Audit |
-| [1Password](https://1password.com/) | Passwortmanager als Cloud-Dienst mit Secret Key | Open Source und selbst gehostet; den Secret Key gibt es bei beiden, hier heißt er Geräteschlüssel |
-| [Passbolt](https://www.passbolt.com/) | Team-Passwortmanager mit Extension, PHP und OpenPGP | ein Container mit Bun und SQLite, wenige moderne Verfahren statt OpenPGP, alles ohne Pro-Version |
-| [Team Password Manager](https://teampasswordmanager.com/) | Team-Passwortmanager zum Selbsthosten | Open Source, Ende-zu-Ende-verschlüsselt, mit Extension und App |
+| [Bitwarden](https://bitwarden.com/) | widely used open-source password manager, externally audited | simpler for small teams, post-quantum protection when sharing, built against a malicious server; but still without an audit |
+| [1Password](https://1password.com/) | password manager as a cloud service with a Secret Key | open source and self-hosted; both have the Secret Key, in Kennwort's German interface it is called Geräteschlüssel |
+| [Passbolt](https://www.passbolt.com/) | team password manager with extension, PHP and OpenPGP | one container with Bun and SQLite, a few modern algorithms instead of OpenPGP, everything without a Pro version |
+| [Team Password Manager](https://teampasswordmanager.com/) | team password manager for self-hosting | open source, end-to-end encrypted, with extension and app |
 
-Umziehen geht aus allen vier direkt auf deinem Gerät; die Datei wird nie hochgeladen, siehe
-[Import und Export](https://kennwort.app/import-export.html).
+You can move from all four directly on your device; the file is never uploaded, see
+[Import and export](https://kennwort.app/import-export.html).
 
 ## Installation
 
-Ein Container mit Caddy davor für TLS, mit Docker Compose oder Podman Quadlet. Du brauchst einen Linux-Server oder
-ein NAS und eine Domain, die auf ihn zeigt, denn Passkeys und die Extension brauchen HTTPS.
+One container with Caddy in front for TLS, with Docker Compose or Podman Quadlet. You need a Linux server or
+a NAS and a domain that points to it, because passkeys and the extension need HTTPS.
 
-- **Docker Compose:** `compose.yaml`, `Caddyfile` und `kennwort.env.example` (als `.env`) aus `docker/` holen,
-  `KENNWORT_DOMAIN`, `KENNWORT_AUTH_SECRET` und `KENNWORT_SETUP_CODE` eintragen, dann `docker compose up -d`. Die
-  Befehle stehen unter [Mit Docker Compose](https://kennwort.app/installation.html#mit-docker-compose).
-- **Podman Quadlet:** Units, Einstellungen und Start unter
-  [Mit Podman Quadlet](https://kennwort.app/installation.html#mit-podman-quadlet).
+- **Docker Compose:** get `compose.yaml`, `Caddyfile` and `kennwort.env.example` (as `.env`) from `docker/`,
+  fill in `KENNWORT_DOMAIN`, `KENNWORT_AUTH_SECRET` and `KENNWORT_SETUP_CODE`, then `docker compose up -d`. The
+  commands are under [With Docker Compose](https://kennwort.app/installation.html#mit-docker-compose).
+- **Podman Quadlet:** units, settings and start under
+  [With Podman Quadlet](https://kennwort.app/installation.html#mit-podman-quadlet).
 
-Danach öffnest du **https://deine-domain**, legst mit dem Einrichtungs-Code deine Firma an und druckst das
-Notfall-Blatt aus.
+Then open **https://your-domain**, create your company with the setup code and print the
+recovery kit.
 
-Das Image `ghcr.io/speicherstadt/kennwort` (auch auf Docker Hub als `tristanteu/kennwort`; amd64, arm64) läuft ohne root und ohne Shell, schreibt nur in sein
-Volume und trägt dieselbe signierte Web-App wie das Release. Mehr: [Installation](https://kennwort.app/installation.html),
-[Verwaltung](https://kennwort.app/verwaltung.html), [Backups](https://kennwort.app/backup.html),
+The image `ghcr.io/speicherstadt/kennwort` (also on Docker Hub as `tristanteu/kennwort`; amd64, arm64) runs without root and without a shell, writes only to its
+volume and carries the same signed web app as the release. More: [Installation](https://kennwort.app/installation.html),
+[Administration](https://kennwort.app/verwaltung.html), [Backups](https://kennwort.app/backup.html),
 [Updates](https://kennwort.app/updates.html).
 
 > [!IMPORTANT]
-> Backups macht der Server selbst, während er läuft (in festen Abständen mit `KENNWORT_BACKUP_DIR` oder mit
-> `kennwort-server backup`); Einträge und Tresore stehen darin nur
-> verschlüsselt, die Schlüssel dazu nie im Klartext. Ohne Passphrase und Geräteschlüssel, das Notfall-Blatt
-> oder die Wiederherstellung durch die Firma kann niemand ein Konto öffnen, auch der Betreiber nicht. Bewahrt
-> die Notfall-Blätter gut auf.
+> The server makes backups itself while it is running (at fixed intervals with `KENNWORT_BACKUP_DIR` or with
+> `kennwort-server backup`); entries and vaults are in them only
+> encrypted, the keys to them never in plaintext. Without passphrase and Secret Key, the recovery kit
+> or company recovery, nobody can open an account, not even the operator. Keep
+> the recovery kits safe.
 
 ## FAQ
 
 <details>
-<summary><b>Was kostet Kennwort?</b></summary>
+<summary><b>What does Kennwort cost?</b></summary>
 
-Nichts pro Benutzer. Kennwort ist Open Source (AGPL-3.0); du bezahlst nur den Server, auf dem es läuft.
+Nothing per user. Kennwort is open source (AGPL-3.0); you pay only for the server it runs on.
 </details>
 
 <details>
-<summary><b>Was passiert, wenn der Server gehackt wird?</b></summary>
+<summary><b>What happens if the server is hacked?</b></summary>
 
-Einträge und Tresore speichert der Server nur verschlüsselt; die Namen von Firma und Mitgliedern kann er lesen. Jede Mitgliedschaft ist unterschrieben und
-jeder verschlüsselte Inhalt an seinen Eintrag gebunden; dein Gerät prüft beides. So kann auch ein gehackter Server weder
-deine Einträge lesen noch jemandem Zugriff geben. Was er trotzdem kann (etwa einen neuen Eintrag verschweigen), steht unter
-[Grenzen](https://kennwort.app/kryptografie.html#grenzen).
+The server stores entries and vaults only encrypted; it can read the names of the company and members. Every membership is signed and
+every encrypted content is bound to its entry; your device checks both. So even a hacked server can neither
+read your entries nor give anyone access. What it can still do (such as withholding a new entry) is described under
+[Limits](https://kennwort.app/kryptografie.html#grenzen).
 </details>
 
 <details>
-<summary><b>Ich habe meine Passphrase vergessen.</b></summary>
+<summary><b>I have forgotten my passphrase.</b></summary>
 
-Mit dem Notfall-Blatt setzt du eine neue. Hat deine Firma die Wiederherstellung durch die Firma
-eingeschaltet, hilft auch ein Inhaber. Sonst kann sie niemand zurücksetzen, auch der Betreiber nicht
-([Konto und Entsperren](https://kennwort.app/konto.html)).
+With the recovery kit you set a new one. If your company has turned on company recovery,
+an owner can help too. Otherwise nobody can reset it, not even the operator
+([Account and unlocking](https://kennwort.app/konto.html)).
 </details>
 
 <details>
-<summary><b>Brauche ich einen Anmeldedienst wie Keycloak?</b></summary>
+<summary><b>Do I need an identity provider like Keycloak?</b></summary>
 
-Nein. Kennwort hat eigene Konten mit Anmeldung per Passkey; OpenID Connect ist ein Zusatz für Firmen, die schon
-einen haben. Auch dann entsperrst du selbst: Der Anmeldedienst bestätigt nur, wer du bist, und bekommt nie einen
-Schlüssel ([Anmeldedienst](https://kennwort.app/anmeldedienst.html)).
+No. Kennwort has its own accounts with passkey sign-in; OpenID Connect is an add-on for companies that already
+have one. Even then you unlock yourself: the identity provider only confirms who you are and never gets a
+key ([Single sign-on and deep links](https://kennwort.app/anmeldedienst.html)).
 </details>
 
 <details>
-<summary><b>Gibt es eine App fürs Handy?</b></summary>
+<summary><b>Is there an app for the phone?</b></summary>
 
-Die Web-App lässt sich heute schon installieren und entsperrt auch offline. Die App für Android verbindet sich mit
-deinem Server, synchronisiert live und füllt in anderen Apps aus, ist aber eine Alpha ohne Release; die iOS-App
-fehlt noch ([Handy und App](https://kennwort.app/handy.html)).
+The web app can already be installed today and also unlocks offline. The app for Android connects to
+your server, syncs live and fills in other apps, but is an alpha without a release; the iOS app
+is still missing ([Phone and app](https://kennwort.app/handy.html)).
 </details>
 
 <details>
-<summary><b>Ist das sicher?</b></summary>
+<summary><b>Is it secure?</b></summary>
 
-Gebaut und geprüft ist es dafür, ein externes Audit gibt es aber noch nicht; es steht vor der Veröffentlichung an.
+It is built and tested to be, but there is no external audit yet; one is planned before the public release.
 
-- **Geprüft durch Tests:** alle 27 Angriffe des Katalogs nach der ETH-Studie gegen einen Testserver, der
-  absichtlich lügt; Testvektoren, Property-Tests und Mutation-Tests mit 100 % für die Kryptografie.
-- **Wenige Abhängigkeiten:** etwa sechs Laufzeitpakete im Client, jedes auf einer Liste mit Begründung, exakt
-  gepinnt, ohne Install-Skripte.
-- **Offen für alle:** Jeder kann den Code lesen und Lücken melden, bitte vertraulich wie in [SECURITY.md](SECURITY.md)
-  beschrieben.
+- **Checked by tests:** all 27 attacks of the catalog based on the ETH study against a test server that
+  deliberately lies; test vectors, property tests and mutation tests at 100% for the cryptography.
+- **Few dependencies:** every runtime package is on a list with a reason, pinned exactly, without
+  install scripts.
+- **Open to all:** anyone can read the code and report vulnerabilities, please confidentially as described in
+  [SECURITY.md](SECURITY.md).
 </details>
 
 <details>
-<summary><b>Wird Kennwort mit KI entwickelt?</b></summary>
+<summary><b>Is Kennwort developed with AI?</b></summary>
 
-Ja, mit Coding-Agenten, nach einer festen Bauliste: jede Änderung mit Tests zuerst, und jede Änderung an
-sicherheitsrelevantem Code erst nach einem unabhängigen Review durch einen zweiten Agenten, der nur meldet, was
-ein fehlschlagender Test belegt. Ein externes Audit ersetzt das nicht.
+Yes, with coding agents, following a fixed build list: every change with tests first, and every change to
+security-relevant code only after an independent review by a second agent that reports only what
+a failing test proves. This does not replace an external audit.
 </details>
 
-Weitere Antworten in der [FAQ](https://kennwort.app/faq.html).
+More answers in the [FAQ](https://kennwort.app/faq.html).
 
-## Dokumentation
+## Documentation
 
-Alles im Detail, mit Suche: **https://kennwort.app/**. Zum Hintergrund der
-[Lasttest](https://kennwort.app/lasttest.html) und der [Projektplan](https://kennwort.app/plan.html).
+Everything in detail, with search: **https://kennwort.app/**. For background, the
+[load test](https://kennwort.app/lasttest.html) and the [project plan](https://kennwort.app/plan.html).
 
-## Entwicklung
+## Development
 
 [![TypeScript](https://img.shields.io/badge/TypeScript-3178c6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
 [![Bun](https://img.shields.io/badge/Bun-000000?logo=bun&logoColor=white)](https://bun.sh)
@@ -255,47 +258,48 @@ Alles im Detail, mit Suche: **https://kennwort.app/**. Zum Hintergrund der
 [![SQLite](https://img.shields.io/badge/SQLite-Drizzle-003b57?logo=sqlite&logoColor=white)](https://orm.drizzle.team)
 [![Tauri](https://img.shields.io/badge/Tauri-3%20alpha-24c8db?logo=tauri&logoColor=white)](https://tauri.app)
 
-Voraussetzungen: Bun in der Version aus `packageManager` in `package.json` und Git.
+Requirements: Bun in the version from `packageManager` in `package.json`, and Git.
 
 ```bash
 bun install
-bun run check     # Typen, Lint, Tests und Build
-bun run e2e       # Playwright am Rechner und am Handy
+bun run check     # Types, lint, tests and build
+bun run e2e       # Playwright on the computer and on the phone
 ```
 
-Wie ein Beitrag entsteht, steht unter [Mitwirken](https://kennwort.app/mitwirken.html), Regeln für Agenten in
-[AGENTS.md](AGENTS.md), was als Nächstes gebaut wird in
+How a contribution comes about is described under [Contributing](https://kennwort.app/mitwirken.html), rules for agents in
+[AGENTS.md](AGENTS.md), what gets built next in
 [BAULISTE.md](BAULISTE.md).
 
-| Paket | Inhalt |
+| Package | Contents |
 |---|---|
-| `packages/crypto` | Verfahren, Formate und Schlüsselhierarchie, nur mit `@noble/*`; Testvektoren |
-| `packages/core` | Zod-Schemas, Sync, Mitgliedschafts-Log, Import-Parser, der bösartige Testserver |
-| `packages/client` | Entsperren, Einträge und Autofill-Abgleich, gemeinsam für Web-App, Extension, App und CLI |
-| `packages/ui` | Oberfläche in Solid 2 und Tailwind für Web-App und Extension |
-| `apps/server` | Bun, Hono, Drizzle auf SQLite, Better Auth; speichert Einträge und Tresore nur verschlüsselt |
-| `apps/web` | Web-App und PWA mit signiertem Service Worker |
-| `apps/extension` | Browser-Extension (MV3) für Chrome, Edge, Firefox und Safari |
-| `apps/mobile` | App mit Tauri 3 und dem Android-Autofill-Dienst |
-| `apps/cli` | Kommandozeile `kennwort` |
+| `packages/crypto` | Algorithms, formats and key hierarchy, only with `@noble/*`; test vectors |
+| `packages/core` | Zod schemas, sync, membership log, import parsers, the malicious test server |
+| `packages/client` | Unlocking, entries and autofill matching, shared by web app, extension, app and CLI |
+| `packages/ui` | Interface in Solid 2 and Tailwind for web app and extension |
+| `apps/server` | Bun, Hono, Drizzle on SQLite, Better Auth; stores entries and vaults only encrypted |
+| `apps/web` | Web app and PWA with a signed service worker |
+| `apps/extension` | Browser extension (MV3) for Chrome, Edge, Firefox and Safari |
+| `apps/mobile` | App with Tauri 3 and the Android autofill service |
+| `apps/cli` | Command line `kennwort` |
 
-## Mitwirken
+## Contributing
 
-Fehler und Ideen gern als Issue; Sicherheitslücken bitte vertraulich nach [SECURITY.md](SECURITY.md). Wie ein
-Pull Request entsteht und was vorher laufen muss, steht unter [Mitwirken](https://kennwort.app/mitwirken.html).
+Bugs and ideas are welcome as issues; please report vulnerabilities confidentially as described in
+[SECURITY.md](SECURITY.md). How a pull request comes about and what has to run beforehand is described under
+[Contributing](https://kennwort.app/mitwirken.html).
 
 ---
 
 <div align="center">
 
-⭐ **Gefällt dir Kennwort?** Ein [Stern auf GitHub](https://github.com/Speicherstadt/kennwort) hilft anderen, es zu finden.
+⭐ **Do you like Kennwort?** A [star on GitHub](https://github.com/Speicherstadt/kennwort) helps others find it.
 
-[Fehler melden](https://github.com/Speicherstadt/kennwort/issues/new) &nbsp;·&nbsp; [Dokumentation](https://kennwort.app/)
+[Report a bug](https://github.com/Speicherstadt/kennwort/issues/new) &nbsp;·&nbsp; [Documentation](https://kennwort.app/)
 
-Weitere Open-Source-Apps für deinen eigenen Server, etwa für die Buchhaltung: **[speicherstadt.org](https://speicherstadt.org)**
+More open-source apps for your own server, for accounting for example: **[speicherstadt.org](https://speicherstadt.org)**
 
-<sub>Lizenz: <a href="LICENSE">AGPL-3.0</a> · © Tristan Teufel und Mitwirkende · Spiegel: <a href="https://git.speicherstadt.org/speicherstadt/kennwort">git.speicherstadt.org</a><br>
-Veränderte Versionen, die du weitergibst oder für andere betreibst, müssen ihren Quellcode unter der AGPL anbieten; eine kommerzielle Lizenz ohne diese Pflichten gibt es über <a href="https://teufel-it.de">teufel-it.de</a>.<br>
-Bitwarden, 1Password, Passbolt, Team Password Manager und die anderen genannten Produkte sind Marken ihrer Inhaber. Kennwort steht mit diesen Unternehmen in keiner Verbindung.</sub>
+<sub>License: <a href="LICENSE">AGPL-3.0</a> · © Tristan Teufel and contributors · Mirror: <a href="https://git.speicherstadt.org/speicherstadt/kennwort">git.speicherstadt.org</a><br>
+Modified versions that you pass on or run for others must offer their source code under the AGPL; a commercial license without these obligations is available from <a href="https://teufel-it.de">teufel-it.de</a>.<br>
+Bitwarden, 1Password, Passbolt, Team Password Manager and the other products named are trademarks of their owners. Kennwort is not affiliated with these companies.</sub>
 
 </div>

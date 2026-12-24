@@ -22,7 +22,7 @@ struct Pending {
   let createdAt: TimeInterval
 }
 
-/// The webview's side of the iOS AutoFill extension (docs/plan.md, Entscheidungen "Autofill unter
+/// The webview's side of the iOS AutoFill extension (docs/plan.md, Decisions "Autofill on
 /// iOS"), with the same three commands as AutofillPlugin.kt for Android (src-tauri/src/autofill.rs).
 /// `pending` takes the extension's request out of the App Group, `respond` checks the person's
 /// answer against it, seals it to the extension's key and leaves it for the extension, which fills.

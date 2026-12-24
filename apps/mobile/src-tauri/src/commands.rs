@@ -1,5 +1,5 @@
-//! The commands the webview may call to reach its server (docs/plan.md, Entscheidungen,
-//! "Server der App"): `server_get` and `server_set` for the one origin set up at the first start,
+//! The commands the webview may call to reach its server (docs/plan.md, Decisions,
+//! "Server of the app"): `server_get` and `server_set` for the one origin set up at the first start,
 //! `server_fetch` for each API call, checked in bridge.rs and sent by the platform's own HTTP
 //! client (Android: ServerPlugin.kt, which follows no redirect). `server_stream` opens one of the
 //! two live streams (K-708, live.rs) and passes its events through a Tauri channel, each through the

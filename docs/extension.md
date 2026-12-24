@@ -1,529 +1,528 @@
 ---
-title: Browser-Extension
+title: Browser extension
 description: >-
-  Die Browser-Extension von Kennwort für Chrome, Edge, Firefox (auch Android) und Safari: verbinden und entsperren, Treffer
-  für die Seite, Suche, Favoriten und Generator im Popup, Ausfüllen über das Inline-Menü, Einmalcodes
-  ausfüllen und kopieren, Tastenkürzel, neue und geänderte Logins speichern, vor Phishing warnen, Passkeys für Websites anlegen und damit anmelden,
-  wo sie entsperrte Schlüssel ablegt und wie man sie zum Entwickeln entpackt lädt.
+  Kennwort's browser extension for Chrome, Edge, Firefox (including Android) and Safari: connecting and unlocking, matches
+  for the page, search, favorites and generator in the popup, filling in through the inline menu, filling in and
+  copying one-time codes, keyboard shortcuts, saving new and changed logins, warning about phishing, creating passkeys for websites and signing in with them,
+  where it keeps unlocked keys and how to load it unpacked for development.
 ---
 
-# Browser-Extension
+# Browser extension { #browser-extension }
 
-Die Extension bringt Kennwort in den Browser: Zugänge für die Seite finden, auf Klick ausfüllen,
-neue Logins speichern, vor Phishing warnen und Passkeys für Websites halten. Ihre Oberfläche ist dieselbe wie die der Web-App
-(`packages/ui`), mit denselben Texten auf Deutsch und Englisch.
+The extension brings Kennwort into the browser: finding logins for the page, filling them in on a click,
+saving new logins, warning about phishing and holding passkeys for websites. Its interface is the same as the web app's
+(`packages/ui`), with the same texts in German and English.
 
-!!! info "Was schon geht"
-    Das Popup entsperrt, zeigt die Einträge für die offene Seite, sucht, filtert Favoriten, kopiert
-    Benutzername, Passwort und Einmalcode und erzeugt Passwörter. Das Inline-Menü unter einem
-    Login-Feld füllt auf Klick oder Enter aus, auch den Einmalcode im zweiten Schritt einer
-    Anmeldung. Ein Tastenkürzel öffnet das Popup. Nach dem Anmelden bietet die Extension an, ein neues Login zu speichern
-    oder ein geändertes Passwort zu aktualisieren. Tippst du ein gespeichertes Passwort auf einer
-    anderen Seite ein als der, für die es gespeichert ist, warnt sie dich. Will eine Website einen
-    Passkey anlegen oder damit anmelden, bietet Kennwort an, ihn zu speichern oder zu benutzen.
+!!! info "What already works"
+    The popup unlocks, shows the entries for the open page, searches, filters favorites, copies
+    username, password and one-time code and generates passwords. The inline menu under a
+    login field fills in on a click or Enter, including the one-time code in the second step of a
+    sign-in. A keyboard shortcut opens the popup. After you sign in, the extension offers to save a new login
+    or to update a changed password. If you type a saved password on a page other
+    than the one it is saved for, it warns you. If a website wants to create a
+    passkey or sign you in with one, Kennwort offers to save or use it.
 
-## Browser
+## Browsers { #browser }
 
-| Browser | Build | Hinweis |
+| Browser | Build | Note |
 | --- | --- | --- |
-| Chrome, Edge | `apps/extension/dist/chrome` | Manifest V3 mit Service Worker |
-| Firefox (ab 140) | `apps/extension/dist/firefox` | Manifest V3 mit Hintergrundskript und fester Extension-ID |
-| Firefox für Android (ab 142) | `apps/extension/dist/firefox` | derselbe Build; `gecko_android` bietet ihn auf Android an |
-| Safari auf macOS und iOS (ab 18) | `apps/extension/dist/safari` | Manifest V3 mit Service Worker; der Ordner, aus dem Xcode die App macht (unten) |
+| Chrome, Edge | `apps/extension/dist/chrome` | Manifest V3 with a service worker |
+| Firefox (140 or later) | `apps/extension/dist/firefox` | Manifest V3 with a background script and a fixed extension ID |
+| Firefox for Android (142 or later) | `apps/extension/dist/firefox` | the same build; `gecko_android` offers it on Android |
+| Safari on macOS and iOS (18 or later) | `apps/extension/dist/safari` | Manifest V3 with a service worker; the folder from which Xcode makes the app (below) |
 
-Die Mindestversionen sind die ersten, die alles können, was die Extension braucht: Firefox 140
-(die aktuelle ESR) liest als erste Version die Angaben zur Datenerhebung, die addons.mozilla.org
-verlangt, Firefox für Android erst ab 142; Safari 18 führt als erste Version ein Skript im Kontext
-der Seite aus, das die Passkeys brauchen.
+The minimum versions are the first ones that can do everything the extension needs: Firefox 140
+(the current ESR) is the first version to read the data collection declarations that addons.mozilla.org
+requires, Firefox for Android only from 142; Safari 18 is the first version to run a script in the context
+of the page, which the passkeys need.
 
-### Was je Browser anders ist
+### What differs between browsers { #was-je-browser-anders-ist }
 
-| | Chrome, Edge | Firefox | Firefox für Android | Safari |
+| | Chrome, Edge | Firefox | Firefox for Android | Safari |
 | --- | --- | --- | --- | --- |
-| Popup: entsperren, Treffer, Suche, Kopieren, Generator | ja | ja | ja | ja |
-| Inline-Menü zeigt Einträge | ja | ja | ja | ja |
-| Inline-Menü füllt aus | ja | nein, verweist aufs Kopieren | nein, verweist aufs Kopieren | nein, verweist aufs Kopieren |
-| Einmalcode: im Popup zeigen und kopieren | ja | ja | ja | ja |
-| Einmalcode: im Inline-Menü ausfüllen und kopieren | ja | nein, das Menü zeigt ihn nur | nein, das Menü zeigt ihn nur | nein, das Menü zeigt ihn nur |
-| Tastenkürzel für das Popup | ja | ja | nein, Firefox für Android kennt keine | ja; änderbar erst ab Safari 26 |
-| Login speichern, Passkeys signieren | ja | nein, verweist auf Web-App oder anderes Gerät | nein | nein |
-| Phishing-Warnung | ja | ja, bleibt bis zum Verlassen der Seite | ja, bleibt bis zum Verlassen der Seite | ja, bleibt bis zum Verlassen der Seite |
-| Adresse der Seiten von Menü und Leiste | wechselt je Browser-Sitzung | zufällig je Profil | zufällig je Profil | wechselt bei jedem Start |
+| Popup: unlock, matches, search, copy, generator | yes | yes | yes | yes |
+| Inline menu shows entries | yes | yes | yes | yes |
+| Inline menu fills in | yes | no, points to copying | no, points to copying | no, points to copying |
+| One-time code: show and copy in the popup | yes | yes | yes | yes |
+| One-time code: fill in and copy in the inline menu | yes | no, the menu only shows it | no, the menu only shows it | no, the menu only shows it |
+| Keyboard shortcut for the popup | yes | yes | no, Firefox for Android has none | yes; can be changed only from Safari 26 |
+| Save logins, sign with passkeys | yes | no, points to the web app or another device | no | no |
+| Phishing warning | yes | yes, stays until you leave the page | yes, stays until you leave the page | yes, stays until you leave the page |
+| Address of the menu and bar pages | changes per browser session | random per profile | random per profile | changes on every start |
 
-Ausfüllen, Speichern und Signieren brauchen die Bestätigung des Browsers, dass Menü oder Leiste
-wirklich sichtbar sind (IntersectionObserver v2). Die gibt es nur in Chromium; Firefox und Safari
-kennen sie nicht. Dort zeigt die Extension, was sie hat, schreibt aber nichts in eine Seite und
-signiert nichts, statt das ohne diesen Schutz gegen Clickjacking zu tun. Warum, steht im
-[Sicherheitsdesign](sicherheitsdesign.md#p-17-ausfullen).
+Filling in, saving and signing need the browser's confirmation that the menu or bar is
+really visible (IntersectionObserver v2). Only Chromium has it; Firefox and Safari
+do not. There the extension shows what it has, but writes nothing into a page and
+signs nothing, instead of doing so without this protection against clickjacking. The reasons are in the
+[security design](sicherheitsdesign.md#p-17-ausfullen).
 
-Firefox für Android und Safari auf iOS kennen keine Browserfenster für Extensions. Das Popup nimmt
-dort die Seite, über der du es öffnest, als aktiven Tab; **Zum Entsperren öffnen** im Inline-Menü
-öffnet das Popup, wo der Browser es nicht über die Seite legen kann, in einem eigenen Tab.
+Firefox for Android and Safari on iOS have no browser windows for extensions. There the popup takes
+the page over which you open it as the active tab; **Open to unlock** in the inline menu
+opens the popup in a tab of its own where the browser cannot place it over the page.
 
-## Berechtigungen
+## Permissions { #berechtigungen }
 
-| Berechtigung | Wofür |
+| Permission | What for |
 | --- | --- |
-| `storage` | `chrome.storage.session` für die entsperrten Schlüssel und `chrome.storage.local` nur für den verschlüsselten Kontozustand (unten) |
-| `alarms` | das automatische Sperren, auch wenn das Popup zu ist |
-| `activeTab` | die Adresse des Tabs, über dem du das Popup öffnest – erst nach deinem Klick auf das Symbol und nur für diesen Tab |
-| `webNavigation` | die Frames eines Tabs und ihre Adressen, damit die Extension beim Ausfüllen selbst prüft, in welchen Frame ein Passwort geht (unten) |
-| Content Script auf allen `http`- und `https`-Seiten | das Inline-Menü unter Login-Feldern, das Angebot zum Speichern nach dem Anmelden, die Phishing-Warnung und die Passkeys (dafür auch ein kleines Skript im Kontext der Seite selbst, vor deren Skripten); der Browser nennt das beim Installieren „alle Daten auf allen Websites lesen und ändern“ |
+| `storage` | `chrome.storage.session` for the unlocked keys and `chrome.storage.local` only for the encrypted account state (below) |
+| `alarms` | automatic locking, even when the popup is closed |
+| `activeTab` | the address of the tab over which you open the popup – only after you click the icon and only for that tab |
+| `webNavigation` | the frames of a tab and their addresses, so that when filling in, the extension itself checks which frame a password goes into (below) |
+| Content script on all `http` and `https` pages | the inline menu under login fields, the offer to save after signing in, the phishing warning and the passkeys (for these also a small script in the context of the page itself, before the page's scripts); when you install it, the browser calls this “read and change all your data on all websites” |
 
-Ihre Seiten laufen unter einer strengen Content Security Policy: Es läuft nur Code, der in der
-Extension selbst steckt, nichts aus dem Netz. Websites dürfen nur zwei Seiten der Extension laden:
-die des Inline-Menüs und die der Leiste, in der das Speichern und die Phishing-Warnung erscheinen.
+Its pages run under a strict Content Security Policy: only code that is in the
+extension itself runs, nothing from the network. Websites may load only two pages of the extension:
+the one for the inline menu and the one for the bar in which saving and the phishing warning appear.
 
-## Verbinden und entsperren
+## Connecting and unlocking { #verbinden-und-entsperren }
 
-Beim ersten Öffnen fragt das Popup nach dem **Server** deiner Firma (die Adresse der Web-App), deiner
-**Konto-ID** und deinem **Geräteschlüssel (Secret Key)** – alle drei stehen auf deinem Notfall-Blatt
-(Recovery Kit) – und nach deiner
-**Passphrase**. Entsperrt wird genau wie in der Web-App: Die Extension meldet sich mit dem
-Anmelde-Schlüssel aus Passphrase und Geräteschlüssel an, lädt die verschlüsselten Daten und öffnet sie auf dem Gerät
-(siehe [Sicherheitsdesign](sicherheitsdesign.md#p-03-entsperren)). Die Passphrase verlässt das
-Gerät nie und wird nirgends abgelegt.
+When you open it for the first time, the popup asks for your company's **Server** (the address of the web app), your
+**Account ID** and your **Secret Key** – all three are on your recovery kit
+– and for your
+**Passphrase**. Unlocking works exactly as in the web app: the extension signs in with the
+sign-in key derived from the passphrase and the Secret Key, loads the encrypted data and opens it on the device
+(see [Security design](sicherheitsdesign.md#p-03-entsperren)). The passphrase never leaves the
+device and is not stored anywhere.
 
-Der Server muss über HTTPS erreichbar sein; nur `localhost` geht zum Entwickeln auch ohne. Er
-beantwortet Anfragen der Extension mit CORS-Kopfzeilen, nur für deren Herkunft
-(`chrome-extension://…`, `moz-extension://…`), nur für `/api` und die Anmeldung mit dem
-Anmelde-Schlüssel und ohne Cookies: Jede Anfrage trägt ihr Sitzungs-Token selbst.
+The server must be reachable over HTTPS; only `localhost` also works without it, for development. It
+answers requests from the extension with CORS headers, only for its origin
+(`chrome-extension://…`, `moz-extension://…`), only for `/api` and for signing in with the
+sign-in key, and without cookies: every request carries its session token itself.
 
-Server, Konto-ID und Geräteschlüssel merkt sich die Extension, bis du den Browser schließt; danach fragt
-sie wieder danach. Die Web-App merkt sich Konto-ID und Geräteschlüssel im `localStorage`, die Extension
-schreibt beide nicht auf die Festplatte (unten). Mit **Anderes Konto** vergisst sie alle drei sofort.
-Entsperren mit Passkey gibt es bisher nur in der Web-App ([Konto und Entsperren](konto.md)); in der Extension ist die Passphrase der Weg.
+The extension remembers the server, account ID and Secret Key until you close the browser; after that it
+asks for them again. The web app remembers the account ID and Secret Key in `localStorage`; the extension
+writes neither to disk (below). With **Another account** it forgets all three immediately.
+Unlocking with a passkey is so far available only in the web app ([Account and unlocking](konto.md)); in the extension, the passphrase is the way.
 
-## Das Popup
+## The popup { #das-popup }
 
-- **Für <Host>**: die Einträge, deren Website genau zum Host der offenen Seite passt. Genau heißt:
-  `portal.weber-haustechnik.test` passt zu einem Eintrag für `portal.weber-haustechnik.test`, aber
-  nicht zu `weber-haustechnik.test`, `www.portal.weber-haustechnik.test` oder einer ähnlich
-  aussehenden Domain. Schema, Port, Pfad und Groß- und Kleinschreibung zählen nicht. Den Host liest
-  die Extension mit `tldts` gegen die Public Suffix List, wie beim Ausfüllen: Ein öffentliches
-  Suffix wie `co.uk` oder `github.io` gilt nie als eine Website.
-- **Suche** über Titel, Art, Tags und alle nicht geheimen Felder, wie in der Web-App; Passwörter,
-  frühere Passwörter und TOTP-Schlüssel durchsucht sie nie.
-- **Alle** oder **Favoriten**.
-- **Kopieren**: Benutzername und Passwort je mit einem eigenen Knopf. Das Passwort erscheint im Popup
-  nie im Klartext. Nach 30 Sekunden leert das Popup die Zwischenablage, wenn es dann noch offen
-  ist; schließt es sich vorher, bleibt die Kopie liegen
-  ([Zwischenablage](handy.md#zwischenablage-und-bildschirmschutz)). Ausgefüllt wird im Inline-Menü
-  (unten), nicht im Popup.
-- **Einmalcode**: Hat ein Eintrag einen Schlüssel für Einmalcodes, kopiert ein dritter Knopf (Uhr)
-  den Code dieses Augenblicks. Unter **Für <Host>** steht der Code auch da, in zwei Gruppen wie in
-  der Web-App, mit der Zeit, die er noch gilt („noch 25 s“). Den Schlüssel selbst zeigt das Popup
-  nie. Gerechnet wird auf dem Gerät, mit demselben Code wie in der Web-App und der CLI
+- **For &lt;host&gt;**: the entries whose website matches the host of the open page exactly. Exactly means:
+  `portal.weber-haustechnik.test` matches an entry for `portal.weber-haustechnik.test`, but
+  not `weber-haustechnik.test`, `www.portal.weber-haustechnik.test` or a similar-looking
+  domain. Scheme, port, path and upper and lower case do not matter. The extension reads the host
+  with `tldts` against the Public Suffix List, as when filling in: a public
+  suffix such as `co.uk` or `github.io` never counts as a website.
+- **Search** across title, kind, tags and all fields that are not secret, as in the web app; it never searches passwords,
+  earlier passwords and TOTP keys.
+- **All** or **Favorites**.
+- **Copy**: username and password each with a button of their own. The password never appears in
+  plaintext in the popup. After 30 seconds the popup clears the clipboard if it is still open
+  then; if it closes before that, the copy stays there
+  ([Clipboard](handy.md#zwischenablage-und-bildschirmschutz)). Filling in happens in the inline menu
+  (below), not in the popup.
+- **One-time code**: if an entry has a key for one-time codes, a third button (clock) copies
+  the code of that moment. Under **For &lt;host&gt;** the code is also shown, in two groups as in
+  the web app, with the time it is still valid (“25 s left”). The popup never shows the key
+  itself. The code is calculated on the device, with the same code as in the web app and the CLI
   (RFC 6238).
-- **Generator** unten, derselbe wie in der Web-App; seine Einstellungen merkt sich die Extension
-  nicht.
-- **Sperren** oben rechts; die Fußzeile nennt die Sperrzeit und verlinkt die Web-App.
-- **Einstellungen** (Zahnrad oben rechts, neben dem Sperren): **Einmalcode nach dem Ausfüllen
-  kopieren** und das Tastenkürzel (beides unten).
+- **Generator** at the bottom, the same as in the web app; the extension does not remember its
+  settings.
+- **Lock** at the top right; the footer states the lock time and links to the web app.
+- **Settings** (gear at the top right, next to the lock): **Copy the one-time code after filling
+  in** and the keyboard shortcut (both below).
 
-### Tastenkürzel
+### Keyboard shortcut { #tastenkurzel }
 
-**Strg+Umschalt+Y** öffnet das Popup, auf dem Mac **Befehl+Umschalt+Y**, unter Linux
-**Strg+Umschalt+U** (dort öffnet Firefox mit Strg+Umschalt+Y die Downloads). Das Kürzel öffnet nur das Popup: Ausgefüllt
-wird weiter erst, wenn du im Inline-Menü einen Eintrag wählst. Belegt schon eine andere Erweiterung
-die Tasten, vergibt der Browser das Kürzel nicht; welches gilt, steht im Popup unter
-**Einstellungen**. Ändern kannst du es im Browser:
+**Ctrl+Shift+Y** opens the popup, on a Mac **Command+Shift+Y**, on Linux
+**Ctrl+Shift+U** (there Firefox opens the downloads with Ctrl+Shift+Y). The shortcut only opens the popup: filling
+in still happens only when you choose an entry in the inline menu. If another extension already uses
+the keys, the browser does not assign the shortcut; the popup shows which one applies under
+**Settings**. You can change it in the browser:
 
 - **Chrome, Edge**: `chrome://extensions/shortcuts` (Edge: `edge://extensions/shortcuts`).
-- **Firefox**: `about:addons`, Zahnrad, **Tastenkombinationen von Erweiterungen verwalten**.
-- **Safari** (macOS, ab Safari 26): **Einstellungen → Erweiterungen**. Ältere Versionen von Safari
-  und Safari auf iOS nehmen das vorgeschlagene Kürzel, ändern lässt es sich dort nicht; Firefox
-  für Android kennt keine Tastenkürzel.
+- **Firefox**: `about:addons`, gear, **Manage Extension Shortcuts**.
+- **Safari** (macOS, Safari 26 or later): **Settings → Extensions**. Older versions of Safari
+  and Safari on iOS take the suggested shortcut, and it cannot be changed there; Firefox
+  for Android has no keyboard shortcuts.
 
-Was das Popup zeigt, lädt es mit demselben Code wie die Web-App (`packages/client`): Jedes Log ist
-gegen den gemerkten Firmen-Schlüssel geprüft, jeder Eintrag gegen sein Log. Einträge, die jemand
-einzeln mit dir geteilt hat („Mit mir geteilt“), zeigt das Popup noch nicht.
+The popup loads what it shows with the same code as the web app (`packages/client`): every log is
+checked against the remembered company key, every entry against its log. The popup does not yet show entries that someone
+has shared with you individually (“Shared with me”).
 
-## Inline-Menü und Ausfüllen
+## Inline menu and filling in { #inline-menu-und-ausfullen }
 
-Klickst du in ein Feld für Benutzername oder Passwort, legt die Extension ein kleines Menü darunter:
-oben das Logo und der Host der Seite, darunter die Einträge, deren Website genau zu diesem Host
-passt (dieselbe Regel wie im Popup), unten die Tasten. Ein Klick auf einen Eintrag oder ↓ im Feld,
-dann ↑↓ und Enter füllt Benutzername und Passwort ein; Esc oder ein Klick daneben schließt das Menü.
-Ist Kennwort gesperrt, bietet das Menü **Zum Entsperren öffnen** an und öffnet das Popup; danach
-zeigt es die Einträge von selbst.
+When you click a field for a username or password, the extension places a small menu below it:
+the logo and the host of the page at the top, below them the entries whose website matches this host
+exactly (the same rule as in the popup), the keys at the bottom. A click on an entry, or ↓ in the field,
+then ↑↓ and Enter, fills in the username and password; Esc or a click elsewhere closes the menu.
+If Kennwort is locked, the menu offers **Open to unlock** and opens the popup; after that
+it shows the entries by itself.
 
-### Einmalcodes
+### One-time codes { #einmalcodes }
 
-Viele Anmeldungen fragen in einem zweiten Schritt nach einem Einmalcode. Hat der Eintrag einen
-Schlüssel dafür ([Einträge](eintraege.md)), hilft die Extension in beiden Schritten:
+Many sign-ins ask for a one-time code in a second step. If the entry has a
+key for it ([Entries](eintraege.md)), the extension helps in both steps:
 
-- **Im Menü unter Benutzername oder Passwort** steht unter dem Eintrag sein Code mit der Zeit, die
-  er noch gilt, und daneben **Kopieren**.
-- **Im Feld für den Code** öffnet sich das Menü wie unter einem Passwortfeld und bietet nur die
-  Einträge der Seite an, die einen Einmalcode haben. Ein Klick oder Enter füllt den Code ein.
-  Als Feld für den Code gilt nur eines, das die Seite selbst so auszeichnet
-  (`autocomplete="one-time-code"`); die Extension rät nicht aus Namen oder Platzhaltern. Ein Code,
-  den die Seite auf mehrere Felder mit je einer Ziffer verteilt, wird noch nicht ausgefüllt: dort
-  hilft **Kopieren**.
-- **Einmalcode nach dem Ausfüllen kopieren** (Popup, **Einstellungen**, aus per Vorgabe): Füllst du
-  ein Login mit Einmalcode aus, liegt der Code danach in der Zwischenablage, für Seiten, deren
-  Code-Feld die Extension nicht erkennt. Kopiert wird erst, wenn die Seite das Login angenommen
-  hat, nie nach einem verweigerten Ausfüllen. Die Einstellung gilt, bis du den Browser schließt
-  (unten, „Wo die Schlüssel liegen“).
+- **In the menu under username or password**, the entry's code is shown below it with the time
+  it is still valid, and **Copy** next to it.
+- **In the field for the code**, the menu opens as it does under a password field and offers only the
+  page's entries that have a one-time code. A click or Enter fills in the code.
+  Only a field that the page itself marks as such counts as the field for the code
+  (`autocomplete="one-time-code"`); the extension does not guess from names or placeholders. A code
+  that the page spreads over several fields with one digit each is not filled in yet: there,
+  **Copy** helps.
+- **Copy the one-time code after filling in** (popup, **Settings**, off by default): when you fill in
+  a login with a one-time code, the code is on the clipboard afterwards, for pages whose
+  code field the extension does not recognize. It is copied only once the page has accepted the
+  login, never after a refused fill. The setting applies until you close the browser
+  (below, “Where the keys are kept”).
 
-Der Code wird behandelt wie das Passwort: Alles unter „Was die Extension dabei sicherstellt“ gilt
-für ihn genauso. Er verlässt das Menü nur nach deinem Klick oder Enter, geht nur an den exakten
-Host und nie in einen fremden Frame, und er geht allein auf die Reise: Mit Benutzername und
-Passwort wird nie ein Code mitgeschickt, und in ein Feld für den Code schreibt die Extension nie
-etwas anderes als einen Code. Auch **Kopieren** im Menü zählt nur bei sichtbarem, nicht
-abgedecktem Menü. Einen im Menü kopierten Code nimmt die Extension nicht wieder aus der
-Zwischenablage: Das Menü schließt sich vorher, und der Code gilt ohnehin nur kurz. Das Popup
-behandelt ihn wie jedes kopierte Geheimnis. Verbietet eine Seite sich und ihren Frames die Zwischenablage
-(`Permissions-Policy: clipboard-write=()`), kopiert das Menü trotzdem, über die Auswahl in einem
-eigenen Feld.
+The code is treated like the password: everything under “What the extension ensures here” applies
+to it just the same. It leaves the menu only after your click or Enter, goes only to the exact
+host and never into a third-party frame, and it travels alone: a code is never sent along with the username and
+password, and into a field for the code the extension never writes
+anything other than a code. **Copy** in the menu, too, counts only when the menu is visible and not
+covered. The extension does not take a code copied in the menu back off the
+clipboard: the menu closes before that, and the code is only valid briefly anyway. The popup
+treats it like any copied secret. If a page forbids itself and its frames the clipboard
+(`Permissions-Policy: clipboard-write=()`), the menu copies anyway, through the selection in a
+field of its own.
 
-Was die Extension dabei sicherstellt:
+What the extension ensures here:
 
-- **Nur auf deinen Klick**: Nichts wird beim Laden einer Seite ausgefüllt, und ein Klick oder
-  Tastendruck, den ein Skript der Seite vortäuscht, zählt nicht.
-- **Nur auf dem exakten Host**: Eine Seite wie `portal-weber-haustechnik.test` bekommt für
-  `portal.weber-haustechnik.test` keine Treffer und nichts ausgefüllt. Kurz vor dem Ausfüllen prüft
-  die Extension die Adresse noch einmal; ein für `https` gespeichertes Passwort geht nie in eine
-  Seite, die über `http` kommt.
-- **Nie in fremde Frames**: Ein Login-Formular in einem iFrame einer anderen Website, etwa Werbung
-  oder ein eingebettetes Fremd-Formular, bekommt kein Menü und keine Daten, auch nicht auf einer
-  passenden Seite. Gefüllt wird nur die Seite selbst oder ein Frame derselben Herkunft.
-- **Die Seite sieht nicht hinein**: Das Menü ist eine Seite der Extension in einem geschlossenen
-  Shadow DOM; die Website kann weder die Einträge lesen noch das Menü selbst einbetten.
-- **Kein verdecktes Menü**: Liegt etwas über dem Menü oder ist es durchsichtig gemacht, füllt ein
-  Klick nichts aus, und das Menü sagt: „Das Menü war verdeckt oder durchsichtig.“ So kann eine
-  Seite dich nicht in ein unsichtbares Menü klicken lassen (Clickjacking).
-- **Nur in Felder, die du siehst**: Versteckt eine Seite ein Passwortfeld hinter einem
-  Benutzernamen-Feld (außerhalb der Seite, durchsichtig, winzig oder ausgeblendet), schreibt die
-  Extension dort nichts hinein, sondern nur in die Felder, die die Seite zeigt.
-- **Die Sperrzeit läuft weiter**: Das Menü schiebt das automatische Sperren nicht hinaus; nur das
-  Popup tut das.
+- **Only on your click**: nothing is filled in when a page loads, and a click or
+  key press faked by a script of the page does not count.
+- **Only on the exact host**: a page such as `portal-weber-haustechnik.test` gets no
+  matches for `portal.weber-haustechnik.test` and nothing filled in. Right before filling in, the
+  extension checks the address once more; a password saved for `https` never goes into a
+  page that arrives over `http`.
+- **Never into third-party frames**: a login form in an iframe of another website, such as an ad
+  or an embedded third-party form, gets no menu and no data, not even on a
+  matching page. Only the page itself or a frame of the same origin is filled in.
+- **The page cannot look inside**: the menu is a page of the extension in a closed
+  shadow DOM; the website can neither read the entries nor embed the menu itself.
+- **No covered menu**: if something lies over the menu or it has been made transparent, a
+  click fills in nothing, and the menu says: “The menu was covered or transparent.” This way a
+  page cannot make you click into an invisible menu (clickjacking).
+- **Only into fields you can see**: if a page hides a password field behind a
+  username field (outside the page, transparent, tiny or hidden), the
+  extension writes nothing there, only into the fields the page shows.
+- **The lock time keeps running**: the menu does not postpone automatic locking; only the
+  popup does.
 
-In Firefox und Safari kann die Extension noch nicht prüfen, ob das Menü sichtbar ist (dafür fehlt
-IntersectionObserver v2); dort zeigt das Menü die Einträge und ihre Einmalcodes, füllt aber nicht
-aus, kopiert nicht und verweist aufs Kopieren im Popup. Wie die Prüfungen genau laufen, steht im
-[Sicherheitsdesign](sicherheitsdesign.md#p-17-ausfullen).
+In Firefox and Safari the extension cannot yet check whether the menu is visible (they lack
+IntersectionObserver v2); there the menu shows the entries and their one-time codes, but does not fill
+in, does not copy and points to copying in the popup. How exactly the checks work is described in the
+[security design](sicherheitsdesign.md#p-17-ausfullen).
 
-## Logins speichern und aktualisieren
+## Saving and updating logins { #logins-speichern-und-aktualisieren }
 
-Meldest du dich auf einer Seite an, merkt die Extension das und fragt oben rechts in einer kleinen
-Leiste nach:
+When you sign in on a page, the extension notices and asks at the top right in a small
+bar:
 
-- **Login speichern?** – für die Seite gibt es noch keinen Eintrag mit diesem Benutzernamen.
-  **Speichern** legt einen Eintrag an: Titel und Website sind die Adresse der Seite, dazu
-  Benutzername und Passwort. Darfst du in mehrere Tresore schreiben, wählst du vorher den Tresor.
-- **Passwort aktualisieren?** – es gibt einen Eintrag mit diesem Benutzernamen, aber einem anderen
-  Passwort, etwa nach „Passwort ändern“ auf der Seite. **Aktualisieren** schreibt das neue Passwort
-  in den Eintrag; das alte steht danach unter **Frühere Passwörter**, wie nach einer Änderung in der
-  Web-App. Ein Formular zum Passwort-Ändern ohne Benutzernamen erkennt die Extension am bisherigen
-  Passwort.
-- **Nichts**, wenn Benutzername und Passwort schon so gespeichert sind.
-- **Nie für diese Seite** – die Extension fragt auf diesem Host nie wieder. Die Liste dieser Seiten
-  steht verschlüsselt in deinem Kontozustand, gilt also auf allen Geräten deines Kontos und liegt
-  nirgends im Klartext auf der Festplatte. Herausnehmen kann man eine Seite noch nicht.
-- **Schließen** (×) – diesmal nicht.
+- **Save this login?** – there is no entry with this username for the page yet.
+  **Save** creates an entry: title and website are the address of the page, plus
+  username and password. If you may write to several vaults, you choose the vault first.
+- **Update the password?** – there is an entry with this username but a different
+  password, for example after “Change password” on the page. **Update** writes the new password
+  into the entry; the old one is then under **Earlier passwords**, as after a change in the
+  web app. The extension recognizes a form for changing the password without a username by the current
+  password.
+- **Nothing**, if the username and password are already saved that way.
+- **Never for this site** – the extension never asks again on this host. The list of these sites
+  is stored encrypted in your account state, so it applies on all devices of your account and is
+  nowhere on disk in plaintext. A site cannot be taken off the list yet.
+- **Close** (×) – not this time.
 
-Ist Kennwort gesperrt, zeigt die Leiste **Entsperren und speichern** und öffnet das Popup; nach dem
-Entsperren bietet sie an, was passt. Welche Einträge passen, entscheidet dieselbe Regel wie im Popup
-und beim Ausfüllen: genau der Host der Seite. Einen Eintrag in einem Tresor, den du nur lesen
-darfst, ändert die Leiste nicht, und in einem Tresor, in dem ein Schlüsselwechsel aussteht, speichert
-niemand etwas, bis ein Verwalter ihn gemacht hat.
+If Kennwort is locked, the bar shows **Unlock and save** and opens the popup; after
+unlocking, it offers what fits. Which entries fit is decided by the same rule as in the popup
+and when filling in: exactly the host of the page. The bar does not change an entry in a vault that you may only
+read, and in a vault where a key change is due, nobody saves
+anything until a manager has made it.
 
-Was die Extension dabei sicherstellt:
+What the extension ensures here:
 
-- **Nur, was du selbst abschickst**: Gezählt wird ein Absenden direkt nach einem echten Klick oder
-  Tastendruck von dir in das Login-Formular oder auf seinen Knopf, nicht ein Formular, das ein Skript
-  der Seite selbst abschickt, auch nicht, wenn du gerade etwas anderes angeklickt hast. Neben dem
-  normalen Absenden zählt ein Klick auf den Knopf eines Login-Formulars und Enter in einem Login-Feld
-  ohne Formular, für Seiten, die per Skript anmelden.
-- **Nur aus Feldern, die du siehst**: Ein Passwortfeld, das die Seite versteckt, liest die Extension
-  nie; so kann eine Seite kein Passwort unterschieben, das du nie eingegeben hast.
-- **Nur in der Seite selbst oder einem Frame derselben Herkunft**, wie beim Ausfüllen; die Adresse
-  nimmt der Service Worker aus dem Frame-Baum des Browsers, nicht von der Seite.
-- **Das Passwort bleibt kurz und flüchtig**: Das Content Script gibt es sofort an den Service
-  Worker weiter und behält nichts. Der hält es nur im Arbeitsspeicher, nie in einem
-  Speicherbereich des Browsers, bietet es einmal der Seite an, die nach der Anmeldung im selben Tab
-  geladen ist, und gibt es einmal an die Leiste; danach hat er es nicht mehr. Nicht abgeholt,
-  vergisst er es nach einer Minute.
-- **Die Seite sieht nicht hinein**: Die Leiste ist wie das Inline-Menü eine Seite der Extension in
-  einem geschlossenen Shadow DOM. Sie öffnet sich zuerst unsichtbar, vergleicht mit deinen Einträgen
-  und erscheint nur, wenn es etwas anzubieten gibt.
-- **Keine verdeckte Leiste**: Speichern, Aktualisieren und „Nie für diese Seite“ zählen nur, wenn
-  die Leiste sichtbar, nicht abgedeckt und nicht durchsichtig ist, mit denselben Prüfungen wie beim
-  Inline-Menü. Sonst sagt sie: „Die Leiste war verdeckt oder durchsichtig. Kennwort hat nichts
-  gespeichert.“
-- **Gespeichert wird wie in der Web-App**: Verschlüsselt, signiert und an Eintrag, Tresor und
-  Version gebunden, über denselben Code (`packages/client`).
+- **Only what you submit yourself**: what counts is a submission right after a real click or
+  key press of yours in the login form or on its button, not a form that a script
+  of the page submits itself, not even if you have just clicked something else. Besides
+  normal submission, a click on the button of a login form and Enter in a login field
+  without a form count, for pages that sign in by script.
+- **Only from fields you can see**: the extension never reads a password field that the page
+  hides; this way a page cannot slip in a password that you never entered.
+- **Only in the page itself or a frame of the same origin**, as when filling in; the service worker takes the
+  address from the browser's frame tree, not from the page.
+- **The password stays brief and volatile**: the content script passes it to the service
+  worker immediately and keeps nothing. The service worker holds it only in memory, never in a
+  storage area of the browser, offers it once to the page that has loaded in the same tab after the
+  sign-in, and hands it once to the bar; after that it no longer has it. If it is not collected,
+  the service worker forgets it after a minute.
+- **The page cannot look inside**: like the inline menu, the bar is a page of the extension in
+  a closed shadow DOM. It first opens invisibly, compares with your entries
+  and appears only if there is something to offer.
+- **No covered bar**: saving, updating and “Never for this site” count only if
+  the bar is visible, not covered and not transparent, with the same checks as for the
+  inline menu. Otherwise it says: “The bar was covered or transparent. Kennwort saved
+  nothing.”
+- **Saving works as in the web app**: encrypted, signed and bound to entry, vault and
+  version, through the same code (`packages/client`).
 
-Wann ist die Anmeldung fertig? Lädt die Seite danach eine neue Seite, fragt die Extension dort.
-Bleibt die Seite (Anmeldung per Skript), fragt sie, sobald das abgeschickte Passwortfeld
-verschwindet oder ausgeblendet wird; bleibt es stehen, gilt das als fehlgeschlagene Anmeldung, und
-die Extension fragt nicht. Meldest du dich in einem Frame derselben Herkunft an, fragt sie erst,
-wenn die Seite drumherum neu lädt. In Firefox und Safari kann die Leiste wie das Menü nicht
-prüfen, ob sie sichtbar ist; dort speichert sie nicht und verweist auf die Web-App.
+When is the sign-in complete? If the page loads a new page afterwards, the extension asks there.
+If the page stays (sign-in by script), it asks as soon as the submitted password field
+disappears or is hidden; if the field stays, that counts as a failed sign-in, and
+the extension does not ask. If you sign in within a frame of the same origin, it asks only
+when the page around it reloads. In Firefox and Safari the bar, like the menu, cannot
+check whether it is visible; there it does not save and points to the web app.
 
-## Phishing-Warnung
+## Phishing warning { #phishing-warnung }
 
-Tippst du das gespeicherte Passwort eines Eintrags auf einer Seite ein, die nicht genau zu seiner
-Website passt – etwa `portal-weber-haustechnik.test` statt `portal.weber-haustechnik.test` –, warnt
-die Extension, sobald du das Feld verlässt, Enter drückst oder das Formular abschickst. Oben rechts
-erscheint die Leiste mit **Ist das wirklich portal.weber-haustechnik.test?**, dem Eintrag, zu dem das
-Passwort gehört, und dem Host der Seite, auf der du gerade bist:
+If you type the saved password of an entry on a page that does not match its
+website exactly – for example `portal-weber-haustechnik.test` instead of `portal.weber-haustechnik.test` –, the extension
+warns as soon as you leave the field, press Enter or submit the form. At the top right
+the bar appears with **Is this really portal.weber-haustechnik.test?**, the entry the
+password belongs to, and the host of the page you are on right now:
 
-- **Passwort ändern** öffnet die Seite zum Passwort-Ändern der echten Website
-  (`/.well-known/change-password`). Hast du das Passwort schon abgeschickt, ändere es dort.
-- **Eintrag öffnen** zeigt den Eintrag in der Web-App.
-- **Das ist nicht … – trotzdem fortfahren** schließt die Warnung, etwa wenn du dasselbe Passwort
-  bewusst auch hier benutzt. Auf derselben Seite warnt die Extension für dieses Passwort danach
-  nicht noch einmal, bis du sie sperrst.
+- **Change password** opens the page for changing the password on the real website
+  (`/.well-known/change-password`). If you have already submitted the password, change it there.
+- **Open entry** shows the entry in the web app.
+- **This isn't … – continue anyway** closes the warning, for example if you deliberately use the same password
+  here too. On the same page, the extension then does not warn
+  again for this password until you lock the extension.
 
-Die Warnung sperrt die Seite nicht; du kannst weiter tippen und klicken. Sie kommt nicht, wenn die
-Seite genau die Website eines Eintrags mit diesem Passwort ist (dieselbe Regel wie beim Ausfüllen),
-bei einem Passwort, das Kennwort nicht kennt, und solange Kennwort gesperrt ist. Auf einer Seite,
-deren Host selbst eine öffentliche Endung ist, etwa ein Bucket unter `s3.amazonaws.com`, warnt sie
-immer: Für einen solchen Host kann kein Eintrag gespeichert sein.
+The warning does not block the page; you can keep typing and clicking. It does not appear if the
+page is exactly the website of an entry with this password (the same rule as when filling in),
+for a password that Kennwort does not know, and as long as Kennwort is locked. On a page
+whose host is itself a public suffix, such as a bucket under `s3.amazonaws.com`, it always
+warns: no entry can be saved for such a host.
 
-Was die Extension dabei sicherstellt:
+What the extension ensures here:
 
-- **Kein Passwort wandert im Klartext**: Solange Kennwort entsperrt ist, hält die Extension zu jedem
-  gespeicherten Passwort mit Website nur einen kurzen, gesalzenen, langsam berechneten Hash von vier
-  Byte (Argon2id) und Hashes der Hosts, im Arbeitsspeicher des Browsers (`chrome.storage.session`).
-  Das Content Script in der Seite kennt keine gespeicherten Passwörter; es berechnet denselben kurzen
-  Hash aus dem, was du getippt hast, und gibt nur ihn an den Service Worker weiter, nie den Wert und
-  nie bei jedem Tastendruck. An den Server geht nichts davon.
-- **Nur, was du selbst tippst**: Gezählt wird nur ein Wert, den du eingetippt oder eingefügt hast,
-  in einem Feld, das die Seite zeigt. Setzt eine Seite selbst einen Wert ins Feld, auch über
-  `execCommand`, oder ändert sie ihn, nachdem du getippt hast, prüft die Extension nichts; so kann
-  eine Seite nicht ausprobieren, welche Passwörter du gespeichert hast.
-- **Nur entsperrt**: Beim Sperren, nach der Sperrzeit und beim Schließen des Browsers verschwinden
-  die Hashes mit den Schlüsseln. Sie entstehen neu, sobald Popup, Inline-Menü oder Leiste die
-  Einträge laden, jedes Mal mit einem neuen Salt.
-- **Die Seite deckt sie nicht zu**: Die Warnung ist wie die Leiste zum Speichern eine Seite der
-  Extension in einem geschlossenen Shadow DOM. Legt die Seite etwas über sie, blendet sie aus oder
-  macht sie durchsichtig, holt die Extension sie nach spätestens einer Viertelsekunde wieder nach
-  oben. „Trotzdem fortfahren“ zählt nur, wenn die Warnung sichtbar, nicht abgedeckt und nicht
-  durchsichtig ist, mit denselben Prüfungen wie das Speichern; sonst sagt sie: „Die Warnung war
-  verdeckt oder durchsichtig.“
+- **No password travels in plaintext**: as long as Kennwort is unlocked, the extension holds for every
+  saved password with a website only a short, salted, slowly computed hash of four
+  bytes (Argon2id) and hashes of the hosts, in the browser's memory (`chrome.storage.session`).
+  The content script in the page knows no saved passwords; it computes the same short
+  hash from what you typed and passes only that to the service worker, never the value and
+  never on every key press. None of this goes to the server.
+- **Only what you type yourself**: only a value that you typed or pasted counts,
+  in a field that the page shows. If a page puts a value into the field itself, including through
+  `execCommand`, or changes it after you typed, the extension checks nothing; this way
+  a page cannot try out which passwords you have saved.
+- **Only when unlocked**: on locking, after the lock time and when the browser closes, the hashes
+  disappear along with the keys. They are created anew as soon as the popup, inline menu or bar loads the
+  entries, each time with a new salt.
+- **The page cannot cover it up**: like the bar for saving, the warning is a page of the
+  extension in a closed shadow DOM. If the page puts something over it, hides it or
+  makes it transparent, the extension brings it back to the top after a quarter of a second at the
+  latest. “Continue anyway” counts only if the warning is visible, not covered and not
+  transparent, with the same checks as for saving; otherwise it says: “The warning was
+  covered or transparent.”
 
-Wie in der Leiste zum Speichern können Firefox und Safari nicht bestätigen, dass die Warnung sichtbar ist; dort
-bleibt sie stehen, bis du die Seite verlässt. Wie die Hashes genau gebildet werden und was sie
-verraten, steht im [Sicherheitsdesign](sicherheitsdesign.md#p-17-ausfullen).
+As with the bar for saving, Firefox and Safari cannot confirm that the warning is visible; there
+it stays until you leave the page. How exactly the hashes are formed and what they
+reveal is described in the [security design](sicherheitsdesign.md#p-17-ausfullen).
 
-## Passkeys
+## Passkeys { #passkeys }
 
-Will eine Website einen Passkey anlegen („Mit Passkey registrieren“) oder dich damit anmelden,
-fragt Kennwort oben rechts in derselben Leiste wie beim Speichern:
+If a website wants to create a passkey (“Register with a passkey”) or sign you in with one,
+Kennwort asks at the top right in the same bar as when saving:
 
-- **Passkey in Kennwort speichern?** – mit der Website (`für weber-haustechnik.test`) und deinem
-  Benutzernamen dort. **Passkey speichern** legt einen Eintrag der Art „Passkey“ an; darfst du in
-  mehrere Tresore schreiben, wählst du vorher den Tresor. Liegt für dieses Konto schon ein Passkey
-  in Kennwort, sagt die Leiste das.
-- **Mit Passkey anmelden?** – je Passkey für genau diese Website ein Knopf **Anmelden als …**.
-- **Anderes Gerät verwenden** gibt an das Fenster des Browsers ab: einen Passkey auf dem Gerät
-  selbst, einem Handy oder einem Sicherheitsschlüssel.
-- **Schließen** (×) bricht ab; die Website erfährt nur, dass es nicht geklappt hat.
+- **Save a passkey in Kennwort?** – with the website (`for weber-haustechnik.test`) and your
+  username there. **Save passkey** creates an entry of the kind “Passkey”; if you may write to
+  several vaults, you choose the vault first. If there is already a passkey for this account
+  in Kennwort, the bar says so.
+- **Sign in with a passkey?** – one button **Sign in as …** for each passkey for exactly this website.
+- **Use another device** hands over to the browser's window: a passkey on the device
+  itself, a phone or a security key.
+- **Close** (×) cancels; the website only learns that it did not work.
 
-Ist Kennwort gesperrt, erscheint die Leiste nicht, und der Browser fragt wie ohne Kennwort. Liegt
-kein passender Passkey darin, erscheint sie trotzdem, gleich groß, und sagt das; „Anderes Gerät
-verwenden“ gibt dann an den Browser ab. So sieht die Website nicht an der Leiste, ob es in Kennwort
-einen Passkey für sie gibt. Ein Passkey ist ein Eintrag wie jeder andere: verschlüsselt,
-synchronisiert auf alle deine Geräte und mit allen teilbar, die den Tresor lesen. Er hat keine
-Adresse, darum bietet ihn weder das Popup unter „Für <Host>“ noch das Inline-Menü zum Ausfüllen an;
-die Suche findet ihn. Neu anlegen lässt er sich nur von der Website aus.
+If Kennwort is locked, the bar does not appear, and the browser asks as it would without Kennwort. If there is
+no matching passkey in it, the bar appears anyway, at the same size, and says so; “Use another
+device” then hands over to the browser. This way the website cannot tell from the bar whether Kennwort has
+a passkey for it. A passkey is an entry like any other: encrypted,
+synced to all your devices and shareable with everyone who reads the vault. It has no
+address, so neither the popup under “For &lt;host&gt;” nor the inline menu offers it for filling in;
+search finds it. A new one can only be created from the website.
 
-Was die Extension dabei sicherstellt:
+What the extension ensures here:
 
-- **Nur nach deinem Klick**: Speichern und Anmelden zählen nur mit denselben Prüfungen wie das
-  Speichern eines Logins – Klick vom Browser zugestellt, Leiste sichtbar, nicht abgedeckt und nicht
-  durchsichtig. Sonst sagt sie: „Die Leiste war verdeckt oder durchsichtig. Kennwort hat nichts
-  signiert.“ Die Website bekommt erst eine Antwort, wenn du geklickt hast.
-- **Nur für die richtige Website**: Eine Seite darf einen Passkey nur für ihren eigenen Host oder
-  eine übergeordnete Domain anlegen und benutzen, die kein öffentliches Suffix ist –
-  `portal.weber-haustechnik.test` für `weber-haustechnik.test`, aber nie
-  `portal-weber-haustechnik.test` für `weber-haustechnik.test`, nie `co.uk` oder `github.io`.
-  Prüft wird mit `tldts` gegen die Public Suffix List, wie beim Ausfüllen, und mit der Adresse des
-  Frames aus dem Frame-Baum des Browsers, nicht mit dem, was die Seite behauptet.
-- **Nie in fremden Frames**: Bedient wird nur die Seite selbst oder ein Frame derselben Herkunft,
-  nie ein Dokument in einer Sandbox, auch nicht unter der Adresse der Website (etwa ein Anhang, den
-  sie in einem `<iframe sandbox>` zeigt): Das geht an den Browser, der es ablehnt.
-  Will ein eingebettetes Fremd-Formular einen Passkey, fragt der Browser selbst und prüft dabei,
-  ob die Seite es mit `allow="publickey-credentials-get"` (oder `-create`) erlaubt hat.
-- **Die Seite sieht nicht hinein**: Ein kleines Skript im Kontext der Seite stellt sich vor
-  `navigator.credentials` und reicht die Anfrage an das Content Script weiter; es kennt keine
-  Passkeys und entscheidet nichts. Die Website erfährt nur, was du bestätigt hast: den neuen Passkey
-  oder die Anmeldung. Ob es in Kennwort einen Passkey für sie gibt, erfährt sie nicht.
-- **Der Schlüssel bleibt im Eintrag**: Der private Schlüssel (ES256 auf P-256, Format F-12) liegt
-  nur verschlüsselt im Eintrag und zum Signieren kurz im Arbeitsspeicher der Leiste, nie im Service
-  Worker, im Content Script, in der Seite oder in einem Speicherbereich des Browsers.
-- **Kein Zähler**: Wie bei den Passkeys von Apple, Google und Bitwarden bleibt der Zähler 0, weil
-  ein Passkey auf mehreren Geräten liegt. Ein Anmelden ändert den Eintrag darum nicht, auch Leser
-  eines Tresors melden sich an.
+- **Only after your click**: saving and signing in count only with the same checks as
+  saving a login – click delivered by the browser, bar visible, not covered and not
+  transparent. Otherwise it says: “The bar was covered or transparent. Kennwort signed
+  nothing.” The website gets an answer only once you have clicked.
+- **Only for the right website**: a page may create and use a passkey only for its own host or
+  a parent domain that is not a public suffix –
+  `portal.weber-haustechnik.test` for `weber-haustechnik.test`, but never
+  `portal-weber-haustechnik.test` for `weber-haustechnik.test`, never `co.uk` or `github.io`.
+  This is checked with `tldts` against the Public Suffix List, as when filling in, and with the address of the
+  frame from the browser's frame tree, not with what the page claims.
+- **Never in third-party frames**: only the page itself or a frame of the same origin is served,
+  never a document in a sandbox, not even under the website's address (such as an attachment that
+  it shows in an `<iframe sandbox>`): that goes to the browser, which rejects it.
+  If an embedded third-party form wants a passkey, the browser itself asks and checks
+  whether the page allowed it with `allow="publickey-credentials-get"` (or `-create`).
+- **The page cannot look inside**: a small script in the context of the page places itself in front of
+  `navigator.credentials` and passes the request on to the content script; it knows no
+  passkeys and decides nothing. The website learns only what you confirmed: the new passkey
+  or the sign-in. It does not learn whether Kennwort has a passkey for it.
+- **The key stays in the entry**: the private key (ES256 on P-256, format F-12) is
+  only encrypted in the entry and, for signing, briefly in the bar's memory, never in the service
+  worker, in the content script, in the page or in a storage area of the browser.
+- **No counter**: as with passkeys from Apple, Google and Bitwarden, the counter stays 0, because
+  a passkey is on several devices. So a sign-in does not change the entry, and readers
+  of a vault can sign in too.
 
-Nicht von Kennwort, sondern vom Browser beantwortet werden außerdem Passkeys im Autofill-Menü der
-Seite (`mediation: "conditional"`), Seiten ohne HTTPS (außer `localhost`) und Websites, die kein
-ES256 annehmen. In Firefox und Safari kann die Leiste wie beim Speichern nicht prüfen, ob sie sichtbar ist; dort
-signiert sie nicht und verweist auf ein anderes Gerät. Wie die Prüfungen genau laufen, steht im
-[Sicherheitsdesign](sicherheitsdesign.md#p-17-ausfullen).
+Also answered by the browser rather than by Kennwort are passkeys in the page's autofill menu
+(`mediation: "conditional"`), pages without HTTPS (except `localhost`) and websites that do not accept
+ES256. In Firefox and Safari the bar, as with saving, cannot check whether it is visible; there
+it does not sign and points to another device. How exactly the checks work is described in the
+[security design](sicherheitsdesign.md#p-17-ausfullen).
 
-## Wo die Schlüssel liegen
+## Where the keys are kept { #wo-die-schlussel-liegen }
 
-Entsperrte Schlüssel liegen nur in `chrome.storage.session`: im Arbeitsspeicher des Browsers, weg,
-sobald der Browser schließt, und für Skripte auf Websites nicht erreichbar. Dort liegt Folgendes:
+Unlocked keys are only in `chrome.storage.session`: in the browser's memory, gone
+as soon as the browser closes, and out of reach for scripts on websites. It holds the following:
 
-| Eintrag | Inhalt | Weg |
+| Item | Content | Gone |
 | --- | --- | --- |
-| `kennwort-keys` | Account Key und Sitzungs-Token | beim Sperren, nach der Sperrzeit und beim Schließen des Browsers |
-| `kennwort-device` | Server, Konto-ID, Geräteschlüssel und die Geräte-ID für die Geräteliste | bei „Anderes Konto“ und beim Schließen des Browsers |
-| `kennwort-settings` | deine Einstellung „Einmalcode nach dem Ausfüllen kopieren“; kein Geheimnis | beim Schließen des Browsers |
-| `kennwort-alert` | für die Phishing-Warnung je Passwort ein Hash von vier Byte und Hashes seiner Hosts, unter einem Salt je Entsperren; kein Passwort und kein Host im Klartext | beim Sperren, nach der Sperrzeit und beim Schließen des Browsers |
+| `kennwort-keys` | Account Key and session token | on locking, after the lock time and when the browser closes |
+| `kennwort-device` | server, account ID, Secret Key and the device ID for the device list | on “Another account” and when the browser closes |
+| `kennwort-settings` | your setting “Copy the one-time code after filling in”; not a secret | when the browser closes |
+| `kennwort-alert` | for the phishing warning, per password a hash of four bytes and hashes of its hosts, under one salt per unlock; no password and no host in plaintext | on locking, after the lock time and when the browser closes |
 
-Öffnest du das Popup wieder, öffnet der Account Key den Schlüsselblock und den Kontozustand neu aus den
-Geheimtexten des Servers. Entschlüsselte Einträge leben nur im Popup, im Inline-Menü und in der Leiste
-zum Speichern und sind weg, wenn diese zugehen.
+When you open the popup again, the Account Key opens the key block and the account state anew from the
+server's ciphertexts. Decrypted entries live only in the popup, in the inline menu and in the bar
+for saving, and are gone when these close.
 
-### Was auf der Festplatte liegt { #festplatte }
+### What is on disk { #festplatte }
 
-Genau ein Eintrag, in `chrome.storage.local`:
+Exactly one item, in `chrome.storage.local`:
 
-| Eintrag | Inhalt | Weg |
+| Item | Content | Gone |
 | --- | --- | --- |
-| `kennwort-state` | der Kontozustand, wie die Extension ihn zuletzt gesehen oder geschrieben hat, verschlüsselt unter dem Account Key, und sein Zähler | bei „Anderes Konto“, beim Entfernen der Extension und wenn du ein anderes Konto verbindest |
+| `kennwort-state` | the account state as the extension last saw or wrote it, encrypted under the Account Key, and its counter | on “Another account”, when the extension is removed and when you connect another account |
 
-Der Kontozustand ist das Gedächtnis der Extension: was sie am Server schon geprüft hat, etwa den
-Schlüssel deiner Firma und wie weit die Tresore waren. Er ist ein Geheimtext, wie ihn der Server
-ohnehin hat; ohne den Account Key, der nie auf die Festplatte kommt, öffnet ihn niemand. Verschlüsselt
-steht darin auch, was sonst zum Kontozustand gehört: die Liste „Nie für diese Seite“, bei
-Inhabern der private Wurzelschlüssel der Firma und, wenn dein Konto mehrere Firmen hat, die Zugänge
-zu den weiteren. Bei
-jedem Entsperren führt die Extension ihn in den Kontozustand ein, den der Server liefert. Spielt der
-Server nach einem Neustart des Browsers einen älteren zurück, vergisst sie so nicht, was sie schon
-geprüft hat.
+The account state is the extension's memory: what it has already verified of the server's data, such as the
+key of your company and how far the vaults had got. It is a ciphertext like the one the server
+has anyway; without the Account Key, which never gets onto the disk, nobody opens it. Also encrypted in
+it is what else belongs to the account state: the list “Never for this site”, for
+owners the company's private root key and, if your account has several companies, the access
+to the additional ones. On
+every unlock, the extension merges it into the account state that the server delivers. If the
+server plays back an older one after a browser restart, the extension thus does not forget what it has already
+checked.
 
-Das hat Grenzen: Ist der Eintrag weg (Extension neu installiert, anderes Profil; „Browser-Daten
-löschen“ lässt ihn in Chrome, Edge und Firefox stehen) oder hat jemand mit Zugriff auf deine Festplatte ihn auf einen älteren Stand zurückgesetzt, ist
-die Extension gegenüber einem Server, der dazu passend einen älteren Kontozustand liefert, wie ein
-neues Gerät. Genauer steht das im
-[Sicherheitsdesign](sicherheitsdesign.md#p-03-entsperren).
+This has limits: if the item is gone (extension reinstalled, another profile; “Clear browsing
+data” leaves it in place in Chrome, Edge and Firefox) or if someone with access to your disk has reset it to an older state,
+the extension is like a new device towards a server that delivers an older account state to
+match. This is described in more detail in the
+[security design](sicherheitsdesign.md#p-03-entsperren).
 
-Konto-ID und Geräteschlüssel liegen nicht auf der Festplatte: Nach einem Neustart des Browsers tippst du
-sie weiter neu ein. Ob die Extension sie wie die Web-App auf dem Gerät behalten soll, ist noch nicht
-entschieden.
+The account ID and Secret Key are not on disk: after a browser restart, you still type them in
+again. Whether the extension should keep them on the device like the web app has not been
+decided yet.
 
-**Automatisches Sperren**: Nach der Sperrzeit der Firma (sonst zehn Minuten) ohne Klick oder
-Tastendruck im Popup sperrt die Extension. Weil das Popup meist zu ist, ist die Sperrzeit ein Alarm
-des Browsers: Klingelt er, löscht der Service Worker die Schlüssel. Findet ein Popup Schlüssel ohne
-laufenden Alarm, sperrt es ebenfalls.
+**Automatic locking**: after the company's lock time (otherwise ten minutes) without a click or
+key press in the popup, the extension locks. Because the popup is usually closed, the lock time is an alarm
+of the browser: when it goes off, the service worker deletes the keys. If a popup finds keys without
+a running alarm, it locks as well.
 
-Sonst legt die Extension nichts in einem Speicher ab, der auf die Festplatte geht – weder in
-`chrome.storage.local` noch in `chrome.storage.sync`, `localStorage` oder IndexedDB. Ein Test schlägt
-fehl, sobald ihr Code einen davon benutzt, und jeder Build prüft das fertige Bundle samt der Pakete,
-die es einbindet. Die eine Ausnahme ist eine Datei (`src/disk-state.ts`), die `chrome.storage.local`
-genau einmal nennt und nur den Eintrag `kennwort-state` annimmt; Test und Build prüfen auch das.
-Sprache sowie Hell und Dunkel folgen darum Browser und System; eine eigene Wahl merkt sich die
-Extension nicht. Ihre Einstellungen (bisher eine, oben) liegen in `chrome.storage.session` und
-gelten nur bis zum Schließen des Browsers.
+Otherwise the extension puts nothing into any storage that goes to disk – neither
+`chrome.storage.local` nor `chrome.storage.sync`, `localStorage` or IndexedDB. A test fails
+as soon as its code uses one of them, and every build checks the finished bundle including the packages
+it pulls in. The one exception is a file (`src/disk-state.ts`) that names `chrome.storage.local`
+exactly once and accepts only the item `kennwort-state`; the test and the build check that too.
+That is why the language and light and dark follow the browser and the system; the extension does not remember a choice
+of your own. Its settings (one so far, above) are in `chrome.storage.session` and
+apply only until the browser closes.
 
-## Entpackt laden
+## Loading it unpacked { #entpackt-laden }
 
-Zum Entwickeln baust du die Extension und lädst den Ordner direkt in den Browser:
+For development, you build the extension and load the folder directly into the browser:
 
 ```sh
 bun install
-bun run --cwd apps/extension build:chrome    # oder build:firefox, build:safari, oder build für alle
+bun run --cwd apps/extension build:chrome    # or build:firefox, build:safari, or build for all
 ```
 
-- **Chrome, Edge**: `chrome://extensions` (Edge: `edge://extensions`) öffnen, den
-  Entwicklermodus einschalten, **Entpackte Erweiterung laden** und `apps/extension/dist/chrome`
-  wählen.
-- **Firefox**: `about:debugging#/runtime/this-firefox` öffnen, **Temporäres Add-on laden** und
-  die Datei `apps/extension/dist/firefox/manifest.json` wählen. Firefox entfernt das Add-on beim
-  nächsten Neustart wieder. `build:firefox` prüft den Build danach mit `addons-linter` von Mozilla
-  (dem Prüfer hinter `web-ext lint` und addons.mozilla.org); ein Fehler bricht den Build ab.
-- **Firefox für Android**: Auf dem Rechner `npx web-ext run -t firefox-android
-  --source-dir apps/extension/dist/firefox --android-device <Gerät>` mit einem per USB verbundenen
-  Telefon, auf dem Firefox (oder Firefox Nightly) läuft und in den Einstellungen unter
-  **Remote-Debugging über USB** eingeschaltet ist (`adb devices` zeigt das Gerät). Veröffentlicht
-  wird über addons.mozilla.org, für Desktop und Android mit derselben Datei.
-- **Safari** (macOS mit Xcode, Schritte einer Person): Den Ordner `apps/extension/dist/safari` mit
-  `xcrun safari-web-extension-converter apps/extension/dist/safari --project-location <Ordner>
-  --app-name Kennwort --bundle-identifier <Bundle-ID des Teams> --no-open` in ein Xcode-Projekt
-  wandeln, das eine kleine App für macOS und iOS um die Extension legt. In Xcode unter
-  **Signing & Capabilities** das eigene Team wählen und die App einmal starten. Danach in Safari
-  unter **Einstellungen → Erweiterungen** Kennwort einschalten und den Zugriff auf Websites
-  erlauben. Ohne Signatur geht das nur mit **Entwickler → Nicht signierte Erweiterungen erlauben**
-  (das Menü „Entwickler“ unter **Einstellungen → Erweitert** einblenden); Safari vergisst das beim
-  Beenden. Auf iOS und iPadOS wird die Extension unter **Einstellungen → Apps → Safari →
-  Erweiterungen** eingeschaltet. Für den App Store signiert eine Person mit dem Zertifikat des
-  Teams und reicht die App über App Store Connect ein. Die Schleife baut und prüft nur den Ordner:
-  Xcode, Signatur und App Store brauchen einen Mac.
+- **Chrome, Edge**: open `chrome://extensions` (Edge: `edge://extensions`), turn on
+  developer mode, choose **Load unpacked** and `apps/extension/dist/chrome`.
+- **Firefox**: open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on** and
+  the file `apps/extension/dist/firefox/manifest.json`. Firefox removes the add-on again at the
+  next restart. `build:firefox` then checks the build with Mozilla's `addons-linter`
+  (the checker behind `web-ext lint` and addons.mozilla.org); an error aborts the build.
+- **Firefox for Android**: on the computer, `npx web-ext run -t firefox-android
+  --source-dir apps/extension/dist/firefox --android-device <device>` with a phone connected by USB
+  on which Firefox (or Firefox Nightly) is running and
+  **Remote debugging via USB** is turned on in the settings (`adb devices` shows the device). It is
+  published through addons.mozilla.org, for desktop and Android with the same file.
+- **Safari** (macOS with Xcode, steps for a person): convert the folder `apps/extension/dist/safari` with
+  `xcrun safari-web-extension-converter apps/extension/dist/safari --project-location <folder>
+  --app-name Kennwort --bundle-identifier <team-bundle-id> --no-open` into an Xcode project
+  that puts a small app for macOS and iOS around the extension. In Xcode, choose your own team under
+  **Signing & Capabilities** and start the app once. Then turn on Kennwort in Safari
+  under **Settings → Extensions** and allow access to
+  websites. Without a signature this works only with **Settings → Developer → Allow
+  unsigned extensions** (show the tab with “Show features for web developers” under **Settings → Advanced**); Safari forgets this when you
+  quit it. On iOS and iPadOS the extension is turned on under **Settings → Apps → Safari →
+  Extensions**. For the App Store, a person signs with the team's
+  certificate and submits the app through App Store Connect. The automated checks build and check only the folder:
+  Xcode, signature and App Store need a Mac.
 
-Nach einer Änderung baust du neu und lädst die Extension im Browser neu.
+After a change, you build again and reload the extension in the browser.
 
-Der Build ist reproduzierbar (K-408): Derselbe Commit ergibt in jedem Browser-Ordner dieselben
-Bytes, egal wann, wo und in welcher Zeitzone gebaut. `bun run reproducible` im Wurzelordner baut
-alles zweimal und nennt jede Datei, die abweicht. CI tut das bei jedem Pull Request. Ein
-entpacktes Store-Paket lässt sich Datei für Datei mit dem Nachbau vergleichen; Dateien, die der
-Store selbst hinzufügt (bei Chrome `_metadata/`), gehören nicht zum Build. Wie man ein Release der Web-App
-nachbaut und mit seinem signierten Manifest vergleicht, steht im
-[Sicherheitsdesign](sicherheitsdesign.md#nachbauen-und-vergleichen-k-408).
+The build is reproducible (K-408): the same commit produces the same bytes in every browser
+folder, no matter when, where and in which time zone it is built. `bun run reproducible` in the root folder builds
+everything twice and names every file that differs. CI does this for every pull request. An
+unpacked store package can be compared file by file with the rebuild; files that the
+store adds itself (for Chrome, `_metadata/`) are not part of the build. How to rebuild a release of the web app
+and compare it with its signed manifest is described in the
+[security design](sicherheitsdesign.md#nachbauen-und-vergleichen-k-408).
 
-Name, Beschreibung und der Text des Knopfs in der Symbolleiste stehen in
-`apps/extension/public/_locales`, weil Browser und Stores sie selbst lesen. Alle anderen Texte
-kommen wie in der Web-App aus `messages/de.json` und `messages/en.json`, übersetzt von einer
-eigenen Paraglide-Laufzeit ohne `localStorage` (`apps/extension/paraglide`, erzeugt von
-`bun run i18n`, das `bun install` schon aufruft); die Sprache folgt dem Browser.
+The name, the description and the text of the toolbar button are in
+`apps/extension/public/_locales`, because browsers and stores read them themselves. All other texts
+come, as in the web app, from `messages/de.json` and `messages/en.json`, translated by a
+Paraglide runtime of its own without `localStorage` (`apps/extension/paraglide`, generated by
+`bun run i18n`, which `bun install` already calls); the language follows the browser.
 
-Für die End-to-End-Tests baut `bun run --cwd apps/extension build:e2e` nach `dist/e2e` eine Fassung,
-die zusätzlich die Adressen der Testseiten unter `.test` lesen darf: `activeTab` gibt die Adresse
-nur nach einem echten Klick auf das Symbol frei, und den kann Playwright nicht machen. Ein Release
-trägt diese Berechtigung nie. Jeder Build prüft außerdem sein fertiges Manifest
-(`apps/extension/build/manifest-rules.ts`): dieselben Berechtigungen in jedem Browser, kein
-Schlüssel, den nur ein anderer Browser liest (etwa `use_dynamic_url` nur für Chrome,
-`browser_specific_settings.gecko` nur für Firefox), kein Host, den nur der Test-Build darf, und genau
-ein Tastenkürzel, das nur das Popup öffnet. Die Tests des Inline-Menüs (`e2e/extension-fill.spec.ts`) füllen auf
-Testseiten aus und spielen die Angriffe nach: Phishing-Domain, fremdes iFrame, verdecktes und
-durchsichtiges Menü. Die Tests zum Speichern (`e2e/extension-save.spec.ts`) melden sich auf
-Testseiten an, speichern und aktualisieren und prüfen, dass dasselbe Passwort, ein verstecktes
-Passwortfeld, ein Absenden per Skript, eine Seite auf der Liste „Nie für diese Seite“ und eine
-verdeckte Leiste nichts speichern. Die Tests der Phishing-Warnung (`e2e/extension-alert.spec.ts`)
-tippen das Passwort des Portals auf einer ähnlich aussehenden Domain ein und prüfen, dass die
-Warnung kommt und sich nicht zudecken lässt, aber nicht auf dem Portal selbst, nicht bei einem
-anderen Passwort, einem versteckten Feld, einem Wert, den die Seite selbst setzt (auch über
-`execCommand`) oder nach dem Tippen austauscht, und nicht gesperrt; auf einer Seite unter
-`s3.amazonaws.com` kommt sie. Die Tests der Einmalcodes (`e2e/extension-totp.spec.ts`) füllen eine
-Anmeldung in zwei Schritten aus, erst das Login, dann den Code, und prüfen den Code gegen RFC 6238;
-eine Seite, die das Feld selbst fokussiert und Klicks und Tasten vortäuscht, eine ähnlich
-aussehende Domain, eine Subdomain, die übergeordnete Domain, ein fremdes iFrame, die eigene Seite
-in einem fremden Rahmen und ein durchsichtiges Menü bekommen keinen Code; kopiert wird nur auf
-Klick, nach dem Ausfüllen nur mit der Einstellung, und auch auf einer Seite, die sich die
-Zwischenablage verbietet. `e2e/extension-shortcut.spec.ts` drückt das Tastenkürzel wirklich: in
-einem Chromium mit Fenster auf einem eigenen X-Server (Xvfb), weil der Browser ein Kürzel selbst
-behandelt, bevor eine Seite es sieht; ohne Xvfb wird der Test übersprungen. Die Tests der Passkeys (`e2e/extension-passkey.spec.ts`) legen auf
-einer Testseite, die mit dem Server von SimpleWebAuthn prüft, einen Passkey an und melden sich damit
-an; eine ähnlich aussehende Domain, die die rpId des Portals beansprucht, bekommt `SecurityError`,
-ein fremdes iFrame, „Anderes Gerät verwenden“ und ein gesperrtes Kennwort gehen an einen virtuellen
-Authenticator des Browsers, und eine verdeckte Leiste signiert nichts.
+For the end-to-end tests, `bun run --cwd apps/extension build:e2e` builds a version into `dist/e2e`
+that may additionally read the addresses of the test pages under `.test`: `activeTab` releases the address
+only after a real click on the icon, and Playwright cannot make one. A release
+never carries this permission. Every build also checks its finished manifest
+(`apps/extension/build/manifest-rules.ts`): the same permissions in every browser, no
+key that only another browser reads (such as `use_dynamic_url` only for Chrome,
+`browser_specific_settings.gecko` only for Firefox), no host that only the test build may have, and exactly
+one keyboard shortcut, which only opens the popup. The inline menu tests (`e2e/extension-fill.spec.ts`) fill in on
+test pages and replay the attacks: phishing domain, third-party iframe, covered and
+transparent menu. The tests for saving (`e2e/extension-save.spec.ts`) sign in on
+test pages, save and update, and check that the same password, a hidden
+password field, a submission by script, a page on the list “Never for this site” and a
+covered bar save nothing. The phishing warning tests (`e2e/extension-alert.spec.ts`)
+type the portal's password on a similar-looking domain and check that the
+warning appears and cannot be covered up, but not on the portal itself, not with a
+different password, a hidden field, a value that the page sets itself (including through
+`execCommand`) or swaps after typing, and not when locked; on a page under
+`s3.amazonaws.com` it appears. The one-time code tests (`e2e/extension-totp.spec.ts`) fill in a
+sign-in in two steps, first the login, then the code, and check the code against RFC 6238;
+a page that focuses the field itself and fakes clicks and keys, a similar-looking
+domain, a subdomain, the parent domain, a third-party iframe, the page itself
+in a third-party frame and a transparent menu get no code; copying happens only on a
+click, after filling in only with the setting, and also on a page that forbids itself the
+clipboard. `e2e/extension-shortcut.spec.ts` really presses the keyboard shortcut: in
+a Chromium with a window on an X server of its own (Xvfb), because the browser handles a shortcut
+itself before a page sees it; without Xvfb the test is skipped. The passkey tests (`e2e/extension-passkey.spec.ts`) create a
+passkey on a test page that checks with SimpleWebAuthn's server, and sign in with
+it; a similar-looking domain that claims the portal's rpId gets `SecurityError`,
+a third-party iframe, “Use another device” and a locked Kennwort go to a virtual
+authenticator of the browser, and a covered bar signs nothing.
 
-## Tests in Firefox und Safari
+## Tests in Firefox and Safari { #tests-in-firefox-und-safari }
 
-Playwright lädt Extensions nur in Chromium. Die Tests unter `e2e/engines`
-(`bun run e2e:engines`, Konfiguration `playwright.engines.config.ts`) laufen darum in
-Playwrights Firefox und WebKit, das für Safari steht, und nehmen jeweils den Build dieses Browsers:
+Playwright loads extensions only in Chromium. That is why the tests under `e2e/engines`
+(`bun run e2e:engines`, configuration `playwright.engines.config.ts`) run in
+Playwright's Firefox and WebKit, which stands in for Safari, and each take the build for that browser:
 
-- **Popup** (`e2e/engines/popup.spec.ts`): Das gebaute Popup aus `dist/firefox` in Firefox und aus
-  `dist/safari` in WebKit verbindet sich mit dem Test-Server, entsperrt, zeigt den Eintrag für den
-  exakten Host, legt die Schlüssel nur in den Sitzungsbereich, stellt den Sperr-Alarm und sperrt
-  wieder. Die Schnittstellen des Browsers (Sitzungsbereich, Alarme, Tabs) stellt der Test nach, in
-  Firefox wie auf Android ohne `windows` und ohne `setAccessLevel`.
-- **Ausfüllen** (`e2e/engines/fill.spec.ts`, mit `apps/extension/harness/engine-harness.ts`): Der
-  Code des Content Scripts und des Service Workers in der Engine selbst. Das Menü öffnet nur auf
-  einen echten Klick, gefüllt wird nur der exakte Host und ein Frame derselben Herkunft, nie ein
-  fremder Frame, nichts bei verdecktem oder durchsichtigem Menü und nichts in ein verstecktes Feld.
-  Dasselbe gilt für den Einmalcode in einem Feld, das die Seite dafür auszeichnet. Nur der Weg der
-  Nachrichten zwischen den Frames ist nachgestellt.
+- **Popup** (`e2e/engines/popup.spec.ts`): the built popup from `dist/firefox` in Firefox and from
+  `dist/safari` in WebKit connects to the test server, unlocks, shows the entry for the
+  exact host, puts the keys only into the session area, sets the lock alarm and locks
+  again. The test mimics the browser's interfaces (session area, alarms, tabs), in
+  Firefox as on Android without `windows` and without `setAccessLevel`.
+- **Filling in** (`e2e/engines/fill.spec.ts`, with `apps/extension/harness/engine-harness.ts`): the
+  code of the content script and the service worker in the engine itself. The menu opens only on
+  a real click, only the exact host and a frame of the same origin are filled in, never a
+  third-party frame, nothing with a covered or transparent menu and nothing into a hidden field.
+  The same applies to the one-time code in a field that the page marks for it. Only the path of the
+  messages between the frames is mimicked.
 
-In CI laufen beide Engines nebeneinander. Was nur im echten Browser geht – die Extension
-installieren, Menü und Leiste als echte Extension-Seiten, das Tastenkürzel in Firefox und Safari,
-Firefox auf einem Android-Gerät, Safari auf dem Mac –, prüfen diese Tests nicht; das bleibt
-Handarbeit vor einem Release.
+In CI both engines run side by side. What works only in the real browser – installing the
+extension, the menu and bar as real extension pages, the keyboard shortcut in Firefox and Safari,
+Firefox on an Android device, Safari on a Mac – is not checked by these tests; that remains
+manual work before a release.

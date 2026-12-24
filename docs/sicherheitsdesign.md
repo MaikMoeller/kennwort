@@ -1,2642 +1,2642 @@
 ---
-title: Sicherheitsdesign
+title: Security design
 description: >-
-  Wie Kennwort verschlüsselt: Bedrohungsmodell mit bösartigem Server, Schlüsselhierarchie, jedes
-  Format mit Version und alle Protokolle von Konto bis Notfallzugriff – und was der Server sieht.
+  How Kennwort encrypts: the threat model with a malicious server, the key hierarchy, every
+  format with its version and all protocols from account to emergency access – and what the server sees.
 ---
 
-# Sicherheitsdesign
+# Security design { #sicherheitsdesign }
 
-Dieses Dokument legt fest, wie Kennwort verschlüsselt, signiert und prüft. Es ist die Vorgabe für
-`packages/crypto`, `packages/core` und den Sync: Code, der davon abweicht, ist ein Fehler, und eine
-Änderung an einem Format braucht eine neue Formatversion und neue Testvektoren. Das Warum steht im
-[Projektplan](plan.md); hier steht das Wie.
+This document defines how Kennwort encrypts, signs and verifies. It is the specification for
+`packages/crypto`, `packages/core` and sync: code that deviates from it is a bug, and a
+change to a format needs a new format version and new test vectors. The why is in the
+[project plan](plan.md); the how is here.
 
-Die Leitidee: **Der Server ist nicht vertrauenswürdig.** Er speichert und verteilt Einträge
-und Tresore nur verschlüsselt und signiert, dazu öffentliche Schlüssel und die signierten, für ihn
-lesbaren Namen von Firma und Mitgliedern ([P-15](#p-15-was-der-server-sieht)). Alles, was über Zugriff entscheidet, prüft der Client
-selbst.
+The guiding idea: **the server is not trusted.** It stores and distributes entries
+and vaults only encrypted and signed, plus public keys and the signed names of company and members,
+which it can read ([P-15](#p-15-was-der-server-sieht)). Everything that decides about access is checked by the client
+itself.
 
-### Namen in der Oberfläche
+### Names in the interface { #namen-in-der-oberflache }
 
-Dieses Dokument und der Code benutzen die Protokollnamen. Oberfläche und Anleitung nennen dieselben
-Dinge so ([Konto und Entsperren](konto.md#das-recovery-kit)):
+This document and the code use the protocol names. The interface and the guide call the same
+things by these names ([Account and unlocking](konto.md#das-recovery-kit)):
 
-| Hier | In der Oberfläche |
+| Here | In the interface |
 | --- | --- |
-| Recovery-Kit | Notfall-Blatt |
-| Secret Key | Geräteschlüssel: einer je Konto, auf allen Geräten derselbe |
-| Recovery Key | Wiederherstellungsschlüssel |
-| Firmen-Recovery, Recovery-Schlüssel der Firma | Wiederherstellung durch die Firma und der Schlüssel dafür |
-| Firmen-Wurzelschlüssel | Firmenschlüssel |
-| Account Key (AK) | nur umschrieben: die Schlüssel deines Kontos |
-| Geheimtext, Chiffretext | verschlüsselte Daten |
+| Recovery kit | recovery kit |
+| Secret Key | Secret Key: one per account, the same on all devices |
+| Recovery Key | Recovery Key |
+| Company recovery, the company's recovery key | company recovery and the key for it |
+| Company root key | company key |
+| Account Key (AK) | only paraphrased: your account's keys |
+| Ciphertext | encrypted data |
 
-## Bedrohungsmodell
+## Threat model { #bedrohungsmodell }
 
-### Wer angreift
+### Who attacks { #wer-angreift }
 
-| Angreifer | Kann | Kann nicht |
+| Attacker | Can | Cannot |
 | --- | --- | --- |
-| **Bösartiger Server** (gehackt, erpresst oder böswilliger Betreiber) | jede Antwort fälschen, weglassen, vertauschen, alte Antworten wiederholen, verschiedenen Clients Verschiedenes zeigen, Konten und Einladungen anlegen, Wartezeiten und Abruf-Grenzen ignorieren | Geheimtexte lesen oder unbemerkt ändern, Signaturen fälschen, Clients mit gültigen Schlüsseln Zugriff verschaffen |
-| **Dieb der Datenbank** | alles lesen, was der Server speichert, und offline raten | eine Passphrase ohne den Secret Key raten |
-| **Netzwerk** | mitlesen, wo TLS fehlt | mehr als der Server (TLS ist zusätzlich, nicht tragend) |
-| **Phishing-Seite** | das Ausfüllen erbitten, Menüs überdecken | ausfüllen lassen ohne exakten Host-Treffer und Klick |
-| **Fremder Kopplungs-Link** (jemand meldet selbst eine Kopplung an und schickt ihren Link oder QR-Code) | den Dialog „Gerät hinzufügen“ auf dem echten Origin öffnen und vorausfüllen, den Gerätecode mitschicken | AK oder Secret Key bekommen, ohne dass die Person den Gerätecode und ihre Passphrase selbst eingibt ([P-04](#p-04-neues-gerat)) |
-| **Ehemaliges Mitglied** | behalten, was es schon entschlüsselt hat | neue Einträge und neue Tresor-Schlüssel lesen |
-| **Anmeldedienst (OIDC)** | Konten anlegen | entschlüsseln, Sitzungen ausstellen oder Zugriff geben |
+| **Malicious server** (hacked, coerced or run by a malicious operator) | forge, omit or swap any response, replay old responses, show different things to different clients, create accounts and invitations, ignore waiting times and retrieval limits | read ciphertexts or change them unnoticed, forge signatures, give access to clients with valid keys |
+| **Database thief** | read everything the server stores, and guess offline | guess a passphrase without the Secret Key |
+| **Network** | read along where TLS is missing | more than the server (TLS is an addition, not load-bearing) |
+| **Phishing page** | ask for filling, cover menus | get anything filled in without an exact host match and a click |
+| **Someone else's pairing link** (someone registers a pairing themselves and sends its link or QR code) | open and prefill the “Add device” dialog on the real origin, send the device code along | get AK or Secret Key without the person entering the device code and their passphrase themselves ([P-04](#p-04-neues-gerat)) |
+| **Former member** | keep what they have already decrypted | read new entries and new vault keys |
+| **Identity provider (OIDC)** | create accounts | decrypt, issue sessions or give access |
 
-Außerhalb des Modells: Schadsoftware auf dem entsperrten Gerät, ein Angreifer mit dem entsperrten
-Gerät in der Hand, eine kompromittierte Browser- oder Betriebssystem-Installation und die erste
-Begegnung mit dem Firmen-Wurzelschlüssel (TOFU, siehe [P-07](#p-07-firmen-wurzelschlussel-und-zertifikate)).
+Outside the model: malware on the unlocked device, an attacker with the unlocked
+device in their hands, a compromised browser or operating system installation, and the first
+encounter with the company root key (TOFU, see [P-07](#p-07-firmen-wurzelschlussel-und-zertifikate)).
 
-### Angriffskatalog nach der ETH-Studie
+### Attack catalog based on the ETH study { #angriffskatalog-nach-der-eth-studie }
 
-Die Studie der ETH Zürich und der USI (Scarlata, Torrisi, Backendal, Paterson: „Zero Knowledge
-(About) Encryption“, USENIX Security 2026) zeigt, wie ein bösartiger Server Bitwarden, LastPass,
-Dashlane und 1Password angreift. Ihre Angriffe fallen in vier Klassen: Schlüsselhinterlegung
-(Key Escrow) über Wiederherstellung, Organisationen und SSO; ungeprüfte öffentliche Schlüssel beim
-Teilen; Schwächen der Verschlüsselung einzelner Einträge (vertauschte Felder, verschobene
-Geheimtexte, ungeschützte Metadaten); und Rückwärtskompatibilität, über die der Server alte,
-schwächere Verfahren erzwingt.
+The study by ETH Zurich and USI (Scarlata, Torrisi, Backendal, Paterson: “Zero Knowledge
+(About) Encryption”, USENIX Security 2026) shows how a malicious server attacks Bitwarden, LastPass,
+Dashlane and 1Password. Its attacks fall into four classes: key escrow
+through recovery, organizations and SSO; unchecked public keys when
+sharing; weaknesses in the encryption of individual entries (swapped fields, moved
+ciphertexts, unprotected metadata); and backward compatibility, through which the server forces old,
+weaker schemes.
 
-Kennwort führt daraus einen eigenen Katalog mit 27 Angriffen, ergänzt um die Angriffe, die erst
-durch Kennworts Funktionen möglich werden (Geräte-Freigabe, Einmal-Links, OIDC). Jedes
-Protokoll unten nennt, welche es abwehrt; der bösartige Testserver (K-206, K-701) spielt jeden als
-Test nach. Die Klassen und Mechanismen folgen den veröffentlichten Zusammenfassungen der Studie.
+From this, Kennwort keeps its own catalog of 27 attacks, extended by the attacks that only
+become possible through Kennwort's features (device approval, one-time links, OIDC). Each
+protocol below names which ones it defends against; the malicious test server (K-206, K-701) replays each one as a
+test. The classes and mechanisms follow the published summaries of the study.
 
-| Nr. | Klasse | Angriff des Servers |
+| No. | Class | The server's attack |
 | --- | --- | --- |
-| E-01 | Key Escrow | meldet ein Konto heimlich bei einer Kontowiederherstellung an, deren Schlüssel er kennt |
-| E-02 | Key Escrow | schreibt ein Konto in eine Firma oder Organisation ein, die er steuert, und lässt sich Schlüssel verpacken |
-| E-03 | Key Escrow | gibt sich als SSO-Schlüsseldienst aus und liefert oder empfängt den Account Key |
-| E-04 | Key Escrow | gewährt einem Angreifer Notfallzugriff oder verkürzt die Wartezeit |
-| E-05 | Öffentliche Schlüssel | tauscht beim Teilen den öffentlichen Schlüssel eines Mitglieds gegen seinen eigenen |
-| E-06 | Öffentliche Schlüssel | nimmt heimlich ein Mitglied in einen Tresor auf |
-| E-07 | Öffentliche Schlüssel | lässt Einträge des Mitgliedschafts-Logs aus, vertauscht sie, schiebt unsignierte ein oder spielt einen alten Stand zurück |
-| E-08 | Öffentliche Schlüssel | zeigt verschiedenen Mitgliedern verschiedene Logs (Gabelung) |
-| E-09 | Öffentliche Schlüssel | registriert ein Gerät des Angreifers im Konto |
-| E-10 | Öffentliche Schlüssel | tauscht den Firmen-Wurzelschlüssel oder den Firmen-Recovery-Schlüssel aus |
-| E-11 | Einträge | vertauscht Felder innerhalb eines Eintrags (Passwort und Notiz, URL und Titel) |
-| E-12 | Einträge | verschiebt Geheimtexte zwischen Einträgen oder Tresoren |
-| E-13 | Einträge | spielt eine alte Version eines Eintrags zurück |
-| E-14 | Einträge | liest oder ändert ungeschützte Metadaten, etwa die URL, damit auf seiner Domain ausgefüllt wird |
-| E-15 | Einträge | löscht oder verbirgt Einträge unbemerkt |
-| E-16 | Einträge | schiebt einen Eintrags- oder Tresor-Schlüssel unter, den er kennt, damit neue Daten damit verschlüsselt werden |
-| E-17 | Rückwärtskompatibilität | erzwingt ein altes, nicht authentisiertes Verschlüsselungsformat |
-| E-18 | Rückwärtskompatibilität | senkt die Parameter der Schlüsselableitung, um die Passphrase leichter zu raten |
-| E-19 | Rückwärtskompatibilität | erzwingt eine alte Protokollversion, etwa eine ohne Signaturprüfung |
-| E-20 | Teilen nach außen | liest einen Einmal-Link oder ruft ihn öfter ab als erlaubt |
-| E-21 | Teilen nach außen | schiebt bei Import oder Export Einträge unter oder liest sie mit |
-| E-22 | Ausgelieferter Code | liefert eine manipulierte Web-App aus |
-| E-23 | Nachvollziehbarkeit | fälscht oder kürzt das Audit-Log |
-| E-24 | Anmeldung | greift beim Anmelden die Passphrase oder etwas ab, mit dem er sie raten kann |
-| E-25 | Geräte | leitet die Freigabe eines neuen Geräts auf seinen eigenen Schlüssel um |
-| E-26 | Austritt | gibt einem ausgetretenen Mitglied weiter Zugriff auf neue Daten |
-| E-27 | Anmeldung | verschafft über Ansprüche im ID-Token (Rolle, Rechte) Zugriff ohne Verwalter oder Zertifikat |
+| E-01 | Key escrow | secretly enrolls an account in an account recovery whose key it knows |
+| E-02 | Key escrow | enrolls an account in a company or organization it controls and has keys wrapped for itself |
+| E-03 | Key escrow | poses as an SSO key service and delivers or receives the Account Key |
+| E-04 | Key escrow | grants an attacker emergency access or shortens the waiting time |
+| E-05 | Public keys | swaps a member's public key for its own when sharing |
+| E-06 | Public keys | secretly adds a member to a vault |
+| E-07 | Public keys | omits entries of the membership log, swaps them, inserts unsigned ones or replays an old state |
+| E-08 | Public keys | shows different logs to different members (fork) |
+| E-09 | Public keys | registers a device of the attacker in the account |
+| E-10 | Public keys | swaps the company root key or the company recovery key |
+| E-11 | Entries | swaps fields within an entry (password and note, URL and title) |
+| E-12 | Entries | moves ciphertexts between entries or vaults |
+| E-13 | Entries | replays an old version of an entry |
+| E-14 | Entries | reads or changes unprotected metadata, such as the URL, so that filling happens on its domain |
+| E-15 | Entries | deletes or hides entries unnoticed |
+| E-16 | Entries | slips in an entry key or vault key it knows, so that new data is encrypted with it |
+| E-17 | Backward compatibility | forces an old, unauthenticated encryption format |
+| E-18 | Backward compatibility | lowers the parameters of the key derivation to make the passphrase easier to guess |
+| E-19 | Backward compatibility | forces an old protocol version, such as one without signature checks |
+| E-20 | Sharing outside | reads a one-time link or retrieves it more often than allowed |
+| E-21 | Sharing outside | slips in entries during import or export, or reads them along the way |
+| E-22 | Delivered code | delivers a manipulated web app |
+| E-23 | Traceability | forges or truncates the audit log |
+| E-24 | Sign-in | captures the passphrase at sign-in, or something with which it can guess it |
+| E-25 | Devices | redirects the approval of a new device to its own key |
+| E-26 | Leaving | keeps giving a member who has left access to new data |
+| E-27 | Sign-in | gains access through claims in the ID token (role, rights) without a manager or certificate |
 
-### Abdeckung des Projektplans
+### Coverage of the project plan { #abdeckung-des-projektplans }
 
-Jede Zeile des Bedrohungsmodells und jede Regel der Kryptografie aus dem Projektplan hat hier ein
-Protokoll. Ein Test (`scripts/security-design.test.ts`) hält diese Tabelle mit dem Projektplan
-gleich.
+Every row of the threat model and every rule of the cryptography from the project plan has a
+protocol here. A test (`scripts/security-design.test.ts`) keeps this table in step with the project
+plan.
 
-| Aus dem Projektplan | Protokolle | Angriffe |
+| From the project plan | Protocols | Attacks |
 | --- | --- | --- |
-| Datenbank gestohlen | [P-01](#p-01-konto-anlegen), [P-03](#p-03-entsperren), [P-15](#p-15-was-der-server-sieht) | E-18, E-24 |
-| Später mit Quantenrechner entschlüsseln | [F-02](#f-02-an-einen-offentlichen-schlussel-verpackt-v1), [P-05](#p-05-tresor-anlegen-und-mitglieder-aufnehmen) | – |
-| Server nimmt heimlich jemanden in einen Tresor auf | [P-06](#p-06-mitgliedschafts-log) | E-06, E-07, E-08 |
-| Server schiebt fremden öffentlichen Schlüssel unter | [P-07](#p-07-firmen-wurzelschlussel-und-zertifikate), [P-08](#p-08-einladung) | E-05, E-10 |
-| Server vertauscht Einträge oder spielt alte Stände ein | [P-09](#p-09-eintrage-speichern-und-lesen) | E-11, E-12, E-13, E-14, E-15, E-16 |
-| Server liefert manipulierte Web-App aus | [P-16](#p-16-ausgelieferter-code) | E-22 |
-| Phishing-Seite will Autofill | [P-17](#p-17-ausfullen) | E-14 |
-| Clickjacking auf das Autofill-Menü (DEF CON 2025) | [P-17](#p-17-ausfullen) | – |
-| Supply-Chain im Client | [P-16](#p-16-ausgelieferter-code) | E-22 |
-| SSO-Konto übernommen | [P-02](#p-02-anmelden), [P-03](#p-03-entsperren), [P-25](#p-25-anmeldung-uber-openid-connect) | E-03, E-27 |
-| Mitarbeiter verlässt Firma | [P-11](#p-11-austritt-und-schlusselwechsel) | E-26 |
-| Malware auf dem Gerät | [P-03](#p-03-entsperren) (Sperren, Schlüssel nur im Speicher) | – |
-| Passwort bleibt am Handy in der Zwischenablage | [P-17](#p-17-ausfullen) | – |
-| Anmeldung durchprobieren | [P-02](#p-02-anmelden) | E-24 |
-| Datenleck-Prüfung verrät Passwörter | [P-23](#p-23-sicherheits-ubersicht-und-datenleck-prufung) | E-14 |
+| Database stolen | [P-01](#p-01-konto-anlegen), [P-03](#p-03-entsperren), [P-15](#p-15-was-der-server-sieht) | E-18, E-24 |
+| Decrypting later with a quantum computer | [F-02](#f-02-an-einen-offentlichen-schlussel-verpackt-v1), [P-05](#p-05-tresor-anlegen-und-mitglieder-aufnehmen) | – |
+| Server secretly adds someone to a vault | [P-06](#p-06-mitgliedschafts-log) | E-06, E-07, E-08 |
+| Server slips in a foreign public key | [P-07](#p-07-firmen-wurzelschlussel-und-zertifikate), [P-08](#p-08-einladung) | E-05, E-10 |
+| Server swaps entries or replays old states | [P-09](#p-09-eintrage-speichern-und-lesen) | E-11, E-12, E-13, E-14, E-15, E-16 |
+| Server delivers a manipulated web app | [P-16](#p-16-ausgelieferter-code) | E-22 |
+| Phishing page wants autofill | [P-17](#p-17-ausfullen) | E-14 |
+| Clickjacking on the autofill menu (DEF CON 2025) | [P-17](#p-17-ausfullen) | – |
+| Supply chain in the client | [P-16](#p-16-ausgelieferter-code) | E-22 |
+| SSO account taken over | [P-02](#p-02-anmelden), [P-03](#p-03-entsperren), [P-25](#p-25-anmeldung-uber-openid-connect) | E-03, E-27 |
+| Employee leaves the company | [P-11](#p-11-austritt-und-schlusselwechsel) | E-26 |
+| Malware on the device | [P-03](#p-03-entsperren) (locking, keys only in memory) | – |
+| Password stays in the clipboard on the phone | [P-17](#p-17-ausfullen) | – |
+| Trying out sign-ins | [P-02](#p-02-anmelden) | E-24 |
+| Breach check reveals passwords | [P-23](#p-23-sicherheits-ubersicht-und-datenleck-prufung) | E-14 |
 | AAD | [F-01](#f-01-geheimtext-v1), [P-09](#p-09-eintrage-speichern-und-lesen) | E-11, E-12, E-13 |
-| Signiertes Mitgliedschafts-Log | [P-06](#p-06-mitgliedschafts-log) | E-06, E-07, E-08 |
-| Firmen-Wurzelschlüssel | [P-07](#p-07-firmen-wurzelschlussel-und-zertifikate) | E-02, E-05, E-10 |
-| Austritt | [P-11](#p-11-austritt-und-schlusselwechsel) | E-26 |
-| Neues Gerät | [P-04](#p-04-neues-gerat) | E-09, E-25 |
-| Login per Passkey/SSO | [P-02](#p-02-anmelden), [P-25](#p-25-anmeldung-uber-openid-connect) | E-24, E-27 |
-| Symmetrisch | [F-01](#f-01-geheimtext-v1) | E-17 |
-| Schlüssel verpacken | [F-02](#f-02-an-einen-offentlichen-schlussel-verpackt-v1) | E-05, E-16 |
-| Signaturen | [F-03](#f-03-signatur-v1) | E-07, E-19 |
+| Signed membership log | [P-06](#p-06-mitgliedschafts-log) | E-06, E-07, E-08 |
+| Company root key | [P-07](#p-07-firmen-wurzelschlussel-und-zertifikate) | E-02, E-05, E-10 |
+| Leaving | [P-11](#p-11-austritt-und-schlusselwechsel) | E-26 |
+| New device | [P-04](#p-04-neues-gerat) | E-09, E-25 |
+| Login by passkey/SSO | [P-02](#p-02-anmelden), [P-25](#p-25-anmeldung-uber-openid-connect) | E-24, E-27 |
+| Symmetric | [F-01](#f-01-geheimtext-v1) | E-17 |
+| Wrapping keys | [F-02](#f-02-an-einen-offentlichen-schlussel-verpackt-v1) | E-05, E-16 |
+| Signatures | [F-03](#f-03-signatur-v1) | E-07, E-19 |
 | Passphrase | [F-05](#f-05-ableitung-aus-der-passphrase-v1), [P-03](#p-03-entsperren) | E-18 |
-| Entsperren | [P-03](#p-03-entsperren) | E-03 |
-| Ableitung | [F-04](#f-04-kodierung-und-ableitung) | – |
+| Unlocking | [P-03](#p-03-entsperren) | E-03 |
+| Derivation | [F-04](#f-04-kodierung-und-ableitung) | – |
 
-### Angriffe als Tests
+### Attacks as tests { #angriffe-als-tests }
 
-Ein Testserver, der gezielt lügt (`packages/core/src/adversary/`), spielt die Angriffe nach: Er
-legt sich um einen ehrlichen Server oder um `fetch` und ändert, was dieser antwortet. Jeder Test
-nennt seinen Angriff, und der Client muss ihn ablehnen und sagen, warum.
+A test server that lies on purpose (`packages/core/src/adversary/`) replays the attacks: it
+wraps an honest server or `fetch` and changes what that one answers. Each test
+names its attack, and the client must reject it and say why.
 
-Die Tabelle nennt für jeden der 27 Angriffe die Tests mit ihrem Pfad im Repository;
-`scripts/security-design.test.ts` schlägt fehl, wenn ein Angriff fehlt oder ein genannter Pfad
-nicht existiert.
+For each of the 27 attacks, the table names the tests with their path in the repository;
+`scripts/security-design.test.ts` fails if an attack is missing or a named path
+does not exist.
 
-| Nr. | Tests | Was der Client meldet |
+| No. | Tests | What the client reports |
 | --- | --- | --- |
-| E-01 | `packages/core/src/adversary/rekey.test.ts`, `packages/core/src/membership/verify-log.rekey.test.ts`, `apps/server/src/account/rekey.test.ts`, `apps/server/src/adversary/recovery-attacks.test.ts` | nach einem Kit in fremden Händen: ungültig, nicht zertifiziert, Wechsel steht aus, Rückfall; ein Recovery-Schlüssel, den der Server unterschiebt, bekommt kein Depot; ein vom Server verpacktes AK öffnet nicht |
-| E-02 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/membership/invitation.test.ts`, `packages/core/src/membership/members.enrolled.test.ts`, `apps/server/src/adversary/oidc-attacks.test.ts` | MAC passt nicht; über den Anmeldedienst nur ein Konto ohne Zertifikat bis zum Codevergleich |
-| E-03 | `apps/server/src/adversary/oidc-attacks.test.ts`, `e2e/oidc.spec.ts` | keine Sitzung, kein Schlüssel: der Anmeldedienst ist kein Schlüsseldienst |
-| E-04 | `packages/core/src/adversary/emergency.test.ts`, `packages/client/src/emergency/emergency.test.ts` | Wartezeit läuft, widersprochen, nicht die eigene Anfrage, wiederholt |
-| E-05 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/adversary/root-check.test.ts`, `packages/core/src/adversary/emergency.test.ts`, `apps/server/src/account/emergency.test.ts`, `packages/core/src/adversary/name-swap.test.ts`, `apps/server/src/adversary/name-attacks.test.ts` | nicht zertifizierter Autor, nicht für mich; vertauschte Namen: der signierte Name bleibt beim Schlüssel, ein nur behaupteter heißt „Name unbestätigt“ |
-| E-06 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/membership/verify-log.test.ts`, `packages/core/src/adversary/account-deletion.test.ts`, `packages/core/src/adversary/handover.test.ts`, `packages/core/src/membership/vault-life.test.ts`, `apps/server/src/adversary/vault-life-attacks.test.ts` | kein Verwalter, falsche Signatur; auch für Umbenennen und Löschen eines Tresors |
-| E-07 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/membership/verify-log.test.ts`, `packages/core/src/adversary/exit.test.ts`, `packages/core/src/adversary/account-deletion.test.ts`, `packages/core/src/adversary/handover.test.ts`, `apps/web/src/session/offline-unlock.test.ts`, `apps/extension/src/account/popup-restart.test.ts`, `apps/server/src/adversary/passphrase-attacks.test.ts`, `apps/web/src/session/session-passphrase.test.ts`, `packages/core/src/account/change-passphrase.test.ts`, `apps/extension/src/account/popup-account.test.ts`, `apps/cli/src/account.test.ts`, `apps/server/src/adversary/vault-life-attacks.test.ts`, `apps/web/src/vaults/vault-life.test.ts` | Lücke, Rückfall, neuere oder unbekannte Epoche; zurückgespielter Name, vorgetäuschtes oder zurückgenommenes Löschen eines Tresors; ein abgelöster verpackter AK nach einer neuen Passphrase: abgelöst, bleibt gesperrt |
-| E-08 | `packages/core/src/membership/verify-log.test.ts`, `packages/core/src/adversary/epoch-order.test.ts`, `packages/core/src/adversary/handover.test.ts`, `packages/core/src/account/merge-fork.test.ts` | Gabelung, ältere Epoche, kein Bearbeiter |
-| E-09 | `packages/core/src/adversary/catalog.test.ts`, `apps/web/src/pairing/pairing.test.ts`, `apps/server/src/auth/pairing.test.ts`, `apps/server/src/adversary/pairing-attacks.test.ts`, `apps/web/src/account/add-device-page.test.tsx`, `apps/web/src/recovery/recovery.test.ts` | ein Gerät des Servers bekommt kein AK: Fingerabdruck aus dem QR-Code passt nicht, Paket öffnet nicht ohne das Kopplungs-Geheimnis. Ein Gerät, dessen Link jemand schickt, bekommt auch keins: Gerätecode stimmt nicht, Passphrase stimmt nicht, vor der Bestätigung kein Paket. Kennwort hat keine Geräteschlüssel, an die geteilt würde; geteilt wird nur an zertifizierte Kontoschlüssel (E-05) |
-| E-10 | `packages/core/src/adversary/eth.test.ts`, `apps/server/src/adversary/root-attacks.test.ts`, `packages/core/src/membership/root-change.test.ts`, `packages/core/src/membership/verify-log.root.test.ts`, `apps/server/src/account/root.test.ts` | nicht zertifizierter Unterzeichner, Gabelung, ersetzter Wurzelschlüssel |
-| E-11 | `packages/core/src/adversary/catalog.test.ts` | falsche Signatur: alle Felder liegen in einem Geheimtext, es gibt kein Feld zum Vertauschen |
-| E-12 | `packages/core/src/adversary/eth.test.ts`, `apps/server/src/adversary/http-attacks.test.ts` | falsche Signatur, anderer Tresor |
-| E-13 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/adversary/tombstone.test.ts`, `apps/server/src/adversary/http-attacks.test.ts`, `apps/web/src/entries/entry-store-offline.test.ts`, `apps/web/src/entries/entry-store-trash.test.ts`, `packages/client/src/entries/device-merge.test.ts`, `packages/core/src/sync/share.test.ts`, `apps/extension/src/account/popup-restart.test.ts` | Rückfall; ein gelöschter Eintrag, den der Server zurückspielt: Rückfall oder `deleted` |
-| E-14 | `packages/core/src/adversary/catalog.test.ts`, `packages/client/src/autofill/matches.test.ts`, `packages/client/src/autofill/choose.test.ts` | auf dem Draht kein Titel, keine URL, kein Name; eine geänderte URL: falsche Signatur; ausgefüllt wird nur nach der URL aus dem entschlüsselten Inhalt |
-| E-15 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/adversary/tombstone.test.ts`, `apps/server/src/adversary/http-attacks.test.ts`, `apps/web/src/entries/entry-store-offline.test.ts`, `apps/web/src/entries/entry-store-trash.test.ts` | fehlt; auch ein verschwiegener Grabstein, ein erfundener: falsche Signatur, kein Bearbeiter |
-| E-16 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/adversary/exit.test.ts`, `packages/core/src/adversary/emergency.test.ts`, `packages/core/src/membership/emergency-open.test.ts` | falsche Signatur, Bindung passt nicht, nicht im Log |
-| E-17 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/import/bitwarden-protected.test.ts` | falsche Signatur bei anderem Versions-Byte; Bitwarden-EncString ohne HMAC: nicht unterstützt |
-| E-18 | `packages/core/src/adversary/catalog.test.ts`, `packages/crypto/src/passphrase.test.ts` | – die Parameter gehören zur Formatversion; was der Server dazu sagt, liest der Client nicht |
-| E-19 | `packages/core/src/adversary/eth.test.ts` | falsche Signatur |
-| E-20 | `apps/server/src/adversary/link-attacks.test.ts`, `packages/crypto/src/one-time-link.test.ts`, `apps/server/src/links/links.test.ts` | Schlüssel und Inhalt nie beim Server; passt nicht; öfter ausgeliefert öffnet weiter – Restrisiko, siehe [P-18](#p-18-einmal-links) |
-| E-21 | `packages/core/src/adversary/catalog.test.ts`, `apps/web/src/export/export.test.ts` | ein untergeschobener Eintrag ist nicht zertifiziert und landet nicht im Export; Import und Export laufen nur im Client, zum Server geht nur das Audit-Ereignis |
-| E-22 | `apps/web/src/sw/worker.test.ts`, `apps/web/src/sw/worker.review.test.ts`, `apps/web/src/sw/server-paths.test.ts`, `e2e/pwa.spec.ts` | falscher Hash, falsche Signatur, fehlende Datei, älteres Release |
-| E-23 | `packages/core/src/audit/chain.test.ts`, `packages/core/src/audit/stretch.test.ts`, `packages/core/src/audit/evidence.test.ts`, `packages/core/src/account/audit-seen.test.ts`, `apps/server/src/audit/audit.test.ts`, `apps/web/src/audit/audit-page.test.tsx`, `apps/web/src/audit/audit-seen.test.tsx`, `apps/web/src/audit/audit-live.test.tsx` | siehe [P-20](#p-20-audit-log) |
-| E-24 | `packages/core/src/adversary/catalog.test.ts`, `apps/server/src/auth/auth.test.ts` | – der Server bekommt nur Konto-ID und eine Signatur, nie Passphrase, Secret Key oder einen Schlüssel daraus |
-| E-25 | `packages/core/src/adversary/catalog.test.ts`, `packages/core/src/account/pairing.test.ts`, `apps/web/src/pairing/pairing.test.ts` | nicht authentisch, anderer Kontozustand, anderes Konto |
-| E-26 | `packages/core/src/adversary/exit.test.ts`, `packages/core/src/adversary/epoch-order.test.ts`, `packages/core/src/membership/rotation.test.ts`, `apps/server/src/sync/rotation-routes.test.ts`, `apps/web/src/offline/local-copy.test.ts` | Wechsel steht aus, Schlüssel zurückgehalten, neuere Epoche, kein Bearbeiter |
-| E-27 | `apps/server/src/adversary/oidc-attacks.test.ts` | nur Konto ohne Zertifikat, kein Tresor |
+| E-01 | `packages/core/src/adversary/rekey.test.ts`, `packages/core/src/membership/verify-log.rekey.test.ts`, `apps/server/src/account/rekey.test.ts`, `apps/server/src/adversary/recovery-attacks.test.ts` | after a kit in someone else's hands: invalid, not certified, key change due, rollback; a recovery key the server slips in gets no deposit; an AK wrapped by the server does not open |
+| E-02 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/membership/invitation.test.ts`, `packages/core/src/membership/members.enrolled.test.ts`, `apps/server/src/adversary/oidc-attacks.test.ts` | MAC does not match; through the identity provider only an account without a certificate until the codes are compared |
+| E-03 | `apps/server/src/adversary/oidc-attacks.test.ts`, `e2e/oidc.spec.ts` | no session, no key: the identity provider is not a key service |
+| E-04 | `packages/core/src/adversary/emergency.test.ts`, `packages/client/src/emergency/emergency.test.ts` | waiting time running, objected to, not one's own request, replayed |
+| E-05 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/adversary/root-check.test.ts`, `packages/core/src/adversary/emergency.test.ts`, `apps/server/src/account/emergency.test.ts`, `packages/core/src/adversary/name-swap.test.ts`, `apps/server/src/adversary/name-attacks.test.ts` | uncertified author, not for me; swapped names: the signed name stays with the key, one that is only claimed is shown as “Name unconfirmed” |
+| E-06 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/membership/verify-log.test.ts`, `packages/core/src/adversary/account-deletion.test.ts`, `packages/core/src/adversary/handover.test.ts`, `packages/core/src/membership/vault-life.test.ts`, `apps/server/src/adversary/vault-life-attacks.test.ts` | not a manager, wrong signature; also for renaming and deleting a vault |
+| E-07 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/membership/verify-log.test.ts`, `packages/core/src/adversary/exit.test.ts`, `packages/core/src/adversary/account-deletion.test.ts`, `packages/core/src/adversary/handover.test.ts`, `apps/web/src/session/offline-unlock.test.ts`, `apps/extension/src/account/popup-restart.test.ts`, `apps/server/src/adversary/passphrase-attacks.test.ts`, `apps/web/src/session/session-passphrase.test.ts`, `packages/core/src/account/change-passphrase.test.ts`, `apps/extension/src/account/popup-account.test.ts`, `apps/cli/src/account.test.ts`, `apps/server/src/adversary/vault-life-attacks.test.ts`, `apps/web/src/vaults/vault-life.test.ts` | gap, rollback, newer or unknown epoch; replayed name, faked or withdrawn deletion of a vault; a retired wrapped AK after a new passphrase: retired, stays locked |
+| E-08 | `packages/core/src/membership/verify-log.test.ts`, `packages/core/src/adversary/epoch-order.test.ts`, `packages/core/src/adversary/handover.test.ts`, `packages/core/src/account/merge-fork.test.ts` | fork, older epoch, not an editor |
+| E-09 | `packages/core/src/adversary/catalog.test.ts`, `apps/web/src/pairing/pairing.test.ts`, `apps/server/src/auth/pairing.test.ts`, `apps/server/src/adversary/pairing-attacks.test.ts`, `apps/web/src/account/add-device-page.test.tsx`, `apps/web/src/recovery/recovery.test.ts` | a device of the server gets no AK: the fingerprint from the QR code does not match, the package does not open without the pairing secret. A device whose link someone sends does not get one either: wrong device code, wrong passphrase, no package before the confirmation. Kennwort has no device keys that anything would be shared to; sharing goes only to certified account keys (E-05) |
+| E-10 | `packages/core/src/adversary/eth.test.ts`, `apps/server/src/adversary/root-attacks.test.ts`, `packages/core/src/membership/root-change.test.ts`, `packages/core/src/membership/verify-log.root.test.ts`, `apps/server/src/account/root.test.ts` | uncertified signer, fork, replaced root key |
+| E-11 | `packages/core/src/adversary/catalog.test.ts` | wrong signature: all fields are in one ciphertext, there is no field to swap |
+| E-12 | `packages/core/src/adversary/eth.test.ts`, `apps/server/src/adversary/http-attacks.test.ts` | wrong signature, different vault |
+| E-13 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/adversary/tombstone.test.ts`, `apps/server/src/adversary/http-attacks.test.ts`, `apps/web/src/entries/entry-store-offline.test.ts`, `apps/web/src/entries/entry-store-trash.test.ts`, `packages/client/src/entries/device-merge.test.ts`, `packages/core/src/sync/share.test.ts`, `apps/extension/src/account/popup-restart.test.ts` | rollback; a deleted entry that the server replays: rollback or `deleted` |
+| E-14 | `packages/core/src/adversary/catalog.test.ts`, `packages/client/src/autofill/matches.test.ts`, `packages/client/src/autofill/choose.test.ts` | on the wire no title, no URL, no name; a changed URL: wrong signature; filling goes only by the URL from the decrypted content |
+| E-15 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/adversary/tombstone.test.ts`, `apps/server/src/adversary/http-attacks.test.ts`, `apps/web/src/entries/entry-store-offline.test.ts`, `apps/web/src/entries/entry-store-trash.test.ts` | missing; also a withheld tombstone, an invented one: wrong signature, not an editor |
+| E-16 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/adversary/exit.test.ts`, `packages/core/src/adversary/emergency.test.ts`, `packages/core/src/membership/emergency-open.test.ts` | wrong signature, commitment does not match, not in the log |
+| E-17 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/import/bitwarden-protected.test.ts` | wrong signature with a different version byte; Bitwarden EncString without HMAC: not supported |
+| E-18 | `packages/core/src/adversary/catalog.test.ts`, `packages/crypto/src/passphrase.test.ts` | – the parameters belong to the format version; the client does not read what the server says about them |
+| E-19 | `packages/core/src/adversary/eth.test.ts` | wrong signature |
+| E-20 | `apps/server/src/adversary/link-attacks.test.ts`, `packages/crypto/src/one-time-link.test.ts`, `apps/server/src/links/links.test.ts` | key and content never at the server; does not match; delivered more often, it still opens – residual risk, see [P-18](#p-18-einmal-links) |
+| E-21 | `packages/core/src/adversary/catalog.test.ts`, `apps/web/src/export/export.test.ts` | a slipped-in entry is not certified and does not end up in the export; import and export run only in the client, only the audit event goes to the server |
+| E-22 | `apps/web/src/sw/worker.test.ts`, `apps/web/src/sw/worker.review.test.ts`, `apps/web/src/sw/server-paths.test.ts`, `e2e/pwa.spec.ts` | wrong hash, wrong signature, missing file, older release |
+| E-23 | `packages/core/src/audit/chain.test.ts`, `packages/core/src/audit/stretch.test.ts`, `packages/core/src/audit/evidence.test.ts`, `packages/core/src/account/audit-seen.test.ts`, `apps/server/src/audit/audit.test.ts`, `apps/web/src/audit/audit-page.test.tsx`, `apps/web/src/audit/audit-seen.test.tsx`, `apps/web/src/audit/audit-live.test.tsx` | see [P-20](#p-20-audit-log) |
+| E-24 | `packages/core/src/adversary/catalog.test.ts`, `apps/server/src/auth/auth.test.ts` | – the server gets only the account ID and a signature, never the passphrase, the Secret Key or a key derived from them |
+| E-25 | `packages/core/src/adversary/catalog.test.ts`, `packages/core/src/account/pairing.test.ts`, `apps/web/src/pairing/pairing.test.ts` | not authentic, different account state, different account |
+| E-26 | `packages/core/src/adversary/exit.test.ts`, `packages/core/src/adversary/epoch-order.test.ts`, `packages/core/src/membership/rotation.test.ts`, `apps/server/src/sync/rotation-routes.test.ts`, `apps/web/src/offline/local-copy.test.ts` | key change due, key withheld, newer epoch, not an editor |
+| E-27 | `apps/server/src/adversary/oidc-attacks.test.ts` | only an account without a certificate, no vault |
 
-Keiner der 27 fällt weg: Funktionen, die Kennwort anders baut als die untersuchten Produkte (keine
-Schlüssel je Gerät, kein SSO-Schlüsseldienst, keine Iterationszahl vom Server), haben einen Test, der
-zeigt, dass der Angriff ins Leere geht. Die Studie nummeriert ihre Angriffe nach Hersteller; die
-Zuordnung zu diesem Katalog folgt den veröffentlichten Zusammenfassungen, weil das Papier in der
-Umgebung des Loops nicht abrufbar war.
+None of the 27 is dropped: features that Kennwort builds differently from the products studied (no
+keys per device, no SSO key service, no iteration count from the server) have a test that
+shows that the attack comes to nothing. The study numbers its attacks by vendor; the
+mapping to this catalog follows the published summaries, because the paper could not be
+retrieved in the loop's environment.
 
-Beim Bau des Testservers fiel auf, dass der Client das Zertifikat eines Autors nicht gegen den
-Firmen-Wurzelschlüssel und das Log prüfte; das ist behoben (E-05).
+While building the test server, it turned out that the client did not check an author's certificate against the
+company root key and the log; that has been fixed (E-05).
 
-## Bausteine
+## Building blocks { #bausteine }
 
-Nur standardisierte Verfahren aus `@noble/*`, nichts selbst gebaut:
+Only standardized schemes from `@noble/*`, nothing home-made:
 
-| Zweck | Verfahren | Quelle | Bibliothek |
+| Purpose | Scheme | Source | Library |
 | --- | --- | --- | --- |
-| Symmetrisch | XChaCha20-Poly1305, 256-Bit-Schlüssel, 192-Bit-Nonce | RFC 8439, draft-irtf-cfrg-xchacha | `@noble/ciphers` |
-| Hybrid-KEM | X-Wing: X25519 + ML-KEM-768 | draft-connolly-cfrg-xwing-kem, FIPS 203 | `@noble/post-quantum` |
-| Signaturen | Ed25519 | RFC 8032 | `@noble/curves` |
-| Passkeys für Websites | ECDSA P-256 mit SHA-256 (ES256), k nach RFC 6979 | FIPS 186-5, RFC 6979, WebAuthn Level 3 | `@noble/curves` |
-| Ableitung | HKDF-SHA-512 | RFC 5869 | `@noble/hashes` |
-| Passphrase, Phishing-Warnung, Export, Einmal-Links | Argon2id | RFC 9106 | `@noble/hashes` |
-| Hash | SHA-512, SHA-512/256; SHA-256 nur für Release-Manifeste (wie Subresource Integrity) | FIPS 180-4 | `@noble/hashes` |
-| Datenleck-Prüfung | SHA-1, nur als Name, unter dem Pwned Passwords ein Passwort führt, nie zum Schutz ([P-23](#p-23-sicherheits-ubersicht-und-datenleck-prufung)) | FIPS 180-4, Have I Been Pwned API v3 | `@noble/hashes/legacy` |
-| Zufall | `crypto.getRandomValues` | Web Crypto | über `@noble/hashes/utils` |
+| Symmetric | XChaCha20-Poly1305, 256-bit key, 192-bit nonce | RFC 8439, draft-irtf-cfrg-xchacha | `@noble/ciphers` |
+| Hybrid KEM | X-Wing: X25519 + ML-KEM-768 | draft-connolly-cfrg-xwing-kem, FIPS 203 | `@noble/post-quantum` |
+| Signatures | Ed25519 | RFC 8032 | `@noble/curves` |
+| Passkeys for websites | ECDSA P-256 with SHA-256 (ES256), k per RFC 6979 | FIPS 186-5, RFC 6979, WebAuthn Level 3 | `@noble/curves` |
+| Derivation | HKDF-SHA-512 | RFC 5869 | `@noble/hashes` |
+| Passphrase, phishing warning, export, one-time links | Argon2id | RFC 9106 | `@noble/hashes` |
+| Hash | SHA-512, SHA-512/256; SHA-256 only for release manifests (like Subresource Integrity) | FIPS 180-4 | `@noble/hashes` |
+| Breach check | SHA-1, only as the name under which Pwned Passwords lists a password, never for protection ([P-23](#p-23-sicherheits-ubersicht-und-datenleck-prufung)) | FIPS 180-4, Have I Been Pwned API v3 | `@noble/hashes/legacy` |
+| Randomness | `crypto.getRandomValues` | Web Crypto | via `@noble/hashes/utils` |
 
-## Formate
+## Formats { #formate }
 
-Jedes Format beginnt mit einem Byte für seine Version. Ein Client liest nur Versionen, die er
-kennt, und fällt nie auf eine ältere zurück, weil der Server es verlangt: Eine unbekannte oder
-abgekündigte Version ist ein Fehler, keine Einladung zum Ausweichen (E-17, E-19). Neue Versionen
-kommen mit neuen Testvektoren; alte bleiben lesbar, bis ein Client sie beim nächsten Schreiben in
-die neue überführt.
+Every format starts with a byte for its version. A client reads only versions it
+knows and never falls back to an older one because the server demands it: an unknown or
+discontinued version is an error, not an invitation to fall back (E-17, E-19). New versions
+come with new test vectors; old ones stay readable until a client converts them to
+the new one at the next write.
 
-### F-04 Kodierung und Ableitung
+### F-04 Encoding and derivation { #f-04-kodierung-und-ableitung }
 
-- **Kodierung** `enc(t₁, …, tₙ)`: jedes Teil als 4-Byte-Länge (Big Endian) und seine Bytes.
-  Zeichenketten als UTF-8 in NFC (nur wohlgeformte; ein einzelnes Surrogat ist ein Fehler), Zahlen als 8 Byte Big Endian, IDs als ihre 16 Bytes (UUIDv7).
-  So ist jede Folge von Teilen eindeutig und kein Teil kann in ein anderes überlaufen.
-- **Kontext**: Jede Verwendung trägt eine Bezeichnung `kennwort/<zweck>/v<n>` als erstes Teil;
-  derselbe Schlüssel in zwei Zwecken ergibt nie dieselbe Eingabe.
-- **Ableitung**: `kdf(ikm, salt, zweck, …) = HKDF-SHA-512(ikm, salt, info = enc(zweck, …), L = 32)`.
-- **Fingerabdruck** eines öffentlichen Schlüsselbündels: `SHA-512/256(enc("kennwort/fp/v1", xwingPk, edPk))`;
-  angezeigt als Vergleichscode aus 12 Gruppen zu 5 Ziffern: die 32 Byte als Zahl (Big Endian)
-  modulo 10⁶⁰, mit führenden Nullen auf 60 Ziffern (`comparisonCode` in
-  `packages/crypto/src/fingerprint.ts`, Testvektoren in `packages/crypto/vectors/rekey-v1.json`).
-  Das sind gut 199 Bit; wer ein Bündel sucht, das denselben Code zeigt, braucht etwa 2¹⁹⁹ Versuche,
-  anders als bei den sechs Ziffern einer Kopplung (P-04), die zusätzlich ein Einmal-Geheimnis
-  schützt. Für Schlüssel, die allein stehen:
-  Wurzelschlüssel `SHA-512/256(enc("kennwort/fp-root/v1", edPk))`, Firmen-Recovery-Schlüssel
+- **Encoding** `enc(t₁, …, tₙ)`: each part as a 4-byte length (big endian) and its bytes.
+  Strings as UTF-8 in NFC (only well-formed ones; a lone surrogate is an error), numbers as 8 bytes big endian, IDs as their 16 bytes (UUIDv7).
+  This makes every sequence of parts unambiguous, and no part can spill over into another.
+- **Context**: every use carries a label `kennwort/<purpose>/v<n>` as its first part;
+  the same key used for two purposes never yields the same input.
+- **Derivation**: `kdf(ikm, salt, purpose, …) = HKDF-SHA-512(ikm, salt, info = enc(purpose, …), L = 32)`.
+- **Fingerprint** of a public key bundle: `SHA-512/256(enc("kennwort/fp/v1", xwingPk, edPk))`;
+  shown as a comparison code of 12 groups of 5 digits: the 32 bytes as a number (big endian)
+  modulo 10⁶⁰, padded with leading zeros to 60 digits (`comparisonCode` in
+  `packages/crypto/src/fingerprint.ts`, test vectors in `packages/crypto/vectors/rekey-v1.json`).
+  That is a good 199 bits; whoever searches for a bundle that shows the same code needs about 2¹⁹⁹ attempts,
+  unlike with the six digits of a pairing (P-04), which a one-time secret protects
+  in addition. For keys that stand alone:
+  root key `SHA-512/256(enc("kennwort/fp-root/v1", edPk))`, company recovery key
   `SHA-512/256(enc("kennwort/fp-recovery/v1", xwingPk))`.
 
-### F-01 Geheimtext v1
+### F-01 Ciphertext v1 { #f-01-geheimtext-v1 }
 
 ```text
-0x01 ‖ nonce (24 Byte, zufällig) ‖ XChaCha20-Poly1305(schlüssel, nonce, klartext, aad) (n + 16 Byte)
-aad = enc("kennwort/box/v1", zweck, kontext₁, …, kontextₙ)
+0x01 ‖ nonce (24 bytes, random) ‖ XChaCha20-Poly1305(key, nonce, plaintext, aad) (n + 16 bytes)
+aad = enc("kennwort/box/v1", purpose, context₁, …, contextₙ)
 ```
 
-Der Kontext bindet den Geheimtext an seinen Ort: bei einem Eintrag Tresor-ID, Eintrags-ID und
-Version, bei einem verpackten Schlüssel die IDs von Besitzer und Ziel. Ein Geheimtext, der an einen
-anderen Ort geschoben wird, lässt sich dort nicht entschlüsseln (E-11, E-12, E-13). Das Versions-Byte
-steht in der Bezeichnung der AAD; ein umgeschriebenes Byte scheitert an der Prüfung.
+The context binds the ciphertext to its place: for an entry, vault ID, entry ID and
+version; for a wrapped key, the IDs of owner and target. A ciphertext that is moved to a
+different place cannot be decrypted there (E-11, E-12, E-13). The version byte
+is in the label of the AAD; a rewritten byte fails the check.
 
-Umgesetzt in `packages/crypto/src/box.ts`; die Testvektoren in `packages/crypto/vectors/box-v1.json`
-rechnet libsodium aus, nicht der Code, den sie prüfen.
+Implemented in `packages/crypto/src/box.ts`; the test vectors in `packages/crypto/vectors/box-v1.json`
+are computed by libsodium, not by the code they check.
 
-### F-02 An einen öffentlichen Schlüssel verpackt v1
+### F-02 Wrapped to a public key v1 { #f-02-an-einen-offentlichen-schlussel-verpackt-v1 }
 
 ```text
-(ss, ct) = X-Wing.Encaps(pkₓ)                       ct: 1120 Byte, ss: 32 Byte
-k        = kdf(ss, leer, "kennwort/wrap/v1", fp(empfänger), zweck, kontext…)
-paket    = 0x01 ‖ ct ‖ F-01-Geheimtext(k, nutzlast, zweck = "wrap", kontext = fp(empfänger), zweck, kontext…)
+(ss, ct) = X-Wing.Encaps(pkₓ)                       ct: 1120 bytes, ss: 32 bytes
+k        = kdf(ss, empty, "kennwort/wrap/v1", fp(recipient), purpose, context…)
+package  = 0x01 ‖ ct ‖ F-01 ciphertext(k, payload, purpose = "wrap", context = fp(recipient), purpose, context…)
 ```
 
-X-Wing bindet das gemeinsame Geheimnis an Geheimtext und öffentlichen Schlüssel; der Fingerabdruck
-des Empfängers in Ableitung und AAD bindet das Paket zusätzlich an das ganze Schlüsselbündel. Damit
-ist die Verpackung so sicher wie der stärkere der beiden Teile: X25519 heute, ML-KEM-768 gegen einen
-späteren Quantenrechner. Wer verpackt, nimmt den öffentlichen Schlüssel nur aus einem geprüften
-Zertifikat ([P-07](#p-07-firmen-wurzelschlussel-und-zertifikate)), nie roh vom Server (E-05).
-Umgesetzt in `packages/crypto/src/wrap.ts`; die Testvektoren in `packages/crypto/vectors/wrap-v1.json`
-entstehen ohne den Code, den sie prüfen (HKDF aus `node:crypto`, AEAD aus libsodium, X-Wing gegen die
-Vektoren des Entwurfs geprüft).
+X-Wing binds the shared secret to ciphertext and public key; the recipient's
+fingerprint in derivation and AAD additionally binds the package to the whole key bundle. This
+makes the wrapping as secure as the stronger of the two parts: X25519 today, ML-KEM-768 against a
+future quantum computer. Whoever wraps takes the public key only from a verified
+certificate ([P-07](#p-07-firmen-wurzelschlussel-und-zertifikate)), never raw from the server (E-05).
+Implemented in `packages/crypto/src/wrap.ts`; the test vectors in `packages/crypto/vectors/wrap-v1.json`
+are made without the code they check (HKDF from `node:crypto`, AEAD from libsodium, X-Wing checked against the
+vectors of the draft).
 
-F-02 sagt nichts darüber, **wer** verpackt hat: Mit einem öffentlichen Schlüssel kann jeder, auch der
-Server, ein gültiges Paket bauen. Ein entpackter Schlüssel gilt deshalb erst, wenn er zu einer
-**Bindung** passt, die ein Berechtigter signiert hat:
+F-02 says nothing about **who** wrapped: with a public key, anyone, including the
+server, can build a valid package. An unwrapped key therefore counts only once it matches a
+**commitment** that someone entitled has signed:
 
 ```text
-bindung(schlüssel, zweck, kontext…) = kdf(schlüssel, leer, "kennwort/key-commit/v1", zweck, kontext…)
+commitment(key, purpose, context…) = kdf(key, empty, "kennwort/key-commit/v1", purpose, context…)
 ```
 
-Die Bindung verrät den Schlüssel nicht (HKDF ist eine Einwegfunktion) und steht im signierten
-Log-Eintrag, in der signierten Freigabe, in der signierten Notfall-Freigabe (F-09) oder in der signierten
-Firmen-Recovery-Hinterlegung (F-08). Ein Paket ohne passende signierte Bindung wird verworfen (E-16).
-Zwei Fälle prüfen anders:
+The commitment does not reveal the key (HKDF is a one-way function) and is in the signed
+log entry, in the signed share, in the signed emergency grant (F-09) or in the signed
+company recovery deposit (F-08). A package without a matching signed commitment is discarded (E-16).
+Two cases check differently:
 
-- **Private Schlüssel** (Firmen-Wurzelschlüssel, Firmen-Recovery-Schlüssel): Der öffentliche
-  Schlüssel ist die Bindung seines privaten. Der Client leitet ihn aus dem entpackten privaten
-  Schlüssel ab und vergleicht ihn mit dem gemerkten Wurzel-Fingerabdruck aus dem Schlüsselblock bzw.
-  mit dem Fingerabdruck des Recovery-Schlüssels in der vom Wurzelschlüssel signierten Richtlinie.
-- **Das Paket an ein neues Gerät** ([P-04](#p-04-neues-gerat)), auch das der Firmen-Recovery
-  ([P-13](#p-13-firmen-recovery)): Dort prüfen der QR-Code und der Vergleichscode auf beiden Geräten,
-  wer verpackt hat.
+- **Private keys** (company root key, company recovery key): the public
+  key is the commitment to its private one. The client derives it from the unwrapped private
+  key and compares it with the pinned root fingerprint from the key block or, respectively,
+  with the fingerprint of the recovery key in the policy signed by the root key.
+- **The package to a new device** ([P-04](#p-04-neues-gerat)), including that of company recovery
+  ([P-13](#p-13-firmen-recovery)): there, the QR code and the comparison code on both devices check
+  who wrapped.
 
-### F-03 Signatur v1
+### F-03 Signature v1 { #f-03-signatur-v1 }
 
 ```text
-signatur = 0x01 ‖ Ed25519.Sign(sk, enc("kennwort/sig/v1", zweck, feld₁, …, feldₙ))   64 Byte + 1
+signature = 0x01 ‖ Ed25519.Sign(sk, enc("kennwort/sig/v1", purpose, field₁, …, fieldₙ))   64 bytes + 1
 ```
 
-Jede Signatur nennt ihren Zweck; eine Signatur für einen Log-Eintrag gilt nie als Zertifikat oder
-umgekehrt. Geprüft wird streng nach RFC 8032 (kanonisches S, kein Punkt kleiner Ordnung).
+Every signature names its purpose; a signature for a log entry never counts as a certificate or
+vice versa. Verification is strict per RFC 8032 (canonical S, no point of small order).
 
-### F-05 Ableitung aus der Passphrase v1
+### F-05 Derivation from the passphrase v1 { #f-05-ableitung-aus-der-passphrase-v1 }
 
 ```text
-parameter  = Argon2id, m = 64 MiB, t = 3, p = 1, 32 Byte Ausgabe          (fest in v1)
-p₁         = Argon2id(NFKC(passphrase), salt = kontoSalt (16 Byte, zufällig je Konto))
-entsperren = kdf(p₁, secretKey (16 Byte), "kennwort/unlock-passphrase/v1", konto-ID)
-anmelden   = kdf(p₁, secretKey (16 Byte), "kennwort/login/v1", konto-ID)
+parameters = Argon2id, m = 64 MiB, t = 3, p = 1, 32 bytes of output       (fixed in v1)
+p₁         = Argon2id(NFKC(passphrase), salt = accountSalt (16 bytes, random per account))
+unlock     = kdf(p₁, secretKey (16 bytes), "kennwort/unlock-passphrase/v1", account ID)
+login      = kdf(p₁, secretKey (16 bytes), "kennwort/login/v1", account ID)
 ```
 
-Die Konto-ID geht hier als ihre 16 Byte ein, nicht als ihr Base64url-Text, unter dem der Server sie
-führt; nur die Signatur der Anmeldung nennt den Text, so wie der Server ihn prüft.
+The account ID goes in here as its 16 bytes, not as its Base64url text, under which the server
+keeps it; only the signature of the sign-in names the text, just as the server checks it.
 
-Die Parameter gehören zur Formatversion und stehen nicht in der Datenbank; der Server kann sie
-nicht senken (E-18). Stärkere Parameter heißen v2. Das Salt ist genau 16 Byte, wie libsodium
-(`crypto_pwhash`) es verlangt; so lassen sich die Testvektoren unabhängig nachrechnen. Der
-**Secret Key** sind 128 zufällige Bits, die nur auf den Geräten und im Recovery-Kit liegen, angezeigt als `K1-` und 26 Zeichen Crockford-Base32
-mit Prüfziffer. Ohne ihn ist eine gestohlene Datenbank auch mit schwacher Passphrase nicht zu raten.
+The parameters belong to the format version and are not in the database; the server cannot
+lower them (E-18). Stronger parameters are called v2. The salt is exactly 16 bytes, as libsodium
+(`crypto_pwhash`) requires; this way the test vectors can be recomputed independently. The
+**Secret Key** is 128 random bits that exist only on the devices and in the recovery kit, shown as `K1-` and 26 characters of Crockford Base32
+with a check digit. Without it, a stolen database cannot be guessed even with a weak passphrase.
 
-### F-06 Schlüsselbündel und Zertifikat v1 und v2
+### F-06 Key bundle and certificate v1 and v2 { #f-06-schlusselbundel-und-zertifikat-v1-und-v2 }
 
 ```text
-bündel        = enc("kennwort/bundle/v1", konto-ID, xwingPk (1216 Byte), edPk (32 Byte))
-zertifikat v1 = enc(bündel, firmen-ID, rolle, ausgestellt-am) ‖ F-03-Signatur(wurzel, "certificate", …)
-zertifikat v2 = enc("kennwort/certificate/v2", bündel, firmen-ID, rolle, ausgestellt-am, name)
-                ‖ F-03-Signatur(wurzel, "certificate", …)
-name          = NFC, Leerraum zu einzelnen Leerzeichen zusammengefasst und an den Enden entfernt,
-                1 bis 64 UTF-16-Einheiten, kein verstecktes Zeichen
+bundle         = enc("kennwort/bundle/v1", account ID, xwingPk (1216 bytes), edPk (32 bytes))
+certificate v1 = enc(bundle, company ID, role, issued-at) ‖ F-03 signature(root, "certificate", …)
+certificate v2 = enc("kennwort/certificate/v2", bundle, company ID, role, issued-at, name)
+                 ‖ F-03 signature(root, "certificate", …)
+name           = NFC, whitespace collapsed to single spaces and removed at the ends,
+                 1 to 64 UTF-16 units, no hidden character
 ```
 
-v2 signiert den Namen des Mitglieds mit seinem Bündel: Der Server kann den Namen keinem anderen
-Schlüssel geben ([P-07](#p-07-firmen-wurzelschlussel-und-zertifikate), „Namen der Mitglieder“). Ein
-Zertifikat mit Namen ist v2, eines ohne ist v1; v1 bleibt lesbar und bestätigt Konto, Schlüssel und
-Rolle, aber keinen Namen. Die beiden signieren nie dieselben Bytes: v1 vier Felder, v2 eines, das
-mit seiner eigenen Bezeichnung beginnt; eine Signatur der einen Version gilt nie für die andere.
+v2 signs the member's name together with their bundle: the server cannot give the name to any other
+key ([P-07](#p-07-firmen-wurzelschlussel-und-zertifikate), “Member names”). A
+certificate with a name is v2, one without is v1; v1 stays readable and confirms account, keys and
+role, but no name. The two never sign the same bytes: v1 four fields, v2 one that
+starts with its own label; a signature of one version never counts for the other.
 
-Versteckt heißt: Steuerzeichen, Formatzeichen (Bidi-Marken, -Einbettungen und -Isolate, Zeichen
-ohne Breite, weicher Trennstrich, Tag-Zeichen), private Zeichen, einzelne Surrogate, Zeilen- und
-Absatztrenner, alles, was Unicode als „Default Ignorable“ führt (Variantenselektoren, Füllzeichen),
-das leere Braille-Muster und Codepunkte, die Unicode noch nicht vergeben hat (Kategorien und
-Eigenschaft nach UAX #44, Bidi-Zeichen nach UAX #9; NFC ist nur für vergebene Codepunkte stabil,
-UAX #15, Abschnitt 3). Wer signiert, bringt die Eingabe in diese Form oder lehnt sie ab; wer
-prüft, nimmt einen Namen nur, wenn er schon genau so dasteht. Das ist nötig, weil `enc` jede
-Zeichenkette in NFC schreibt (F-04): Ein Name in anderer Form trüge sonst dieselbe Signatur.
-Umgesetzt in `packages/core/src/membership/member-name.ts` und `certificate.ts`; Testvektoren in
-`packages/crypto/vectors/certificate-v2.json`, mit libsodium gerechnet
+Hidden means: control characters, format characters (bidi marks, embeddings and isolates, zero-width
+characters, soft hyphen, tag characters), private-use characters, lone surrogates, line and
+paragraph separators, everything that Unicode lists as “Default Ignorable” (variation selectors, fillers),
+the blank Braille pattern and code points that Unicode has not assigned yet (categories and
+property per UAX #44, bidi characters per UAX #9; NFC is stable only for assigned code points,
+UAX #15, section 3). Whoever signs brings the input into this form or rejects it; whoever
+verifies accepts a name only if it already stands exactly like that. This is necessary because `enc` writes every
+string in NFC (F-04): a name in another form would otherwise carry the same signature.
+Implemented in `packages/core/src/membership/member-name.ts` and `certificate.ts`; test vectors in
+`packages/crypto/vectors/certificate-v2.json`, computed with libsodium
 (`generate-certificate.ts`).
 
-### F-07 Firmen-Richtlinie v1 und v2
+### F-07 Company policy v1 and v2 { #f-07-firmen-richtlinie-v1-und-v2 }
 
 ```text
-richtlinie v1 = enc("kennwort/policy/v1", firmen-ID, version, sperren-nach-minuten,
-                    recovery (0 oder 1), fingerabdruck des recovery-schlüssels oder leer)
-richtlinie v2 = enc("kennwort/policy/v2", firmen-ID, version, sperren-nach-minuten,
-                    recovery (0 oder 1), fingerabdruck des recovery-schlüssels oder leer, name)
-signatur      = F-03(wurzel, "policy", richtlinie)
+policy v1 = enc("kennwort/policy/v1", company ID, version, lock-after-minutes,
+                recovery (0 or 1), fingerprint of the recovery key or empty)
+policy v2 = enc("kennwort/policy/v2", company ID, version, lock-after-minutes,
+                recovery (0 or 1), fingerprint of the recovery key or empty, name)
+signature = F-03(root, "policy", policy)
 ```
 
-Die Version zählt von 1 an hoch; ohne Richtlinie gilt die Standardregel (zehn Minuten,
-Firmen-Recovery aus). Sperren nach 1 bis 60 Minuten. Der Fingerabdruck steht nur bei Recovery an.
+The version counts up from 1; without a policy, the default rule applies (ten minutes,
+company recovery off). Locking after 1 to 60 minutes. The fingerprint is there only when recovery is on.
 
-v2 signiert dazu den Namen der Firma. Eine Richtlinie mit Namen ist v2, eine ohne ist v1, Byte für
-Byte wie bisher: Bestehende Richtlinien bleiben gültig. Der Name folgt der Regel für Mitgliedernamen
-([F-06](#f-06-schlusselbundel-und-zertifikat-v1-und-v2)): Er zählt nur in seiner einen sauberen Form, denn
-`enc` schreibt jede Zeichenkette in NFC. Nimmt der Server den Namen weg, ändert ihn oder setzt er
-einen in eine v1, passt die Signatur nicht mehr. Ein Client von vor v2 kennt das Format nicht und
-hält eine Richtlinie mit Namen für nicht gültig signiert; er bleibt bei der letzten gültigen, bis er
-aktualisiert ist. Umgesetzt in `packages/core/src/membership/policy.ts`; Testvektoren in
-`packages/crypto/vectors/policy-v2.json`, mit libsodium gerechnet (`generate-policy.ts`).
+v2 additionally signs the company's name. A policy with a name is v2, one without is v1, byte for
+byte as before: existing policies stay valid. The name follows the rule for member names
+([F-06](#f-06-schlusselbundel-und-zertifikat-v1-und-v2)): it counts only in its one clean form, because
+`enc` writes every string in NFC. If the server removes the name, changes it or puts
+one into a v1, the signature no longer matches. A client from before v2 does not know the format and
+considers a policy with a name not validly signed; it stays with the last valid one until it
+is updated. Implemented in `packages/core/src/membership/policy.ts`; test vectors in
+`packages/crypto/vectors/policy-v2.json`, computed with libsodium (`generate-policy.ts`).
 
-### F-08 Firmen-Recovery-Hinterlegung v1
+### F-08 Company recovery deposit v1 { #f-08-firmen-recovery-hinterlegung-v1 }
 
 ```text
-paket    = F-02(recovery-schlüssel, AK, zweck "company", kontext konto-ID)
-bindung  = bindung(AK, "company", konto-ID)
-signatur = F-03(konto, "company-deposit",
-                enc("kennwort/deposit/v1", firmen-ID, konto-ID, fp(recovery-schlüssel), bindung, paket))
+package    = F-02(recovery key, AK, purpose "company", context account ID)
+commitment = commitment(AK, "company", account ID)
+signature  = F-03(account, "company-deposit",
+                  enc("kennwort/deposit/v1", company ID, account ID, fp(recovery key), commitment, package))
 ```
 
-Die Signatur des Kontos deckt Firma, Konto, den Fingerabdruck des Recovery-Schlüssels, die Bindung
-und das Paket selbst: Eine Hinterlegung für einen früheren Schlüssel, ein vom Server getauschtes
-Paket oder eine, die der Server ganz erfunden hat, besteht die Prüfung weder beim Inhaber noch beim
-Konto selbst. Umgesetzt in `packages/crypto/src/company-recovery.ts`; die Testvektoren in
-`packages/crypto/vectors/deposit-v1.json` entstehen ohne den Code, den sie prüfen (HKDF und
-SHA-512/256 aus `node:crypto`, AEAD und Ed25519 aus libsodium, X-Wing gegen die Vektoren des Entwurfs
-geprüft). Die beiden anderen Verpackungen der Firmen-Recovery – der Recovery-Schlüssel an einen
-Inhaber (Zweck `company-recovery-key`) und AK an das neue Gerät (Zweck `recovery-device`) – sind
-F-02 und stehen mit eigenen Vektoren in `wrap-v1.json`.
+The account's signature covers company, account, the fingerprint of the recovery key, the commitment
+and the package itself: a deposit for an earlier key, a package swapped by the server
+or a deposit the server invented entirely passes the check neither at the owner nor at the
+account itself. Implemented in `packages/crypto/src/company-recovery.ts`; the test vectors in
+`packages/crypto/vectors/deposit-v1.json` are made without the code they check (HKDF and
+SHA-512/256 from `node:crypto`, AEAD and Ed25519 from libsodium, X-Wing checked against the vectors of the
+draft). The two other wrappings of company recovery – the recovery key to an
+owner (purpose `company-recovery-key`) and AK to the new device (purpose `recovery-device`) – are
+F-02 and have their own vectors in `wrap-v1.json`.
 
-### F-09 Notfall-Freigabe v1
+### F-09 Emergency grant v1 { #f-09-notfall-freigabe-v1 }
 
 ```text
-ansehen:     paket    = F-02(person, VKₑ, zweck "emergency", kontext tresor-ID, epoche, geber-ID, person-ID)
-             bindung  = bindung(VKₑ, "vault-key", tresor-ID, epoche)      (dieselbe wie im Log, P-06)
-vollzugriff: paket    = F-02(person, AK, zweck "emergency-account", kontext geber-ID, person-ID)
-             bindung  = bindung(AK, "emergency-account", geber-ID)
-freigabe  = enc("kennwort/emergency/v1", firmen-ID, geber-ID, person-ID, fp(person), umfang
-                ("view" oder "full"), wartezeit (sekunden), zeit, bindung von AK oder leer,
-                enc(enc(tresor-ID, epoche, bindung)…))
-signatur  = F-03(geber, "emergency", freigabe)
-digest    = SHA-512/256(freigabe)
-aussage   = F-03(wer, zweck, enc("kennwort/emergency-statement/v1", firmen-ID, geber-ID, person-ID,
-                 zeit der freigabe, digest, zeit))
-            zweck: emergency-request (person, zeit der anfrage), emergency-objection und
-            emergency-approval (geber, zeit der anfrage), emergency-revocation (geber, zeit der freigabe)
+view:        package    = F-02(grantee, VKₑ, purpose "emergency", context vault ID, epoch, grantor ID, grantee ID)
+             commitment = commitment(VKₑ, "vault-key", vault ID, epoch)   (the same as in the log, P-06)
+full access: package    = F-02(grantee, AK, purpose "emergency-account", context grantor ID, grantee ID)
+             commitment = commitment(AK, "emergency-account", grantor ID)
+grant     = enc("kennwort/emergency/v1", company ID, grantor ID, grantee ID, fp(grantee), scope
+                ("view" or "full"), waiting time (seconds), time, commitment to AK or empty,
+                enc(enc(vault ID, epoch, commitment)…))
+signature = F-03(grantor, "emergency", grant)
+digest    = SHA-512/256(grant)
+statement = F-03(who, purpose, enc("kennwort/emergency-statement/v1", company ID, grantor ID, grantee ID,
+                 time of the grant, digest, time))
+            purpose: emergency-request (grantee, time of the request), emergency-objection and
+            emergency-approval (grantor, time of the request), emergency-revocation (grantor, time of the grant)
 ```
 
-Jede Aussage nennt die Freigabe, um die es geht, mit ihrer Zeit und ihrem Digest; auf dem Draht
-trägt sie beide mit. So lässt sich keine Aussage gegen eine andere Freigabe desselben Paars
-abspielen: Eine Anfrage und eine frühere Freigabe zum Ansehen öffnen keinen späteren Vollzugriff,
-und eine Anfrage, der widersprochen wurde, gilt für keine neue Freigabe. Der Digest beginnt mit der
-Kennung der Freigabe und gleicht so nie einem Fingerabdruck (F-04).
+Every statement names the grant it is about, with its time and its digest; on the wire
+it carries both along. This way no statement can be replayed against another grant of the same
+pair: a request and an earlier grant to view open no later full access,
+and a request that was objected to counts for no new grant. The digest's input starts
+with the grant's own label, so the digest never equals a fingerprint (F-04).
 
-Die Signatur deckt die Bindungen, nicht die Pakete: So prüft die Person die Freigabe, bevor der
-Server die Pakete herausgibt, und jedes Paket danach an seiner Bindung. Geber und Person stehen im
-Kontext jedes Pakets; ein Paket für ein anderes Paar öffnet sich nicht. Umgesetzt in
-`packages/crypto/src/emergency.ts`; die Testvektoren in `packages/crypto/vectors/emergency-v1.json`
-entstehen ohne den Code, den sie prüfen (HKDF und SHA-512/256 aus `node:crypto`, AEAD und Ed25519 aus
-libsodium, X-Wing gegen die Vektoren des Entwurfs geprüft).
+The signature covers the commitments, not the packages: this way the grantee checks the grant before the
+server hands out the packages, and afterwards each package against its commitment. Grantor and grantee are in the
+context of every package; a package for another pair does not open. Implemented in
+`packages/crypto/src/emergency.ts`; the test vectors in `packages/crypto/vectors/emergency-v1.json`
+are made without the code they check (HKDF and SHA-512/256 from `node:crypto`, AEAD and Ed25519 from
+libsodium, X-Wing checked against the vectors of the draft).
 
-### F-10 Phishing-Warnung v1
+### F-10 Phishing warning v1 { #f-10-phishing-warnung-v1 }
 
 ```text
-parameter = Argon2id, m = 1 MiB, t = 2, p = 1, 4 Byte Ausgabe                   (fest in v1)
-salt      = 16 zufällige Byte, neu bei jedem Entsperren
-tag       = Argon2id(UTF-8(passwort, wie getippt), salt)
-host-tag  = kdf(salt, "", "kennwort/alert-host/v1", host)[0..16)
+parameters = Argon2id, m = 1 MiB, t = 2, p = 1, 4 bytes of output               (fixed in v1)
+salt       = 16 random bytes, new at every unlock
+tag        = Argon2id(UTF-8(password, as typed), salt)
+host tag   = kdf(salt, "", "kennwort/alert-host/v1", host)[0..16)
 ```
 
-Die kurzen Hashes, mit denen die Extension ein eingetipptes Passwort mit den gespeicherten
-vergleicht, ohne dass ein Passwort im Klartext zwischen Seite und Extension wandert
-([P-17](#p-17-ausfullen), K-405). Das Passwort geht so ein, wie es im Feld steht, ohne
-Normalisierung: Nur derselbe Wert soll passen. Der Host ist der exakte Host aus `tldts`; der
-Host-Tag ist ein mit dem Salt geschlüsselter Hash (HKDF), damit der Sitzungsbereich keinen Host im
-Klartext hält. Umgesetzt in `packages/crypto/src/password-alert.ts`; die Testvektoren in
-`packages/crypto/vectors/password-alert-v1.json` entstehen ohne den Code, den sie prüfen (Argon2id
-und HKDF aus `node:crypto`).
+The short hashes with which the extension compares a typed password with the saved
+ones without a password moving in plaintext between page and extension
+([P-17](#p-17-ausfullen), K-405). The password goes in as it stands in the field, without
+normalization: only the same value should match. The host is the exact host from `tldts`; the
+host tag is a hash keyed with the salt (HKDF), so that the session area holds no host in
+plaintext. Implemented in `packages/crypto/src/password-alert.ts`; the test vectors in
+`packages/crypto/vectors/password-alert-v1.json` are made without the code they check (Argon2id
+and HKDF from `node:crypto`).
 
-### F-11 Schlüsselerneuerung v1
+### F-11 Key renewal v1 { #f-11-schlusselerneuerung-v1 }
 
 ```text
-aussage = enc("kennwort/rekey/v1", konto-ID, konto-salt, anmelde-pk, recovery-anmelde-pk,
-              xwingPk, edPk, schlüsselblock, kontozustand, zähler,
-              AK unter der Passphrase, AK unter dem Recovery Key,
-              enc(enc(tresor-ID, epoche, verpackter tresor-schlüssel)…))
-beweis  = F-03(bisheriger ed-Schlüssel, "account-rekey", aussage)
+statement = enc("kennwort/rekey/v1", account ID, account salt, login pk, recovery login pk,
+                xwingPk, edPk, key block, account state, counter,
+                AK under the passphrase, AK under the Recovery Key,
+                enc(enc(vault ID, epoch, wrapped vault key)…))
+proof     = F-03(previous ed key, "account-rekey", statement)
 ```
 
-Die Aussage nennt jeden neuen Wert, den der Server ersetzt ([P-12](#p-12-recovery-kit)), auch
-jeden Tresor-Schlüssel, den das Gerät an das neue Bündel neu verpackt hat, in der Reihenfolge, in
-der es sie schickt. Der bisherige Ed25519-Schlüssel beweist dem Server nur, dass das Konto selbst
-erneuert; für alle anderen bezeugt er das neue Bündel nicht, denn wer das Kit hat, hat ihn auch.
-Das tut erst ein neues Zertifikat des Wurzelschlüssels (P-07). Umgesetzt in
-`packages/crypto/src/rekey.ts`; die Testvektoren in `packages/crypto/vectors/rekey-v1.json`
-rechnet libsodium aus (`generate-rekey.ts`).
+The statement names every new value that the server replaces ([P-12](#p-12-recovery-kit)), including
+every vault key that the device has rewrapped to the new bundle, in the order in
+which it sends them. The previous Ed25519 key proves only to the server that the account itself is
+renewing; for everyone else it does not attest the new bundle, because whoever has the kit has that key too.
+Only a new certificate from the root key does that (P-07). Implemented in
+`packages/crypto/src/rekey.ts`; the test vectors in `packages/crypto/vectors/rekey-v1.json`
+are computed by libsodium (`generate-rekey.ts`).
 
-### F-12 Passkey-Schlüssel v1
+### F-12 Passkey key v1 { #f-12-passkey-schlussel-v1 }
 
 ```text
-schlüssel   = 0x01 ‖ d (32 Byte, Big Endian, 1 ≤ d < n von P-256)
-öffentlich  = 0x04 ‖ x ‖ y (d·G unkomprimiert, SEC 1)
-signatur    = ECDSA-P256-SHA-256(d, authenticatorData ‖ SHA-256(clientDataJSON)), ASN.1 DER,
-              kleines S, k nach RFC 6979
-eintrag     = Art "passkey", Felder rp-id, username, display-name, user-handle (base64url),
-              credential-id (base64url, 16 zufällige Byte), private-key (base64url des Schlüssels,
-              geheim), counter ("0")
+key         = 0x01 ‖ d (32 bytes, big endian, 1 ≤ d < n of P-256)
+public      = 0x04 ‖ x ‖ y (d·G uncompressed, SEC 1)
+signature   = ECDSA-P256-SHA-256(d, authenticatorData ‖ SHA-256(clientDataJSON)), ASN.1 DER,
+              low S, k per RFC 6979
+entry       = kind "passkey", fields rp-id, username, display-name, user-handle (base64url),
+              credential-id (base64url, 16 random bytes), private-key (base64url of the key,
+              secret), counter ("0")
 ```
 
-Der private Schlüssel eines Passkeys, den die Extension für eine Website anlegt ([P-17](#p-17-ausfullen),
-K-406). ES256 (COSE −7) nimmt jede Relying Party an, darum legt Kennwort nur diesen an. Das
-Versions-Byte steht vor dem Skalar; ein Schlüssel einer anderen Version, ein Skalar 0 oder ≥ n und
-eine falsche Länge sind Fehler. Der Schlüssel liegt nur als Feld im einen Geheimtext des Eintrags
-(P-09) und beim Signieren im Arbeitsspeicher der Leiste; deren Kopie des Skalars wird danach mit
-Nullen überschrieben. k nach RFC 6979 macht die Signatur deterministisch, sodass kein schwacher
-Zufall d verraten kann. Was die Relying Party bekommt, schreibt `packages/core/src/webauthn` nach
-WebAuthn Level 3: Authenticator-Daten mit den Flags UP, UV, BE und BS (bei der Registrierung AT),
-Zähler 0, AAGUID aus Nullen, der COSE-Schlüssel in der kanonischen Reihenfolge von CTAP2 und
-Attestation „none“. Umgesetzt in `packages/crypto/src/passkey.ts`; die Testvektoren in
-`packages/crypto/vectors/passkey-v1.json` entstehen ohne den Code, den sie prüfen (öffentliche
-Schlüssel aus `node:crypto`, Signaturen aus RFC 6979, Anhang A.2.5, von `node:crypto` geprüft). Die
-Strukturen prüft in Vitest der Server von SimpleWebAuthn, wie eine Relying Party es täte.
+The private key of a passkey that the extension creates for a website ([P-17](#p-17-ausfullen),
+K-406). Every relying party accepts ES256 (COSE −7), so Kennwort creates only this one. The
+version byte comes before the scalar; a key of another version, a scalar 0 or ≥ n and
+a wrong length are errors. The key exists only as a field in the entry's one ciphertext
+(P-09) and, while signing, in the memory of the bar; the bar's copy of the scalar is overwritten with
+zeros afterwards. k per RFC 6979 makes the signature deterministic, so that no weak
+randomness can reveal d. What the relying party gets is written by `packages/core/src/webauthn` per
+WebAuthn Level 3: authenticator data with the flags UP, UV, BE and BS (AT at registration),
+counter 0, an AAGUID of zeros, the COSE key in the canonical order of CTAP2 and
+attestation “none”. Implemented in `packages/crypto/src/passkey.ts`; the test vectors in
+`packages/crypto/vectors/passkey-v1.json` are made without the code they check (public
+keys from `node:crypto`, signatures from RFC 6979, appendix A.2.5, checked by `node:crypto`). The
+structures are checked in Vitest by the SimpleWebAuthn server, as a relying party would.
 
-Ein Passkey aus einer CXF-Datei (K-502 Teil 5, `packages/core/src/import/cxf-passkey.ts`) wird nur
-dann ein Schlüssel in F-12, wenn sein PKCS#8 (RFC 5958) `id-ecPublicKey` mit `secp256r1` nennt
-(RFC 5480), der `ECPrivateKey` (RFC 5915) genau 32 Byte Skalar trägt, der Skalar im Bereich
-1 ≤ d < n liegt und ein mitgelieferter öffentlicher Schlüssel genau d·G ist; jeder andere Schlüssel
-bleibt draußen und wird gezählt. Der DER-Leser kennt nur kurze Längen und eine Längenangabe nach
-0x81 und prüft jede gegen die Datei.
+A passkey from a CXF file (K-502 part 5, `packages/core/src/import/cxf-passkey.ts`) becomes a key in F-12
+only if its PKCS#8 (RFC 5958) names `id-ecPublicKey` with `secp256r1`
+(RFC 5480), the `ECPrivateKey` (RFC 5915) carries exactly 32 bytes of scalar, the scalar is in the range
+1 ≤ d < n and a public key supplied with it is exactly d·G; every other key
+stays out and is counted. The DER reader knows only short lengths and one length byte after
+0x81 and checks each against the file.
 
-### F-13 Verschlüsselter Export v1
+### F-13 Encrypted export v1 { #f-13-verschlusselter-export-v1 }
 
 ```text
-parameter = Argon2id, m = 64 MiB, t = 3, p = 1, 32 Byte Ausgabe                  (fest in v1)
-salt      = 16 zufällige Byte, neu bei jedem Export
-p₁        = Argon2id(NFKC(export-passphrase), salt)
-schlüssel = kdf(p₁, leer, "kennwort/export/v1")
-geheim    = 0x01 ‖ salt ‖ F-01(schlüssel, inhalt, zweck "export", kontext salt)
-datei     = {"kennwort":"export","version":1,"data":base64url(geheim)}
-inhalt    = JSON {version 1, exportedAt, vaults: [{name, entries: [Inhalt nach P-09 ohne toChange]}]}
+parameters = Argon2id, m = 64 MiB, t = 3, p = 1, 32 bytes of output              (fixed in v1)
+salt       = 16 random bytes, new at every export
+p₁         = Argon2id(NFKC(export passphrase), salt)
+key        = kdf(p₁, empty, "kennwort/export/v1")
+sealed     = 0x01 ‖ salt ‖ F-01(key, content, purpose "export", context salt)
+file       = {"kennwort":"export","version":1,"data":base64url(sealed)}
+content    = JSON {version 1, exportedAt, vaults: [{name, entries: [content per P-09 without toChange]}]}
 ```
 
-Kennworts eigener Export ([P-19](#p-19-import-und-export), K-504), nach dem Vorbild von Bitwardens
-passwortgeschütztem Export (Salt und Schlüsselableitung neben einem AEAD-Geheimtext), aber nur aus
-Kennworts Bausteinen. Die Parameter gehören zur Version und stehen nicht in der Datei: Eine Datei
-kann ein Gerät nicht zu mehr Arbeit zwingen, als v1 vorsieht, und keiner kann sie senken (E-18);
-stärkere Parameter heißen v2. Die Passphrase geht wie bei F-05 in NFKC ein, eine leere oder nicht
-wohlgeformte schreibt Kennwort nicht; die App verlangt mindestens 12 Zeichen. Gelesen wird nur
-Version 1, und Version und Länge werden vor der Schlüsselableitung geprüft; eine falsche
-Passphrase und jedes geänderte Byte scheitern am Tag von XChaCha20-Poly1305, eine unbekannte
-Version ist ein Fehler (E-17). Umgesetzt in `packages/crypto/src/export-file.ts`, die Datei
-drumherum in `packages/core/src/export/kennwort-json.ts`; die Testvektoren in
-`packages/crypto/vectors/export-v1.json` entstehen ohne den Code, den sie prüfen (Argon2id und
-HKDF aus `node:crypto`, AEAD aus libsodium).
+Kennwort's own export ([P-19](#p-19-import-und-export), K-504), modeled on Bitwarden's
+password-protected export (salt and key derivation next to an AEAD ciphertext), but only from
+Kennwort's building blocks. The parameters belong to the version and are not in the file: a file
+cannot force a device to do more work than v1 provides for, and nobody can lower them (E-18);
+stronger parameters are called v2. As in F-05, the passphrase goes in as NFKC; Kennwort does not write with an empty
+or ill-formed one; the app requires at least 12 characters. Only
+version 1 is read, and version and length are checked before the key derivation; a wrong
+passphrase and every changed byte fail at the tag of XChaCha20-Poly1305, an unknown
+version is an error (E-17). Implemented in `packages/crypto/src/export-file.ts`, the file
+around it in `packages/core/src/export/kennwort-json.ts`; the test vectors in
+`packages/crypto/vectors/export-v1.json` are made without the code they check (Argon2id and
+HKDF from `node:crypto`, AEAD from libsodium).
 
-### F-14 Neuer Wurzelschlüssel v1
+### F-14 New root key v1 { #f-14-neuer-wurzelschlussel-v1 }
 
 ```text
-aussage = enc("kennwort/root-change/v1", firmen-ID, fp(alter wurzelschlüssel), neuer edPk, zeit)
-alt     = F-03(alter wurzelschlüssel, "root-change", aussage)
-neu     = F-03(neuer wurzelschlüssel, "root-change-accept", aussage)
+statement = enc("kennwort/root-change/v1", company ID, fp(old root key), new edPk, time)
+old       = F-03(old root key, "root-change", statement)
+new       = F-03(new root key, "root-change-accept", statement)
 ```
 
-Der Wechsel des Firmen-Wurzelschlüssels, wenn ein Inhaber oder Admin geht
-([P-07](#p-07-firmen-wurzelschlussel-und-zertifikate), K-307 Teil f). Der alte Schlüssel nennt
-genau einen Nachfolger; der neue signiert dieselbe Aussage zurück, damit niemand einen Schlüssel als
-Nachfolger nennt, dessen privaten Teil er nicht hat. Firma und Fingerabdruck des alten Schlüssels
-(F-04) binden die Aussage an ihren Ort: Sie gilt in keiner anderen Firma und als Schritt von keinem
-anderen Wurzelschlüssel. Die Zeit (Unix-Sekunden) begrenzt, wofür Zertifikate des alten Schlüssels
-danach noch gelten. Die Signaturen allein genügen keinem Client: Auch wer gegangen ist, hat den
-alten Schlüssel; ein Wechsel gilt erst, wenn eine Person den Vergleichscode des neuen Schlüssels
-mit einem Inhaber verglichen hat (P-07). Umgesetzt in
-`packages/crypto/src/root-change.ts`; die Testvektoren in `packages/crypto/vectors/root-change-v1.json`
-entstehen ohne den Code, den sie prüfen (Ed25519 aus libsodium, SHA-512/256 aus `node:crypto`,
+The change of the company root key when an owner or admin leaves
+([P-07](#p-07-firmen-wurzelschlussel-und-zertifikate), K-307 part f). The old key names
+exactly one successor; the new one signs the same statement back, so that nobody names a key as
+successor whose private part they do not have. The company and the fingerprint of the old key
+(F-04) bind the statement to its place: it counts in no other company and as a step from no
+other root key. The time (Unix seconds) limits what certificates of the old key
+still count for afterwards. The signatures alone are not enough for any client: whoever has left has the
+old key too; a change counts only once a person has compared the comparison code of the new key
+with an owner (P-07). Implemented in
+`packages/crypto/src/root-change.ts`; the test vectors in `packages/crypto/vectors/root-change-v1.json`
+are made without the code they check (Ed25519 from libsodium, SHA-512/256 from `node:crypto`,
 `generate-root-change.ts`).
 
-### F-15 Einmal-Link v1
+### F-15 One-time link v1 { #f-15-einmal-link-v1 }
 
 ```text
-geheimnis = 32 zufällige Byte, neu je Link, nur im Fragment des Links
-ohne Passphrase:
-  schlüssel = kdf(geheimnis, leer, "kennwort/link/v1", 0x00)
-  link      = 0x01 ‖ 0x00 ‖ F-01(schlüssel, inhalt, zweck "link", kontext 0x00)
-mit Passphrase:
-  parameter = Argon2id, m = 64 MiB, t = 3, p = 1, 32 Byte Ausgabe              (fest in v1)
-  salt      = 16 zufällige Byte
+secret    = 32 random bytes, new for each link, only in the link's fragment
+without passphrase:
+  key       = kdf(secret, empty, "kennwort/link/v1", 0x00)
+  link      = 0x01 ‖ 0x00 ‖ F-01(key, content, purpose "link", context 0x00)
+with passphrase:
+  parameters = Argon2id, m = 64 MiB, t = 3, p = 1, 32 bytes of output          (fixed in v1)
+  salt      = 16 random bytes
   p₁        = Argon2id(NFKC(passphrase), salt)
-  schlüssel = kdf(geheimnis, p₁, "kennwort/link/v1", 0x01, salt)
-  link      = 0x01 ‖ 0x01 ‖ salt ‖ F-01(schlüssel, inhalt, zweck "link", kontext 0x01, salt)
-inhalt    = JSON {version 1, title, fields: [{label, value, secret}]}, mit Leerzeichen auf ein
-            Vielfaches von 256 Byte aufgefüllt
-adresse   = <origin>/s/<abruf-ID>#base64url(geheimnis)
+  key       = kdf(secret, p₁, "kennwort/link/v1", 0x01, salt)
+  link      = 0x01 ‖ 0x01 ‖ salt ‖ F-01(key, content, purpose "link", context 0x01, salt)
+content   = JSON {version 1, title, fields: [{label, value, secret}]}, padded with spaces to a
+            multiple of 256 bytes
+address   = <origin>/s/<retrieval ID>#base64url(secret)
 ```
 
-Der Geheimtext eines Einmal-Links ([P-18](#p-18-einmal-links), K-601), nach dem Vorbild von
-Bitwarden Send (ein Schlüssel je Send im Fragment, ein optionales Passwort dazu), aber nur aus
-Kennworts Bausteinen. Das zweite Byte sagt, ob eine Passphrase dazugehört; es steht in der
-Ableitung und in der AAD, ein Server, der es umschreibt, bekommt einen Geheimtext, den kein
-Schlüssel öffnet. Ohne Passphrase genügt HKDF: Das Geheimnis hat volle 256 Bit. Mit Passphrase
-geht Argon2id der Passphrase als Salt in HKDF ein; wer nur den Link hat, braucht die Passphrase,
-wer nur die Passphrase hat, das Geheimnis. Die Parameter gehören zur Version und stehen nicht im
-Link, kein Server kann sie senken (E-18). Version, Art und Länge werden vor jeder Ableitung
-geprüft; ein falsches Geheimnis, eine falsche Passphrase und jedes geänderte Byte scheitern am
-Tag von XChaCha20-Poly1305, eine unbekannte Version oder Art ist ein Fehler (E-17). Eine
-Passphrase in NFKC, leer oder nicht wohlgeformt schreibt Kennwort nicht. Der Inhalt trägt nichts
-vom Tresor (keine IDs, kein Verlauf, keine Tags), nie den Schlüssel eines Einmalcodes und nichts
-aus einem Passkey (sein privater Schlüssel meldete Fremde für immer an); der
-Empfänger liest ihn erst nach der Prüfung des Schemas. Umgesetzt in
-`packages/crypto/src/one-time-link.ts`, der Inhalt und die Adresse in `packages/core/src/links/`;
-die Testvektoren in `packages/crypto/vectors/one-time-link-v1.json` entstehen ohne den Code, den
-sie prüfen (Argon2id und HKDF aus `node:crypto`, AEAD aus libsodium,
+The ciphertext of a one-time link ([P-18](#p-18-einmal-links), K-601), modeled on
+Bitwarden Send (one key per Send in the fragment, plus an optional password), but only from
+Kennwort's building blocks. The second byte says whether a passphrase belongs to it; it is in the
+derivation and in the AAD, so a server that rewrites it gets a ciphertext that no
+key opens. Without a passphrase, HKDF is enough: the secret has a full 256 bits. With a passphrase,
+the passphrase's Argon2id goes into HKDF as the salt; whoever has only the link needs the passphrase,
+whoever has only the passphrase needs the secret. The parameters belong to the version and are not in the
+link, no server can lower them (E-18). Version, kind and length are checked before any
+derivation; a wrong secret, a wrong passphrase and every changed byte fail at the
+tag of XChaCha20-Poly1305, an unknown version or kind is an error (E-17). The passphrase goes in
+as NFKC; Kennwort does not write with an empty or ill-formed one. The content carries nothing
+from the vault (no IDs, no history, no tags), never the key of a one-time code and nothing
+from a passkey (its private key would sign strangers in forever); the
+recipient reads it only after the schema check. Implemented in
+`packages/crypto/src/one-time-link.ts`, the content and the address in `packages/core/src/links/`;
+the test vectors in `packages/crypto/vectors/one-time-link-v1.json` are made without the code
+they check (Argon2id and HKDF from `node:crypto`, AEAD from libsodium,
 `generate-one-time-link.ts`).
 
-## Schlüsselhierarchie
+## Key hierarchy { #schlusselhierarchie }
 
 ```text
 Passkey (PRF) ──────────────┐
-Passphrase + Secret Key ────┼─► Account Key AK (256 Bit, zufällig)
-Recovery-Kit ───────────────┤        │  verschlüsselt (F-01)
-Firmen-Recovery (F-02) ─────┘        ├─► X-Wing-Schlüssel des Benutzers
-                                     └─► Ed25519-Schlüssel des Benutzers
-Tresor-Schlüssel VKₑ (je Epoche e) ◄── pro Mitglied an dessen X-Wing-Schlüssel verpackt (F-02)
-      │  verschlüsselt (F-01)
-Eintrags-Schlüssel EK ─► Eintrag (alle Felder in einem Geheimtext, F-01)
+Passphrase + Secret Key ────┼─► Account Key AK (256 bits, random)
+Recovery kit ───────────────┤        │  encrypts (F-01)
+Company recovery (F-02) ────┘        ├─► the user's X-Wing key
+                                     └─► the user's Ed25519 key
+Vault key VKₑ (per epoch e) ◄── wrapped for each member to their X-Wing key (F-02)
+      │  encrypts (F-01)
+Entry key EK ─► entry (all fields in one ciphertext, F-01)
 ```
 
-| Schlüssel | Entsteht | Liegt verschlüsselt | Kontext (AAD) |
+| Key | Created | Stored encrypted | Context (AAD) |
 | --- | --- | --- | --- |
-| AK | zufällig beim Konto | unter jedem Entsperr-Weg | Konto-ID, Weg (`passkey`, `passphrase`, `recovery`, `company`), bei Passkeys die Credential-ID |
-| Schlüsselblock: Benutzer-Schlüssel und Fingerabdruck des Firmen-Wurzelschlüssels | beim Konto | unter AK | Konto-ID |
-| VKₑ | zufällig beim Anlegen und bei jedem Schlüsselwechsel | an jedes Mitglied verpackt; seine Bindung steht im signierten Log | Tresor-ID, Epoche, Konto-ID des Mitglieds |
-| EK | zufällig je Eintrag und neu bei jedem Schlüsselwechsel | unter VKₑ | Tresor-ID, Eintrags-ID, Epoche |
-| Inhalt | – | unter EK | Tresor-ID, Eintrags-ID, Version |
+| AK | randomly with the account | under each way to unlock | account ID, way (`passkey`, `passphrase`, `recovery`, `company`), for passkeys the credential ID |
+| Key block: user keys and fingerprint of the company root key | with the account | under AK | account ID |
+| VKₑ | randomly at creation and at every key change | wrapped to each member; its commitment is in the signed log | vault ID, epoch, account ID of the member |
+| EK | randomly per entry and anew at every key change | under VKₑ | vault ID, entry ID, epoch |
+| Content | – | under EK | vault ID, entry ID, version |
 
-Umgesetzt in `packages/crypto/src/account.ts` (AK, Schlüsselblock, Entsperr-Wege),
-`vault.ts` (Tresor- und Eintrags-Schlüssel, Inhalt mit Auffüllen auf 256 Byte),
-`commitment.ts` (Bindungen), `company-recovery.ts` (P-13) und `emergency.ts` (P-14).
+Implemented in `packages/crypto/src/account.ts` (AK, key block, ways to unlock),
+`vault.ts` (vault and entry keys, content with padding to 256 bytes),
+`commitment.ts` (commitments), `company-recovery.ts` (P-13) and `emergency.ts` (P-14).
 
-Was ein Client sich merkt, um den Server zu prüfen, liegt im **Kontozustand**: Fingerabdruck des
-Firmen-Wurzelschlüssels, bekannte Schlüsselbündel, der letzte Stand jedes Mitgliedschafts-Logs,
-die höchste Version jedes Eintrags, die Einladungen, die das Konto zertifiziert hat, mit dem Konto
-dazu, je Konto das Ausstellungsdatum des neuesten Zertifikats, das es gesehen hat, und die
-höchste Version der Firmen-Richtlinie mit ihrer Sperrzeit und ihrem Firmennamen (`companyName`) und die bestätigten Wechsel des
-Wurzelschlüssels (`retiredRoots`, P-07), dazu der Name jedes verpackten AK, den eine in den
-Einstellungen geänderte Passphrase abgelöst hat (`retiredUnlock`, [P-03](#p-03-entsperren)); dazu Länge und letzter Hash des
-Audit-Logs, wie das Konto es zuletzt geprüft hat, und wie oft eine Person einen neuen Stand angenommen hat (`auditSeen`, [P-20](#p-20-audit-log)); dazu die Zugänge zu den weiteren Firmen des Kontos
-(`linked`, [P-27](#p-27-mehrere-firmen-ubergabe-an-den-kunden-und-qr-etiketten)); dazu, keine Prüfung, sondern eine
-Einstellung, die auf keinem Gerät im Klartext auf die Festplatte soll: die Hosts, für die die Extension nie das
-Speichern anbietet (K-404, P-17). Er ist ein F-01-Geheimtext unter AK (Zweck `account-state`,
-Kontext Konto-ID und ein Zähler) auf dem Server; jedes Gerät lädt ihn beim Entsperren, führt ihn
-mit seinem eigenen Stand zusammen (der höhere Stand gewinnt; ein Wurzelschlüssel, zu dem keine bestätigte Kette von Wechseln führt, ein anderes
-Bündel für ein bekanntes Konto oder ein anderer Hash an derselben Stelle eines Logs ist ein Angriff) und schreibt ihn mit höherem Zähler zurück. So kennt jedes Gerät eines Kontos, auch eines,
-das mit Passphrase oder Recovery-Kit entsperrt, was das erste Gerät geprüft hat. P-01 legt den
-ersten Kontozustand (Zähler 0) an, bevor das Konto benutzbar ist; fehlt er später, warnt der Client
-und behandelt das als Angriff, nicht als neues Konto. Spielt der Server einen älteren Kontozustand
-zurück, verliert ein neues Gerät höchstens Stände, die jünger sind als dieser.
+What a client remembers in order to check the server is in the **account state**: the fingerprint of the
+company root key, known key bundles, the latest head of every membership log,
+the highest version of every entry, the invitations that the account has certified, together with the account
+for each, per account the issue date of the newest certificate it has seen, and the
+highest version of the company policy with its lock time and its company name (`companyName`) and the confirmed changes of the
+root key (`retiredRoots`, P-07), plus the name of every wrapped AK that a passphrase changed in the
+settings has retired (`retiredUnlock`, [P-03](#p-03-entsperren)); also the length and last hash of the
+audit log as the account last checked it, and how often a person has accepted a new state (`auditSeen`, [P-20](#p-20-audit-log)); also the access data for the account's further companies
+(`linked`, [P-27](#p-27-mehrere-firmen-ubergabe-an-den-kunden-und-qr-etiketten)); also, not a check but a
+setting that should not be on the disk in plaintext on any device: the hosts for which the extension never offers
+to save (K-404, P-17). It is an F-01 ciphertext under AK (purpose `account-state`,
+context account ID and a counter) on the server; every device loads it when unlocking, merges it
+with its own state (the higher state wins; a root key to which no confirmed chain of changes leads, a different
+bundle for a known account or a different hash at the same position of a log is an attack) and writes it back with a higher counter. This way every device of an account, including one
+that unlocks with passphrase or recovery kit, knows what the first device has checked. P-01 creates the
+first account state (counter 0) before the account can be used; if it is missing later, the client warns
+and treats that as an attack, not as a new account. If the server replays an older account state,
+a new device loses at most states that are newer than that one.
 
-Der **Fingerabdruck des Firmen-Wurzelschlüssels** steht zusätzlich im **Schlüsselblock**, dem
-Geheimtext unter AK mit den privaten Schlüsseln des Benutzers. Ohne Schlüsselblock kann kein Gerät
-etwas entschlüsseln; der Server kann ihn also nicht weglassen, und jedes Gerät, das AK hat – über
-Passkey, Passphrase, Recovery-Kit, neues Gerät oder Firmen-Recovery –, hat damit auch den geprüften
-Wurzelschlüssel.
+The **fingerprint of the company root key** is additionally in the **key block**, the
+ciphertext under AK with the user's private keys. Without the key block, no device can
+decrypt anything; so the server cannot omit it, and every device that has AK – through
+passkey, passphrase, recovery kit, new device or company recovery – thereby also has the verified
+root key.
 
-Entsperrte Schlüssel liegen nur im Speicher (in der Extension in `chrome.storage.session`), nie in
-`localStorage`, IndexedDB, `chrome.storage.local` oder auf dem Server. In IndexedDB hält die Web-App
-nur ihre Offline-Kopie aus Geheimtexten ([P-22](#p-22-offline-kopie)), in `chrome.storage.local` die
-Extension nur den versiegelten Kontozustand ([P-03](#p-03-entsperren)).
+Unlocked keys are only in memory (in the extension in `chrome.storage.session`), never in
+`localStorage`, IndexedDB, `chrome.storage.local` or on the server. In IndexedDB, the web app keeps
+only its offline copy of ciphertexts ([P-22](#p-22-offline-kopie)); in `chrome.storage.local`, the
+extension keeps only the sealed account state ([P-03](#p-03-entsperren)).
 
-## Protokolle
+## Protocols { #protokolle }
 
-Jedes Protokoll nennt, welche Angriffe des Katalogs es abwehrt. „Restrisiko“ nennt ehrlich, was
-bleibt.
+Every protocol names which attacks of the catalog it defends against. “Residual risk” states honestly what
+remains.
 
-### P-01 Konto anlegen
+### P-01 Creating an account { #p-01-konto-anlegen }
 
-1. Der Client erzeugt AK, Secret Key, Konto-Salt, X-Wing- und Ed25519-Schlüssel.
-2. Er verschlüsselt den Schlüsselblock (private Schlüssel und den Fingerabdruck des
-   Wurzelschlüssels aus der Einladung, [P-08](#p-08-einladung); beim Inhaber den eigenen) und den
-   ersten Kontozustand unter AK (F-01) und AK unter jedem Entsperr-Weg
+1. The client generates AK, Secret Key, account salt, X-Wing and Ed25519 keys.
+2. It encrypts the key block (private keys and the fingerprint of the
+   root key from the invitation, [P-08](#p-08-einladung); for the owner, their own) and the
+   first account state under AK (F-01), and AK under each way to unlock
    ([P-03](#p-03-entsperren)).
-3. Er erzeugt das Recovery-Kit ([P-12](#p-12-recovery-kit)) und lässt es sichern, bevor das Konto
-   benutzbar ist.
-4. Zum Server gehen nur: Konto-ID, Konto-Salt, die Geheimtexte (Schlüsselblock, Kontozustand,
-   verpackter AK), das Schlüsselbündel (F-06) und der öffentliche Anmelde-Schlüssel
+3. It generates the recovery kit ([P-12](#p-12-recovery-kit)) and has it saved before the account
+   can be used.
+4. Only these go to the server: account ID, account salt, the ciphertexts (key block, account state,
+   wrapped AK), the key bundle (F-06) and the public login key
    ([P-02](#p-02-anmelden)).
 
-Die Firma legt der erste Inhaber an: mit dem Einrichtungs-Code, den der Betreiber in den
-Einstellungen des Servers setzt (`KENNWORT_SETUP_CODE`, mindestens 16 Zeichen, nie im Log). Der Code
-gilt für jede neue Firma, sodass ein Betreiber viele Firmen anlegen kann (Projektplan,
-Entscheidungen); eine bestehende Firma öffnet er nie: Eine Firmen-ID, die es schon gibt, lehnt der
-Server ab. Firmen-ID, Konto und Wurzelschlüssel entstehen auf dem Gerät; der
-private Wurzelschlüssel liegt im Kontozustand des Inhabers, weitere Inhaber bekommen ihn verpackt
-(K-304). Sein Zertifikat signiert der Inhaber selbst mit dem neuen Wurzelschlüssel. Der Server nimmt
-die Geheimtexte einmal an und den Kontozustand danach nur mit dem nächsten Zähler.
+The first owner creates the company: with the setup code that the operator sets in the
+server's settings (`KENNWORT_SETUP_CODE`, at least 16 characters, never in the log). The code
+is valid for every new company, so an operator can create many companies (project plan,
+decisions); it never opens an existing company: the server rejects a company ID that already
+exists. Company ID, account and root key are created on the device; the
+private root key is in the owner's account state, further owners get it wrapped
+(K-304). The owner signs their own certificate with the new root key. The server accepts
+the ciphertexts once and afterwards the account state only with the next counter.
 
-Die Einrichtung fragt den Namen der Firma und den eigenen. Beide signiert das Gerät mit dem neuen
-Wurzelschlüssel: den eigenen im Zertifikat (F-06 v2), den der Firma in der ersten Richtlinie (F-07
-v2, Version 1, sonst die Standardregel). Die Richtlinie geht mit `POST /auth/setup` an den Server; er
-legt sie zusammen mit der Firma an und nur, wenn sie zu dieser Firma gehört, Version 1 und keine
-Firmen-Recovery hat und der mitgeschickte Wurzelschlüssel sie signiert hat. Der Kontozustand des
-Inhabers merkt sich Version 1 schon beim Anlegen: Sagt der Server danach, es gebe keine Richtlinie,
-lehnt der Client das ab und signiert keine zweite Version 1 ohne Namen.
+Setup asks for the company's name and one's own. The device signs both with the new
+root key: one's own in the certificate (F-06 v2), the company's in the first policy (F-07
+v2, version 1, otherwise the default rule). The policy goes to the server with `POST /auth/setup`; the server
+creates it together with the company and only if it belongs to this company, has version 1 and no
+company recovery, and the root key sent along has signed it. The owner's account state
+remembers version 1 right at creation: if the server later says there is no policy,
+the client rejects that and signs no second version 1 without a name.
 
-Umgesetzt in `packages/core/src/account/` (anlegen, Kontozustand mit Zusammenführen, entsperren mit
-Passphrase und Recovery Key), `apps/server/src/account/`, `apps/server/src/auth/setup.ts` und in der
-Web-App in `apps/web/src/session/` und `apps/web/src/account/`; Anmelden und Entsperren mit der
-Passphrase und die Aufrufe des Servers teilen Web-App und Extension in `packages/client/src/session/`.
+Implemented in `packages/core/src/account/` (creating, account state with merging, unlocking with
+passphrase and Recovery Key), `apps/server/src/account/`, `apps/server/src/auth/setup.ts` and in the
+web app in `apps/web/src/session/` and `apps/web/src/account/`; web app and extension share signing in and unlocking with the
+passphrase and the calls to the server in `packages/client/src/session/`.
 
-**Wehrt ab:** E-10, E-18, E-24.
+**Defends against:** E-10, E-18, E-24.
 
-### P-02 Anmelden
+### P-02 Signing in { #p-02-anmelden }
 
-Anmelden (beim Server) und Entsperren (der Schlüssel) sind getrennt; Anmelden gibt nur Zugang zu
-Geheimtexten.
+Signing in (at the server) and unlocking (the keys) are separate; signing in gives access only to
+ciphertexts.
 
-- **Passkey** über Better Auth (WebAuthn); derselbe Passkey kann zugleich per PRF entsperren.
-- **OpenID Connect** ([P-25](#p-25-anmeldung-uber-openid-connect)): Der Anmeldedienst
-  bestätigt nur, wer jemand ist. Er entschlüsselt nichts und gibt einem bestehenden Konto keine
-  Sitzung.
-- **Notweg Passphrase**: Aus `anmelden` (F-05) wird ein Ed25519-Schlüssel; der Server kennt nur
-  dessen öffentlichen Teil und schickt eine Herausforderung. Die Passphrase und `p₁` verlassen nie
-  das Gerät; was der Server speichert, lässt sich ohne den Secret Key nicht raten. Eine neue
-  Passphrase ([P-03](#p-03-entsperren)) tauscht Salt und öffentlichen Teil; der alte Schlüssel
-  meldet danach nicht mehr an.
-- **Notweg Recovery Key** ([P-12](#p-12-recovery-kit)): Wer die Passphrase vergessen hat, hat auch
-  den Schlüssel aus `anmelden` nicht. Darum gibt der Recovery Key einen eigenen Ed25519-Schlüssel:
-  `kdf(recoveryKey, salt = leer, "kennwort/login-recovery/v1", konto-ID)`. Der Server kennt seinen
-  öffentlichen Teil (hochgeladen mit den Geheimtexten); die Herausforderung nennt den Weg
-  (`recovery`), und die Signatur hat einen eigenen Zweck (`login-recovery`), sodass sie nie als
-  Anmeldung mit der Passphrase zählt und umgekehrt. Fehlversuche zählen für dieselbe Sperre.
-- Rate-Limits je Adresse für Herausforderung, Antwort, das Annehmen einer Einladung und Better Auths
-  Endpunkte (Passkeys). Die Adresse ist die der Verbindung; hinter einem Reverse Proxy
-  (`KENNWORT_BEHIND_PROXY=true`) zählt der letzte Eintrag in `X-Forwarded-For` nur, wenn die
-  Verbindung aus einem Loopback- oder privaten Proxy-Netz kommt (genau ein Proxy). IPv4- und
-  IPv6-Adressen werden kanonisch normalisiert, sodass abweichende Schreibweisen keinen neuen Zähler
-  bekommen. Herausforderung und Antwort zählen IPv6 je /64, weil jeder Anschluss mindestens so
-  viele Adressen hat (RFC 6177). Ändernde `/api`-Anfragen mit Cookie-Kopfzeile prüft der Server
-  zusätzlich gegen seinen eigenen Origin (`Sec-Fetch-Site`, `Origin`, `Referer`).
-- **Sperre je Konto und Herkunft**: Nach fünf Fehlversuchen in 15 Minuten ist die Anmeldung an
-  diesem Konto für diese Herkunft gesperrt, bis der älteste der fünf 15 Minuten her ist, auch für
-  den richtigen Schlüssel. Das Konto selbst sperrt niemand: Wer nur die Konto-ID kennt (alle
-  Kollegen sehen sie), verbraucht seine eigene Herkunft und hält weder die Person noch ihre Recovery
-  auf. Die Herkunft ist, in dieser Reihenfolge:
-    1. ein **bekanntes Gerät**: Die Anfrage nennt eine Geräte-ID ([P-04](#p-04-neues-gerat)), mit
-       der sich dieses Konto angemeldet hat und die seither nicht abgemeldet wurde. Die ID kennen
-       das Gerät, der Server und der Datenexport des Kontos selbst (P-28);
-    2. eine **gültige Sitzung** dieses Kontos, die die Anfrage mitbringt;
-    3. sonst die **Adresse** wie bei den Rate-Limits (nie ein `X-Forwarded-For`, das nicht der
-       eigene Proxy angehängt hat; IPv6 je /64). Der Server speichert von ihr nur einen HMAC mit
-       seinem Geheimnis.
+- **Passkey** through Better Auth (WebAuthn); the same passkey can also unlock through PRF.
+- **OpenID Connect** ([P-25](#p-25-anmeldung-uber-openid-connect)): the identity provider
+  only confirms who someone is. It decrypts nothing and gives an existing account no
+  session.
+- **Passphrase as fallback**: `login` (F-05) becomes an Ed25519 key; the server knows only
+  its public part and sends a challenge. The passphrase and `p₁` never leave
+  the device; what the server stores cannot be guessed without the Secret Key. A new
+  passphrase ([P-03](#p-03-entsperren)) replaces salt and public part; the old key
+  no longer signs in afterwards.
+- **Recovery Key as fallback** ([P-12](#p-12-recovery-kit)): whoever has forgotten the passphrase does not have
+  the key from `login` either. That is why the Recovery Key yields its own Ed25519 key:
+  `kdf(recoveryKey, salt = empty, "kennwort/login-recovery/v1", account ID)`. The server knows its
+  public part (uploaded with the ciphertexts); the challenge names the way
+  (`recovery`), and the signature has its own purpose (`login-recovery`), so that it never counts as a
+  sign-in with the passphrase and vice versa. Failed attempts count toward the same lockout.
+- Rate limits per address for challenge, response, accepting an invitation and Better Auth's
+  endpoints (passkeys). The address is that of the connection; behind a reverse proxy
+  (`KENNWORT_BEHIND_PROXY=true`), the last entry in `X-Forwarded-For` counts only if the
+  connection comes from a loopback or private proxy network (exactly one proxy). IPv4 and
+  IPv6 addresses are normalized canonically, so that different spellings do not get a new
+  counter. Challenge and response count IPv6 per /64, because every connection has at least that
+  many addresses (RFC 6177). The server additionally checks modifying `/api` requests with a cookie header
+  against its own origin (`Sec-Fetch-Site`, `Origin`, `Referer`).
+- **Lockout per account and source**: after five failed attempts in 15 minutes, signing in to
+  this account is locked for this source until the oldest of the five is 15 minutes ago, even for
+  the correct key. Nobody locks the account itself: whoever knows only the account ID (all
+  colleagues see it) uses up their own source and holds up neither the person nor their
+  recovery. The source is, in this order:
+    1. a **known device**: the request names a device ID ([P-04](#p-04-neues-gerat)) with
+       which this account has signed in and which has not been signed out since. The ID is known to
+       the device, the server and the data export of the account itself (P-28);
+    2. a **valid session** of this account that the request carries;
+    3. otherwise the **address** as with the rate limits (never an `X-Forwarded-For` that was not
+       appended by one's own proxy; IPv6 per /64). The server stores only an HMAC of it with
+       its secret.
 
-  Ein bekanntes Gerät und eine Sitzung zählen für sich: Wer dieselbe Adresse hat (NAT im Büro, ein
-  /64, ein Proxy vor allen), sperrt sie nicht aus, und eine erfundene Geräte-ID oder die Sitzung
-  eines anderen Kontos führt nicht aus der eigenen Adresse heraus. Eine gelungene Anmeldung löscht
-  nur die Fehlversuche ihrer eigenen Herkunft. Erreicht eine Herkunft die Grenze, bekommt das Konto
-  die Mitteilung `sign-in-failed` ([P-24](#p-24-mitteilungen-und-web-push)). Die Bestätigung beim
-  Löschen des Kontos ([P-28](#p-28-konto-loschen-und-daten-herunterladen)) zählt genauso, für ihr
-  Gerät oder ihre Sitzung. Die Tabelle der Fehlversuche bleibt begrenzt: Zeilen, die älter als 15
-  Minuten sind, gehen beim nächsten Fehlversuch, und über 50 000 Zeilen hinaus die ältesten.
+  A known device and a session count on their own: whoever has the same address (NAT in the office, a
+  /64, one proxy in front of everyone) does not lock them out, and an invented device ID or the session
+  of another account does not lead out of one's own address. A successful sign-in clears
+  only the failed attempts of its own source. When a source reaches the limit, the account gets
+  the notification `sign-in-failed` ([P-24](#p-24-mitteilungen-und-web-push)). The confirmation when
+  deleting the account ([P-28](#p-28-konto-loschen-und-daten-herunterladen)) counts in the same way, for its
+  device or its session. The table of failed attempts stays bounded: rows older than 15
+  minutes go at the next failed attempt, and beyond 50,000 rows the oldest ones.
 
-  **Restrisiko:** Die Sperre bremst je Herkunft, nicht je Konto, und das Fenster gleitet: Mehr als
-  fünf Antworten in 15 Minuten prüft der Server für eine Herkunft nie, aber wer darunter bleibt
-  (vier in 15 Minuten), wird nie gesperrt und löst keine Mitteilung aus. Wer viele Adressen hat,
-  bekommt je Adresse fünf Versuche in 15 Minuten; das Raten scheitert am Schlüssel aus `anmelden`,
-  der ohne den Secret Key (128 Bit) nicht zu raten ist. Eine Obergrenze je Konto gibt es bewusst
-  nicht: Sie wäre wieder eine Sperre, die Dritte auslösen. Ein neues Gerät ohne Sitzung kann weiter
-  aussperren, wer seine Adresse teilt, für 15 Minuten; hinter einem Proxy, den
-  `KENNWORT_BEHIND_PROXY` nicht nennt, teilen alle eine Adresse. Wer eine Geräte-ID erfährt (vom
-  Gerät selbst, aus der Datenbank oder aus einem Datenexport des Kontos), bekommt deren fünf
-  Versuche dazu und kann dieses Gerät für 15 Minuten aussperren. Und wer über 50 000 Fehlversuche in
-  15 Minuten aufbringt, verdrängt die ältesten Zähler; die Rate-Limits je Adresse halten das teuer.
-- Ein unbekanntes Konto bekommt eine Herausforderung mit einem gleichbleibenden
-  Schein-Salt, sodass sich Konten nicht erfragen lassen. Auch eine Einladung verrät nichts über
-  Konten: Erst das gültige Token, dann die Frage, ob die Konto-ID schon vergeben ist.
-- Eine Herausforderung bekommt jeder, auch ohne Konto, und jeder Fehlversuch hinterlässt eine
-  Zeile. Abgelaufene Herausforderungen und Fehlversuche, die für die Sperre nicht mehr zählen,
-  löscht der Server deshalb beim Start und danach jede Stunde (`auth/cleanup.ts`); der Zähler im
-  Speicher vergisst Adressen, die ein Fenster lang nicht mehr angefragt haben.
-- **Sichtbar** für den Betreiber: Jeder Fehlversuch (`sign-in-failed`), die Sperre
-  (`sign-in-locked`), jeder Versuch aus einer gesperrten Herkunft (`sign-in-while-locked`) und jedes
-  erreichte Limit einer Route unter `/auth` (`rate-limited`, auch Better Auths eigenes) ist eine
-  Log-Zeile `security` mit dieser Adresse, für fail2ban
-  ([Verwaltung](verwaltung.md#sicherheits-log)); `KENNWORT_LOG_ADDRESSES=false` lässt die Adresse
-  weg. Die Zeile nennt nur, was der Server selbst gewählt oder geprüft hat: einen festen
-  Ereignisnamen, die Adresse aus der Regel oben (nie ein fremdes `X-Forwarded-For`), die ID eines
-  Kontos, das es gibt, und den Pfad der Route. Was jemand als Kontonamen schickt, steht nie darin:
-  Es könnte eine vertippte Passphrase sein oder eine gefälschte Zeile. Jede Log-Zeile ist eine
-  Zeile JSON, auch die Fehlermeldungen von Better Auth, die einen `Origin` oder eine `callbackURL`
-  aus der Anfrage nennen; Zeilenumbrüche in einem Wert, auch U+0085, U+2028 und U+2029, werden
-  maskiert, und Ereignis und Adresse stehen vor allem, was ein Client beeinflusst. So kann niemand
-  eine fremde Adresse ins Log schreiben und sperren lassen. Die Anmeldung nimmt nur JSON an
-  (`Content-Type: application/json`); das schickt ein Browser nicht ungefragt an eine fremde Seite,
-  sodass keine Webseite den Browser ihrer Besucher einen Fehlversuch unter deren Adresse schreiben
-  lassen kann. Ein erreichtes Limit kann sie so auslösen, deshalb zählt der Filter in
-  [Verwaltung](verwaltung.md#sicherheits-log) nur `sign-in-failed`.
-- **Sichtbar** für Inhaber und Admins: Die Sperre steht als `sign-in-locked` im Audit-Log
-  ([P-20](#p-20-audit-log)), höchstens einmal je Konto in 15 Minuten und ohne Adresse, denn die
-  Kette lässt sich später nicht kürzen. Das Fenster der Sperre gleitet: Sind vier Fehlversuche
-  darin, sperrt jeder weitere neu; ohne die Grenze schriebe dann jeder Versuch einen Eintrag. Auch eine falsche Passphrase beim Löschen des Kontos zählt mit.
+  **Residual risk:** The lockout slows down per source, not per account, and the window slides: the server never checks more than
+  five responses in 15 minutes for one source, but whoever stays below that
+  (four in 15 minutes) is never locked out and triggers no notification. Whoever has many addresses
+  gets five attempts in 15 minutes per address; guessing fails at the key from `login`,
+  which cannot be guessed without the Secret Key (128 bits). There is deliberately no upper limit per
+  account: it would again be a lockout that third parties trigger. A new device without a session can still
+  be locked out by whoever shares its address, for 15 minutes; behind a proxy that
+  `KENNWORT_BEHIND_PROXY` does not name, everyone shares one address. Whoever learns a device ID (from the
+  device itself, from the database or from a data export of the account) gets its five
+  attempts on top and can lock this device out for 15 minutes. And whoever manages more than 50,000 failed attempts in
+  15 minutes displaces the oldest counters; the rate limits per address keep that expensive.
+- An unknown account gets a challenge with a constant
+  dummy salt, so that accounts cannot be probed. An invitation reveals nothing about
+  accounts either: first the valid token, then the question whether the account ID is already taken.
+- Anyone gets a challenge, even without an account, and every failed attempt leaves a
+  row. The server therefore deletes expired challenges and failed attempts that no longer count toward the lockout
+  at startup and every hour after that (`auth/cleanup.ts`); the counter in
+  memory forgets addresses that have made no request for the length of a window.
+- **Visible** to the operator: every failed attempt (`sign-in-failed`), the lockout
+  (`sign-in-locked`), every attempt from a locked source (`sign-in-while-locked`) and every
+  reached limit of a route under `/auth` (`rate-limited`, including Better Auth's own) is a
+  `security` log line with this address, for fail2ban
+  ([Administration](verwaltung.md#sicherheits-log)); `KENNWORT_LOG_ADDRESSES=false` leaves the address
+  out. The line names only what the server itself has chosen or checked: a fixed
+  event name, the address from the rule above (never a foreign `X-Forwarded-For`), the ID of an
+  account that exists, and the path of the route. What someone sends as an account name is never in it:
+  it could be a mistyped passphrase or a forged line. Every log line is one
+  line of JSON, including the error messages of Better Auth that name an `Origin` or a `callbackURL`
+  from the request; line breaks in a value, including U+0085, U+2028 and U+2029, are
+  escaped, and event and address come before everything that a client influences. This way nobody can
+  write someone else's address into the log and have it blocked. The sign-in accepts only JSON
+  (`Content-Type: application/json`); a browser does not send that to a foreign site unasked,
+  so no web page can make its visitors' browser write a failed attempt under their address.
+  It can trigger a reached limit that way, which is why the filter in
+  [Administration](verwaltung.md#sicherheits-log) counts only `sign-in-failed`.
+- **Visible** to owners and admins: the lockout is in the audit log as `sign-in-locked`
+  ([P-20](#p-20-audit-log)), at most once per account in 15 minutes and without an address, because the
+  chain cannot be shortened later. The window of the lockout slides: if there are four failed attempts
+  in it, every further one locks anew; without the limit, every attempt would then write an entry. A wrong passphrase when deleting the account counts too.
 
-Umgesetzt in `apps/server/src/auth/` und `apps/server/src/app.ts` (Better Auth mit Passkeys,
-Bearer-Sitzungen und den gemeinsamen Grundwerten aus `@speicherstadt/auth-baseline` – 20/min
-Ratenbegrenzung, gesperrtes `/update-user` und `/change-email`, keine implizite Kontoverknüpfung,
-keine gespeicherten Anbieter-Tokens –, `@speicherstadt/auth-security` für Client-IP,
-Einrichtungs-Code und Origin-Prüfung, Anmelde-Schlüssel, Einladungen; `security-events.ts` für
-Log und Audit-Eintrag) und `packages/core/src/auth/sign-in.ts` (die Seite des Geräts).
+Implemented in `apps/server/src/auth/` and `apps/server/src/app.ts` (Better Auth with passkeys,
+bearer sessions and the shared baseline values from `@speicherstadt/auth-baseline` – 20/min
+rate limiting, blocked `/update-user` and `/change-email`, no implicit account linking,
+no stored provider tokens –, `@speicherstadt/auth-security` for client IP,
+setup code and origin check, login keys, invitations; `security-events.ts` for
+log and audit entry) and `packages/core/src/auth/sign-in.ts` (the device's side).
 
-**Wehrt ab:** E-24, E-27, E-03.
+**Defends against:** E-24, E-27, E-03.
 
-### P-03 Entsperren
+### P-03 Unlocking { #p-03-entsperren }
 
-| Weg | Schlüssel, unter dem AK liegt |
+| Way | Key under which AK is stored |
 | --- | --- |
-| Passkey | `kdf(prf, credSalt, "kennwort/unlock-passkey/v1", credential-ID)`; `prf` ist die Ausgabe der WebAuthn-PRF-Erweiterung für das zufällige `credSalt` (32 Byte) dieses Passkeys |
-| Passphrase | `entsperren` aus F-05 |
-| Recovery-Kit | der Recovery Key ([P-12](#p-12-recovery-kit)) |
-| Firmen-Recovery | F-02 an den Firmen-Recovery-Schlüssel ([P-13](#p-13-firmen-recovery)) |
+| Passkey | `kdf(prf, credSalt, "kennwort/unlock-passkey/v1", credential ID)`; `prf` is the output of the WebAuthn PRF extension for the random `credSalt` (32 bytes) of this passkey |
+| Passphrase | `unlock` from F-05 |
+| Recovery kit | the Recovery Key ([P-12](#p-12-recovery-kit)) |
+| Company recovery | F-02 to the company recovery key ([P-13](#p-13-firmen-recovery)) |
 
-Der Client lädt den passenden Geheimtext, leitet den Schlüssel ab und entschlüsselt AK; die AAD
-nennt Konto und Weg, ein Geheimtext eines anderen Kontos oder Wegs scheitert. Welche Wege es gibt,
-bestimmt der Client aus seinem letzten bekannten Stand: Ein neuer Weg, den der Server meldet, gilt
-erst, wenn ein entsperrtes Gerät ihn angelegt hat (E-01, E-03). Nach Leerlauf sperrt der Client
-und löscht alle Schlüssel aus dem Speicher; die Web-App nach zehn Minuten ohne Tastendruck oder
-Klick, und beim Sperren überschreibt sie AK.
+The client loads the matching ciphertext, derives the key and decrypts AK; the AAD
+names account and way, a ciphertext of another account or way fails. Which ways exist
+is determined by the client from its last known state: a new way that the server reports counts
+only once an unlocked device has created it (E-01, E-03). After idle time, the client locks
+and deletes all keys from memory; the web app after ten minutes without a keystroke or
+click, and when locking it overwrites AK.
 
-Nach dem Sperren wird nichts mehr mit AK versiegelt. Die Schritte, die nach einem Warten auf den
-Server oder den Authenticator mit AK versiegeln oder aus ihm ableiten (Kontozustand schreiben,
-Schlüsselblock nach einem Wechsel der Wurzel, Passkey einrichten, Hinterlegung für die
-Firmen-Recovery, neuer Tresor), prüfen danach, ob AK überschrieben ist, und brechen ab, ohne etwas
-hochzuladen. Dazu lehnen alle Funktionen, die mit AK versiegeln, öffnen oder ihn weitergeben
-(Kontozustand, Schlüsselblock, Verpackung für Passkey, Passphrase und Recovery Key, Einladung,
-Kopplungspaket, Hinterlegung, Notfallzugriff), einen Schlüssel aus lauter Nullen ab.
+After locking, nothing more is sealed with AK. The steps that seal with AK or derive from it after waiting for the
+server or the authenticator (writing the account state,
+key block after a change of the root, setting up a passkey, deposit for
+company recovery, new vault) check afterwards whether AK has been overwritten, and abort without
+uploading anything. In addition, all functions that seal with AK, open with it or pass it on
+(account state, key block, wrapping for passkey, passphrase and Recovery Key, invitation,
+pairing package, deposit, emergency access) reject a key of all zeros.
 
-Das Gerät merkt sich Konto-ID und Secret Key (in der Web-App im `localStorage`, in der Extension in
-`chrome.storage.session` bis zum Schließen des Browsers, nicht auf der Platte), nie die Passphrase
-und nie AK. Antwortet
-der Server nicht, entsperrt die Web-App aus ihrer Offline-Kopie ([P-22](#p-22-offline-kopie)); die
-Extension hat keine, sie braucht den Server. Der Secret Key ist der zweite Faktor gegen einen
-Server, der Passphrasen errät: Wer nur die Daten des Servers hat, muss 128 Bit Secret Key
-mitraten. Wer das Gerät hat, braucht weiter die Passphrase.
+The device remembers account ID and Secret Key (in the web app in `localStorage`, in the extension in
+`chrome.storage.session` until the browser is closed, not on the disk), never the passphrase
+and never AK. If the server
+does not answer, the web app unlocks from its offline copy ([P-22](#p-22-offline-kopie)); the
+extension has none, it needs the server. The Secret Key is the second factor against a
+server that guesses passphrases: whoever has only the server's data must also guess 128 bits of Secret
+Key. Whoever has the device still needs the passphrase.
 
-In der Extension (K-402) lebt das Popup nur, solange es offen ist. Darum liegen AK und das
-Sitzungs-Token in `chrome.storage.session` (nur für die Extension selbst, `TRUSTED_CONTEXTS`), und ein
-Alarm des Browsers trägt die Sperrzeit: Klingelt er, löscht der Service Worker beide. Ein neues Popup
-nimmt sie nur, solange der Alarm noch läuft, und öffnet mit AK den Schlüsselblock und den
-Kontozustand neu aus den Geheimtexten des Servers. Beim Sperren überschreibt das Popup AK im Speicher.
-Entsperrt wird mit demselben Code wie in der Web-App (`packages/client/src/session/unlock.ts`).
+In the extension (K-402), the popup lives only as long as it is open. That is why AK and the
+session token are in `chrome.storage.session` (only for the extension itself, `TRUSTED_CONTEXTS`), and an
+alarm of the browser carries the lock time: when it goes off, the service worker deletes both. A new popup
+takes them only as long as the alarm is still running, and with AK opens the key block and the
+account state anew from the server's ciphertexts. When locking, the popup overwrites AK in memory.
+Unlocking uses the same code as in the web app (`packages/client/src/session/unlock.ts`).
 
-**Was die Extension auf der Platte hält.** Genau einen Eintrag in `chrome.storage.local`
-(`kennwort-state`): den Kontozustand, den sie zuletzt gesehen oder geschrieben hat, unter AK
-versiegelt, und seinen Zähler. Das ist ein F-01-Geheimtext im selben Format und unter demselben
-Schlüssel wie der, den der Server hält und den die Web-App in ihrer Offline-Kopie und die CLI in
-`state.json` behalten. Im Klartext liegt damit kein Schlüssel auf der Platte; versiegelt liegt dort
-alles, was im Kontozustand steht (Schlüsselhierarchie oben): neben den Prüfständen auch die Hosts
-von „Nie für diese Seite“, beim Inhaber der private Wurzelschlüssel der Firma (P-07) und bei
-mehreren Firmen die Zugänge zu den weiteren (`linked`, P-27: Konto-ID, Secret Key und die erzeugte
-Passphrase). Nichts davon öffnet ohne AK, und AK gibt es nur mit Passphrase und Secret Key, die
-beide nicht auf der Platte liegen. Er bleibt über
-das Sperren und über einen Neustart des Browsers, und die Extension führt ihn bei jedem Entsperren
-und jedem Öffnen des Popups in den Kontozustand ein, den der Server liefert
-(`packages/client/src/session/kept-state.ts`, wie Web-App und CLI): Ein älterer, den der Server
-zurückspielt, wirft sie nicht zurück (E-07, E-13). Konto-ID, Secret Key, Geräte-ID, AK und
-Sitzungs-Token bleiben in `chrome.storage.session` und sind nach einem Neustart weg; ob Konto-ID und
-Secret Key wie in der Web-App auf dem Gerät bleiben dürfen, ist nicht entschieden (Issue #189).
-Den Bereich nennt eine einzige Datei (`apps/extension/src/disk-state.ts`), genau einmal; was sie
-herausgibt, nimmt nur diesen Eintrag aus Zähler und Geheimtext an. Die Regel gegen Speicher auf der
-Platte (`apps/extension/build/storage-rules.ts`) lässt genau diese eine Stelle zu, im Quelltext und
-im fertigen Bundle. Anders als der Sitzungsbereich ist `chrome.storage.local` für die Content
-Scripts der Extension von Haus aus offen. Die Extension bittet den Browser bei jedem Entsperren und
-jedem Öffnen des Popups, ihn zu schließen (`setAccessLevel`), bevor sie den Eintrag schreibt; wo der
-Browser das für diesen Bereich nicht kann (Firefox, Chrome und Edge vor 140, Safari vor 27.2, unten
-„Je Browser“), bleibt er offen, und ein Fehlschlag hält das Schreiben nicht auf. Ein Content Script der Extension, oder wer dessen Prozess übernimmt, kann den
-Eintrag dort lesen, löschen oder durch eine ältere Kopie ersetzen; mehr als den Geheimtext bekommt
-es nicht.
+**What the extension keeps on the disk.** Exactly one item in `chrome.storage.local`
+(`kennwort-state`): the account state that it last saw or wrote, sealed under AK,
+and its counter. This is an F-01 ciphertext in the same format and under the same
+key as the one that the server holds and that the web app keeps in its offline copy and the CLI in
+`state.json`. So no key is on the disk in plaintext; what is there sealed is
+everything that is in the account state (key hierarchy above): besides the check states, also the hosts
+from “Never for this site”, for the owner the company's private root key (P-07) and, with
+several companies, the access data for the further ones (`linked`, P-27: account ID, Secret Key and the generated
+passphrase). None of it opens without AK, and AK is available only with passphrase and Secret Key,
+neither of which is on the disk. The item survives
+locking and a restart of the browser, and at every unlock and every opening of the popup the extension
+merges it into the account state that the server delivers
+(`packages/client/src/session/kept-state.ts`, like web app and CLI): an older one that the server
+replays does not set it back (E-07, E-13). Account ID, Secret Key, device ID, AK and
+session token stay in `chrome.storage.session` and are gone after a restart; whether account ID and
+Secret Key may stay on the device as in the web app is undecided (issue #189).
+A single file names the storage area (`apps/extension/src/disk-state.ts`), exactly once; what it
+hands out accepts only this item of counter and ciphertext. The rule against storage on the
+disk (`apps/extension/build/storage-rules.ts`) allows exactly this one place, in the source and
+in the finished bundle. Unlike the session area, `chrome.storage.local` is open to the extension's content
+scripts by default. At every unlock and every opening of the popup, the extension asks the browser
+to close it (`setAccessLevel`) before it writes the item; where the
+browser cannot do that for this area (Firefox, Chrome and Edge before 140, Safari before 27.2, below
+“Per browser”), it stays open, and a failure does not hold up the writing. A content script of the extension, or whoever takes over its process, can
+read, delete or replace the item there with an older copy; it gets no more than the
+ciphertext.
 
-Was das abwehrt und was nicht:
+What this defends against and what it does not:
 
-- **Abgewehrt:** Der Server liefert nach einem Sperren oder einem Neustart des Browsers einen
-  älteren Kontozustand, und `chrome.storage.local` ist, wie die Extension es hinterlassen hat. Das
-  leistet das Zusammenführen, nicht der Zähler: Je Feld gewinnt der höhere Stand, ein Widerspruch
-  (anderer Wurzelschlüssel, anderes Bündel, anderer Hash an derselben Stelle eines Logs) ist ein
-  Angriff. Die Extension lehnt einen Kontozustand nicht ab, weil sein Zähler niedriger ist.
-  Zusammengeführt wird auch beim Schreiben des Eintrags: Popup, Inline-Menü und Leiste führen ihren
-  Stand mit dem vorhandenen Eintrag zusammen, statt ihn zu ersetzen, eins nach dem anderen (Web
-  Locks), sodass keins zurücknimmt, was ein anderes zuvor gesehen hat, auch wenn der Server ihm
-  noch den älteren Stand liefert. Ebenso die Tabs der Web-App mit ihrer Offline-Kopie und die
-  Befehle der CLI mit `state.json`. Zwei Grenzen: Wird gesperrt, bevor der Server ein Schreiben
-  beantwortet hat, ist AK überschrieben und nichts lässt sich zusammenführen; dann bleibt der
-  vorhandene Eintrag (ohne einen wird nichts abgelegt, unter dem überschriebenen Schlüssel wird
-  nichts versiegelt), und den geschriebenen Stand liefert der Server beim nächsten Entsperren. Und
-  wo es keine Web Locks gibt (eine Seite ohne sicheren Kontext; zwei Befehle der CLI, die nur ohne
-  Pause lesen und schreiben), kann von zweien, die im selben Augenblick schreiben, einer ersetzen,
-  was der andere in diesem Augenblick abgelegt hat.
-- **Was der Zähler leistet:** Er steht in der AAD des Geheimtexts. Ein gemerkter Geheimtext unter
-  einem anderen Zähler oder von einem anderen Konto öffnet nicht und zählt als keiner; und der
-  Server nimmt einen Kontozustand nur unter dem nächsten Zähler an, sodass zwei Geräte einander
-  nicht überschreiben. Frische beweist er nicht: Geheimtext und Zähler eines älteren Stands passen
-  weiter zusammen.
-- **Nicht abgewehrt, Eintrag weg:** Ist `kennwort-state` gelöscht (Extension entfernt und neu
-  installiert, anderes Profil, „Anderes Konto“, ein anderes Konto verbunden; das Löschen der
-  Browser-Daten lässt den Speicher einer Extension in Chrome, Edge und Firefox stehen) oder beschädigt, ist die Extension ein
-  neues Gerät: Liefert der Server dann einen älteren
-  Kontozustand, verliert sie die Stände, die jünger sind als dieser.
-- **Nicht abgewehrt, Eintrag zurückgesetzt:** Wer die Platte beschreiben kann, legt eine ältere Kopie
-  des Eintrags zurück. Zusammen mit einem Server, der dazu passend zurückspielt, wirft das die
-  Extension auf diesen älteren Stand zurück. Einen Zähler, den jemand mit Schreibzugriff auf das
-  Profil nicht zurückdrehen kann, hat ein Browser nicht; dasselbe gilt für die Offline-Kopie der
-  Web-App und `state.json` der CLI.
-- **Sichtbar auf der Platte:** der Zähler (wie oft das Konto seinen Kontozustand geschrieben hat) und
-  die Größe des Geheimtexts, nicht sein Inhalt und nicht, zu welchem Konto oder Server er gehört.
+- **Defended against:** After locking or a restart of the browser, the server delivers an
+  older account state, and `chrome.storage.local` is as the extension left it. This is
+  achieved by the merging, not by the counter: per field the higher state wins, a contradiction
+  (different root key, different bundle, different hash at the same position of a log) is an
+  attack. The extension does not reject an account state because its counter is lower.
+  Merging also happens when writing the item: popup, inline menu and bar merge their
+  state with the existing item instead of replacing it, one after the other (Web
+  Locks), so that none takes back what another has seen before, even if the server still delivers
+  it the older state. The same goes for the tabs of the web app with their offline copy and the
+  commands of the CLI with `state.json`. Two limits: if locking happens before the server has answered
+  a write, AK is overwritten and nothing can be merged; then the
+  existing item stays (without one, nothing is stored, nothing is sealed under the overwritten
+  key), and the server delivers the written state at the next unlock. And
+  where there are no Web Locks (a page without a secure context; two commands of the CLI, which only read and write without
+  a pause), of two that write at the same instant, one can replace
+  what the other stored at that instant.
+- **What the counter achieves:** It is in the AAD of the ciphertext. A remembered ciphertext under
+  another counter or from another account does not open and counts as none; and the
+  server accepts an account state only under the next counter, so that two devices do not
+  overwrite each other. It does not prove freshness: ciphertext and counter of an older state still
+  match each other.
+- **Not defended against, item gone:** If `kennwort-state` is deleted (extension removed and
+  reinstalled, different profile, “Another account”, another account connected; clearing
+  the browser data leaves an extension's storage in place in Chrome, Edge and Firefox) or damaged, the extension is a
+  new device: if the server then delivers an older
+  account state, it loses the states that are newer than that one.
+- **Not defended against, item set back:** Whoever can write to the disk puts an older copy
+  of the item back. Together with a server that replays to match, this sets the
+  extension back to that older state. A browser has no counter that someone with write access to the
+  profile cannot turn back; the same applies to the offline copy of the
+  web app and `state.json` of the CLI.
+- **Visible on the disk:** the counter (how often the account has written its account state) and
+  the size of the ciphertext, not its content and not which account or server it belongs to.
 
-Getestet in `apps/extension/src/account/popup-restart.test.ts` (nach einem Neustart, also leerem
-Sitzungsbereich, wirft ein Server, der den älteren Kontozustand liefert, die Extension nicht zurück;
-auf der Platte liegt nur der Eintrag aus Zähler und Geheimtext; die beiden nicht abgewehrten Fälle
-sind als Tests festgehalten), `apps/extension/src/account/popup-account.test.ts` (Popup und Menü
-schreiben, auch gleichzeitig, ohne einander zurückzunehmen), `apps/extension/src/disk-state.test.ts`
-und `apps/extension/src/storage-guard.test.ts`; für Web-App und CLI
-`apps/web/src/offline/local-copy.test.ts` und `apps/cli/src/state-file.test.ts`.
+Tested in `apps/extension/src/account/popup-restart.test.ts` (after a restart, that is, with an empty
+session area, a server that delivers the older account state does not set the extension back;
+only the item of counter and ciphertext is on the disk; the two cases not defended against
+are recorded as tests), `apps/extension/src/account/popup-account.test.ts` (popup and menu
+write, even at the same time, without taking each other's state back), `apps/extension/src/disk-state.test.ts`
+and `apps/extension/src/storage-guard.test.ts`; for web app and CLI
+`apps/web/src/offline/local-copy.test.ts` and `apps/cli/src/state-file.test.ts`.
 
-**Entsperren mit Passkey (K-707).** Entsperrt richtet ein Gerät unter **Einstellungen → Entsperren
-mit Passkey** einen Passkey ein: Es meldet ihn bei Better Auth an (WebAuthn, Attestation „none“) und
-fragt dabei die PRF-Erweiterung für ein zufälliges `credSalt` (32 Byte) dieses Passkeys ab (WebAuthn
-Level 3, `prf.eval.first`; gibt die Registrierung nur `enabled` zurück, folgt eine zweite Zeremonie
-für denselben Passkey). Mit der PRF-Ausgabe versiegelt es AK nach der Tabelle oben
-(`sealAccountKey`, Weg `passkey`, die Credential-ID in der AAD) und überschreibt sie gleich danach.
-Zum Server gehen nur die Credential-ID und der versiegelte AK (`PUT /api/account/unlock-passkeys`,
-73 Byte, nur für einen Passkey dieses Kontos und nur einmal); der Kontozustand nennt den Passkey mit
-seinem `credSalt` und dem Datum (`passkeys`, mit Grabstein beim Entfernen wie `linked`). Das Gerät
-merkt sich neben Konto-ID und Secret Key die Credential-ID und das `credSalt` (`kennwort-passkey`
-im `localStorage`), beides kein Geheimnis; der Server kennt das `credSalt` nicht. Die Anmeldung mit
-dem Passkey (P-02) und das Entsperren sind eine Zeremonie: Der Sperrbildschirm bietet **Mit Passkey
-entsperren** nur für das Konto, das das Gerät kennt, fragt genau diesen Passkey mit PRF für sein
-`credSalt` an, meldet sich mit der Antwort bei Better Auth an, lädt die Geheimtexte und öffnet AK.
-Danach muss der Kontozustand diesen Passkey mit genau diesem `credSalt` nennen, und nach dem
-Zusammenführen mit dem Kontozustand, den das Gerät behalten hat, immer noch; sonst bleibt es
-gesperrt und vergisst den Passkey (E-01, E-03, E-07). Passphrase und Secret Key bleiben daneben.
+**Unlocking with a passkey (K-707).** While unlocked, a device sets up a passkey under **Settings → Unlock
+with a passkey**: it registers it with Better Auth (WebAuthn, attestation “none”) and
+in doing so queries the PRF extension for a random `credSalt` (32 bytes) of this passkey (WebAuthn
+Level 3, `prf.eval.first`; if the registration returns only `enabled`, a second ceremony
+for the same passkey follows). With the PRF output it seals AK according to the table above
+(`sealAccountKey`, way `passkey`, the credential ID in the AAD) and overwrites the output right after that.
+Only the credential ID and the sealed AK go to the server (`PUT /api/account/unlock-passkeys`,
+73 bytes, only for a passkey of this account and only once); the account state names the passkey with
+its `credSalt` and the date (`passkeys`, with a tombstone on removal like `linked`). Besides account ID and Secret Key, the device
+remembers the credential ID and the `credSalt` (`kennwort-passkey`
+in `localStorage`), neither of them a secret; the server does not know the `credSalt`. Signing in with
+the passkey (P-02) and unlocking are one ceremony: the lock screen offers **Unlock with
+passkey** only for the account that the device knows, requests exactly this passkey with PRF for its
+`credSalt`, signs in to Better Auth with the response, loads the ciphertexts and opens AK.
+After that, the account state must name this passkey with exactly this `credSalt`, and after
+merging with the account state that the device has kept, it still must; otherwise the device stays
+locked and forgets the passkey (E-01, E-03, E-07). Passphrase and Secret Key remain alongside.
 
-- **Was nie zum Server geht:** die PRF-Ausgabe, AK und alles daraus Abgeleitete. Die Antwort an
-  Better Auth schreibt der Client selbst (`packages/client/src/session/webauthn-json.ts`), mit leeren
-  `clientExtensionResults`: `toJSON()` des Browsers trüge die PRF-Ausgabe mit.
-- **Ohne PRF** (Browser oder Authenticator): Fehlt nach der Registrierung jede PRF-Antwort, bricht der
-  Client ab, bevor der Server etwas angemeldet hat; der Passkey bleibt nur auf dem Authenticator und
-  öffnet nichts. Scheitert ein späterer Schritt (Speichern des versiegelten AK, Kontozustand), löscht
-  der Client den Passkey wieder.
-- **Entfernen:** zuerst aus dem Kontozustand, dann auf dem Server mit dem versiegelten AK
-  (`DELETE /api/account/unlock-passkeys/:credentialId`, löscht den Passkey bei Better Auth und über
-  `ON DELETE CASCADE` den versiegelten AK).
-- **Passphrase und AK:** AK bleibt bei einer neuen Passphrase, ob in den Einstellungen geändert
-  (unten) oder nach dem Recovery Key (P-12), derselbe, der Passkey entsperrt weiter. Neue Schlüssel (P-12, `PUT /api/account/rekey`) löschen alle Passkeys
-  des Kontos und damit jeden versiegelten AK; das erneuernde Gerät vergisst seinen Passkey, die
-  anderen spätestens beim nächsten Versuch.
-- **Herkunft:** Die Web-App erlaubt WebAuthn nur sich selbst (`Permissions-Policy`), und Better Auth
-  prüft Origin und rpId. Der Passkey gilt darum nur, wenn die Web-App vom Server selbst kommt.
+- **What never goes to the server:** the PRF output, AK and everything derived from them. The client writes the response to
+  Better Auth itself (`packages/client/src/session/webauthn-json.ts`), with empty
+  `clientExtensionResults`: the browser's `toJSON()` would carry the PRF output along.
+- **Without PRF** (browser or authenticator): if there is no PRF response at all after the registration, the
+  client aborts before the server has registered anything; the passkey remains only on the authenticator and
+  opens nothing. If a later step fails (storing the sealed AK, account state), the
+  client deletes the passkey again.
+- **Removing:** first from the account state, then on the server with the sealed AK
+  (`DELETE /api/account/unlock-passkeys/:credentialId`, deletes the passkey at Better Auth and, through
+  `ON DELETE CASCADE`, the sealed AK).
+- **Passphrase and AK:** With a new passphrase, whether changed in the settings
+  (below) or after the Recovery Key (P-12), AK stays the same, and the passkey keeps unlocking. New keys (P-12, `PUT /api/account/rekey`) delete all passkeys
+  of the account and thus every sealed AK; the renewing device forgets its passkey, the
+  others at the latest on the next attempt.
+- **Origin:** The web app allows WebAuthn only for itself (`Permissions-Policy`), and Better Auth
+  checks origin and rpId. The passkey is therefore valid only if the web app comes from the server itself.
 
-Umgesetzt in `packages/core/src/account/passkeys.ts` und `passkey-unlock.ts`,
-`packages/client/src/session/passkey-unlock.ts`, `apps/server/src/account/unlock-passkeys.ts` und
+Implemented in `packages/core/src/account/passkeys.ts` and `passkey-unlock.ts`,
+`packages/client/src/session/passkey-unlock.ts`, `apps/server/src/account/unlock-passkeys.ts` and
 `apps/web/src/session/passkey.ts`.
 
-**Restrisiko:** Wer Gerät und Authenticator zugleich hat, entsperrt ohne Passphrase; das ist der
-Zweck, die Sperrzeit gilt wie sonst. Ein Server, der den versiegelten AK und den Kontozustand von vor
-dem Entfernen zurückspielt, öffnet einem Gerät ohne behaltenen Kontozustand, das das `credSalt` noch
-kennt, das Konto mit diesem Passkey – mit dem echten AK, nicht mit einem untergeschobenen. Ein Gerät,
-das nach neuen Schlüsseln nicht neu gekoppelt wurde, sieht wie bei der Passphrase alte Stände. Die
-Extension kann sich als Passkey-Anbieter vor die Zeremonie stellen (K-406); ein dort gespeicherter
-Passkey hat kein PRF und endet in der Meldung ohne PRF.
+**Residual risk:** Whoever has device and authenticator at the same time unlocks without a passphrase; that is the
+purpose, the lock time applies as usual. A server that replays the sealed AK and the account state from before
+the removal opens the account with this passkey for a device without a kept account state that still
+knows the `credSalt` – with the real AK, not with one slipped in. A device
+that was not paired again after new keys sees old states, as with the passphrase. The
+extension can put itself in front of the ceremony as a passkey provider (K-406); a passkey saved
+there has no PRF and ends in the message about missing PRF.
 
-**Passphrase ändern (#185).** Unter **Einstellungen → Konto → Passphrase ändern** fragt das
-entsperrte Gerät die aktuelle Passphrase und die neue zweimal ab. Für die neue gilt die Regel jeder
-neuen Passphrase ([Konto und Entsperren](konto.md#passphrase-andern);
-`apps/web/src/account/passphrase-rule.ts`, mit der Liste häufiger Passwörter, gegen die auch „Zum
-Ändern“ prüft, und wenigen deutschen dazu), überall, wo eine Passphrase entsteht: P-01, Einladung
-(P-08), P-12, P-13 und P-25.
+**Changing the passphrase (#185).** Under **Settings → Account → Change passphrase**, the
+unlocked device asks for the current passphrase and, twice, for the new one. The new one is subject to the rule for every
+new passphrase ([Account and unlocking](konto.md#passphrase-andern);
+`apps/web/src/account/passphrase-rule.ts`, with the list of common passwords that “To
+change” also checks against, plus a few German ones), everywhere a passphrase is created: P-01, invitation
+(P-08), P-12, P-13 and P-25.
 
-1. **Das Gerät** (`changePassphrase` in `packages/core/src/account/change-passphrase.ts`) lädt die
-   Geheimtexte, öffnet mit der aktuellen Passphrase den verpackten AK des Servers und nimmt ihn nur,
-   wenn es der AK des offenen Kontos ist. Es erzeugt ein neues Konto-Salt, leitet aus der neuen
-   Passphrase und dem bisherigen Secret Key `entsperren` und `anmelden` ab (F-05), verpackt AK neu
-   (F-01, Weg `passphrase`) und schreibt in den Kontozustand, zusammengeführt mit dem des Servers
-   und mit dem nächsten Zähler, den Namen des abgelösten Geheimtexts:
-   `SHA-512/256(enc("kennwort/retired-unlock/v1", verpackter AK))`.
-2. **Der Beweis:** Der Ed25519-Schlüssel aus `anmelden` der *aktuellen* Passphrase signiert
-   `sign("passphrase-change", konto-ID, salt, anmelde-pk, verpackter AK, kontozustand, zähler)`
-   (F-03). Eine Sitzung allein, etwa ein gestohlenes Token, tauscht nichts; der Zweck trennt die
-   Signatur von jeder Anmeldung, und nach dem Tausch gilt sie nicht noch einmal, weil der Server
-   dann den neuen Anmelde-Schlüssel hält.
-3. **Der Server** (`PUT /api/account/passphrase`, `apps/server/src/account/passphrase.ts`) prüft den
-   Beweis gegen den Anmelde-Schlüssel, den er hält, und ersetzt in einer Transaktion verpackten AK,
-   Salt, Anmelde-Schlüssel und Kontozustand, nur auf dem Zähler, den er hält (sonst `409`, das
-   Gerät führt zusammen und beginnt neu), und schreibt in derselben Transaktion `passphrase-changed`
-   ins Audit-Log (P-20). Der Geheimtext unter dem Recovery Key, der Schlüsselblock, die Passkeys
-   und die Sitzungen des Kontos bleiben: AK ist derselbe.
-4. **Die Geräte:** Das ändernde Gerät ersetzt den verpackten AK in seiner Offline-Kopie (P-22). Die
-   anderen behalten ihre Sitzung; beim nächsten Entsperren lehnt der Server den alten
-   Anmelde-Schlüssel ab, und sie fragen nach der neuen Passphrase. Ein Gerät, das offen blieb,
-   erfährt den Wechsel mit dem nächsten Kontozustand, den es schreibt, und holt die Geheimtexte
-   für seine Offline-Kopie neu (`followingPassphrase` in `apps/web/src/session/state-changes.ts`):
-   Sonst läge dort der abgelöste verpackte AK neben einem Kontozustand, der ihn ablehnt.
-5. **Ohne Antwort:** Bleibt die Antwort des Servers auf den Tausch aus, fragt das ändernde Gerät,
-   was er hält: Der neue verpackte AK heißt geändert, ein anderer nicht. Antwortet er auch darauf
-   nicht, sagt das Gerät, dass offen ist, welche Passphrase gilt
+1. **The device** (`changePassphrase` in `packages/core/src/account/change-passphrase.ts`) loads the
+   ciphertexts, opens the server's wrapped AK with the current passphrase and accepts it only
+   if it is the AK of the open account. It generates a new account salt, derives `unlock` and `login` from the new
+   passphrase and the existing Secret Key (F-05), wraps AK anew
+   (F-01, way `passphrase`) and writes into the account state, merged with the server's
+   and with the next counter, the name of the retired ciphertext:
+   `SHA-512/256(enc("kennwort/retired-unlock/v1", wrapped AK))`.
+2. **The proof:** The Ed25519 key from `login` of the *current* passphrase signs
+   `sign("passphrase-change", account ID, salt, login pk, wrapped AK, account state, counter)`
+   (F-03). A session alone, such as a stolen token, replaces nothing; the purpose separates the
+   signature from every sign-in, and after the replacement it does not count a second time, because the server
+   then holds the new login key.
+3. **The server** (`PUT /api/account/passphrase`, `apps/server/src/account/passphrase.ts`) checks the
+   proof against the login key it holds and replaces, in one transaction, wrapped AK,
+   salt, login key and account state, only at the counter it holds (otherwise `409`, the
+   device merges and starts over), and in the same transaction writes `passphrase-changed`
+   to the audit log (P-20). The ciphertext under the Recovery Key, the key block, the passkeys
+   and the sessions of the account stay: AK is the same.
+4. **The devices:** The changing device replaces the wrapped AK in its offline copy (P-22). The
+   others keep their session; at the next unlock, the server rejects the old
+   login key, and they ask for the new passphrase. A device that stayed open
+   learns of the change with the next account state it writes, and fetches the ciphertexts
+   for its offline copy anew (`followingPassphrase` in `apps/web/src/session/state-changes.ts`):
+   otherwise the retired wrapped AK would sit there next to an account state that rejects it.
+5. **Without an answer:** If the server's answer to the replacement does not arrive, the changing device asks
+   what it holds: the new wrapped AK means changed, a different one means not. If it does not answer that
+   either, the device says that it is open which passphrase applies
    (`packages/client/src/account/passphrase.ts`).
 
-**Rollback-Schutz.** Ein Server, der nach dem Wechsel wieder den abgelösten verpackten AK mit dem
-alten Salt ausliefert und die alte Anmeldung annimmt, ließe die alte Passphrase weiter öffnen. Darum
-öffnet `unlockWithPassphrase` nichts, wenn der Kontozustand den Geheimtext, aus dem AK kam, als
-abgelöst nennt (`rolled-back`), und jeder Client fragt nach dem Zusammenführen mit dem Kontozustand,
-den das Gerät behalten hat, noch einmal (`playedBack` in `packages/client/src/session/unlock.ts`;
-Web-App, Extension und Kommandozeile): Spielt der Server auch den alten Kontozustand zurück, nennt
-der behaltene den Geheimtext weiter. Ebenso fragt `changePassphrase`, bevor es die zurückgespielte
-Passphrase als aktuelle nimmt. Die Namen wachsen nur; zwei Stände werden als Vereinigung
-zusammengeführt. Das Gerät bleibt gesperrt und sagt, dass die Passphrase abgelöst wurde (E-07). Den
-AK aus einem zurückgespielten Geheimtext überschreibt es im Speicher.
+**Rollback protection.** A server that, after the change, delivers the retired wrapped AK with the
+old salt again and accepts the old sign-in would let the old passphrase keep opening. That is why
+`unlockWithPassphrase` opens nothing if the account state names the ciphertext from which AK came as
+retired (`rolled-back`), and every client asks again after merging with the account state
+that the device has kept (`playedBack` in `packages/client/src/session/unlock.ts`;
+web app, extension and command line): if the server also replays the old account state,
+the kept one still names the ciphertext. `changePassphrase` likewise asks before it takes the replayed
+passphrase as the current one. The names only grow; two states are merged as a
+union. The device stays locked and says that the passphrase was replaced (E-07). It overwrites the
+AK from a replayed ciphertext in memory.
 
-Kein Format der Geheimtexte ändert sich: Der verpackte AK ist F-01 mit F-05. Neu sind das
-Feld `retiredUnlock` im Kontozustand (fehlt es, ist es leer), der Name eines abgelösten Geheimtexts
-und der Zweck `passphrase-change`; ihre Tests rechnen Hash und Signatur mit `node:crypto` nach
+No format of the ciphertexts changes: the wrapped AK is F-01 with F-05. New are the
+field `retiredUnlock` in the account state (if it is missing, it is empty), the name of a retired ciphertext
+and the purpose `passphrase-change`; their tests recompute hash and signature with `node:crypto`
 (`packages/core/src/account/change-passphrase.test.ts`).
 
-**Restrisiko der Passphrase-Änderung:** Weil AK derselbe bleibt, öffnet ihn ohne jeden Client, wer
-die alte Passphrase und den Secret Key kennt und den abgelösten Geheimtext hat – der Server, ein
-Dieb der Datenbank von vorher, eine Offline-Kopie; davor schützt erst die Erneuerung der Schlüssel
-(P-12). Ein anderes Gerät, das seit dem Wechsel keine Verbindung hatte, öffnet seine Offline-Kopie
-mit der alten Passphrase, bis es wieder mit dem Server entsperrt hat. Eines, das offen blieb und
-den Wechsel erfahren hat, öffnet sie nur mit der neuen; bricht seine Verbindung ab, bevor es die
-Geheimtexte neu geholt hat, öffnet sie mit keiner, bis es wieder mit dem Server entsperrt. Ein
-Gerät ohne behaltenen Kontozustand, oder eines, das seit dem Wechsel weder entsperrt noch den
-Kontozustand geschrieben hat, erkennt einen Server nicht, der Geheimtext, Salt und Kontozustand von vor dem
-Wechsel zusammen zurückspielt. Eine neue Passphrase nach dem Recovery Key (P-12) trägt den
-abgelösten Geheimtext nicht in den Kontozustand ein. Ein Client von vor dieser Version kennt das
-Feld `retiredUnlock` nicht und lässt es weg, wenn er den Kontozustand zurückschreibt; Geräte, die
-ihren Kontozustand behalten haben, führen es wieder ein.
+**Residual risk of changing the passphrase:** Because AK stays the same, whoever
+knows the old passphrase and the Secret Key and has the retired ciphertext opens it without any client – the server, a
+thief of the database from before, an offline copy; only renewing the keys
+(P-12) protects against that. Another device that has had no connection since the change opens its offline copy
+with the old passphrase until it has unlocked with the server again. One that stayed open and
+has learned of the change opens it only with the new one; if its connection drops before it
+has fetched the ciphertexts anew, it opens with neither until it unlocks with the server again. A
+device without a kept account state, or one that has neither unlocked nor written the
+account state since the change, does not detect a server that replays ciphertext, salt and account state from before the
+change together. A new passphrase after the Recovery Key (P-12) does not enter the
+retired ciphertext in the account state. A client from before this version does not know the
+field `retiredUnlock` and leaves it out when it writes the account state back; devices that
+have kept their account state bring it back in.
 
-Die Mobile-App entsperrt wie die Web-App; auch für das Ausfüllen unter Android (K-802) legt sie
-keinen Schlüssel hinter Biometrie im Keystore ab ([P-17](#p-17-ausfullen)).
+The mobile app unlocks like the web app; for filling on Android (K-802), too, it stores
+no key behind biometrics in the keystore ([P-17](#p-17-ausfullen)).
 
-Die Kommandozeile (K-606) entsperrt je Befehl und hält keinen Schlüssel zwischen zwei Aufrufen:
-Jeder Befehl meldet sich an, entsperrt, prüft, meldet die Sitzung am Ende ab und überschreibt AK.
-Auf der Platte liegen nur Server, Konto-ID, Secret Key und Geräte-ID (`device.json`) und der
-Kontozustand unter AK versiegelt (`state.json`), beide nur für den Besitzer lesbar (0600); den
-Kontozustand führt sie wie Web-App und Extension in jeden ein, den der Server liefert
-(`packages/client/src/session/kept-state.ts`). Die Passphrase kommt vom Terminal ohne Echo oder mit
-`--passphrase-stdin` aus stdin, nie aus einem Argument oder einer Umgebungsvariablen.
+The command line (K-606) unlocks per command and holds no key between two invocations:
+every command signs in, unlocks, checks, signs the session out at the end and overwrites AK.
+On the disk are only server, account ID, Secret Key and device ID (`device.json`) and the
+account state sealed under AK (`state.json`), both readable only by the owner (0600); like web app and extension, it merges the
+account state into every one that the server delivers
+(`packages/client/src/session/kept-state.ts`). The passphrase comes from the terminal without echo or, with
+`--passphrase-stdin`, from stdin, never from an argument or an environment variable.
 
-**Wehrt ab:** E-01, E-03, E-18.
+**Defends against:** E-01, E-03, E-18.
 
-### P-04 Neues Gerät
+### P-04 New device { #p-04-neues-gerat }
 
-1. Das neue Gerät erzeugt ein Einmal-Schlüsselpaar (X-Wing), meldet den öffentlichen Schlüssel beim
-   Server an (`POST /auth/pairings`) und bekommt eine Kopplungs-ID und ein Abfrage-Token, von dem
-   der Server nur einen Hash behält. Es zeigt einen QR-Code mit Kopplungs-ID, dem Fingerabdruck
-   des Schlüssels – `SHA-512/256(enc("kennwort/fp-device/v1", pk))` – und einem zufälligen
-   Kopplungs-Geheimnis `r` (32 Byte), das nie zum Server geht. Der Schlüssel selbst (1216 Byte)
-   passt nicht gut in einen QR-Code; der Fingerabdruck bindet ihn ebenso. Unter dem QR-Code steht
-   der **Gerätecode** aus `SHA-512/256(enc("kennwort/device-entry/v1", pk, r))`, die ersten vier
-   Byte als Zahl modulo 10⁶, sechsstellig.
-2. Ein entsperrtes Gerät scannt ihn, lädt den Schlüssel vom Server und nimmt ihn nur, wenn sein
-   Fingerabdruck zu dem im QR-Code passt; so kommt der Schlüssel am Server vorbei, ohne dass er ihn
-   tauschen kann.
-3. Bevor es irgendetwas verpackt, verlangt es die Zustimmung der Person: Der Dialog sagt in einem
-   Satz, dass das andere Gerät das ganze Konto bekommt und vor ihr liegen muss, und verlangt den
-   Gerätecode, den sie vom neuen Gerät abliest und eintippt, und ihre Passphrase. Den Code rechnet
-   das entsperrte Gerät aus `pk` und `r` nach. Die Passphrase prüft es selbst: Sie muss mit dem
-   Secret Key des Geräts den versiegelten AK des Stammkontos öffnen, auch wenn eine weitere Firma
-   offen ist ([P-27](#p-27-mehrere-firmen-ubergabe-an-den-kunden-und-qr-etiketten); geprüft wie beim
-   Löschen des Kontos, [P-28](#p-28-konto-loschen-und-daten-herunterladen)); weder sie noch ein Schlüssel
-   daraus verlässt das Gerät. Das gilt für jeden Weg, auf dem der Link in den Dialog kommt, ob
-   geöffnet (`/link#…`) oder eingefügt. Ohne beides wird nichts verpackt und nichts gesendet
-   (siehe „Ein fremder Link“ unten).
-4. Dann verpackt es AK, Konto-ID, Secret Key und den Hash seines aktuellen Kontozustands
-   (`SHA-512/256` über den versiegelten Kontozustand) an den Einmal-Schlüssel (F-02, Zweck `device`,
-   Kontext `r`) und schickt das Paket an den Server. Verpackt wird das Stammkonto, auch wenn eine
-   weitere Firma offen ist. Weil `r` in Schlüsselableitung und AAD
-   eingeht, öffnet das neue Gerät kein Paket, das der Server selbst verpackt hat: Er kennt den
-   Einmal-Schlüssel, aber nicht `r`, und kann so auch keinen passenden Vergleichscode erzwingen; die erste Antwort gilt, danach ändert sich die Kopplung
-   nicht mehr. Der Secret Key reist mit, damit das neue Gerät später wie jedes andere mit der
-   Passphrase entsperrt.
-5. Der Server behält das Paket und nennt dem neuen Gerät bei der nächsten Abfrage nur den
-   Vergleichscode (Zustand `answered`): `SHA-512/256(enc("kennwort/device/v1", pk, paket))`, die
-   ersten vier Byte als Zahl modulo 10⁶, sechsstellig. Beide Geräte zeigen ihn – eine sichtbare
-   zweite Prüfung neben `r`, diesmal vom entsperrten zum neuen Gerät. Erst wenn das entsperrte
-   Gerät bestätigt (`POST /api/pairings/:id/confirm`, nur das Konto, das geantwortet hat), gibt die
-   nächste Abfrage des neuen Geräts das Paket und eine Sitzung für dieses Konto heraus, einmal;
-   danach ist die Kopplung gelöscht. Das neue Gerät nimmt das Paket nur, wenn es mit `r` öffnet und
-   denselben Vergleichscode ergibt wie der, dem die Person zugestimmt hat: Den Code vor der
-   Bestätigung hat nur der Server genannt. Es lädt den Kontozustand und nimmt ihn nur an, wenn sein
-   Hash passt. Eine Kopplung gilt zehn Minuten; abgelaufene löscht der Server bei der nächsten
-   Anmeldung eines Geräts, und er nimmt nur ein Paket genau der Größe eines Gerätepakets an.
+1. The new device generates an ephemeral key pair (X-Wing), registers the public key with the
+   server (`POST /auth/pairings`) and gets a pairing ID and a polling token, of which
+   the server keeps only a hash. It shows a QR code with the pairing ID, the fingerprint
+   of the key – `SHA-512/256(enc("kennwort/fp-device/v1", pk))` – and a random
+   pairing secret `r` (32 bytes) that never goes to the server. The key itself (1216 bytes)
+   does not fit well into a QR code; the fingerprint binds it just as well. Below the QR code is
+   the **device code** from `SHA-512/256(enc("kennwort/device-entry/v1", pk, r))`, the first four
+   bytes as a number modulo 10⁶, six digits.
+2. An unlocked device scans it, loads the key from the server and accepts it only if its
+   fingerprint matches the one in the QR code; this way the key gets past the server without the server
+   being able to swap it.
+3. Before it wraps anything, it demands the person's consent: the dialog says in one
+   sentence that the other device gets the whole account and must be in front of them, and demands the
+   device code, which they read off the new device and type in, and their passphrase. The unlocked
+   device recomputes the code from `pk` and `r`. It checks the passphrase itself: together with the
+   device's Secret Key, it must open the sealed AK of the home account, even if a further company
+   is open ([P-27](#p-27-mehrere-firmen-ubergabe-an-den-kunden-und-qr-etiketten); checked as when
+   deleting the account, [P-28](#p-28-konto-loschen-und-daten-herunterladen)); neither it nor a key
+   derived from it leaves the device. This applies to every way in which the link gets into the dialog, whether
+   opened (`/link#…`) or pasted. Without both, nothing is wrapped and nothing is sent
+   (see “Someone else's link” below).
+4. Then it wraps AK, account ID, Secret Key and the hash of its current account state
+   (`SHA-512/256` over the sealed account state) to the ephemeral key (F-02, purpose `device`,
+   context `r`) and sends the package to the server. What is wrapped is the home account, even if a
+   further company is open. Because `r` goes into key derivation and AAD,
+   the new device opens no package that the server itself wrapped: the server knows the
+   ephemeral key but not `r`, and so cannot force a matching comparison code either; the first answer counts, after that the pairing
+   no longer changes. The Secret Key travels along so that the new device later unlocks with the
+   passphrase like any other.
+5. The server keeps the package and, at the next poll, tells the new device only the
+   comparison code (state `answered`): `SHA-512/256(enc("kennwort/device/v1", pk, package))`, the
+   first four bytes as a number modulo 10⁶, six digits. Both devices show it – a visible
+   second check next to `r`, this time from the unlocked to the new device. Only when the unlocked
+   device confirms (`POST /api/pairings/:id/confirm`, only the account that answered) does the
+   new device's next poll release the package and a session for this account, once;
+   after that the pairing is deleted. The new device accepts the package only if it opens with `r` and
+   yields the same comparison code as the one the person agreed to: before the
+   confirmation, only the server had named the code. It loads the account state and accepts it only if its
+   hash matches. A pairing is valid for ten minutes; the server deletes expired ones the next time a
+   device is registered, and it accepts only a package of exactly the size of a device package.
 
-**Ein fremder Link (Issue #175).** Eine Kopplung meldet jeder ohne Sitzung an; wer das tut, kennt
-Einmal-Schlüssel, `r` und Abfrage-Token. Schickt er den Link oder QR-Code einem Mitglied, öffnet
-sich „Gerät hinzufügen“ auf dem echten Origin, vorausgefüllt. Bis Issue #175 reichte dort ein Klick
-auf „Verbinden“: Das Gerät verpackte AK und Secret Key an den Schlüssel des Angreifers, und der
-Server gab das Paket schon vor der Bestätigung heraus; der Vergleichscode kam zu spät und schützte
-nur noch die Sitzung. Ist der Angreifer der Server, öffnet AK zusätzlich den gespeicherten
-Schlüsselblock. Die Abwehr, in der Reihenfolge, in der sie greift:
+**Someone else's link (issue #175).** Anyone can register a pairing without a session; whoever does so knows
+the ephemeral key, `r` and the polling token. If they send the link or QR code to a member, “Add
+device” opens on the real origin, prefilled. Until issue #175, one click
+on “Connect” was enough there: the device wrapped AK and Secret Key to the attacker's key, and the
+server released the package even before the confirmation; the comparison code came too late and protected
+only the session. If the attacker is the server, AK additionally opens the stored
+key block. The defenses, in the order in which they take effect:
 
-- **Gerätecode eintippen (Schritt 3).** Ein Klick reicht nicht mehr; ohne den Code verlässt nichts
-  das Gerät. Das zählt auch gegen den Server als Angreifer, denn geprüft wird im Client, vor dem
-  Verpacken. Der Code folgt aus `pk` und `r`, ist also kein Geheimnis vor dem, der den Link gemacht
-  hat: Er kann ihn in seiner Nachricht mitschicken. Darum allein nicht genug.
-- **Der Satz im Dialog.** Er steht vor dem Versand über dem Formular und nennt, was das andere Gerät
-  bekommt (das ganze Konto), wo es sein muss (vor der Person) und was zu tun ist, wenn Link oder
-  Code von jemand anderem kommen (abbrechen).
-- **Passphrase (Schritt 3).** Wer Link und Code schickt, hat die Passphrase nicht, und ein
-  Mitglied, das sie auf Zuruf eintippt, gäbe sie auch auf einer Phishing-Seite her. Sie wird immer
-  verlangt: Ein eingefügter Link kommt genauso von außen wie ein geklickter, und der mitgeschickte
-  Code hält den Angreifer in beiden Fällen nicht auf. Das Entsperren davor zählt nicht als diese
-  Zustimmung: Es ist Gewohnheit, geschieht ohne den Satz im Dialog und geht auch mit einem
-  Passkey. Wer mit der Kamera-App scannt und dabei auf ein gesperrtes Kennwort trifft, gibt die
-  Passphrase deshalb zweimal ein.
-- **Kein Paket vor `confirm` (Schritt 5).** Gegen jeden Angreifer außer dem Server: Auch wer die
-  Person zu Code und Passphrase bringt, bekommt nichts, bevor sie zusätzlich „Code stimmt“ wählt,
-  und der Dialog fragt dort, ob das neue Gerät denselben Code zeigt. Ein Server, der das Paket
-  trotzdem früher herausgibt, kann es nicht öffnen (kein `r`).
+- **Typing in the device code (step 3).** One click is no longer enough; without the code, nothing leaves
+  the device. This also counts against the server as the attacker, because the check happens in the client, before
+  the wrapping. The code follows from `pk` and `r`, so it is no secret from whoever made the
+  link: they can send it along in their message. On its own, therefore, not enough.
+- **The sentence in the dialog.** It is above the form, before anything is sent, and names what the other device
+  gets (the whole account), where it must be (in front of the person) and what to do if link or
+  code come from someone else (cancel).
+- **Passphrase (step 3).** Whoever sends link and code does not have the passphrase, and a
+  member who types it in on request would also give it away on a phishing page. It is always
+  demanded: a pasted link comes from outside just like a clicked one, and in both cases the code sent
+  along does not hold the attacker up. Unlocking beforehand does not count as this
+  consent: it is habit, happens without the sentence in the dialog and also works with a
+  passkey. Whoever scans with the camera app and comes upon a locked Kennwort therefore enters the
+  passphrase twice.
+- **No package before `confirm` (step 5).** Against every attacker except the server: even someone who gets the
+  person to enter code and passphrase gets nothing before the person additionally chooses “Code matches – add device”,
+  and the dialog asks there whether the new device shows the same code. A server that releases the package
+  earlier anyway cannot open it (no `r`).
 
-Der Weg von außen bleibt: Der QR-Code ist ein Link, den die Kamera-App des entsperrten Geräts
-öffnet. „Gerät hinzufügen“ liest ihn nicht selbst; den QR-Scanner der App (K-306,
-`apps/web/src/qr/`) nutzen nur die Einmalcodes und der Import. Ohne `/link#…` bliebe nur, den Link
-von Gerät zu Gerät zu kopieren. Ohne Passphrase käme nur ein Weg aus, bei dem die App selbst den
-QR-Code des Geräts liest, das vor der Person liegt; den gibt es für die Kopplung heute nicht.
+The way in from outside remains: the QR code is a link that the camera app of the unlocked device
+opens. “Add device” does not read it itself; the app's QR scanner (K-306,
+`apps/web/src/qr/`) is used only by the one-time codes and the import. Without `/link#…`, the only option would be to copy the link
+from device to device. Only a way in which the app itself reads the
+QR code of the device in front of the person could do without the passphrase; that does not exist for pairing today.
 
-Restrisiko: Wer einem Mitglied den Link schickt und es dazu bringt, Gerätecode und Passphrase
-selbst einzugeben und danach den Vergleichscode zu bestätigen, bekommt das Konto – wie jemand, dem
-es Passphrase und Secret Key diktiert. Ist der Angreifer der Server, hat er das Paket schon,
-sobald Code und Passphrase eingegeben sind. Die Angriffstests stehen in
-`apps/server/src/adversary/pairing-attacks.test.ts` (kein Paket vor der Bestätigung, über HTTP),
-`apps/web/src/pairing/pairing.test.ts` (ein Server, der jedes Paket sofort herausgibt, bekommt ohne
-Code und Passphrase keins), `apps/web/src/account/add-device-page.test.tsx` und
-`e2e/pairing.spec.ts` (das Opfer öffnet den Link und klickt „Verbinden“; das Opfer fügt Link und
-Code ein).
+Residual risk: whoever sends a member the link and gets them to enter device code and passphrase
+themselves and then to confirm the comparison code gets the account – like someone to whom
+they dictate passphrase and Secret Key. If the attacker is the server, it already has the package
+as soon as code and passphrase are entered. The attack tests are in
+`apps/server/src/adversary/pairing-attacks.test.ts` (no package before the confirmation, over HTTP),
+`apps/web/src/pairing/pairing.test.ts` (a server that releases every package immediately gets none without
+code and passphrase), `apps/web/src/account/add-device-page.test.tsx` and
+`e2e/pairing.spec.ts` (the victim opens the link and clicks “Connect”; the victim pastes link and
+code).
 
-Ein Gerät, das der Server ohne diesen Ablauf einträgt, hat keinen AK; ein neues Gerät übernimmt
-mit dem Kontozustand auch den geprüften Wurzelschlüssel und muss niemandem beim ersten Kontakt
-trauen. Die Geräteliste zeigt jedes
-Gerät, abmelden widerruft dessen Sitzung.
+A device that the server enters without this procedure has no AK; with the account state, a new device also takes over
+the verified root key and does not have to trust anyone on first
+contact. The device list shows every
+device; signing one out revokes its session.
 
-Jedes Gerät schickt bei jeder Anfrage eine zufällige Geräte-ID (16 Byte, base64url, einmal erzeugt
-und im `localStorage` gehalten) in `x-kennwort-device` und einen Namen aus dem Browser in
-`x-kennwort-device-name`. Beides ist nicht geheim. Der Server hält pro Gerät und Konto genau eine
-Sitzung: Eine neue Anmeldung löscht die frühere desselben Geräts. `GET /api/devices` listet die
-gültigen Sitzungen des Kontos mit Name, Anmeldezeit, letzter Aktivität (jede Anfrage mit der
-Sitzung schiebt sie weiter) und der eigenen markiert;
-`DELETE /api/devices/:id` löscht eine Sitzung des eigenen Kontos, für fremde antwortet er 404.
-Abmelden widerruft nur die Sitzung: Das Gerät kennt Konto-ID und Secret Key weiter und kann sich mit
-der Passphrase neu anmelden. Den Zugang ganz entziehen erst Austritt und Schlüsselwechsel (K-307).
-„Dieses Gerät abmelden“ löscht dazu Konto-ID und Secret Key vom Gerät.
+With every request, every device sends a random device ID (16 bytes, base64url, generated once
+and kept in `localStorage`) in `x-kennwort-device` and a name from the browser in
+`x-kennwort-device-name`. Neither is secret. The server keeps exactly one session per device and
+account: a new sign-in deletes the earlier one of the same device. `GET /api/devices` lists the
+account's valid sessions with name, sign-in time, last activity (every request with the
+session moves it forward) and one's own marked;
+`DELETE /api/devices/:id` deletes a session of one's own account, for others it answers 404.
+Signing out revokes only the session: the device still knows account ID and Secret Key and can sign in
+again with the passphrase. Only leaving and key change (K-307) take access away entirely.
+“Sign out this device” additionally deletes account ID and Secret Key from the device.
 
-Der Server merkt sich je Konto die Geräte-IDs, von denen es sich angemeldet hat (`known_devices`),
-auch über das Ende der Sitzung hinaus. Meldet sich eine an, die er für das Konto nicht kennt – mit
-Passphrase, Recovery Key, Passkey oder über eine Kopplung –, schreibt er der Person genau eine
-Mitteilung `new-device` ([P-24](#p-24-mitteilungen-und-web-push)). Eine Anmeldung ohne oder mit
-fehlerhafter Geräte-ID gilt jedes Mal als neu, sonst bliebe still, wer die Kopfzeile weglässt. Das
-erste Gerät eines neuen Kontos (Firma anlegen, Einladung, Anmeldedienst) wird nur gemerkt. Meldet
-ein anderes Gerät des Kontos eines ab, vergisst der Server dessen Geräte-ID wieder, gleich wie es
-sich angemeldet hatte: Sonst bliebe jede weitere Anmeldung still, nachdem die Person ein fremdes
-Gerät abgewiesen hat. Meldet ein Gerät sich selbst oder eine ältere eigene Sitzung ab, bleibt es
-bekannt.
+For each account, the server remembers the device IDs from which it has signed in (`known_devices`),
+even beyond the end of the session. If one signs in that it does not know for the account – with
+passphrase, Recovery Key, passkey or through a pairing –, it writes the person exactly one
+notification `new-device` ([P-24](#p-24-mitteilungen-und-web-push)). A sign-in without a device ID or with
+a malformed one counts as new every time; otherwise whoever leaves out the header would go unnoticed. The
+first device of a new account (creating a company, invitation, identity provider) is only remembered. If
+another device of the account signs one out, the server forgets its device ID again, no matter how it
+had signed in: otherwise every further sign-in would stay silent after the person has turned away an unknown
+device. If a device signs out itself or an older session of its own, it stays
+known.
 
-Die Geräte-ID wählt das Gerät selbst, und sie ist alles, woran der Server ein bekanntes erkennt:
-Wer die ID eines bekannten Geräts hat, meldet sich als dieses an. Der Server gibt sie deshalb in
-keiner Antwort heraus; der Datenexport des Kontos
-([P-28](#p-28-konto-loschen-und-daten-herunterladen)) nennt nur ihre SHA-256-Prüfsumme. Die
-Mitteilung meldet verlässlich nur die **erste** Anmeldung eines fremden Geräts, von jemandem, der
-Passphrase und Secret Key oder das Kit hat. Wer einmal angemeldet war, kann still wiederkommen,
-unter der eigenen ID, wenn er sich selbst abgemeldet hat, bevor die Person es tut. Ihn schließt
-erst die [Erneuerung der Schlüssel](konto.md#schlussel-erneuern) aus, zu der die Mitteilung rät.
+The device chooses the device ID itself, and it is all by which the server recognizes a known one:
+whoever has the ID of a known device signs in as that device. The server therefore gives it out in
+no response; the account's data export
+([P-28](#p-28-konto-loschen-und-daten-herunterladen)) names only its SHA-256 checksum. The
+notification reliably reports only the **first** sign-in of an unknown device, by someone who has
+passphrase and Secret Key or the kit. Whoever was signed in once can come back silently,
+under their own ID, if they signed themselves out before the person does. Only
+[renewing the keys](konto.md#schlussel-erneuern), which the notification advises, shuts them out.
 
-Das Gerät, vor dem die Mitteilung warnt, hat im selben Augenblick eine Sitzung des Kontos und
-könnte die Mitteilung sonst selbst entfernen. Eine Mitteilung `new-device` ist deshalb sieben Tage
-lang **gehalten**. Wer in dieser Zeit eine gehaltene als gelesen markieren oder löschen darf, hängt
-an der **ältesten** gehaltenen Mitteilung des Kontos:
+The device that the notification warns about has a session of the account at the same instant and
+could otherwise remove the notification itself. A `new-device` notification is therefore **held** for seven
+days. Who may mark a held one as read or delete it during this time depends
+on the account's **oldest** held notification:
 
-| Sitzung | darf eine gehaltene Mitteilung entfernen |
+| Session | may remove a held notification |
 | --- | --- |
-| eines Geräts, das das Konto schon vor der ältesten gehaltenen Mitteilung kannte | ja, jede |
-| eines Geräts, vor dem eine gehaltene Mitteilung warnt, oder das nach der ältesten bekannt wurde – auch eines, das von einem anderen abgemeldet wurde und sich neu angemeldet hat | nein, keine, auch nicht die über spätere Geräte |
-| ohne Geräte-ID | nein, keine |
-| jede, wenn die Mitteilung älter als sieben Tage ist | ja: Sie ist nicht mehr gehalten |
+| of a device that the account already knew before the oldest held notification | yes, any |
+| of a device that a held notification warns about, or that became known after the oldest one – including one that was signed out by another and has signed in again | no, none, not even those about later devices |
+| without a device ID | no, none |
+| any, if the notification is older than seven days | yes: it is no longer held |
 
-Die älteste gehaltene Mitteilung endet auf zwei Wegen: nach sieben Tagen, damit niemand, dem nur
-ein neues Gerät geblieben ist, sie für immer behält, oder wenn ein Gerät aus der ersten Zeile sie
-löscht – das ist das Wort der Person, dass das neue Gerät ihres ist; als gelesen markieren genügt
-dafür nicht. Danach ist die nächste die älteste. Ein neues Gerät zählt also erst als bekannt, wenn
-seine eigene Mitteilung und jede ältere sieben Tage alt oder so gelöscht ist; bis dahin räumt es
-auch die Mitteilungen späterer Anmeldungen nicht ab, die es selbst auslösen kann. Mitteilung und
-Gerät tragen denselben Zeitpunkt, damit ein Gerät nie vor seiner eigenen Mitteilung bekannt ist.
+The oldest held notification ends in two ways: after seven days, so that nobody who has only
+a new device left keeps it forever, or when a device from the first row deletes
+it – that is the person's word that the new device is theirs; marking it as read is not enough
+for that. After that, the next one is the oldest. So a new device counts as known only when
+its own notification and every older one is seven days old or deleted in this way; until then it does not
+clear away the notifications of later sign-ins either, which it can trigger itself. Notification and
+device carry the same point in time, so that a device is never known before its own notification.
 
-Auch sonst entfernt nichts eine gehaltene Mitteilung: Die Obergrenze von 200 Mitteilungen je Konto
-zählt gehaltene für sich und löscht von ihnen nie die älteste, nur die mittleren; die Liste zeigt
-die älteste immer, dazu die neuesten. Sonst begrübe das neue Gerät die Mitteilung unter solchen,
-die es selbst auslöst (Abrufe eigener Einmal-Links, weitere Anmeldungen). „Alle gelesen“ lässt
-gehaltene aus, und das Gerät zeigt sie mit dem Grund, warum sie bleiben. Jede Anmeldung eines
-unbekannten Geräts schreibt weiter ihre eigene Mitteilung; zusammengefasst werden sie nicht. Ein
-bösartiger Server kann die Mitteilung weglassen (Restrisiko von P-24).
-Umgesetzt in `apps/server/src/auth/devices.ts`, `apps/server/src/notifications/held.ts` und
+Nothing else removes a held notification either: the upper limit of 200 notifications per account
+counts held ones separately and never deletes the oldest of them, only the middle ones; the list always
+shows the oldest, plus the newest. Otherwise the new device would bury the notification under ones
+that it triggers itself (retrievals of its own one-time links, further sign-ins). “Mark all read” leaves
+held ones out, and the device shows them with the reason why they stay. Every sign-in of an
+unknown device still writes its own notification; they are not combined. A
+malicious server can omit the notification (residual risk of P-24).
+Implemented in `apps/server/src/auth/devices.ts`, `apps/server/src/notifications/held.ts` and
 `apps/web/src/frame/devices-section.tsx`.
 
-Was die Seiten der Web-App vom Server laden (Geräte, Mitglieder, Richtlinie), hält
-TanStack Query (`apps/web/src/queries.ts`): ein Cache je geöffnetem Konto, nur im Speicher, ohne
-Persister, beim Sperren geleert. Die Schlüssel der Abfragen nennen nur die Daten, nie ein Token,
-einen Schlüssel oder ein Geheimnis; das Token kommt beim Laden aus der Sitzung.
+What the pages of the web app load from the server (devices, members, policy) is held by
+TanStack Query (`apps/web/src/queries.ts`): one cache per opened account, only in memory, without a
+persister, cleared when locking. The query keys name only the data, never a token,
+a key or a secret; the token comes from the session at load time.
 
-Umgesetzt in `packages/crypto/src/device.ts` (Fingerabdruck, Gerätecode, Vergleichscode),
-`packages/core/src/account/pairing.ts` (Paket, erste Entsperrung),
-`apps/server/src/auth/pairings.ts` und in der Web-App in `apps/web/src/pairing/` (die Zustimmung
-in `consent.ts`). Das Gerätepaket (F-02) und der Vergleichscode sind dieselben wie vor Issue #175;
-neu ist nur die Bezeichnung `kennwort/device-entry/v1` des Gerätecodes mit eigenen Testvektoren
-(`packages/crypto/src/device.test.ts`). Der QR-Code ist ein
-Link auf `/link` des Servers mit ID, Fingerabdruck und `r` im Fragment: Die Kamera-App des
-entsperrten Geräts öffnet ihn, die App liest das Fragment einmal vor dem ersten Rendern und entfernt
-es sofort aus Adresse, Verlauf und dem Zustand des Routers (`takeStartFragment` in
-`apps/web/src/navigation.ts`), ebenso beim Link des Notfall-Kits auf `/unlock` und bei der
-Einladung auf `/invite` ([P-08](#p-08-einladung)); der Link lässt sich auch einfügen. Öffnet jemand
-einen solchen Link in dem Tab, der schon auf derselben Seite steht, lädt der Browser die Seite nicht
-neu und ändert nur das Fragment: Die Navigation fängt das ab (`popstate` und `hashchange`), nimmt das
-Fragment auf dieselbe Weise heraus, bevor der Router die Adresse lädt, und gibt es der offenen Seite,
-die damit neu beginnt (`onFragment`). Das neue Gerät fragt alle vier Sekunden nach.
+Implemented in `packages/crypto/src/device.ts` (fingerprint, device code, comparison code),
+`packages/core/src/account/pairing.ts` (package, first unlock),
+`apps/server/src/auth/pairings.ts` and in the web app in `apps/web/src/pairing/` (the consent
+in `consent.ts`). The device package (F-02) and the comparison code are the same as before issue #175;
+new is only the label `kennwort/device-entry/v1` of the device code with its own test vectors
+(`packages/crypto/src/device.test.ts`). The QR code is a
+link to `/link` of the server with ID, fingerprint and `r` in the fragment: the camera app of the
+unlocked device opens it, the app reads the fragment once before the first render and removes
+it immediately from address, history and the router's state (`takeStartFragment` in
+`apps/web/src/navigation.ts`), and likewise for the link of the recovery kit to `/unlock` and for the
+invitation to `/invite` ([P-08](#p-08-einladung)); the link can also be pasted. If someone opens
+such a link in the tab that is already on the same page, the browser does not reload the page
+and changes only the fragment: the navigation catches that (`popstate` and `hashchange`), takes the
+fragment out in the same way before the router loads the address, and gives it to the open page,
+which starts over with it (`onFragment`). The new device polls every four seconds.
 
-**Wehrt ab:** E-09, E-10, E-25.
+**Defends against:** E-09, E-10, E-25.
 
-### P-05 Tresor anlegen und Mitglieder aufnehmen
+### P-05 Creating a vault and adding members { #p-05-tresor-anlegen-und-mitglieder-aufnehmen }
 
-1. Anlegen: VK₀ zufällig; der Genesis-Eintrag des Mitgliedschafts-Logs
-   ([P-06](#p-06-mitgliedschafts-log)) nennt den Anlegenden als Verwalter.
-2. Aufnehmen: Ein Verwalter prüft das Zertifikat des neuen Mitglieds
-   ([P-07](#p-07-firmen-wurzelschlussel-und-zertifikate)), verpackt VKₑ an dessen X-Wing-Schlüssel
-   (F-02) und signiert einen Log-Eintrag mit Konto, Fingerabdruck, Rolle (lesen, bearbeiten,
-   verwalten), optional Ablaufzeit, und der Bindung von VKₑ.
-3. Das neue Mitglied entpackt VKₑ und prüft die Bindung gegen den signierten Log-Eintrag seiner
-   Epoche; ein Paket, das der Server mit einem eigenen Schlüssel gebaut hat, passt nicht (E-16).
-4. Zugriff anfragen: Der Server legt nur eine Anfrage ab; erst ein Verwalter führt Schritt 2 aus.
-   Gebaut: `POST /api/vaults/:id/requests` (ein Konto der Firma, das nicht Mitglied ist), `GET` und
-   `DELETE` für die aktuellen Verwalter (zurückziehen darf auch, wer gefragt hat); ein gespeichertes
-   `aufnehmen` oder `rolle` für das Konto löscht die Anfrage. Wessen Zeit abgelaufen ist, der steht
-   noch im Log und fragt erneut an; freigegeben wird er mit `rolle` ohne Ablaufzeit, denn ein
-   zweites `aufnehmen` nimmt `verifyLog` nicht. Freigeben kann der Client nur für ein Konto, dessen
-   Zertifikat der gemerkte Wurzelschlüssel bestätigt.
+1. Creating: VK₀ is random; the genesis entry of the membership log
+   ([P-06](#p-06-mitgliedschafts-log)) names the creator as manager.
+2. Adding: a manager checks the new member's certificate
+   ([P-07](#p-07-firmen-wurzelschlussel-und-zertifikate)), wraps VKₑ to their X-Wing key
+   (F-02) and signs a log entry with account, fingerprint, role (read, edit,
+   manage), optionally an expiry time, and the commitment to VKₑ.
+3. The new member unwraps VKₑ and checks the commitment against the signed log entry of their
+   epoch; a package that the server built with a key of its own does not match (E-16).
+4. Requesting access: the server only stores a request; only a manager carries out step 2.
+   Built: `POST /api/vaults/:id/requests` (an account of the company that is not a member), `GET` and
+   `DELETE` for the current managers (whoever asked may also withdraw); a stored
+   `add` or `role` for the account deletes the request. A member whose time has expired is
+   still in the log and requests again; they are approved with `role` without an expiry time, because
+   `verifyLog` does not accept a second `add`. The client can approve only for an account whose
+   certificate is confirmed by the pinned root key.
 
-So ist es gebaut: `createVault` und `addMember` in `packages/core/src/membership/vault-ops.ts`
-erzeugen den Eintrag und das an das Mitglied verpackte VKₑ; `changeAccess` und `removeMember`
-signieren `rolle` und `entfernen`, `openVaultKey` entpackt VKₑ nur, wenn das Log es bindet. Der
-Server legt beides ab (`POST /api/vaults/:id/log` mit Eintrag und, genau bei `anlegen` und
-`aufnehmen`, dem verpackten Schlüssel); `GET /api/vaults` nennt die Tresore, in denen das Konto
-nach dem Log Mitglied ist, `GET /api/vaults/:id/log` und `/keys` geben Log und eigene Schlüssel
-nur an Konten, die gerade Mitglied sind; wer entfernt wurde oder abgelaufen ist, sieht keinen
-neuen Eintrag mehr. Seinen alten Schlüssel behält er trotzdem; erst der Schlüsselwechsel
-([P-11](#p-11-austritt-und-schlusselwechsel)) verteilt ein neues VK, das er nicht bekommt.
+This is how it is built: `createVault` and `addMember` in `packages/core/src/membership/vault-ops.ts`
+generate the entry and the VKₑ wrapped to the member; `changeAccess` and `removeMember`
+sign `role` and `remove`, `openVaultKey` unwraps VKₑ only if the log binds it. The
+server stores both (`POST /api/vaults/:id/log` with the entry and, exactly for `create` and
+`add`, the wrapped key); `GET /api/vaults` names the vaults in which the account
+is a member according to the log, `GET /api/vaults/:id/log` and `/keys` give log and own keys
+only to accounts that are currently members; whoever was removed or has expired sees no
+new entry any more. They keep their old key nevertheless; only the key change
+([P-11](#p-11-austritt-und-schlusselwechsel)) distributes a new VK, which they do not get.
 
-Der Name eines Tresors liegt als F-01-Geheimtext mit VKₑ beim Server:
+The name of a vault is stored at the server as an F-01 ciphertext with VKₑ:
 
 ```text
-name = F-01(VKₑ, Name in UTF-8 NFC, 1 bis 100 Zeichen, zweck = "vault-name", kontext = tresor-ID, epoche)
+name = F-01(VKₑ, name in UTF-8 NFC, 1 to 100 characters, purpose = "vault-name", context = vault ID, epoch)
 ```
 
-Seit #177 bindet ihn das Mitgliedschafts-Log: Beim Anlegen und bei jedem Umbenennen signiert ein
-Verwalter einen Eintrag `umbenennen` ([P-06](#p-06-mitgliedschafts-log)) mit
-`name-bindung = SHA-512/256(name)`, und der Server nimmt den Geheimtext nur zusammen mit genau
-diesem Eintrag (`POST /api/vaults/:id/log` mit `name`; die frühere Route `PUT …/name` gibt es nicht
-mehr). Der Client zeigt nur den Namen, dessen Hash zur neuesten Bindung des geprüften Logs passt,
-geöffnet mit dem Schlüssel der Epoche dieses Eintrags (`boundName`, `renameVault` in
+Since #177, the membership log binds it: at creation and at every renaming, a
+manager signs an entry `rename` ([P-06](#p-06-mitgliedschafts-log)) with
+`name-commitment = SHA-512/256(name)`, and the server accepts the ciphertext only together with exactly
+this entry (`POST /api/vaults/:id/log` with `name`; the earlier route `PUT …/name` no longer
+exists). The client shows only the name whose hash matches the newest commitment of the verified log,
+opened with the key of the epoch of this entry (`boundName`, `renameVault` in
 `packages/core/src/membership/vault-life.ts`, `sealVaultName`, `openVaultName` in `vault-name.ts`).
-Liefert der Server einen anderen Geheimtext – einen früheren Namen, den eines anderen Tresors oder
-keinen –, öffnet der Client den Tresor nicht (`name-rollback`); dasselbe gilt beim Notfallzugriff
-([P-14](#p-14-notfallzugriff)). Nach einem Schlüsselwechsel versiegelt der Client des Verwalters
-den Namen neu und hängt dafür wieder `umbenennen` an; bis dahin liest ihn der ältere Schlüssel, und
-wer erst danach aufgenommen wurde, sieht „Tresor ohne Namen“. Umbenannt wird nicht, solange ein
-Schlüsselwechsel aussteht.
+If the server delivers a different ciphertext – an earlier name, that of another vault or
+none –, the client does not open the vault (`name-rollback`); the same applies to emergency access
+([P-14](#p-14-notfallzugriff)). After a key change, the manager's client seals
+the name anew and appends `rename` again for it; until then the older key reads it, and
+whoever was added only after that sees “Unnamed vault”. There is no renaming as long as a
+key change is due.
 
-Restrisiko: Ein Tresor aus der Zeit vor #177 hat noch keine Bindung; sein Name öffnet wie bisher
-mit dem Schlüssel der Epoche, die der Server nennt, und der Server kann einen früheren Namen
-zurückspielen, bis ein Verwalter umbenennt oder den Schlüssel wechselt. Und wie bei jedem Eintrag
-des Logs kann der Server einem Gerät, das das neueste `umbenennen` noch nie gesehen hat, das Log
-davor zeigen ([P-06](#p-06-mitgliedschafts-log)).
+Residual risk: a vault from the time before #177 has no commitment yet; its name opens as before
+with the key of the epoch that the server names, and the server can replay an earlier name
+until a manager renames the vault or changes the key. And as with every entry
+of the log, the server can show a device that has never seen the newest `rename` the log
+before it ([P-06](#p-06-mitgliedschafts-log)).
 
-Web-App und Extension laden jeden Tresor über `loadVaults`
-(`packages/client/src/vaults/vaults.ts`): Log mit `verifyLog` gegen den gemerkten Stand prüfen, VKₑ nur
-mit passender Bindung annehmen, nur öffnen, solange das Konto nach dem Log und der eigenen Uhr
-Mitglied ist, den neuen Stand im Kontozustand merken.
+Web app and extension load every vault through `loadVaults`
+(`packages/client/src/vaults/vaults.ts`): check the log with `verifyLog` against the remembered head, accept VKₑ only
+with a matching commitment, open only as long as the account is a member according to the log and one's own
+clock, remember the new head in the account state.
 
-Aufnehmen, Rolle ändern und Entfernen signiert der Client des Verwalters in
-`apps/web/src/vaults/vault-members.ts`; aufnehmen lässt er nur Konten, deren Zertifikat der
-gemerkte Wurzelschlüssel bestätigt, und die signierte Zeit ist nie früher als die des letzten
-Eintrags. Antwortet der Server `409`, hat ein anderes Gerät zuerst geschrieben: Der Client lädt das
-Log neu, bevor er es noch einmal versucht.
+Adding, changing a role and removing are signed by the manager's client in
+`apps/web/src/vaults/vault-members.ts`; it allows adding only accounts whose certificate the
+pinned root key confirms, and the signed time is never earlier than that of the last
+entry. If the server answers `409`, another device has written first: the client reloads the
+log before it tries again.
 
-Den persönlichen Tresor legt die Web-App nur für ein Konto an, das noch nie einen Tresor gesehen
-hat (keine Logs im Kontozustand): Verschweigt der Server die Tresore eines Kontos, deckt kein neuer
-Tresor das zu. Seine ID ist `kdf(AK, leer, "kennwort/personal-vault/v1", konto-ID)`, gekürzt auf
-16 Byte; zwei Geräte desselben Kontos wählen dieselbe, und nur der erste Genesis-Eintrag zählt.
-Hat das Konto seinen AK erneuert ([P-12](#p-12-recovery-kit)), steht die erste ID im Kontozustand
-(`personalVault`) und gilt vor der Ableitung.
+The web app creates the personal vault only for an account that has never seen a vault
+(no logs in the account state): if the server withholds an account's vaults, no new
+vault covers that up. Its ID is `kdf(AK, empty, "kennwort/personal-vault/v1", account ID)`, truncated to
+16 bytes; two devices of the same account choose the same one, and only the first genesis entry counts.
+If the account has renewed its AK ([P-12](#p-12-recovery-kit)), the first ID is in the account state
+(`personalVault`) and takes precedence over the derivation.
 
-**Wehrt ab:** E-02, E-05, E-06, E-16, E-27.
+**Defends against:** E-02, E-05, E-06, E-16, E-27.
 
-### P-06 Mitgliedschafts-Log
+### P-06 Membership log { #p-06-mitgliedschafts-log }
 
-Ein Log je Tresor, eine Hash-Kette signierter Einträge:
-
-```text
-eintrag = enc("kennwort/log/v1", tresor-ID, seq, vorgänger-hash, epoche, aktion, konto-ID,
-              fingerabdruck, rolle, gültig-bis, vk-bindung, zeit, unterzeichner-ID, zuletzt-gesehen)
-          ‖ F-03-Signatur(unterzeichner, "log", …)
-hash    = SHA-512/256(eintrag)
-aktion  ∈ { anlegen, aufnehmen, entfernen, rolle, schlüsselwechsel, schlüsselerneuerung }
-vk-bindung = bindung(VKₑ, "vault-key", tresor-ID, epoche)    (F-02; leer bei entfernen, rolle
-                                                              und schlüsselerneuerung)
-```
-
-Zwei Aktionen haben seit #177 die Version 2 des Eintrags: dieselben Felder unter eigenem Etikett,
-gefolgt von der Bindung an den versiegelten Namen ([P-05](#p-05-tresor-anlegen-und-mitglieder-aufnehmen)).
+One log per vault, a hash chain of signed entries:
 
 ```text
-eintrag₂ = enc("kennwort/log/v2", …die Felder von v1…, name-bindung) ‖ F-03-Signatur(unterzeichner, "log", …)
-aktion   ∈ { umbenennen, löschen }
-name-bindung = SHA-512/256(F-01-Geheimtext des Namens)    (32 Byte bei umbenennen, leer bei löschen)
+entry  = enc("kennwort/log/v1", vault ID, seq, previous-hash, epoch, action, account ID,
+             fingerprint, role, valid-until, vk-commitment, time, signer ID, last-seen)
+         ‖ F-03 signature(signer, "log", …)
+hash   = SHA-512/256(entry)
+action ∈ { create, add, remove, role, rotate, rekey }
+vk-commitment = commitment(VKₑ, "vault-key", vault ID, epoch)    (F-02; empty for remove, role
+                                                                  and rekey)
 ```
 
-Beide nennen als Konto den Unterzeichner selbst, mit leerer Rolle, ohne Ablaufzeit, Fingerabdruck
-und `vk-bindung`, in der aktuellen Epoche; signieren darf sie nur ein Verwalter. `löschen` beendet
-das Log: Danach nimmt `verifyLog` keinen Eintrag mehr an. Ein Eintrag der Version 1 trägt keine
-`name-bindung`; eine angehängte, die seine Signatur nicht deckt, lehnt `verifyLog` ab. Die
-Testvektoren stehen in `packages/crypto/vectors/log-v2.json`, mit libsodium und `node:crypto`
-gerechnet. Ein Client, der Version 2 nicht kennt, öffnet einen Tresor mit einem solchen Eintrag
-nicht (unbekannte Aktion), statt ihn zu überlesen.
+Since #177, two actions have version 2 of the entry: the same fields under a label of their own,
+followed by the commitment to the sealed name ([P-05](#p-05-tresor-anlegen-und-mitglieder-aufnehmen)).
 
-Auf dem Draht heißen die Aktionen `create`, `add`, `remove`, `role`, `rotate`, `rekey`, `rename`
-und `delete`.
-`schlüsselerneuerung` (seit K-307 Teil e) nennt für ein Mitglied, dessen Konto seine Schlüssel
-erneuert hat ([P-12](#p-12-recovery-kit)), den Fingerabdruck des neuen Bündels, mit derselben Rolle
-und demselben Ablauf wie bisher; signiert vom Mitglied selbst mit dem neuen Schlüssel, gleich mit
-welcher Rolle, oder von einem Verwalter. Die Kodierung des Eintrags bleibt `kennwort/log/v1`; neu ist
-nur der Wert der Aktion, den die Signatur wie jeden anderen deckt.
+```text
+entry₂ = enc("kennwort/log/v2", …the fields of v1…, name-commitment) ‖ F-03 signature(signer, "log", …)
+action ∈ { rename, delete }
+name-commitment = SHA-512/256(F-01 ciphertext of the name)    (32 bytes for rename, empty for delete)
+```
 
-Der Client prüft bei jedem Abruf die ganze Kette ab seinem letzten Stand:
+Both name the signer themselves as the account, with an empty role, without expiry time, fingerprint
+and `vk-commitment`, in the current epoch; only a manager may sign them. `delete` ends
+the log: after it, `verifyLog` accepts no further entry. An entry of version 1 carries no
+`name-commitment`; an appended one that its signature does not cover is rejected by `verifyLog`. The
+test vectors are in `packages/crypto/vectors/log-v2.json`, computed with libsodium and `node:crypto`.
+A client that does not know version 2 does not open a vault with such an entry
+(unknown action), instead of skipping over it.
 
-- `seq` lückenlos, `vorgänger-hash` passend, Genesis mit `seq = 0` und Null-Hash (ausgelassen,
-  vertauscht, eingeschoben: E-07);
-- jede Signatur gültig, der Unterzeichner zu diesem Zeitpunkt Verwalter, sein Schlüssel und der des
-  Mitglieds durch die Firma zertifiziert (unsigniert, fremd: E-06, E-07). Geprüft wird mit dem
-  Zertifikat genau des Bündels, das das Log an dieser Stelle für den Unterzeichner nennt; bei
-  `anlegen` und bei der eigenen `schlüsselerneuerung` mit dem Bündel des Eintrags. Ein Zertifikat
-  eines Bündels, das das Konto ersetzt hat ([P-12](#p-12-recovery-kit)), gilt nur für Einträge,
-  deren signierte Zeit vor der Ausstellung des nächsten Zertifikats liegt (plus die fünf Minuten
-  Uhrenabweichung); so verifizieren alte Logs weiter, aber der alte Schlüssel hängt nichts mehr an.
-  Ebenso gilt ein Zertifikat eines Wurzelschlüssels, den das Konto nach einem bestätigten Wechsel
-  ersetzt hat ([P-07](#p-07-firmen-wurzelschlussel-und-zertifikate)), nur für Einträge vor dem
-  Wechsel und nur, wenn es vor ihm ausgestellt wurde. „Zu diesem Zeitpunkt“
-  heißt zur signierten Zeit des Eintrags; diese Zeiten sinken nie und liegen höchstens fünf
-  Minuten vor der Uhr des Prüfenden (`CLOCK_SKEW_SECONDS`), weil die Uhren der Geräte
-  auseinandergehen.
-  Restrisiko: Ein Verwalter, dessen Zugriff abgelaufen ist, kann noch Einträge mit einer Zeit vor
-  dem Ablauf anhängen, solange niemand danach geschrieben hat;
-- jeder VKₑ, den der Client entpackt, passt zur `vk-bindung` des Eintrags `anlegen` bzw.
-  `schlüsselwechsel` seiner Epoche (untergeschobener Tresor-Schlüssel: E-16);
-- der letzte Stand (`seq`, `hash`) wird gespeichert; ein kürzeres Log oder ein anderer Hash an
-  bekannter Stelle ist ein Angriff, kein Update (zurückgespielt: E-07);
-- ein Tresor gilt nur als gelöscht, wenn das geprüfte Log mit `löschen` endet. Nennt der Server
-  einen Tresor gelöscht, dessen Log das nicht zeigt, meldet der Client `not-deleted` und vergisst
-  nichts; liefert er das Log eines gelöschten Tresors später ohne das `löschen`, ist das ein
-  Rückfall. Der Client, der löscht, merkt sich den Stand mit seinem `löschen` sofort, sodass auch
-  ein Server auffällt, der das Löschen nur bestätigt und den Tresor weiter wie vorher ausliefert;
-- nennt das Log für ein Mitglied ein Bündel, das dessen Konto ersetzt hat (`superseded`), oder
-  folgt einer `schlüsselerneuerung` noch kein `schlüsselwechsel`, steht ein Wechsel aus
-  (`rotationDue`): Wer die alten Schlüssel hat, kennt VKₑ, also schreibt bis dahin niemand.
+On the wire, the actions are called `create`, `add`, `remove`, `role`, `rotate`, `rekey`, `rename`
+and `delete`.
+For a member whose account has renewed its keys ([P-12](#p-12-recovery-kit)), `rekey` (since K-307 part e)
+names the fingerprint of the new bundle, with the same role
+and the same expiry as before; signed by the member themselves with the new key, regardless of
+their role, or by a manager. The encoding of the entry remains `kennwort/log/v1`; new is
+only the value of the action, which the signature covers like any other.
 
-Gegen eine Gabelung (E-08) trägt jeder signierte Eintrag und jedes signierte Schreiben eines
-Eintrags den zuletzt gesehenen Log-Stand; trifft ein Client auf einen Stand, der nicht in seiner
-Kette liegt, warnt er. Restrisiko: Eine Gabelung fällt erst auf, wenn die getrennten Mitglieder
-wieder etwas voneinander sehen.
+At every retrieval, the client checks the whole chain from its genesis and compares it with its last head:
 
-Umgesetzt in `packages/core/src/membership/` (`verifyLog`, Zertifikate nach F-06); wie
-`packages/crypto` mit Mutation-Tests bei einer Schwelle von 100 %.
+- `seq` without gaps, `previous-hash` matching, genesis with `seq = 0` and a zero hash (omitted,
+  swapped, inserted: E-07);
+- every signature valid, the signer a manager at that point in time, their key and that of the
+  member certified by the company (unsigned, foreign: E-06, E-07). The check uses the
+  certificate of exactly the bundle that the log names for the signer at this position; for
+  `create` and for a member's own `rekey`, the bundle of the entry. A certificate
+  of a bundle that the account has replaced ([P-12](#p-12-recovery-kit)) counts only for entries
+  whose signed time is before the issue of the next certificate (plus the five minutes of
+  clock skew); this way old logs keep verifying, but the old key appends nothing more.
+  Likewise, a certificate from a root key that the account has replaced after a confirmed change
+  ([P-07](#p-07-firmen-wurzelschlussel-und-zertifikate)) counts only for entries before the
+  change and only if it was issued before it. “At that point in time”
+  means at the signed time of the entry; these times never decrease and are at most five
+  minutes ahead of the verifier's clock (`CLOCK_SKEW_SECONDS`), because the devices' clocks
+  drift apart.
+  Residual risk: a manager whose access has expired can still append entries with a time before
+  the expiry, as long as nobody has written after it;
+- every VKₑ that the client unwraps matches the `vk-commitment` of the entry `create` or
+  `rotate` of its epoch (slipped-in vault key: E-16);
+- the last head (`seq`, `hash`) is stored; a shorter log or a different hash at a
+  known position is an attack, not an update (replayed: E-07);
+- a vault counts as deleted only if the verified log ends with `delete`. If the server calls
+  a vault deleted whose log does not show that, the client reports `not-deleted` and forgets
+  nothing; if it later delivers the log of a deleted vault without the `delete`, that is a
+  rollback. The client that deletes remembers the head with its `delete` immediately, so that
+  a server that only confirms the deletion and keeps delivering the vault as before is noticed too;
+- if the log names for a member a bundle that their account has replaced (`superseded`), or
+  if a `rekey` is not yet followed by a `rotate`, a key change is due
+  (`rotationDue`): whoever has the old keys knows VKₑ, so nobody writes until then.
 
-Der Server hält die Kette nur ganz, damit ein ehrlicher Server nichts speichert, was ein Client
-verwirft: Den Genesis-Eintrag nimmt er nur von dem Konto, das den Tresor mit `POST /api/vaults`
-angelegt hat, damit kein Kollege einen neuen Tresor vor dessen Anlegendem besetzt. Er nimmt einen
-Eintrag nur vom angemeldeten Konto, mit der nächsten `seq` und dem Hash
-des letzten (sonst `409`), und nur, wenn `verifyLog` die gespeicherte Kette mit dem neuen Eintrag
-annimmt – mit dem Wurzelschlüssel der Firma und den Zertifikaten, die er hält. Damit gelten auf dem
-Server dieselben Regeln wie im Client: gültige Signatur, Verwalter zur signierten Zeit, `aufnehmen`
-nur für Nicht-Mitglieder, `rolle` und `entfernen` nur für Mitglieder, Zeiten, die nie zurückgehen
-und höchstens fünf Minuten vor seiner Uhr liegen. Dazu muss der Unterzeichner nach der Uhr des
-Servers gerade Mitglied sein: Ein Verwalter, dessen Zugriff abgelaufen ist, hängt auch mit einer
-zurückdatierten Zeit nichts mehr an (das Restrisiko oben bleibt nur gegen einen bösartigen Server).
-Welche Rechte ein aktuelles Mitglied hat, entscheidet `verifyLog` zur signierten Zeit, die nie
-zurückgeht: ein Verwalter jeden Eintrag, jedes Mitglied die eigene `schlüsselerneuerung`.
-Bei `löschen` löscht der Server in derselben Transaktion die Geheimtexte des Tresors: Einträge mit
-allen Versionen, Freigaben, verpackte Schlüssel, Anfragen und den Namen. Es bleiben die Zeile des
-Tresors, damit niemand unter derselben ID einen neuen anlegt, und das Log als Beleg: Wer beim
-Löschen Mitglied war, bekommt den Tresor in `GET /api/vaults` mit `deleted` genannt und darf nur
-noch das Log lesen. Schlüssel, Einträge, Freigaben, Anfragen (auch neue) und der Live-Strom des
-Tresors antworten mit 404, ein weiterer Log-Eintrag wird abgelehnt (403, auf einem alten Platz
-409). Tresor-Schlüssel, die in einer Notfall-Freigabe verpackt liegen ([P-14](#p-14-notfallzugriff)),
-liefert der Server für einen gelöschten Tresor nicht mehr aus, und der Client der Vertrauensperson
-öffnet keinen Tresor, dessen Log mit `löschen` endet. Das Gerät entfernt die Einträge und
-die verpackten Schlüssel des Tresors auch aus seiner Offline-Kopie ([P-22](#p-22-offline-kopie)). Eine Frist im Papierkorb
-gibt es für Tresore nicht: Sie hieße, dass der Server Geheimtexte und Schlüssel eines Tresors
-behält, den ein Verwalter gelöscht hat. Restrisiko: Ob ein bösartiger Server wirklich löscht, kann
-kein Client prüfen; und ein Gerät, das das `löschen` noch nie gesehen hat, bekommt von ihm das Log
-davor. Lässt der Server einen Tresor einfach aus der Liste weg, sieht das für das Gerät aus wie
-ein Entfernen aus dem Tresor, denn wer entfernt wurde, bekommt auch kein Log mehr: Der Tresor
-verschwindet ohne Hinweis (wie schon vor #177). Als gelöscht bezeichnet ihn die App dabei nie; die
-Mitteilung `vault-deleted` nennt Tresor und Person nur, wenn das Gerät das signierte `löschen`
-geprüft hat, und dann die Person, die es signiert hat, nicht die, die der Server nennt; sonst sagt
-sie, dass nur der Server es meldet. Den persönlichen Tresor löscht kein Client: Die Prüfung steht im Client
-(`deleteVaultFor` in `packages/client/src/vaults/vault-life.ts`), weil der Server nicht weiß,
-welcher Tresor der persönliche ist.
+Against a fork (E-08), every signed entry and every signed write of an
+entry carries the last seen log head; if a client comes across a head that is not in its
+chain, it warns. Residual risk: a fork is noticed only when the separated members
+see something of each other again.
 
-Wer entfernt und wieder aufgenommen wird, bekommt den Schlüssel neu verpackt. Einen
-`schlüsselwechsel` nimmt er nur mit dem neuen VK für genau die Mitglieder des Logs
-([P-11](#p-11-austritt-und-schlusselwechsel)). Ob ein
-Eintrag gilt, entscheidet trotzdem jeder Client mit `verifyLog`, gleich, was der Server
-durchgelassen hat.
+Implemented in `packages/core/src/membership/` (`verifyLog`, certificates per F-06); like
+`packages/crypto`, with mutation tests at a threshold of 100%.
 
-**Wehrt ab:** E-06, E-07, E-08, E-16, E-19.
+The server keeps the chain only whole, so that an honest server stores nothing that a client
+discards: it accepts the genesis entry only from the account that created the vault with `POST /api/vaults`,
+so that no colleague occupies a new vault before its creator does. It accepts an
+entry only from the signed-in account, with the next `seq` and the hash
+of the last one (otherwise `409`), and only if `verifyLog` accepts the stored chain with the new entry
+– with the company's root key and the certificates it holds. This makes the same rules apply on the
+server as in the client: valid signature, manager at the signed time, `add`
+only for non-members, `role` and `remove` only for members, times that never go back
+and are at most five minutes ahead of its clock. In addition, the signer must currently be a member by the server's
+clock: a manager whose access has expired appends nothing more even with a
+backdated time (the residual risk above remains only against a malicious server).
+Which rights a current member has is decided by `verifyLog` at the signed time, which never
+goes back: a manager any entry, any member their own `rekey`.
+On `delete`, the server deletes the vault's ciphertexts in the same transaction: entries with
+all versions, shares, wrapped keys, requests and the name. What remains is the vault's
+row, so that nobody creates a new one under the same ID, and the log as evidence: whoever was a member
+at the deletion gets the vault named in `GET /api/vaults` with `deleted` and may
+only still read the log. Keys, entries, shares, requests (new ones too) and the vault's live stream
+answer with 404, a further log entry is rejected (403, at an old position
+409). Vault keys that are wrapped in an emergency grant ([P-14](#p-14-notfallzugriff))
+are no longer delivered by the server for a deleted vault, and the trusted person's client
+opens no vault whose log ends with `delete`. The device also removes the entries and
+the wrapped keys of the vault from its offline copy ([P-22](#p-22-offline-kopie)). There is no grace period in the trash
+for vaults: it would mean that the server keeps ciphertexts and keys of a vault
+that a manager has deleted. Residual risk: no client can check whether a malicious server really
+deletes; and a device that has never seen the `delete` gets from it the log
+before it. If the server simply leaves a vault out of the list, that looks to the device like
+a removal from the vault, because whoever was removed no longer gets a log either: the vault
+disappears without a notice (as already before #177). The app never calls it deleted in that case; the
+notification `vault-deleted` names vault and person only if the device has checked the signed `delete`,
+and then the person who signed it, not the one the server names; otherwise it
+says that only the server reports it. No client deletes the personal vault: the check is in the client
+(`deleteVaultFor` in `packages/client/src/vaults/vault-life.ts`), because the server does not know
+which vault is the personal one.
 
-### P-07 Firmen-Wurzelschlüssel und Zertifikate
+Whoever is removed and added again gets the key wrapped anew. The server accepts a
+`rotate` only with the new VK for exactly the members of the log
+([P-11](#p-11-austritt-und-schlusselwechsel)). Whether an
+entry counts is nevertheless decided by every client with `verifyLog`, regardless of what the server
+has let through.
 
-- Beim Anlegen der Firma erzeugt der Inhaber einen Ed25519-Wurzelschlüssel; der private Teil liegt
-  an jeden Inhaber und Admin verpackt (F-02). Der erste Inhaber hat ihn in seinem Kontozustand.
-  Gibt ein Inhaber einem anderen Konto eine Rolle (`PUT /api/members/:id/role`), signiert sein
-  Client ein neues Zertifikat mit dieser Rolle und verpackt für Inhaber und Admins den privaten
-  Wurzelschlüssel an das zertifizierte Bündel (F-02, Zweck `root-key`, Kontext Firmen-ID und
-  Konto-ID); ein Mitarbeiter bekommt keinen, und der Server löscht einen früheren. Der Client des
-  Empfängers holt ihn mit `GET /api/account/root-grant` und nimmt ihn nur, wenn sein öffentlicher
-  Teil den gemerkten Fingerabdruck hat; einen Schlüssel, den der Server selbst verpackt hat, lehnt er
-  ab. Danach steht er im Kontozustand, für jedes Gerät des Kontos. Rollen gibt nur ein Inhaber, und
-  nie sich selbst: So bleibt immer ein Inhaber; der Server prüft den Aufrufer dafür noch einmal in
-  derselben Transaktion, in der er schreibt. Ein neues Zertifikat ist immer später ausgestellt als
-  das, das es ersetzt, und jeder Client merkt sich je Konto das neueste, das er gesehen hat (im
-  Kontozustand); ein älteres, das der Server zurückspielt, gilt nicht mehr, auch nicht, um einen
-  Wurzelschlüssel anzunehmen. Hat ein Konto seine Schlüssel erneuert ([P-12](#p-12-recovery-kit)),
-  führt der Server die Zertifikate der ersetzten Bündel weiter (Tabelle `superseded_certificates`,
-  in `GET /api/members` als `previous`), damit die Logs und Datensätze verifizieren, die die alten
-  Schlüssel signiert haben; jeder Client prüft auch sie unter dem gemerkten Wurzelschlüssel und
-  nimmt nur solche, die älter sind als das aktuelle. Liefert der Server ein aktuelles, das nicht
-  stimmt, oder keines, obwohl der Client ein neueres gesehen hat als das neueste der früheren, hat
-  er das Zertifikat versteckt oder verfälscht, das die früheren begrenzt: Das Konto gilt dann als
-  ungültig, und die früheren zählen nicht, statt dass die alten Schlüssel wieder ohne Grenze
-  signieren. Ein neues Bündel für ein bekanntes Konto nimmt
-  ein Client nur mit einem neueren Zertifikat; im Kontozustand gewinnt beim Zusammenführen das
-  Bündel der Seite, die das neuere Zertifikat gesehen hat, sonst bleibt ein anderes Bündel ein
-  Angriff. Ein Gerät, das die neuere Rolle nie gesehen hat, kann der Server so
-  noch täuschen; den lückenlosen Nachweis bringt erst ein signiertes Log der Firmenrollen. Wer zum Mitarbeiter wird, verliert den
-  Wurzelschlüssel auf dem Server, nicht aber eine Kopie, die er schon hat; davor schützt der neue
-  Wurzelschlüssel (unten).
-- Der Wurzelschlüssel signiert die Schlüsselbündel der Mitarbeiter (F-06) und die
-  Firmen-Richtlinien, darunter den Firmen-Recovery-Schlüssel und ob Firmen-Recovery an ist.
-- **Namen der Mitglieder (F-06 v2).** Wen jemand beim Teilen oder Aufnehmen wählt, wählt er nach
-  dem Namen. Als Name eines Kontos zeigt ein Client deshalb nur, was im geprüften Zertifikat steht
-  (`checkMembers`, Feld `name`); was `GET /api/members` daneben als Namen nennt (die Beschriftung
-  der Einladung, der Name vom Anmeldedienst), ist das Wort des Servers und erscheint überall, wo
-  eine Person steht oder gewählt wird, nur als „… (Name unbestätigt)“ (`unconfirmedName`), und gar
-  nicht, wenn es ein verstecktes Zeichen enthält oder das Konto nicht vertrauenswürdig ist. Vertauscht der
-  Server die Namen zweier bestätigter Konten, ändert das an signierten Namen nichts; vertauscht er
-  sie in den Zertifikaten oder die Zertifikate selbst, sind beide Konten ungültig, und kein Client
-  verpackt etwas an sie.
-    - Den Namen bekommt ein Konto mit seinem ersten Zertifikat: bei einer Einladung den, den der
-      Einladende eingetippt hat. Sein Client merkt ihn sich dafür im Kontozustand
-      (`invitationNames`), bevor der Server von der Einladung erfährt, und signiert beim Bestätigen
-      diesen, nie die Beschriftung, die der Server liefert. Der erste Inhaber signiert seinen bei der
-      Einrichtung selbst ([P-01](#p-01-konto-anlegen)). Bei einem Konto vom Anmeldedienst
-      ([P-25](#p-25-anmeldung-uber-openid-connect)) trägt ihn der Inhaber oder Admin im Dialog des
-      Codevergleichs ein; der Name vom Anmeldedienst ist nur der Vorschlag.
-    - Ein neuer oder geänderter Name ist ein neues Zertifikat für dasselbe Bündel und dieselbe
-      Rolle, später ausgestellt als jedes, das der signierende Client für das Konto gesehen hat
-      (`nameMember`), signiert mit dem Wurzelschlüssel, den nur Inhaber und Admins halten.
-      `PUT /api/members/:id/name` nimmt es nur von einem Inhaber oder Admin, nur für ein Konto mit
-      Zertifikat, das noch in der Firma ist, nur mit einem Namen, mit gültiger Signatur des
-      Wurzelschlüssels, den der Server hält, für dieselben Schlüssel und dieselbe Rolle und später
-      als das Zertifikat, das es ersetzt; er schreibt `member-renamed` ins Audit-Log. So trägt ein
-      Inhaber oder Admin auch den Namen eines Kontos nach, dessen Zertifikat noch keinen hat
-      (v1, vor dieser Version bestätigt), auch den eigenen.
-    - **Wem das Konto gehört**, sagt das Zertifikat nicht, nur welche Schlüssel es hat. Trägt ein
-      Inhaber oder Admin einen Namen nach, zeigt der Dialog darum den Vergleichscode des Bündels
-      (F-04), an das der Name signiert wird, und er vergleicht ihn mit dem Code, den die Person
-      auf ihrem eigenen Gerät unter „Meinen Code zeigen“ sieht. Was der Server als Namen nennt,
-      steht als dessen Wort daneben und wird nie in das Feld übernommen: Sonst signierte der
-      Firmenschlüssel einen Namen, den der Server vorher vertauscht hat. Beim eigenen Konto entfällt
-      der Vergleich; der Client signiert den eigenen Namen nur an die Schlüssel, die er selbst hält.
-      Ein schon signierter Name lässt sich ohne Vergleich ändern: Er steht bereits an diesen
-      Schlüsseln.
-    - Zwei Mitgliedern, die noch in der Firma sind, signiert ein Client nicht denselben Namen
-      (verglichen nach NFKC und in Kleinbuchstaben): beim Nachtragen und Ändern nicht, beim
-      Anmeldedienst nicht, und eine Einladung, deren Name inzwischen vergeben ist, bestätigt er
-      ohne Namen. Der Server prüft das nicht.
-    - Jedes Zertifikat, das ein Client neu ausstellt, übernimmt den Namen aus dem geprüften: bei
-      einer neuen Rolle, einem neuen Wurzelschlüssel und nach einer Schlüsselerneuerung
-      ([P-12](#p-12-recovery-kit), aus dem neuesten früheren Zertifikat). Der Server nimmt eine
-      Rolle oder einen Wurzelwechsel nur mit unverändertem Namen; einen Namen ändert allein der
-      Schritt oben.
-    - Ein Name unter einem Wurzelschlüssel, den die Firma ersetzt hat (Status „Alter
-      Firmenschlüssel“, oder das frühere Zertifikat eines erneuerten Bündels), zählt wie das Wort
-      des Servers: Wer den alten Schlüssel behalten hat, kann ein Zertifikat mit jedem Namen
-      zurückdatieren.
-    - Restrisiken: Spielt der Server ein früheres Zertifikat eines Kontos zurück, zeigt ein Gerät
-      den früheren signierten Namen oder, bei einem Zertifikat ohne Namen, „Name unbestätigt“; nie
-      den Namen eines anderen Kontos. Das neueste gesehene Zertifikat je Konto merkt sich bisher
-      nur das Konto, das selbst signiert (Name, Rolle, Bestätigung); die Geräte der übrigen
-      Mitglieder erkennen das Zurückspielen nicht. Wer einen Namen nachträgt, ohne den Code zu
-      vergleichen, signiert, was er für richtig hält; wie bei jedem Vergleichscode schützt nur der
-      Vergleich. Buchstaben verschiedener Schriften, die gleich aussehen (lateinisches a,
-      kyrillisches а), bleiben möglich: Einen Namen signiert nur ein Inhaber oder Admin, und er
-      sieht ihn dabei. Ein eigenes signiertes Log der Namensänderungen gibt es so wenig wie eines
-      der Firmenrollen.
-- Clients merken sich den Fingerabdruck des Wurzelschlüssels beim ersten Kontakt (TOFU) und zeigen
-  ihn zum Vergleich an. Ein anderer Wurzelschlüssel oder ein neues Bündel für ein bekanntes Konto
-  löst eine deutliche Warnung aus und wird nicht stillschweigend übernommen.
+**Defends against:** E-06, E-07, E-08, E-16, E-19.
 
-- Den öffentlichen Wurzelschlüssel schickt der erste Inhaber beim Anlegen der Firma mit; der Server
-  gibt ihn unter `GET /api/company` heraus. Ein Client nimmt ihn nur, wenn sein Fingerabdruck dem
-  gemerkten gleicht, und prüft damit jedes Zertifikat der Mitgliederliste (`GET /api/members`):
-  bestätigt ist ein Mitglied nur mit einem Zertifikat dieses Wurzelschlüssels für genau sein Konto,
-  seine Schlüssel und seine Rolle. Passt der Wurzelschlüssel nicht, vertraut der Client keinem
-  Mitglied und sagt das.
-- Die **Firmen-Richtlinie** (F-07) signiert ein Inhaber mit dem Wurzelschlüssel
-  (`PUT /api/company/policy`); der Server nimmt sie nur von Inhabern, für diese Firma, mit einer
-  gültigen Signatur des Wurzelschlüssels aus der Einrichtung und mit höherer Version, und gibt sie
-  mit `GET /api/company` heraus. Jeder Client prüft sie unter dem gemerkten Wurzelschlüssel, merkt
-  sich die höchste Version im Kontozustand und nimmt keine ältere mehr, auch nicht „keine
-  Richtlinie“, nachdem er eine gesehen hat. Dann gilt ihre Sperrzeit, gezählt ab der letzten
-  Benutzung: Kommt die Richtlinie erst nach dem Entsperren an, verschiebt ihr Eintreffen das
-  automatische Sperren nicht, und ein Konto, das schon länger unbenutzt ist, sperrt sofort. Eine Richtlinie, die nicht
-  besteht, ändert nichts: Der Client bleibt bei der letzten gültigen und zeigt eine Warnung. Ihre
-  Sperrzeit steht dafür mit der Version im Kontozustand; auch nach einem Neuladen oder auf einem
-  anderen Gerät kann der Server sie nicht verlängern, indem er die Richtlinie weglässt.
-  Der **Name der Firma** steht in derselben Richtlinie (F-07 v2). Clients zeigen in Seitenleiste,
-  Einstellungen und Recovery-Kit nur diesen, gemerkt im Kontozustand, und ohne ihn „Eigene Firma“;
-  ein Wort des Servers dafür gibt es nicht. Ändern kann ihn, wer die Richtlinie signieren darf: ein
-  Inhaber mit dem Wurzelschlüssel. Jede neue Richtlinie (Sperrzeit, Firmen-Recovery, neuer
-  Wurzelschlüssel) übernimmt den Namen aus der geprüften. Einen früheren Namen kann der Server einem
-  Gerät, das die neuere Version kennt, nicht unterschieben; einem, das sie nicht kennt, kann er sie
-  wie jede Richtlinie vorenthalten.
-  Mit `recovery = 1` nennt sie den Fingerabdruck des Firmen-Recovery-Schlüssels
-  ([P-13](#p-13-firmen-recovery)); nur an diesen Schlüssel hinterlegt ein Client.
-- Der gemerkte Fingerabdruck steht im Schlüsselblock unter AK
-  ([Schlüsselhierarchie](#schlusselhierarchie)), nicht nur auf einem Gerät: Jedes Gerät des Kontos
-  prüft gegen ihn, auch eines, das mit Passphrase, Recovery-Kit oder Firmen-Recovery entsperrt.
+### P-07 Company root key and certificates { #p-07-firmen-wurzelschlussel-und-zertifikate }
 
-**Neuer Wurzelschlüssel (K-307 Teil f).** Geht ein Inhaber oder Admin aus der Firma oder wird er
-zum Mitarbeiter, behält er eine Kopie des Wurzelschlüssels und könnte mit einem Server Bündel
-zertifizieren oder eine Richtlinie signieren. Darum ersetzt der Client des Inhabers, der ihn
-entfernt oder herabstuft, den Wurzelschlüssel sofort; von Hand geht das unter „Mitglieder“ →
-„Neuen Firmenschlüssel anlegen“ (`replaceRoot` in `packages/client/src/root/root-change.ts`,
-`rotateRoot` in `packages/core/src/membership/root-rotation.ts`). In einem Zug
+- When the company is created, the owner generates an Ed25519 root key; its private part is
+  wrapped to every owner and admin (F-02). The first owner has it in their account state.
+  When an owner gives another account a role (`PUT /api/members/:id/role`), their
+  client signs a new certificate with this role and, for owners and admins, wraps the private
+  root key to the certified bundle (F-02, purpose `root-key`, context company ID and
+  account ID); an employee gets none, and the server deletes an earlier one. The recipient's
+  client fetches it with `GET /api/account/root-grant` and accepts it only if its public
+  part has the pinned fingerprint; it rejects a key that the server wrapped itself.
+  After that it is in the account state, for every device of the account. Only an owner gives roles, and
+  never to themselves: so there is always an owner left; for this the server checks the caller once more in
+  the same transaction in which it writes. A new certificate is always issued later than
+  the one it replaces, and every client remembers for each account the newest one it has seen (in
+  the account state); an older one that the server replays no longer counts, not even for accepting a
+  root key. If an account has renewed its keys ([P-12](#p-12-recovery-kit)),
+  the server keeps the certificates of the replaced bundles (table `superseded_certificates`,
+  in `GET /api/members` as `previous`), so that the logs and records signed by the old
+  keys verify; every client checks these too under the pinned root key and
+  accepts only those that are older than the current one. If the server delivers a current one that is not
+  correct, or none although the client has seen a newer one than the newest of the previous ones,
+  it has hidden or falsified the certificate that limits the previous ones: the account then counts as
+  invalid, and the previous ones do not count, instead of the old keys signing without a limit
+  again. A client accepts a new bundle for a known account
+  only with a newer certificate; in the account state, merging lets the
+  bundle of the side win that has seen the newer certificate, otherwise a different bundle remains an
+  attack. The server can still deceive a device that has never seen the newer role
+  this way; only a signed log of the company roles will bring gapless proof. Whoever becomes an employee loses the
+  root key on the server, but not a copy they already have; the new
+  root key protects against that (below).
+- The root key signs the employees' key bundles (F-06) and the
+  company policies, among them the company recovery key and whether company recovery is on.
+- **Member names (F-06 v2).** Whoever picks someone when sharing or adding picks them by
+  name. As the name of an account, a client therefore shows only what is in the checked certificate
+  (`checkMembers`, field `name`); what `GET /api/members` gives as a name beside it (the invitation's
+  label, the name from the identity provider) is the server's word and appears, wherever
+  a person is shown or chosen, only as “… (name unconfirmed)” (`unconfirmedName`), and not at
+  all if it contains a hidden character or the account is not trustworthy. If the
+  server swaps the names of two confirmed accounts, that changes nothing about signed names; if it swaps
+  them in the certificates, or the certificates themselves, both accounts are invalid, and no client
+  wraps anything to them.
+    - An account gets its name with its first certificate: for an invitation, the one the
+      inviter typed in. Their client remembers it for this in the account state
+      (`invitationNames`) before the server learns of the invitation, and when confirming signs
+      this one, never the label the server delivers. The first owner signs their own during
+      setup ([P-01](#p-01-konto-anlegen)). For an account from the identity provider
+      ([P-25](#p-25-anmeldung-uber-openid-connect)), the owner or admin enters it in the dialog of the
+      code comparison; the name from the identity provider is only the suggestion.
+    - A new or changed name is a new certificate for the same bundle and the same
+      role, issued later than any the signing client has seen for the account
+      (`nameMember`), signed with the root key, which only owners and admins hold.
+      `PUT /api/members/:id/name` accepts it only from an owner or admin, only for an account with a
+      certificate that is still in the company, only with a name, with a valid signature of the
+      root key the server holds, for the same keys and the same role, and later
+      than the certificate it replaces; it writes `member-renamed` to the audit log. This is also how an
+      owner or admin adds the name of an account whose certificate does not have one yet
+      (v1, confirmed before this version), their own included.
+    - **Whom the account belongs to** the certificate does not say, only which keys it has. When an
+      owner or admin adds a name, the dialog therefore shows the comparison code of the bundle
+      (F-04) to which the name is signed, and they compare it with the code that the person
+      sees on their own device under “Show my code”. What the server gives as a name
+      is shown beside it as the server's word and is never copied into the field: otherwise the
+      company key would sign a name that the server had swapped before. For one's own account the
+      comparison is not needed; the client signs one's own name only to the keys it holds itself.
+      A name that is already signed can be changed without a comparison: it is already bound to these
+      keys.
+    - A client does not sign the same name for two members who are still in the company
+      (compared after NFKC and in lower case): not when adding or changing a name, not with the
+      identity provider, and an invitation whose name has been taken in the meantime it confirms
+      without a name. The server does not check this.
+    - Every certificate a client newly issues takes over the name from the checked one: for
+      a new role, a new root key and after a key renewal
+      ([P-12](#p-12-recovery-kit), from the newest previous certificate). The server accepts a
+      role or a root change only with an unchanged name; only the step above
+      changes a name.
+    - A name under a root key that the company has replaced (status “Old company
+      key”, or the previous certificate of a renewed bundle) counts like the server's
+      word: whoever kept the old key can backdate a certificate with any
+      name.
+    - Residual risks: if the server replays an earlier certificate of an account, a device shows
+      the earlier signed name or, for a certificate without a name, “Name unconfirmed”; never
+      the name of another account. So far only the account that signs itself (name, role, confirmation)
+      remembers the newest certificate seen for each account; the devices of the other
+      members do not detect the replay. Whoever adds a name without comparing the code
+      signs what they believe to be right; as with every comparison code, only the
+      comparison protects. Letters of different scripts that look the same (Latin a,
+      Cyrillic а) remain possible: only an owner or admin signs a name, and they
+      see it as they do. There is no separate signed log of name changes, just as there is none
+      of the company roles.
+- Clients pin the fingerprint of the root key on first contact (TOFU) and show
+  it for comparison. A different root key or a new bundle for a known account
+  triggers a clear warning and is not taken over silently.
 
-1. erzeugt er einen neuen Ed25519-Wurzelschlüssel und signiert den Wechsel mit dem alten und dem
-   neuen (F-14);
-2. stellt er jedem Mitglied, das der alte Schlüssel bestätigt und das noch in der Firma ist, ein
-   Zertifikat des neuen aus, für dasselbe Bündel und dieselbe Rolle und später als jedes, das er
-   für das Konto gesehen hat; wer gegangen ist, bekommt keins;
-3. verpackt er den neuen privaten Schlüssel an jeden Inhaber und Admin, der bleibt (F-02, Zweck
-   `root-key`), auch an sich selbst: Scheitert danach das Schreiben seines Kontozustands, holt er
-   ihn so zurück;
-4. signiert er die nächste Richtlinie (F-07) mit derselben Sperrzeit, demselben Firmennamen und
-   demselben Recovery-Schlüssel unter dem neuen Wurzelschlüssel.
+- The first owner sends the public root key along when creating the company; the server
+  returns it under `GET /api/company`. A client accepts it only if its fingerprint equals the
+  pinned one, and uses it to check every certificate of the member list (`GET /api/members`):
+  a member is confirmed only with a certificate of this root key for exactly their account,
+  their keys and their role. If the root key does not match, the client trusts no
+  member and says so.
+- An owner signs the **company policy** (F-07) with the root key
+  (`PUT /api/company/policy`); the server accepts it only from owners, for this company, with a
+  valid signature of the root key from the setup and with a higher version, and returns it
+  with `GET /api/company`. Every client checks it under the pinned root key, remembers
+  the highest version in the account state and no longer accepts an older one, nor “no
+  policy” after it has seen one. Its lock time then applies, counted from the last
+  use: if the policy arrives only after unlocking, its arrival does not postpone the
+  automatic lock, and an account that has already been unused for longer locks at once. A policy that does not
+  pass changes nothing: the client stays with the last valid one and shows a warning. For this its
+  lock time is in the account state together with the version; even after a reload or on
+  another device the server cannot extend it by leaving out the policy.
+  The **company name** is in the same policy (F-07 v2). Clients show only this one in the sidebar,
+  settings and recovery kit, remembered in the account state, and “Own company” without it;
+  there is no word of the server for it. Whoever may sign the policy can change it: an
+  owner with the root key. Every new policy (lock time, company recovery, new
+  root key) takes over the name from the checked one. The server cannot pass off an earlier name to a
+  device that knows the newer version; from one that does not know it, it can withhold it
+  like any policy.
+  With `recovery = 1` it names the fingerprint of the company recovery key
+  ([P-13](#p-13-firmen-recovery)); a client deposits only to this key.
+- The pinned fingerprint is in the key block under AK
+  ([Key hierarchy](#schlusselhierarchie)), not just on one device: every device of the account
+  checks against it, including one that unlocks with passphrase, recovery kit or company recovery.
 
-`PUT /api/company/root` nimmt das in einer Transaktion, nur von einem Inhaber, nur als Wechsel von
-dem Wurzelschlüssel, den der Server hält (sonst `409`: ein zweiter Wechsel vom alten Schlüssel kommt
-auf einem ehrlichen Server nicht an), mit einer Zeit innerhalb der fünf Minuten Uhrenabweichung, mit
-Zertifikaten für genau die Konten, die noch in der Firma sind und eines haben, mit Paketen für genau
-die Inhaber und Admins darunter und mit einer Richtlinie, die den Recovery-Schlüssel nennt, den er
-hält. Er führt jeden Wechsel in der Tabelle `root_changes` (Migration `0023_root_changes`) und gibt
-alle mit `GET /api/company` als `rootChanges` heraus, legt die alten Zertifikate in die Geschichte
-(`superseded_certificates`, in der Mitgliederliste `previous`) und ersetzt die verpackten
-Wurzelschlüssel. Ein ausgetretenes Konto behält das Zertifikat des alten Schlüssels.
+**New root key (K-307 part f).** If an owner or admin leaves the company or becomes
+an employee, they keep a copy of the root key and could, together with a server, certify
+bundles or sign a policy. Therefore the client of the owner who
+removes or demotes them replaces the root key at once; by hand this works under “Members” →
+“Create a new company key” (`replaceRoot` in `packages/client/src/root/root-change.ts`,
+`rotateRoot` in `packages/core/src/membership/root-rotation.ts`). In one go it
 
-**Nur nach Bestätigung.** Den Wechsel kann auch signieren, wer gegangen ist. Darum nimmt kein Client
-einen Wechsel wegen seiner Signaturen (`rootOf` in `packages/core/src/membership/root-change.ts`):
-Führt eine Kette signierter Wechsel dieser Firma, deren Zeiten nie zurückgehen, vom gemerkten
-Wurzelschlüssel zu dem, den der Server liefert, zeigt die Seite „Mitglieder“ den Vergleichscode des
-neuen Schlüssels (60 Ziffern, F-04) und bittet, ihn mit einem Inhaber zu vergleichen, am besten
-persönlich oder am Telefon. Jeder sieht den Code des Schlüssels, den sein Konto gemerkt hat, unter
-„Firmenschlüssel“ auf derselben Seite. Bis die Person „Code stimmt, übernehmen“ wählt, vertraut
-der Client keinem Mitglied, prüft keine Richtlinie und öffnet keinen Tresor. Danach steht der neue
-Fingerabdruck im Kontozustand, der alte Schlüssel mit seinem Nachfolger und der Zeit des Wechsels
-in `retiredRoots`, und im Schlüsselblock unter AK, den der Client neu schreibt
-(`PUT /api/account/key-block`, nur in der Größe eines Schlüsselblocks und nur mit einer Signatur des
-eigenen Ed25519-Schlüssels über Konto und Schlüsselblock, Zweck `key-block`: Der Schlüsselblock hält
-die privaten Schlüssel, und eine Sitzung allein darf ihn so wenig ersetzen wie die Entsperr-Wege). Jedes Gerät des Kontos folgt
-beim Zusammenführen des Kontozustands; ein Schlüsselblock, der noch den alten nennt, folgt beim
-Entsperren der bestätigten Kette (`followRoot`). Den alten privaten Schlüssel vergisst der
-Kontozustand; ein Inhaber oder Admin holt den neuen wie bei einer Rolle ab
-(`GET /api/account/root-grant`). Der Inhaber, der den Wechsel anlegt, bestätigt ihn mit dieser
-Handlung selbst.
+1. generates a new Ed25519 root key and signs the change with the old and the
+   new one (F-14);
+2. issues to every member whom the old key confirms and who is still in the company a
+   certificate of the new one, for the same bundle and the same role and later than any it
+   has seen for the account; whoever has left gets none;
+3. wraps the new private key to every owner and admin who stays (F-02, purpose
+   `root-key`), including itself: if writing its account state fails afterwards, it gets
+   the key back this way;
+4. signs the next policy (F-07) with the same lock time, the same company name and
+   the same company recovery key under the new root key.
 
-**Kein zweiter Wechsel.** Einen Wechsel von einem Schlüssel, den das Konto ersetzt hat, zu einem
-anderen als dem bestätigten Nachfolger, und zwei Wechsel von demselben Schlüssel nebeneinander lehnt
-der Client als Gabelung ab (`root-fork`); einen ersetzten Schlüssel, den der Server weiter als
-aktuellen liefert, ebenso (`root-retired`). Zwei Kontozustände mit verschiedenen Nachfolgern
-desselben Schlüssels führt er nicht zusammen.
+`PUT /api/company/root` accepts this in one transaction, only from an owner, only as a change from
+the root key the server holds (otherwise `409`: a second change from the old key does not get
+through on an honest server), with a time within the five minutes of clock skew, with
+certificates for exactly the accounts that are still in the company and have one, with packages for exactly
+the owners and admins among them, and with a policy that names the company recovery key it
+holds. It keeps every change in the table `root_changes` (migration `0023_root_changes`) and returns
+all of them with `GET /api/company` as `rootChanges`, puts the old certificates into the history
+(`superseded_certificates`, `previous` in the member list) and replaces the wrapped
+root keys. An account that has left keeps the certificate of the old key.
 
-**Zertifikate des alten Schlüssels.** Nach dem Wechsel gilt ein Zertifikat des alten
-Wurzelschlüssels nur, wenn es vor dem Wechsel ausgestellt wurde, und nur für Log-Einträge, deren
-signierte Zeit vor dem Wechsel liegt, plus die fünf Minuten Uhrenabweichung (`verifyLog`, P-06). In
-der Mitgliederliste heißt ein Konto mit einem solchen Zertifikat „Alter Firmenschlüssel“ (`former`),
-nie „Bestätigt“, und kein Client verpackt etwas an sein Bündel. So verifizieren die Logs, die ein
-gegangener Admin signiert hat, weiter, aber er hängt mit dem alten Schlüssel nichts mehr an. Wer
-bleibt, ist im selben Zug unter dem neuen Schlüssel zertifiziert; sein altes Zertifikat zählt nur für
-das, was vorher signiert wurde. Das ist die Grenze, die K-307 Teil e für ersetzte Bündel zog: alte
-Zertifikate bis zur neuen Zertifizierung, danach nicht mehr. Datensätze ohne signierte Zeit (P-09)
-prüft der Client weiter mit dem Bündel, das das geprüfte Log nennt.
+**Only after confirmation.** Someone who has left can sign the change too. Therefore no client accepts
+a change because of its signatures (`rootOf` in `packages/core/src/membership/root-change.ts`):
+if a chain of signed changes of this company, whose times never go backwards, leads from the pinned
+root key to the one the server delivers, the page “Members” shows the comparison code of the
+new key (60 digits, F-04) and asks to compare it with an owner, ideally
+in person or on the phone. Everyone sees the code of the key their account has pinned under
+“Company key” on the same page. Until the person chooses “Code matches, take it”,
+the client trusts no member, checks no policy and opens no vault. After that the new
+fingerprint is in the account state, the old key with its successor and the time of the change
+in `retiredRoots`, and in the key block under AK, which the client rewrites
+(`PUT /api/account/key-block`, only in the size of a key block and only with a signature of the
+account's own Ed25519 key over account and key block, purpose `key-block`: the key block holds
+the private keys, and a session alone may no more replace it than the ways to unlock). Every device of the account follows
+when merging the account state; a key block that still names the old one follows the
+confirmed chain when unlocking (`followRoot`). The account state forgets the old private
+key; an owner or admin fetches the new one as with a role
+(`GET /api/account/root-grant`). The owner who creates the change confirms it themselves with this
+action.
 
-Restrisiken des neuen Wurzelschlüssels:
+**No second change.** The client rejects as a fork (`root-fork`) a change from a key that the account has replaced to one
+other than the confirmed successor, and two changes from the same key side by
+side; likewise a replaced key that the server keeps delivering as
+the current one (`root-retired`). It does not merge two account states with different successors
+of the same key.
 
-- Ein Gerät, dem der Server den Wechsel nie zeigt, bleibt beim alten Schlüssel; für dieses Gerät
-  kann der Gegangene mit dem Server weiter Bündel zertifizieren. Der Inhaber sagt den Mitgliedern,
-  dass es einen neuen Firmenschlüssel gibt, und jedes Gerät zeigt den Code des eigenen.
-- Wer „Code stimmt“ wählt, ohne zu vergleichen, nimmt auch einen Wechsel, den der Gegangene mit dem
-  Server unterschiebt; wie bei jedem Vergleichscode schützt nur der Vergleich.
-- Zurückdatierte Log-Einträge und Zertifikate des alten Schlüssels sind möglich, solange im Tresor
-  seit dem Wechsel niemand geschrieben hat und der Client für das Konto noch kein neueres Zertifikat
-  kennt, wie bei abgelaufenen Verwaltern (P-06) und ersetzten Bündeln (P-12).
-- Spielt der Server Schlüsselblock und Kontozustand eines Geräts auf den Stand vor der Bestätigung
-  zurück, vertraut es wieder dem alten Schlüssel, bis es den Wechsel erneut bestätigt; die
-  Offline-Kopie der Web-App hält den neueren Kontozustand und führt ihn wieder zusammen.
-- Firmen-Recovery (P-13) und Notfallzugriff (P-14) vergleichen den Wurzel-Fingerabdruck im
-  Schlüsselblock des anderen Kontos: Ein Konto, das den Wechsel noch nicht bestätigt hat, lässt sich
-  bis dahin nicht wiederherstellen, und ein Vollzugriff auf es öffnet nicht.
-- Ein Admin, der bleibt, hält auch den neuen Wurzelschlüssel (siehe P-13, „Wurzelschlüssel schlägt
-  Inhaber-Rolle“).
+**Certificates of the old key.** After the change, a certificate of the old
+root key counts only if it was issued before the change, and only for log entries whose
+signed time is before the change, plus the five minutes of clock skew (`verifyLog`, P-06). In
+the member list an account with such a certificate is called “Old company key” (`former`),
+never “Confirmed”, and no client wraps anything to its bundle. This way the logs signed by an
+admin who has left still verify, but they can append nothing more with the old key. Whoever
+stays is certified under the new key in the same go; their old certificate counts only for
+what was signed before. This is the limit that K-307 part e drew for replaced bundles: old
+certificates until the new certification, not after it. Records without a signed time (P-09)
+the client still checks with the bundle that the checked log names.
 
-Restrisiko des ersten Kontakts (TOFU): Konten, die ohne Einladungslink entstehen (OIDC),
-abgeschwächt durch den Vergleichscode. Wer per Link eingeladen wird, bekommt den Fingerabdruck im
-Link ([P-08](#p-08-einladung)) und braucht auf keinem seiner Geräte TOFU; der Inhaber erzeugt den
-Wurzelschlüssel selbst.
+Residual risks of the new root key:
 
-**Wehrt ab:** E-02, E-05, E-10.
+- A device to which the server never shows the change stays with the old key; for this device
+  the person who left can go on certifying bundles together with the server. The owner tells the members
+  that there is a new company key, and every device shows the code of its own.
+- Whoever chooses “Code matches” without comparing also accepts a change that the person who left
+  slips in together with the server; as with every comparison code, only the comparison protects.
+- Backdated log entries and certificates of the old key are possible as long as nobody has written in the vault
+  since the change and the client does not know a newer certificate for the account
+  yet, as with expired managers (P-06) and replaced bundles (P-12).
+- If the server rolls a device's key block and account state back to the state before the confirmation,
+  it trusts the old key again until it confirms the change anew; the
+  web app's offline copy holds the newer account state and merges it back in.
+- Company recovery (P-13) and emergency access (P-14) compare the root fingerprint in the
+  other account's key block: an account that has not confirmed the change yet cannot be
+  recovered until then, and full access to it does not open.
+- An admin who stays also holds the new root key (see P-13, “Root key beats
+  owner role”).
 
-### P-08 Einladung
+Residual risk of first contact (TOFU): accounts that come about without an invitation link (OIDC),
+mitigated by the comparison code. Whoever is invited by link gets the fingerprint in the
+link ([P-08](#p-08-einladung)) and needs TOFU on none of their devices; the owner generates the
+root key themselves.
 
-1. Ein Verwalter erzeugt ein Einladungsgeheimnis `s` (256 Bit); der Link trägt `s` und den
-   Fingerabdruck des Firmen-Wurzelschlüssels im Fragment (`#…`), das nie zum Server geht.
-2. Der Client des Eingeladenen wählt seine Konto-ID selbst (16 zufällige Byte), leitet damit
-   seinen Anmelde-Schlüssel ab ([P-02](#p-02-anmelden)) und schickt beim Annehmen nur den
-   öffentlichen Teil; der Server bewahrt vom Einladungs-Token nur einen Hash auf. Der Client nimmt
-   den Wurzelschlüssel nur an, wenn er zum Fingerabdruck im Link
-   passt, und prüft damit die Firmen-Richtlinie, bevor er etwas an den Firmen-Recovery-Schlüssel
-   verpackt ([P-13](#p-13-firmen-recovery)). Ein untergeschobener Wurzelschlüssel samt Richtlinie
-   mit eigenem Recovery-Schlüssel scheitert hier (E-01, E-10).
-3. Der Client des Eingeladenen legt das Konto an ([P-01](#p-01-konto-anlegen)) und schickt sein
-   Bündel mit `HMAC-SHA-512(kdf(s, leer, "kennwort/invite/v1", einladungs-ID), bündel)`.
-4. Der Client des Verwalters prüft den MAC und zertifiziert erst dann das Bündel
+**Defends against:** E-02, E-05, E-10.
+
+### P-08 Invitation { #p-08-einladung }
+
+1. A manager generates an invitation secret `s` (256 bits); the link carries `s` and the
+   fingerprint of the company root key in the fragment (`#…`), which never goes to the server.
+2. The invited person's client chooses its account ID itself (16 random bytes), derives
+   its login key with it ([P-02](#p-02-anmelden)) and on accepting sends only the
+   public part; of the invitation token the server keeps only a hash. The client accepts
+   the root key only if it matches the fingerprint in the link,
+   and checks the company policy with it before it wraps anything to the company recovery key
+   ([P-13](#p-13-firmen-recovery)). A substituted root key together with a policy
+   with its own recovery key fails here (E-01, E-10).
+3. The invited person's client creates the account ([P-01](#p-01-konto-anlegen)) and sends its
+   bundle with `HMAC-SHA-512(kdf(s, empty, "kennwort/invite/v1", invitation ID), bundle)`.
+4. The manager's client checks the MAC and only then certifies the bundle
    ([P-07](#p-07-firmen-wurzelschlussel-und-zertifikate)).
 
-Nach dem Namen fragt die Annahme nicht: Den signiert, wer eingeladen hat, und zwar den selbst
-eingetippten ([P-07](#p-07-firmen-wurzelschlussel-und-zertifikate)). Eine Angabe des Eingeladenen
-käme nur als Wort des Servers an und änderte daran nichts; die Seite sagt darum, wer den Namen
-vergibt. Nach dem Annehmen prüft der Client die Firmen-Richtlinie unter dem Wurzelschlüssel aus dem
-Link, und das Recovery-Kit nennt den signierten Firmennamen. Die Schlüssel zeigt es sofort; solange die
-Prüfung läuft oder wenn sie scheitert, fehlt die Zeile mit der Firma auf der Seite und im PDF.
+Accepting does not ask for the name: it is signed by whoever sent the invitation, namely the one they
+typed in themselves ([P-07](#p-07-firmen-wurzelschlussel-und-zertifikate)). Anything the invited person stated
+would arrive only as the server's word and change nothing about it; the page therefore says who gives the
+name. After accepting, the client checks the company policy under the root key from the
+link, and the recovery kit names the signed company name. It shows the keys at once; as long as the
+check is running, or if it fails, the line with the company is missing on the page and in the PDF.
 
-Ein Bündel, das der Server unterschiebt, hat keinen gültigen MAC; ein Wurzelschlüssel, den er
-unterschiebt, passt nicht zum Link. Die Einladung ist damit in beide Richtungen geprüft.
+A bundle that the server substitutes has no valid MAC; a root key that it
+substitutes does not match the link. The invitation is thus checked in both directions.
 
-So ist es gebaut: Der Client des Verwalters wählt die Einladungs-ID (16 zufällige Byte) und `s`
-selbst und hinterlegt `s` auf dem Server versiegelt unter seinem eigenen AK (F-01, Zweck
-`invite-secret`, Kontext Konto-ID des Verwalters und Einladungs-ID). So kann er die Antwort auch
-später und auf einem anderen seiner Geräte prüfen; der Server kann `s` nicht öffnen. Der Link
-lautet `/invite/<id>#token=…&s=…&root=…`. Die App des Eingeladenen liest das Fragment einmal, bevor
-sie etwas anzeigt oder anfragt, und entfernt es sofort aus Adresse, Verlauf und dem Zustand des
-Routers, wie die Links von [P-04](#p-04-neues-gerat) und [P-12](#p-12-recovery-kit); so steht das
-Geheimnis weder in der Adresszeile noch im Verlauf, solange die Seite offen ist oder nachdem die
-Einladung angenommen ist. Der Eingeladene schickt den MAC mit seinen Schlüsseln
-(`PUT /api/account/keys`, Feld `inviteMac`). `GET /api/members` zeigt jedem Mitglied der Firma Rolle,
-öffentliche Schlüssel und Zertifikat jedes Kontos; die versiegelte Hinterlegung und den MAC bekommt
-nur der Verwalter, der die Einladung erstellt hat, solange das Konto kein Zertifikat hat. Dem
-eingeladenen Konto selbst, und nur ihm, nennt die Liste in seiner eigenen Zeile, wer die Einladung
-erstellt hat (`invitedBy`, eine Konto-ID): Die App sagt damit, wer noch bestätigen muss, mit dem
-Namen aus der Liste, wie überall der signierte oder „… (Name unbestätigt)“. Wer eingeladen hat,
-ist das Wort des Servers und bestätigt nichts; ein Server, der hier lügt, nennt nur die falsche
-Person. Ohne Zertifikat legt der Client keinen Tresor an, auch nicht
-den persönlichen: Ein Log, dessen Unterzeichner kein Zertifikat hat, nimmt kein Client
-(`newVault` in `packages/client/src/vaults/vaults.ts`, [P-06](#p-06-mitgliedschafts-log)). Weil ihm keine Mitteilung die
-Bestätigung meldet ([P-24](#p-24-mitteilungen-und-web-push)), lädt sein Client die Tresore alle zehn
-Sekunden neu (nicht, solange der Tab verborgen ist; `apps/web/src/members/own-status.ts`), bis sie
-da ist; dieses Laden legt dann den persönlichen Tresor an (`apps/web/src/vaults/vault-store.ts`).
-Der Client des Verwalters öffnet `s`, prüft den MAC und lädt das Zertifikat mit `PUT /api/members/:id/certificate` hoch. Der
-Server nimmt es nur von Inhabern und Admins, nur für dieses Konto, diese Firma, die hochgeladenen
-Schlüssel und die Rolle, die das Konto hat, und nur einmal; er schreibt dazu `member-certified` ins
-Audit-Log. Mit den eigenen Schlüsseln (`PUT /api/account/keys`) nimmt er ein Zertifikat nur vom ersten
-Inhaber, der die Firma mit dem Einrichtungs-Code angelegt hat, und nur mit der Rolle `owner`; ein
-Eingeladener kann sich so kein eigenes Zertifikat ablegen. Offene Einladungen (nicht angenommen, nicht
-abgelaufen) zeigt `GET /api/invitations` den Inhabern und Admins der Firma mit Beschriftung, Tag und
-Ablauf, nie mit Token-Hash oder versiegeltem Geheimnis. Der Client nennt eine eigene Einladung mit
-dem Namen aus `invitationNames`, nie mit der Beschriftung; die Beschriftung einer Einladung, die
-ein anderes Konto erstellt hat, ist das Wort des Servers und steht als „… (Name unbestätigt)“.
-Sonst könnte ein Server, der zwei Beschriftungen vertauscht, den Link der einen Person für die
-andere kopieren lassen, und deren Konto bekäme beim Bestätigen den Namen der ersten signiert
-(#190). `DELETE /api/invitations/:id` nimmt eine
-offene Einladung zurück: Der Server löscht die Zeile in einer Anweisung, nur solange sie offen ist
-und nur für Inhaber und Admins derselben Firma, und schreibt `invitation-revoked` ins Audit-Log; der
-Token des Links passt danach zu nichts mehr, und von Zurücknehmen und Annehmen im selben Moment
-gewinnt genau eines. Den fertigen Link hat nur das Gerät, das ihn erzeugt hat, im Arbeitsspeicher
-bis zum Sperren; es legt ihn nirgends ab. Den Token kennt sonst niemand (der Server nur seinen
-Hash), darum lässt sich der Link später nicht noch einmal bilden, auch wenn `s` versiegelt beim
-Server liegt. Für den Weg über den Link gibt es keinen Vergleichscode: Der MAC unter `s` ist die
-Prüfung (Schritt 4). Eine Einladung macht immer einen Mitarbeiter: Der Client zertifiziert die Rolle `member`,
-gleich was der Server behauptet. Eine höhere Rolle vergibt nur ein Inhaber in einem eigenen Schritt.
-Zertifizieren kann nur, wer den Wurzelschlüssel hat. Eine Einladung zertifiziert genau ein Konto:
-Bevor der Client das Zertifikat hochlädt, merkt er sich Einladung und Konto im Kontozustand (und
-den Fingerabdruck des Bündels unter den bekannten Bündeln). Er prüft dabei gegen den Kontozustand,
-den er gerade mit dem des Servers zusammengeführt hat, also auch gegen das, was andere Geräte des
-Kontos gemerkt haben: Zeigt der Server ein zweites Konto mit derselben Einladung, etwa mit jemandem,
-der den Link gesehen hat, oder kennt der Kontozustand für das Konto ein anderes Bündel, lehnt der
-Client ab und schreibt nichts. Zwei
-Konten mit derselben Einladung in einer Liste nennt er nicht vertrauenswürdig. Den Namen, den der
-Einladende eingetippt hat, signiert sein Client beim Bestätigen in das Zertifikat (F-06 v2,
-[P-07](#p-07-firmen-wurzelschlussel-und-zertifikate), „Namen der Mitglieder“): aus dem eigenen
-Kontozustand, nicht aus der Beschriftung, die der Server führt. Der Server sieht den Namen wie jede
-Kontoangabe; was er selbst als Namen nennt, bestätigt nichts und heißt im Client „Name
-unbestätigt“. Eine Einladung aus der Zeit davor hat keinen gemerkten Namen: Ihr Konto wird ohne
-Namen bestätigt (v1) und bekommt ihn danach.
+This is how it is built: the manager's client chooses the invitation ID (16 random bytes) and `s`
+itself and stores `s` on the server sealed under its own AK (F-01, purpose
+`invite-secret`, context the manager's account ID and the invitation ID). This way it can check the answer
+later too, and on another of its devices; the server cannot open `s`. The link
+is `/invite/<id>#token=…&s=…&root=…`. The invited person's app reads the fragment once, before
+it displays or requests anything, and removes it at once from the address, the history and the router's
+state, like the links of [P-04](#p-04-neues-gerat) and [P-12](#p-12-recovery-kit); so the
+secret is neither in the address bar nor in the history while the page is open or after the
+invitation has been accepted. The invited person sends the MAC with their keys
+(`PUT /api/account/keys`, field `inviteMac`). `GET /api/members` shows every member of the company the role,
+public keys and certificate of every account; the sealed secret and the MAC go
+only to the manager who created the invitation, as long as the account has no certificate. To the
+invited account itself, and only to it, the list names in its own row who created the
+invitation (`invitedBy`, an account ID): with this the app says who still has to confirm, with the
+name from the list, as everywhere the signed one or “… (name unconfirmed)”. Who sent the invitation
+is the server's word and confirms nothing; a server that lies here only names the wrong
+person. Without a certificate the client creates no vault, not even
+the personal one: no client accepts a log whose signer has no certificate
+(`newVault` in `packages/client/src/vaults/vaults.ts`, [P-06](#p-06-mitgliedschafts-log)). Because no notification
+reports the confirmation to it ([P-24](#p-24-mitteilungen-und-web-push)), its client reloads the vaults every ten
+seconds (not while the tab is hidden; `apps/web/src/members/own-status.ts`) until it
+is there; this load then creates the personal vault (`apps/web/src/vaults/vault-store.ts`).
+The manager's client opens `s`, checks the MAC and uploads the certificate with `PUT /api/members/:id/certificate`. The
+server accepts it only from owners and admins, only for this account, this company, the uploaded
+keys and the role the account has, and only once; with it, it writes `member-certified` to the
+audit log. With the account's own keys (`PUT /api/account/keys`) it accepts a certificate only from the first
+owner, who created the company with the setup code, and only with the role `owner`; an
+invited person thus cannot store a certificate of their own. `GET /api/invitations` shows open invitations (not accepted, not
+expired) to the company's owners and admins with label, day and
+expiry, never with token hash or sealed secret. The client calls an invitation of its own by
+the name from `invitationNames`, never by the label; the label of an invitation that
+another account created is the server's word and is shown as “… (name unconfirmed)”.
+Otherwise a server that swaps two labels could have one person's link copied for the
+other, and the other's account would get the first one's name signed on confirmation
+(#190). `DELETE /api/invitations/:id` takes back an
+open invitation: the server deletes the row in one statement, only as long as it is open
+and only for owners and admins of the same company, and writes `invitation-revoked` to the audit log; the
+link's token matches nothing after that, and of taking back and accepting at the same moment
+exactly one wins. Only the device that generated the finished link has it, in memory
+until it locks; it stores it nowhere. Nobody else knows the token (the server only its
+hash), so the link cannot be formed again later, even though `s` is sealed on the
+server. There is no comparison code for the way via the link: the MAC under `s` is the
+check (step 4). An invitation always makes an employee: the client certifies the role `member`,
+no matter what the server claims. Only an owner gives a higher role, in a separate step.
+Only someone who has the root key can certify. An invitation certifies exactly one account:
+before the client uploads the certificate, it remembers invitation and account in the account state (and
+the bundle's fingerprint among the known bundles). In doing so it checks against the account state
+that it has just merged with the server's, so also against what other devices of the
+account have remembered: if the server shows a second account with the same invitation, for example with someone
+who has seen the link, or if the account state knows a different bundle for the account, the
+client refuses and writes nothing. It calls two
+accounts with the same invitation in one list not trustworthy. The name that the
+inviter typed in is signed into the certificate by their client when confirming (F-06 v2,
+[P-07](#p-07-firmen-wurzelschlussel-und-zertifikate), “Member names”): from its own
+account state, not from the label the server keeps. The server sees the name like every
+account detail; what it gives as a name itself confirms nothing and is called “Name
+unconfirmed” in the client. An invitation from the time before that has no remembered name: its account is confirmed without a
+name (v1) and gets one afterwards.
 
-Umgesetzt in `packages/crypto/src/invite.ts` (MAC), `packages/core/src/membership/invitation.ts`
-(Einladung, Prüfen und Zertifizieren), `packages/core/src/membership/members.ts` (Mitgliederliste
-prüfen, Namen signieren), `packages/core/src/membership/member-name.ts` (Form eines Namens), `packages/core/src/membership/root-grant.ts` (Rollen, Wurzelschlüssel verpacken und
-annehmen), `packages/core/src/membership/policy.ts` (Firmen-Richtlinie),
+Implemented in `packages/crypto/src/invite.ts` (MAC), `packages/core/src/membership/invitation.ts`
+(invitation, checking and certifying), `packages/core/src/membership/members.ts` (checking the member
+list, signing names), `packages/core/src/membership/member-name.ts` (form of a name), `packages/core/src/membership/root-grant.ts` (roles, wrapping and accepting the
+root key), `packages/core/src/membership/policy.ts` (company policy),
 `apps/server/src/account/members.ts`, `apps/server/src/account/member-name.ts`,
-`apps/server/src/account/policy.ts` und in der Web-App in `apps/web/src/members/` und `packages/client/src/policy/` (mit der Extension geteilt).
+`apps/server/src/account/policy.ts` and, in the web app, in `apps/web/src/members/` and `packages/client/src/policy/` (shared with the extension).
 
-**Wehrt ab:** E-01, E-02, E-05, E-10.
+**Defends against:** E-01, E-02, E-05, E-10.
 
-### P-09 Einträge speichern und lesen
+### P-09 Saving and reading entries { #p-09-eintrage-speichern-und-lesen }
 
 ```text
-eintrag   = { tresor-ID, eintrags-ID, version, epoche, ek: F-01(VKₑ, EK), inhalt: F-01(EK, json), autor, signatur }
-signatur  = F-03(autor, "entry", tresor-ID, eintrags-ID, version, epoche, SHA-512/256(enc(ek, inhalt)), zuletzt-gesehen)
+entry     = { vault ID, entry ID, version, epoch, ek: F-01(VKₑ, EK), content: F-01(EK, json), author, signature }
+signature = F-03(author, "entry", vault ID, entry ID, version, epoch, SHA-512/256(enc(ek, content)), last-seen)
 ```
 
-- **Alle Felder in einem Geheimtext**: Titel, URLs, Benutzername, Passwort, TOTP, Notizen, eigene
-  Felder, Tags, Favorit und frühere Passwörter. Unverschlüsselt sind nur IDs, Version, Epoche und
-  Zeitpunkte. Kein Feld lässt sich einzeln tauschen oder lesen (E-11, E-14).
-- **Ablaufdatum**: „Läuft ab am“ ist ein Feld des Inhalts wie jedes andere, mit der festen ID
-  `expires`, der Art `text` und einem Kalendertag als `JJJJ-MM-TT`; ohne Tag fehlt das Feld. Das
-  Format ändert sich dadurch nicht: Ein älterer Client zeigt es als Textfeld und behält es. Die
-  Tage bis dahin zählt das Gerät (`packages/core/src/expiry.ts`); der Server sieht das Datum nicht
-  und kann deshalb auch nicht daran erinnern.
-- **AAD** mit Tresor-ID, Eintrags-ID und Version (E-12, E-13).
-- **Versionszähler**: Der Client merkt sich die höchste Version je Eintrag und lehnt kleinere ab
+- **All fields in one ciphertext**: title, URLs, username, password, TOTP, notes, custom
+  fields, tags, favorite and previous passwords. Only IDs, version, epoch and
+  times are unencrypted. No field can be swapped or read on its own (E-11, E-14).
+- **Expiry date**: “Expires on” is a field of the content like any other, with the fixed ID
+  `expires`, the kind `text` and a calendar day as `YYYY-MM-DD`; without a day the field is missing. The
+  format does not change because of it: an older client shows it as a text field and keeps it. The
+  device counts the days until then (`packages/core/src/expiry.ts`); the server does not see the date
+  and therefore cannot send a reminder about it either.
+- **AAD** with vault ID, entry ID and version (E-12, E-13).
+- **Version counter**: the client remembers the highest version of each entry and rejects lower ones
   (E-13).
-- **Signatur des Autors**: Der Client prüft, dass der Autor zur angegebenen Epoche laut Log
-  „bearbeiten“ durfte; so kann auch ein lesendes Mitglied, das VKₑ kennt, nichts unterschieben.
-  Maßgeblich ist die Rolle, wie das Log jetzt steht.
-  Der Schlüssel dazu kommt nur aus einem Zertifikat, das der Firmen-Wurzelschlüssel für genau
-  diesen Autor signiert hat und dessen Fingerabdruck das Log für ihn nennt (E-05).
-- **Herabstufen auf „lesen“**: Damit die Einträge eines Mitglieds, das nicht mehr bearbeiten darf,
-  für alle lesbar bleiben, schreibt der Client des Verwalters vor dem Log-Eintrag `rolle` jeden
-  Eintrag, dessen neueste Version dieses Mitglied geschrieben hat, unverändert unter seiner eigenen
-  Signatur neu, wie beim Schlüsselwechsel ([P-11](#p-11-austritt-und-schlusselwechsel)); scheitert
-  das, signiert er die Rolle nicht. Danach holt er den Tresor neu: Eine Version, die das Mitglied
-  zwischen dem Neuschreiben und dem Log-Eintrag noch auf den Server gebracht hat, gilt nicht mehr;
-  der Client nimmt aus den gespeicherten Versionen des Eintrags die neueste, die jetzt gilt, und
-  schreibt sie über der abgelehnten neu – nie eine, die nicht gilt, auch nicht, wenn er sie vorher
-  angenommen hatte. Bricht das ab (offline), holt es der Client eines Verwalters nach dem nächsten
-  Entsperren nach, wie einen unvollständigen Schlüsselwechsel (`packages/core/src/sync/resave.ts`,
-  `apps/web/src/vaults/demote.ts`). Für einen Grabstein gilt dasselbe, mit einer Grenze: Schreibt
-  das Mitglied in dieser Lücke einen Grabstein, hat der Server die früheren Versionen schon
-  gelöscht, als er ihn annahm (da durfte das Mitglied nach seinem Log noch bearbeiten). Die Clients
-  lehnen den Grabstein danach als `not-editor` ab und zeigen den Eintrag weiter, wie sie ihn
-  kannten; es gibt aber keine Version mehr, die sich neu schreiben ließe, und über dem Grabstein
-  nimmt der Server nur einen Grabstein. Der Eintrag bleibt dort ein gemeldeter, nicht änderbarer
-  Rest, bis jemand, der bearbeiten darf, selbst einen Grabstein schreibt.
-- **Löschen** in zwei Stufen. Der **Papierkorb** ist eine Marke im Inhalt (`trashedAt`, Zeit des
-  Löschens), geschrieben als nächste Version wie jede Änderung: Der Server sieht sie nicht, der
-  Eintrag behält alles und kommt zurück, indem die Marke wegfällt. Clients zeigen einen Eintrag mit
-  Marke nur im Papierkorb, füllen ihn nicht aus, exportieren ihn nicht und öffnen ihn weder über
-  eine Freigabe noch im Notfallzugriff. Beim Zusammenführen ([P-21](#p-21-sync)) gilt die Marke wie
-  jeder Wert: Die Seite, die sie geändert hat, gewinnt.
-- **Endgültig löschen** ist ein signierter **Grabstein** mit neuer Version: derselbe Datensatz mit
-  leerem `ek` und leerem `inhalt`, signiert wie jede Version (F-03, Zweck `entry`). Die Signatur
-  deckt über den Hash, dass beide leer sind; ein Geheimtext nach F-01 ist nie leer, also sieht kein
-  Eintrag wie ein Grabstein aus, und aus einem Eintrag macht der Server keinen
-  (`falsche Signatur`). Der Client prüft einen Grabstein wie jede Version: Tresor, Epoche, höhere
-  Version, zertifizierter Autor, der jetzt „bearbeiten“ darf. Er merkt ihn sich (in der Web-App auch
-  in der Offline-Kopie, [P-22](#p-22-offline-kopie)) und nimmt für den Eintrag danach nur noch einen
-  Grabstein an: Eine ältere Version ist ein zurückgespielter Stand (E-13), ein Eintrag über dem
-  Grabstein wird als `deleted` abgelehnt, auch wenn ein Bearbeiter ihn signiert hat, und ein
-  Grabstein, den der Server nicht mehr zeigt, fehlt (E-15). Dasselbe gilt, wo Datensätze neben
-  diesem Abruf ankommen: Die Offline-Kopie ersetzt einen Grabstein nur durch einen Grabstein, und
-  ein Abruf, der begann, bevor das Gerät den Grabstein hielt, und spät beantwortet wird, bringt den
-  Eintrag nicht zurück (`packages/client/src/entries/device-merge.ts`). Verschwindet ein bekannter
-  Eintrag ohne Grabstein, warnt der Client ebenso (E-15). Eine eigene Änderung, die auf einen Grabstein trifft,
-  verwirft der Client; ein endgültiges Löschen aus dem Papierkorb unterbleibt, wenn ein anderes
-  Gerät den Eintrag inzwischen wiederhergestellt hat, auch wenn er danach erneut gelöscht wurde
-  (das ist ein neues Löschen mit eigener Frist). Weil auch ein Grabstein nur zählt, solange
-  sein Autor bearbeiten darf, schreibt ein Schlüsselwechsel ([P-11](#p-11-austritt-und-schlusselwechsel))
-  und das Herabstufen auf „lesen“ ihn neu wie jeden Eintrag.
-- **Verschieben** in einen anderen Tresor ist ein neuer Eintrag dort und ein Grabstein hier, in
-  dieser Reihenfolge (`packages/client/src/entries/entry-move.ts`): Der Client versiegelt den
-  Inhalt, den der nächste Abgleich im alten Tresor schriebe (eine wartende Änderung, sonst die
-  bekannte Version; `leaving` in `packages/core/src/sync/move.ts`), unter einem neuen EK und dem
-  VKₑ des Ziels, mit einer **neuen Eintrags-ID** (eine ID kommt nach ihrem Grabstein nicht zurück,
-  also könnte ein Eintrag sonst nie zurückwandern), und schreibt erst, wenn der Server des Ziels
-  ihn genommen hat, den Grabstein im alten Tresor. Die Änderungsmarken nach
-  [P-11](#p-11-austritt-und-schlusselwechsel) wandern mit (`moveIn`), und wie beim nächsten
-  Schreiben im alten Tresor markiert `leaving` die geheimen Felder für jeden, der ihn verlassen hat
-  und die Epoche der bekannten Version lesen konnte: Was er lesen konnte, bleibt „Zum Ändern“.
-  Freigaben fallen mit dem Grabstein weg. Beide Schritte sind gewöhnliche Schreibvorgänge: Der
-  Server verlangt im Ziel wie in der Quelle die Rolle „bearbeiten“, den Grabstein nimmt er nur mit
-  der Signatur seines Autors. Was einer der Server nicht nimmt, bleibt nicht in der Warteschlange
-  (wie beim Löschen): Scheitert der erste Schritt, wird nichts gelöscht und im Ziel kommt später
-  nichts an; scheitert der zweite, nennt der Client die Einträge, die jetzt in beiden Tresoren
-  stehen, und schreibt den Grabstein nicht später von selbst. Ein Eintrag, den ein anderes Gerät
-  im alten Tresor ändert, während dieses ihn verschiebt, endet mit dem Grabstein samt dieser
-  Änderung. Wer den Eintrag im alten Tresor lesen konnte, kennt seinen Inhalt weiter; der Wechsel
-  in einen kleineren Kreis ändert kein Passwort.
-- **Frist im Papierkorb**: 30 Tage nach `trashedAt` zeigt kein Client den Eintrag mehr; die Web-App
-  (auch als Handy-App) eines Mitglieds, das bearbeiten darf, schreibt den Grabstein, sobald sie die
-  Tresore das nächste Mal lädt (`apps/web/src/app-stores.ts`,
-  `packages/client/src/entries/entry-trash.ts`); Extension und CLI schreiben ihn nicht. Der Server
-  kann das nicht: Er sieht die Marke nicht und kann nicht signieren.
-- **Schlüssel**: EK und VKₑ entstehen nur im Client. EK bleibt über die Versionen eines Eintrags
-  gleich, neu bei Schlüsselwechsel ([P-11](#p-11-austritt-und-schlusselwechsel)) und Widerruf
-  einer Freigabe ([P-10](#p-10-einzelnen-eintrag-teilen)); so öffnet eine Freigabe auch spätere
-  Versionen. Das Format bleibt dasselbe: Jede Version trägt EK weiter unter VKₑ versiegelt, und der
-  Client hält EK nur im Speicher. Ein EK ist unter VKₑ verschlüsselt, den der
-  Server nicht kennt; ein VKₑ gilt nur, wenn er zur signierten Bindung im Log passt
-  ([P-06](#p-06-mitgliedschafts-log)). Einen eigenen Schlüssel kann der Server so nicht
-  unterschieben (E-16).
+- **The author's signature**: the client checks that, according to the log, the author was allowed to
+  “edit” at the stated epoch; so a read-only member who knows VKₑ cannot slip anything in either.
+  What counts is the role as the log stands now.
+  The key for this comes only from a certificate that the company root key signed for exactly
+  this author and whose fingerprint the log names for them (E-05).
+- **Demoting to “read”**: so that the entries of a member who may no longer edit
+  stay readable for everyone, the manager's client, before the log entry `role`, rewrites every
+  entry whose newest version this member wrote, unchanged and under its own
+  signature, as with a key change ([P-11](#p-11-austritt-und-schlusselwechsel)); if
+  that fails, it does not sign the role. After that it fetches the vault again: a version that the member
+  still got onto the server between the rewriting and the log entry no longer counts;
+  from the entry's stored versions the client takes the newest one that counts now and
+  rewrites it on top of the rejected one – never one that does not count, not even if it had
+  accepted it before. If this breaks off (offline), a manager's client catches up on it after the next
+  unlock, as with an incomplete key change (`packages/core/src/sync/resave.ts`,
+  `apps/web/src/vaults/demote.ts`). The same applies to a tombstone, with one limit: if
+  the member writes a tombstone in this gap, the server had already deleted the earlier versions
+  when it accepted it (at that point the member was still allowed to edit according to its log). The clients
+  then reject the tombstone as `not-editor` and keep showing the entry as they
+  knew it; but there is no version left that could be rewritten, and on top of the tombstone
+  the server accepts only a tombstone. The entry remains there as a reported, unchangeable
+  remnant until someone who may edit writes a tombstone themselves.
+- **Deleting** in two stages. The **trash** is a mark in the content (`trashedAt`, time of
+  deletion), written as the next version like any change: the server does not see it, the
+  entry keeps everything and comes back when the mark is dropped. Clients show an entry with the
+  mark only in the trash, do not fill it in, do not export it and open it neither through
+  a share nor in emergency access. When merging ([P-21](#p-21-sync)) the mark counts like
+  any value: the side that changed it wins.
+- **Deleting for good** is a signed **tombstone** with a new version: the same record with
+  empty `ek` and empty `content`, signed like every version (F-03, purpose `entry`). Through the hash the
+  signature covers that both are empty; a ciphertext according to F-01 is never empty, so no
+  entry looks like a tombstone, and the server cannot make one out of an entry
+  (`bad-signature`). The client checks a tombstone like every version: vault, epoch, higher
+  version, certified author who may “edit” now. It remembers it (in the web app also
+  in the offline copy, [P-22](#p-22-offline-kopie)) and after that accepts only a
+  tombstone for the entry: an older version is a rolled-back state (E-13), an entry on top of the
+  tombstone is rejected as `deleted`, even if an editor signed it, and a
+  tombstone the server no longer shows is missing (E-15). The same applies where records arrive beside
+  this fetch: the offline copy replaces a tombstone only with a tombstone, and
+  a fetch that began before the device held the tombstone and is answered late does not bring the
+  entry back (`packages/client/src/entries/device-merge.ts`). If a known
+  entry disappears without a tombstone, the client warns as well (E-15). The client discards a change of its own that meets a
+  tombstone; deleting for good from the trash does not happen if another
+  device has restored the entry in the meantime, even if it was deleted again afterwards
+  (that is a new deletion with its own period). Because a tombstone too counts only as long as
+  its author may edit, a key change ([P-11](#p-11-austritt-und-schlusselwechsel))
+  and demoting to “read” rewrite it like every entry.
+- **Moving** to another vault is a new entry there and a tombstone here, in
+  this order (`packages/client/src/entries/entry-move.ts`): the client seals the
+  content that the next sync would write in the old vault (a waiting change, otherwise the
+  known version; `leaving` in `packages/core/src/sync/move.ts`) under a new EK and the
+  VKₑ of the target, with a **new entry ID** (an ID does not come back after its tombstone,
+  so otherwise an entry could never move back), and writes the tombstone in the old vault only when the
+  target's server has accepted it. The change marks according to
+  [P-11](#p-11-austritt-und-schlusselwechsel) move along (`moveIn`), and as the next
+  write in the old vault would, `leaving` marks the secret fields for everyone who has left it
+  and could read the epoch of the known version: what they could read stays “To change”.
+  Shares are dropped with the tombstone. Both steps are ordinary writes: the
+  server requires the role “edit” in the target as in the source, and it accepts the tombstone only with
+  its author's signature. What one of the servers does not accept does not stay in the queue
+  (as with deleting): if the first step fails, nothing is deleted and nothing arrives in the target
+  later; if the second fails, the client names the entries that are now in both vaults
+  and does not write the tombstone later on its own. An entry that another device
+  changes in the old vault while this one moves it ends with the tombstone, together with that
+  change. Whoever could read the entry in the old vault still knows its content; moving
+  into a smaller circle changes no password.
+- **Period in the trash**: 30 days after `trashedAt` no client shows the entry any more; the web app
+  (also as the phone app) of a member who may edit writes the tombstone as soon as it loads the
+  vaults the next time (`apps/web/src/app-stores.ts`,
+  `packages/client/src/entries/entry-trash.ts`); extension and CLI do not write it. The server
+  cannot: it does not see the mark and cannot sign.
+- **Keys**: EK and VKₑ are created only in the client. EK stays the same across the versions of an entry,
+  new on a key change ([P-11](#p-11-austritt-und-schlusselwechsel)) and on revoking
+  a share ([P-10](#p-10-einzelnen-eintrag-teilen)); so a share also opens later
+  versions. The format stays the same: every version still carries EK sealed under VKₑ, and the
+  client holds EK only in memory. An EK is encrypted under VKₑ, which the
+  server does not know; a VKₑ counts only if it matches the signed commitment in the log
+  ([P-06](#p-06-mitgliedschafts-log)). So the server cannot substitute a key of its
+  own (E-16).
 
-Restrisiko: Einen neuen Eintrag, den ein Client nie gesehen hat, kann der Server diesem Client
-vorenthalten. Ebenso eine neue Version und damit einen Grabstein: Zeigt der Server einem Client
-weiter die letzte Version, die dieser kennt, bleibt der Eintrag dort sichtbar, bis der Client den
-Grabstein einmal gesehen hat. Ein Gerät ohne Offline-Kopie (Extension, CLI) vergisst mit dem
-Schließen, was es gesehen hat, und erkennt einen danach zurückgespielten Eintrag nicht.
+Residual risk: the server can withhold from a client a new entry that this client has never
+seen. Likewise a new version, and with it a tombstone: if the server keeps showing a client
+the last version it knows, the entry stays visible there until the client has seen the
+tombstone once. A device without an offline copy (extension, CLI) forgets on
+closing what it has seen, and does not detect an entry replayed after that.
 
-In Web-App und Extension lädt `packages/client/src/entries/entry-store.ts` die Einträge jedes
-geöffneten Tresors mit `pull` und `sync` aus `packages/core` und prüft jeden Datensatz gegen das
-geprüfte Log des Tresors; entsperrte Inhalte liegen nur im Speicher.
+In the web app and extension, `packages/client/src/entries/entry-store.ts` loads the entries of every
+open vault with `pull` and `sync` from `packages/core` and checks every record against the
+checked log of the vault; unlocked contents are only in memory.
 
-**Wehrt ab:** E-11, E-12, E-13, E-14, E-15, E-16, E-17.
+**Defends against:** E-11, E-12, E-13, E-14, E-15, E-16, E-17.
 
-### P-10 Einzelnen Eintrag teilen
+### P-10 Sharing a single entry { #p-10-einzelnen-eintrag-teilen }
 
 ```text
-freigabe  = { tresor-ID, eintrags-ID, empfänger, rolle, gültig-bis, bindung, ek: F-02(empfänger, EK), teilender, zeit, signatur }
-bindung   = bindung(EK, "share", tresor-ID, eintrags-ID)
-ek        = F-02(zertifiziertes Bündel des Empfängers, EK, zweck = "share", kontext = tresor-ID, eintrags-ID, empfänger-ID)
-signatur  = F-03(teilender, "share", tresor-ID, eintrags-ID, empfänger, rolle, gültig-bis, bindung, ek, teilender, zeit)
+share      = { vault ID, entry ID, recipient, role, valid-until, commitment, ek: F-02(recipient, EK), sharer, time, signature }
+commitment = commitment(EK, "share", vault ID, entry ID)
+ek         = F-02(recipient's certified bundle, EK, purpose = "share", context = vault ID, entry ID, recipient ID)
+signature  = F-03(sharer, "share", vault ID, entry ID, recipient, role, valid-until, commitment, ek, sharer, time)
 ```
 
-Der Teilende verpackt EK an das zertifizierte Bündel des Empfängers (F-02, Zweck `share`, Kontext
-Tresor-ID, Eintrags-ID und Empfänger-ID, sodass ein Paket nicht an einen anderen Empfänger
-weitergereicht werden kann) und signiert die Freigabe mit Rolle und optionalem Ablauf
-(`gültig-bis` in Sekunden, 0 für keinen). Die Rolle ist vorerst nur „lesen“; sie steht schon im
-signierten Format, damit „bearbeiten“ später ohne neues Format dazukommen kann. Weil EK über die
-Versionen eines Eintrags gleich bleibt ([P-09](#p-09-eintrage-speichern-und-lesen)), öffnet eine
-Freigabe auch spätere Versionen. Widerrufen wechselt EK und verschlüsselt den Eintrag neu, in
-dieser Reihenfolge (`revokeShare` in `apps/web/src/shares/shares.ts`):
+The sharer wraps EK to the recipient's certified bundle (F-02, purpose `share`, context
+vault ID, entry ID and recipient ID, so that a package cannot be passed on to another
+recipient) and signs the share with role and optional expiry
+(`valid-until` in seconds, 0 for none). For now the role is only “read”; it is already in the
+signed format so that “edit” can be added later without a new format. Because EK stays the same across the
+versions of an entry ([P-09](#p-09-eintrage-speichern-und-lesen)), a
+share also opens later versions. Revoking changes EK and re-encrypts the entry, in
+this order (`revokeShare` in `apps/web/src/shares/shares.ts`):
 
-1. Der Client des Widerrufenden holt den Tresor neu und arbeitet nur mit der neuesten Version, die
-   er annimmt; eine abgelehnte oder fehlende Version des Eintrags bricht den Widerruf ab.
-2. Übrig bleiben die Freigaben, die `genuineShares` unter dem EK dieser Version annimmt: von einem
-   zertifizierten Mitglied mit „bearbeiten“ oder „verwalten“ laut Log signiert, für genau diesen
-   Eintrag und mit der Bindung dieses EK, ohne die widerrufene. Eine Freigabe, die der Server selbst
-   in die Liste legt oder die unter einem älteren EK schon widerrufen wurde, wird so nicht neu
-   verpackt.
-3. Er schreibt den Inhalt unverändert als nächste Version unter einem neuen EK (`rekey` in
-   `packages/core/src/sync/device.ts`, auch wenn eine Version unter dem alten EK dazwischenkommt).
-   Ersetzt diese Version nicht genau die geprüfte, weil ein anderes Gerät dazwischen geschrieben
-   hat, verpackt er keine Freigabe neu und sagt das; ihre Empfänger bekommen den Eintrag neu
-   geteilt.
-4. Er verpackt den neuen EK an die übrigen Empfänger neu (`reshare` in
-   `packages/core/src/sync/share.ts`), mit derselben Gültigkeit.
-5. Erst dann löscht der Server die Freigabe. Scheitert die neue Version, bleibt die Freigabe
-   bestehen und gelistet, und die wartende Änderung verliert ihren Anspruch auf einen neuen EK: Der
-   Widerruf ist nicht geschehen und lässt sich als Ganzes wiederholen, auch nach dem Sperren; eine
-   spätere Änderung vollendet ihn nicht halb, ohne die übrigen Freigaben neu zu verpacken.
+1. The revoker's client fetches the vault again and works only with the newest version that
+   it accepts; a rejected or missing version of the entry aborts the revocation.
+2. What remains are the shares that `genuineShares` accepts under the EK of this version: signed by a
+   certified member with “edit” or “manage” according to the log, for exactly this
+   entry and with the commitment of this EK, without the revoked one. A share that the server itself
+   puts into the list, or that was already revoked under an older EK, is thus not
+   rewrapped.
+3. It writes the content unchanged as the next version under a new EK (`rekey` in
+   `packages/core/src/sync/device.ts`, even if a version under the old EK comes in between).
+   If this version does not replace exactly the checked one, because another device wrote in
+   between, it rewraps no share and says so; their recipients get the entry shared
+   again.
+4. It rewraps the new EK to the remaining recipients (`reshare` in
+   `packages/core/src/sync/share.ts`), with the same validity.
+5. Only then does the server delete the share. If the new version fails, the share remains
+   in place and listed, and the waiting change loses its claim to a new EK: the
+   revocation has not happened and can be repeated as a whole, even after locking; a
+   later change does not complete it halfway, without rewrapping the remaining shares.
 
-Der Empfänger ist kein Mitglied des Tresors; er kennt weder VKₑ noch das Log. Bevor er den Eintrag
-liest, prüft sein Client (`openShared` in `packages/core/src/sync/share.ts`):
+The recipient is not a member of the vault; they know neither VKₑ nor the log. Before they
+read the entry, their client checks (`openShared` in `packages/core/src/sync/share.ts`):
 
-1. Die Freigabe ist an ihn gerichtet und nach seiner Uhr nicht abgelaufen.
-2. Der Teilende hat ein Zertifikat, das der Firmen-Wurzelschlüssel signiert hat, und dessen
-   Schlüssel hat die Freigabe signiert (E-05).
-3. Der entpackte EK passt zur Bindung `bindung(EK, "share", tresor-ID, eintrags-ID)` in der
-   signierten Freigabe; einen eigenen Schlüssel kann der Server so nicht unterschieben (E-16).
-4. Der Datensatz gehört zu genau diesem Tresor und Eintrag (E-12), und ein zertifizierter Autor
-   hat ihn signiert.
-5. Der Datensatz ist nicht älter als die höchste Version, die der Empfänger von diesem Eintrag
-   schon gesehen hat (E-13); die Web-App merkt sich diese Version im verschlüsselten Kontostand
-   (`versions`), also über Geräte und Sitzungen hinweg.
-6. Der Inhalt öffnet sich mit EK (AAD mit Tresor-ID, Eintrags-ID und Version) und ist ein Eintrag.
+1. The share is addressed to them and, by their clock, has not expired.
+2. The sharer has a certificate signed by the company root key, and its
+   key signed the share (E-05).
+3. The unwrapped EK matches the commitment `commitment(EK, "share", vault ID, entry ID)` in the
+   signed share; so the server cannot substitute a key of its own (E-16).
+4. The record belongs to exactly this vault and entry (E-12), and a certified author
+   signed it.
+5. The record is not older than the highest version of this entry that the recipient has
+   already seen (E-13); the web app remembers this version in the encrypted account state
+   (`versions`), so across devices and sessions.
+6. The content opens with EK (AAD with vault ID, entry ID and version) and is an entry.
 
-Umgesetzt in `packages/crypto/src/share.ts` (Verpacken, Entpacken und Bindung; Testvektor in
-`packages/crypto/vectors/wrap-v1.json`), `packages/core/src/sync/share.ts` (Format, Signatur und
-die Prüfung des Empfängers) und `apps/server/src/sync/share-routes.ts` (Tabelle `entry_shares`).
-Der Server-Ersatz (`packages/core/src/standin/`) antwortet gleich; der gemeinsame Vertrag
-(`sync/test/share-contract.ts`) zeigt gegen beide, dass der Empfänger nur diesen Eintrag
-entschlüsseln kann.
+Implemented in `packages/crypto/src/share.ts` (wrapping, unwrapping and commitment; test vector in
+`packages/crypto/vectors/wrap-v1.json`), `packages/core/src/sync/share.ts` (format, signature and
+the recipient's check) and `apps/server/src/sync/share-routes.ts` (table `entry_shares`).
+The server stand-in (`packages/core/src/standin/`) answers the same; the shared contract
+(`sync/test/share-contract.ts`) shows against both that the recipient can decrypt only this
+entry.
 
-Über HTTP (mit Sitzung, nur in der eigenen Firma):
+Over HTTP (with a session, only within one's own company):
 
-| Route | Zweck |
+| Route | Purpose |
 | --- | --- |
-| `PUT /api/vaults/:id/entries/:entry/shares` | Freigabe ablegen; nur aktuelle Mitglieder mit „bearbeiten“ oder „verwalten“ (sonst 403), als Teilender die angemeldete Person, Tresor und Eintrag wie im Pfad, ein bestehender Eintrag, der Empfänger ein anderes Konto derselben Firma; ersetzt eine frühere Freigabe an denselben Empfänger |
-| `GET /api/vaults/:id/entries/:entry/shares` | die Freigaben eines Eintrags, für die aktuellen Mitglieder des Tresors |
-| `DELETE /api/vaults/:id/entries/:entry/shares/:empfänger` | Freigabe löschen, für Mitglieder mit „bearbeiten“ oder „verwalten“ |
-| `GET /api/shared` | die eigenen Freigaben, die nach der Uhr des Servers nicht abgelaufen sind |
-| `GET /api/shared/:id/:entry` | die neueste Version dieses Eintrags, nur mit einer gültigen eigenen Freigabe; sonst 404, dieselbe Antwort wie für einen Eintrag, den es nicht gibt |
+| `PUT /api/vaults/:id/entries/:entry/shares` | store a share; only current members with “edit” or “manage” (otherwise 403), with the signed-in person as sharer, vault and entry as in the path, an existing entry, the recipient a different account of the same company; replaces an earlier share to the same recipient |
+| `GET /api/vaults/:id/entries/:entry/shares` | the shares of an entry, for the current members of the vault |
+| `DELETE /api/vaults/:id/entries/:entry/shares/:recipient` | delete a share, for members with “edit” or “manage” |
+| `GET /api/shared` | one's own shares that have not expired by the server's clock |
+| `GET /api/shared/:id/:entry` | the newest version of this entry, only with a valid share of one's own; otherwise 404, the same answer as for an entry that does not exist |
 
-Andere Einträge, Versionen, Log, Schlüssel und Live-Strom des Tresors bekommt der Empfänger nicht.
+The recipient does not get other entries, versions, the log, keys or the live stream of the vault.
 
-In der Web-App öffnet **Teilen** im Eintrag den Dialog dazu (`apps/web/src/shares/`); den
-Empfänger zeigt „Mit mir geteilt“ nur, was `openShared` angenommen hat, und eine Freigabe, deren
-Datensatz sich nach einem Widerruf nicht mehr öffnet, zeigt sie nicht.
+In the web app, **Share** in the entry opens the dialog for this (`apps/web/src/shares/`);
+to the recipient, “Shared with me” shows only what `openShared` has accepted, and it does not show a share whose
+record no longer opens after a revocation.
 
-Restrisiken:
+Residual risks:
 
-- Ohne das Log kann der Empfänger nicht prüfen, ob der Autor des Datensatzes den Tresor bearbeiten
-  darf. Einen Datensatz unter EK kann aber nur bauen, wer EK kennt, also ein Mitglied des Tresors
-  oder ein Empfänger einer Freigabe; der Server allein kann es nicht.
-- **Alte Versionen:** Kennt der Empfänger einen geteilten Eintrag noch nicht oder hat er seinen
-  Kontostand verloren, kann ihm der Server eine ältere Version des Eintrags ausliefern, die mit
-  demselben EK verschlüsselt ist; erst ab der ersten gesehenen Version lehnt sein Client ältere ab
-  (Schritt 5). Neuere Versionen kann der Server ihm vorenthalten.
-- **Schlüsselwechsel:** Ein Schlüsselwechsel ([P-11](#p-11-austritt-und-schlusselwechsel))
-  gibt jedem Eintrag des Tresors einen neuen EK. Der Client des Verwalters verpackt danach jede
-  Freigabe neu, die unter dem EK der ersetzten Version echt ist (`genuineShares` gegen das Log nach
-  dem Austritt), wie beim Widerruf mit `reshare`; Freigaben, die die ausgetretene Person signiert
-  hat oder die an sie gingen, nicht. Hat ein anderes Gerät den Eintrag dazwischen geschrieben,
-  bleibt seine Freigabe unter dem alten EK und öffnet die neue Version nicht.
-- **Teilender verlässt den Tresor:** Der Server liefert eine Freigabe weiter aus, auch wenn ihr
-  Teilender den Tresor inzwischen verlassen hat oder nur noch lesen darf; der Empfänger kennt das
-  Log nicht und merkt es nicht. Nach dem Entfernen folgt ein Schlüsselwechsel (P-11), der ihre
-  Freigaben nicht neu verpackt; danach öffnen sie keine neue Version mehr. Bis dahin
-  liest der Empfänger, was er vorher auch lesen konnte. Die Mitglieder sehen eine solche Freigabe
-  im Dialog nicht mehr, weil `genuineShares` nur Freigaben aktueller Bearbeiter annimmt, und können
-  sie dort darum nicht entfernen; ein Widerruf einer anderen Freigabe des Eintrags verpackt sie
-  aber nicht neu, sodass auch er sie beendet.
-- **Widerruf:** Ein Widerruf ohne neuen EK nimmt dem Empfänger nur, was der Server ihm noch
-  ausliefert; erst der neue EK schützt spätere Versionen. Was der Empfänger vor dem Widerruf
-  gelesen hat, kennt er weiter, auch das Passwort; es gilt erst nach einer Änderung wieder als
-  sicher. Ein Server, der dem Widerrufenden einen abgespaltenen, älteren Stand als neuesten zeigt
-  (eine Gabelung wie E-08 beim Log), kann ihn eine unter dem damaligen EK widerrufene Freigabe neu
-  verpacken lassen; das verhindert erst ein Abgleich der Versionen über alle Geräte. Geht die
-  Antwort auf die neue Version verloren, obwohl der Server sie gespeichert hat, sind die übrigen
-  Freigaben nicht neu verpackt und müssen neu geteilt werden.
-- **Kontostand:** Lehnt der Server das Schreiben des Kontostands ab, merkt sich der Empfänger die
-  gesehene Version nur bis zum Sperren; danach kann ihm der Server wieder eine ältere ausliefern.
+- Without the log the recipient cannot check whether the author of the record may edit the
+  vault. But only someone who knows EK can build a record under EK, that is, a member of the vault
+  or a recipient of a share; the server alone cannot.
+- **Old versions:** if the recipient does not know a shared entry yet, or has lost their
+  account state, the server can deliver to them an older version of the entry that is encrypted
+  with the same EK; only from the first version seen does their client reject older ones
+  (step 5). The server can withhold newer versions from them.
+- **Key change:** a key change ([P-11](#p-11-austritt-und-schlusselwechsel))
+  gives every entry of the vault a new EK. After it, the manager's client rewraps every
+  share that is genuine under the EK of the replaced version (`genuineShares` against the log after
+  the exit), as when revoking, with `reshare`; not shares that the person who left signed
+  or that went to them. If another device wrote the entry in between,
+  its share stays under the old EK and does not open the new version.
+- **Sharer leaves the vault:** the server keeps delivering a share even if its
+  sharer has since left the vault or may only read; the recipient does not know the
+  log and does not notice. Removal is followed by a key change (P-11), which does not rewrap
+  their shares; after that they open no new version any more. Until then
+  the recipient reads what they could also read before. The members no longer see such a share
+  in the dialog, because `genuineShares` accepts only shares of current editors, and therefore cannot
+  remove it there; but revoking another share of the entry does not rewrap it
+  either, so that this too ends it.
+- **Revocation:** a revocation without a new EK takes from the recipient only what the server still
+  delivers to them; only the new EK protects later versions. What the recipient read before the revocation
+  they still know, the password included; it counts as secure again only after a
+  change. A server that shows the revoker a split-off, older state as the newest
+  (a fork like E-08 for the log) can make them rewrap a share revoked under the EK of that
+  time; only a comparison of the versions across all devices will prevent that. If the
+  answer to the new version is lost although the server stored it, the remaining
+  shares are not rewrapped and have to be shared again.
+- **Account state:** if the server refuses the write of the account state, the recipient remembers the
+  version seen only until locking; after that the server can again deliver an older one to them.
 
-**Wehrt ab:** E-05, E-12, E-13, E-16.
+**Defends against:** E-05, E-12, E-13, E-16.
 
-### P-11 Austritt und Schlüsselwechsel
+### P-11 Exit and key change { #p-11-austritt-und-schlusselwechsel }
 
-Wer geht, behält, was er schon entschlüsselt hat, und die Tresor-Schlüssel der Epochen, in denen er
-Mitglied war; davor schützt kein Protokoll (ETH-Studie, E-26; ebenso die Whitepaper von Bitwarden,
-1Password und Passbolt). Der Schlüsselwechsel sorgt dafür, dass er nichts liest, was danach
-geschrieben wird, und die Änderungs-Markierung dafür, dass das, was er lesen konnte, geändert wird.
+Whoever leaves keeps what they have already decrypted, and the vault keys of the epochs in which they
+were a member; no protocol protects against that (ETH study, E-26; likewise the whitepapers of Bitwarden,
+1Password and Passbolt). The key change makes sure that they read nothing that is written
+afterwards, and the change marks make sure that what they could read gets changed.
 
-1. **Entfernen und Schlüsselwechsel**: Ein Verwalter signiert `entfernen` und gleich danach
-   `schlüsselwechsel` (Epoche e + 1) im Log. Der Eintrag `schlüsselwechsel` nennt den
-   Unterzeichner als Konto, ohne Fingerabdruck und Rolle, mit der Bindung von VKₑ₊₁ (F-02).
-2. **Neuer Tresor-Schlüssel**: Der Client erzeugt VKₑ₊₁ und verpackt es an **jedes** Mitglied, das
-   das geprüfte Log nach dem Entfernen noch nennt, auch an eines, dessen Zeit abgelaufen ist (ein
-   späteres `rolle` lässt es wieder herein, und der Server gibt Schlüssel nur aktuellen
-   Mitgliedern). Verpackt wird nur an ein Bündel, dessen Zertifikat der Firmen-Wurzelschlüssel für
-   genau dieses Konto signiert hat und dessen Fingerabdruck das Log für das Mitglied nennt; fehlt
-   eines, bricht der Wechsel ab, statt jemanden still auszulassen oder an einen fremden Schlüssel
-   zu verpacken (E-05).
-3. **Neu verschlüsseln**: Jeder Eintrag wird als nächste Version in Epoche e + 1 geschrieben, mit
-   neuem EK unter VKₑ₊₁ (EK wechselt mit der Epoche, P-09). Das ausgetretene Mitglied kennt die
-   alten EK; mit ihnen liest es keine spätere Version, auch nicht das geänderte Passwort.
-4. **Änderungs-Markierung**: Ersetzt die neue Version eine, die in einer Epoche lag, deren Schlüssel
-   die Person hatte, markiert der Client jedes geheime Feld (Art `secret` oder `totp` mit Wert), das
-   noch den Wert jener Version hat, „Zum Ändern“; ein Passwort, das eine wartende Änderung neu
-   setzt, hat die Person nie gesehen. Die Markierung steht im Inhalt des Eintrags (P-09), also verschlüsselt, mit jeder
-   Version signiert und für alle Mitglieder sichtbar; der Server kann sie nicht unbemerkt
-   entfernen:
+1. **Removal and key change**: a manager signs `remove` and right after it
+   `rotate` (epoch e + 1) in the log. The entry `rotate` names the
+   signer as the account, without fingerprint and role, with the commitment of VKₑ₊₁ (F-02).
+2. **New vault key**: the client generates VKₑ₊₁ and wraps it to **every** member that
+   the checked log still names after the removal, including one whose time has expired (a
+   later `role` lets them back in, and the server gives keys only to current
+   members). It wraps only to a bundle whose certificate the company root key signed for
+   exactly this account and whose fingerprint the log names for the member; if
+   one is missing, the change aborts instead of silently leaving someone out or wrapping to a foreign
+   key (E-05).
+3. **Re-encrypting**: every entry is written as the next version in epoch e + 1, with a
+   new EK under VKₑ₊₁ (EK changes with the epoch, P-09). The member who left knows the
+   old EKs; with them they read no later version, nor the changed password.
+4. **Change marks**: if the new version replaces one from an epoch whose key
+   the person had, the client marks every secret field (kind `secret` or `totp` with a value) that
+   still has the value of that version “To change”; a password that a waiting change sets
+   anew the person has never seen. The mark is in the content of the entry (P-09), so it is encrypted, signed with every
+   version and visible to all members; the server cannot remove it
+   unnoticed:
 
    ```text
-   toChange = [ { account: Konto-ID (base64url), at: Zeit des Wechsels (Unix-Sekunden),
-                  fields: [ IDs der geheimen Felder ] }, … ]          (fehlt, wenn leer)
+   toChange = [ { account: account ID (base64url), at: time of the change (Unix seconds),
+                  fields: [ IDs of the secret fields ] }, … ]          (missing if empty)
    ```
 
-   Ein Feld verlässt die Markierung, sobald sein Wert sich ändert oder es gelöscht wird; mit dem
-   letzten Feld geht die Markierung. Die Markierungen gehören dem Kern, nicht dem Dialog: Eine
-   Änderung übernimmt die Markierungen der Version, die sie ändert, und ein Dialog, der sie nicht
-   kennt, kann keine verlieren. Beim Zusammenführen (P-21) bleibt eine Markierung des gemeinsamen
-   Stands nur mit den Feldern, die beide Seiten behalten haben; eine neue mit den Feldern, die eine
-   Seite markiert hat – aber nur, solange der zusammengeführte Wert der markierte ist: Ein Passwort,
-   das die andere Seite inzwischen geändert hat, hat die Person nie gesehen. Weil die Markierung
-   erst beim Schreiben gesetzt wird, nach dem Zusammenführen, markiert sie auch eine Änderung, die
-   ein anderes Mitglied kurz vorher noch in der alten Epoche geschrieben hat.
-5. **Austritts-Bericht**: Eine reine Funktion auf dem Gerät des Verwalters (`exitReport`) nennt je
-   Tresor die Rolle der Person, seit wann und bis wann sie Mitglied war, und jeden Eintrag, den sie
-   lesen konnte, mit den Namen seiner geheimen Felder. Lesen konnte sie einen Eintrag, dessen
-   neueste Version in einer ihrer Epochen liegt (vom ersten `aufnehmen` bis zum letzten `entfernen`,
-   abgelaufen oder nicht), oder der nach dem Wechsel noch ihre Markierung trägt. Der Server sieht
-   den Bericht nie.
+   A field leaves the mark as soon as its value changes or it is deleted; with the
+   last field the mark goes. The marks belong to the core, not to the dialog: a
+   change takes over the marks of the version it changes, and a dialog that does not
+   know them cannot lose any. When merging (P-21), a mark of the common
+   state stays only with the fields that both sides have kept; a new one with the fields that one
+   side has marked – but only as long as the merged value is the marked one: a password
+   that the other side has changed in the meantime the person has never seen. Because the mark
+   is set only when writing, after merging, it also marks a change that
+   another member wrote in the old epoch shortly before.
+5. **Exit report**: a pure function on the manager's device (`exitReport`) names for each
+   vault the person's role, since when and until when they were a member, and every entry they
+   could read, with the names of its secret fields. They could read an entry whose
+   newest version is in one of their epochs (from the first `add` to the last `remove`,
+   expired or not), or which after the change still carries their mark. The server never sees
+   the report.
 
-**Was der Client prüft.** Aus dem Log weiß jeder Client, ob ein Wechsel aussteht (`rotationDue`:
-ein `entfernen` ohne späteren `schlüsselwechsel`). Er nimmt einen Tresor-Schlüssel nur gegen die
-Bindung seiner Epoche (`openRings`): Fehlt der Schlüssel der aktuellen Epoche, hält der Server den
-Wechsel zurück (`key-withheld`); ein alter Schlüssel als neuer ausgegeben passt nicht zur Bindung
-(`not-committed`, E-16); ein Schlüssel einer Epoche, die das Log nicht zeigt, verrät ein gekürztes
-Log (`no-epoch`, E-07). Ältere Schlüssel behält er nur zum Lesen von Versionen, die noch nicht neu
-verschlüsselt sind; geschrieben wird nur unter dem Schlüssel der aktuellen Epoche des Logs, sonst
-schreibt der Abgleich nichts (`stale-key`). Ein Datensatz einer Epoche, die das geprüfte Log nicht
-erreicht, ist ein zurückgehaltener Wechsel oder ein zurückgespieltes Log (`newer-epoch`), kein
-Update. Einen Datensatz, den die Person nach dem Austritt noch mit dem alten Schlüssel schreibt,
-lehnt jeder Client ab: Sie ist laut Log kein Mitglied mehr (`not-editor`), gleich, ob sie in der
-alten Epoche bearbeiten durfte und welche Version sie angibt; auch eine Version, die sie damals
-selbst geschrieben hat, nimmt ein Client nach ihrem Austritt nicht mehr neu an.
+**What the client checks.** From the log every client knows whether a change is due (`rotationDue`:
+a `remove` without a later `rotate`). It accepts a vault key only against the
+commitment of its epoch (`openRings`): if the key of the current epoch is missing, the server is holding the
+change back (`key-withheld`); an old key passed off as the new one does not match the commitment
+(`not-committed`, E-16); a key of an epoch that the log does not show gives away a truncated
+log (`no-epoch`, E-07). It keeps older keys only for reading versions that are not yet
+re-encrypted; it writes only under the key of the log's current epoch, otherwise
+the sync writes nothing (`stale-key`). A record of an epoch that the checked log does not
+reach is a withheld change or a replayed log (`newer-epoch`), not an
+update. A record that the person still writes with the old key after the exit is
+rejected by every client: according to the log they are no longer a member (`not-editor`), no matter whether they were allowed to edit in the
+old epoch and which version they state; even a version they
+wrote themselves back then is no longer newly accepted by a client after their exit.
 
-**Die Epoche eines Eintrags geht nie zurück.** Ein Client nimmt keine neuere Version eines
-Eintrags an, deren Epoche älter ist als die der Version, die er schon hat (`older-epoch`). Ein
-ehrlicher Schreiber versiegelt die nächste Version unter dem Schlüssel der aktuellen Epoche, und
-der Server nimmt nur sie; eine neuere Version in einer älteren Epoche hat also jemand geschrieben,
-dem der Server den Wechsel vorenthalten hat (Gabelung, E-08). Sie ist echt – von einem Mitglied
-signiert, das bearbeiten darf, gebunden an Tresor, Eintrag, Version und Epoche –, aber die
-ausgetretene Person kann sie mit dem alten Schlüssel lesen, und sie trägt die Markierungen des
-Wechsels nicht. Ohne die Regel verdrängte sie beim Abgleich die neu verschlüsselte Version samt
-Markierung; jetzt bleibt die Version der neueren Epoche, der Abgleich meldet den Angriff und
-schreibt nichts darauf. Was ein Mitglied offline geändert hat, bevor es vom Wechsel erfuhr, wartet
-als Inhalt, nicht als Geheimtext, in der Warteschlange: Versiegelt wird erst beim Abgleich, unter
-dem Schlüssel der Epoche, die das geprüfte Log dann nennt, zusammengeführt mit der neu
-verschlüsselten Version und markiert. Ein schon versiegelter Datensatz wird nie neu verschlüsselt
-übernommen. Eine ältere Version derselben Epoche bleibt lesbar, solange keine neuere Epoche des
-Eintrags bekannt ist: So liest der Client einen Eintrag, den der Server vor dem rotierenden Gerät
-versteckt hat. Bringt eine Antwort mehrere Versionen eines Eintrags, wägt der Client sie in der
-Reihenfolge ihrer Versionen, damit die Reihenfolge des Servers die Regel nicht umgeht. Die Regel
-steht in `pull` (`packages/core/src/sync/device.ts`), für die Offline-Kopie in `keepRecords`
-([P-22](#p-22-offline-kopie)) und dort, wo ein Abgleich, der von einem älteren Stand ausging, in
-den Stand im Speicher kommt (`newestOf` in `packages/client/src/entries/device-merge.ts`).
+**The epoch of an entry never goes back.** A client accepts no newer version of an
+entry whose epoch is older than that of the version it already has (`older-epoch`). An
+honest writer seals the next version under the key of the current epoch, and
+the server accepts only that; so a newer version in an older epoch was written by someone
+from whom the server withheld the change (fork, E-08). It is genuine – signed by a member
+who may edit, bound to vault, entry, version and epoch –, but the
+person who left can read it with the old key, and it does not carry the marks of the
+change. Without the rule it would displace the re-encrypted version together with its
+mark on sync; now the version of the newer epoch stays, the sync reports the attack and
+writes nothing on top of it. What a member changed offline before learning of the change waits
+in the queue as content, not as ciphertext: it is sealed only on sync, under
+the key of the epoch that the checked log then names, merged with the
+re-encrypted version and marked. An already sealed record is never re-encrypted
+and carried over. An older version of the same epoch stays readable as long as no newer epoch of the
+entry is known: this is how the client reads an entry that the server hid from the rotating
+device. If an answer brings several versions of an entry, the client weighs them in the
+order of their versions, so that the server's order does not get around the rule. The rule
+is in `pull` (`packages/core/src/sync/device.ts`), for the offline copy in `keepRecords`
+([P-22](#p-22-offline-kopie)), and where a sync that started from an older state gets into
+the state in memory (`newestOf` in `packages/client/src/entries/device-merge.ts`).
 
-**Austritt aus der Firma.** `DELETE /api/members/:id` (Inhaber für alle anderen, Admins nur für
-Mitarbeiter, nie sich selbst) markiert das Konto als ausgetreten (`accounts.left_at`), löscht
-sofort alle seine Sitzungen, Zugriffsanfragen, Freigaben an es, einen
-verpackten Wurzelschlüssel und die offenen Einladungen, die es erstellt hat (es kennt Token und
-Geheimnis), und schreibt `member-left` ins Audit-Log. Danach kommt es mit keiner Sitzung mehr unter
-`/api`, und ein Live-Stream, den es noch offen hat, endet vor der nächsten Meldung. Schlüssel und Zertifikat bleiben, denn die Logs, die es signiert hat,
-müssen weiter prüfbar sein; `GET /api/members` nennt die Zeit des Austritts (`leftAt`). Aus den
-Tresoren entfernen und den Schlüssel wechseln kann nur der Client eines Verwalters; was er noch
-schuldet, sagt `dueExits` aus dem geprüften Log und den Ausgetretenen.
+**Leaving the company.** `DELETE /api/members/:id` (owners for everyone else, admins only for
+employees, never oneself) marks the account as having left (`accounts.left_at`), deletes
+at once all its sessions, access requests, shares to it, a
+wrapped root key and the open invitations it created (it knows token and
+secret), and writes `member-left` to the audit log. After that no session gets it under
+`/api` any more, and a live stream it still has open ends before the next message. Keys and certificate stay, because the logs it signed
+must remain verifiable; `GET /api/members` names the time of leaving (`leftAt`). Only a manager's client can remove from
+the vaults and change the key; what it still
+owes is told by `dueExits` from the checked log and the people who have left.
 
-**Auf dem Server.** `POST /api/vaults/:id/log` nimmt einen `schlüsselwechsel` nur mit
-`wrappedKeys`: dem neuen Schlüssel für genau die Mitglieder, die das Log nach dem Eintrag nennt, je
-einmal und in der Größe eines verpackten Schlüssels; jeder andere Eintrag trägt keine solche Liste.
-Er legt die Schlüssel unter der neuen Epoche ab (Tabelle `vault_keys`) und löscht bei `entfernen`
-alle Schlüssel der Person für diesen Tresor, auch die alten. `PUT /api/vaults/:id/records` nimmt
-eine Version nur in der Epoche des neuesten Log-Eintrags, sonst `409` mit `error: "epoch"` und dem
-aktuellen Stand: Wer noch mit dem alten Schlüssel schreibt, schreibt für jemanden, der gegangen
-ist. Der Server-Ersatz antwortet gleich (Vertrag `sync/test/rotation-contract.ts`).
+**On the server.** `POST /api/vaults/:id/log` accepts a `rotate` only with
+`wrappedKeys`: the new key for exactly the members that the log names after the entry, once
+each and in the size of a wrapped key; no other entry carries such a list.
+It stores the keys under the new epoch (table `vault_keys`) and on `remove` deletes
+all keys of the person for this vault, the old ones too. `PUT /api/vaults/:id/records` accepts
+a version only in the epoch of the newest log entry, otherwise `409` with `error: "epoch"` and the
+current state: whoever still writes with the old key writes for someone who has
+left. The server stand-in answers the same (contract `sync/test/rotation-contract.ts`).
 
-**In der Web-App** (K-307 Teil b, `apps/web/src/vaults/exit.ts`):
+**In the web app** (K-307 part b, `apps/web/src/vaults/exit.ts`):
 
-1. **Aus dem Tresor entfernen** nimmt die Person heraus und mit ihr jeden, den das Log noch nennt
-   und der laut Mitgliederliste die Firma verlassen hat, damit der neue Schlüssel keinen von ihnen
-   erreicht. Es prüft jedes `entfernen` gegen das Log, wie es danach steht
-   (`verifyLog`), signiert danach den `schlüsselwechsel` (`rotateVaultKey`) und schickt beides der
-   Reihe nach; nimmt der Server einen Eintrag nicht, geht der Rest nicht hinaus, und ein Entfernen
-   ohne Wechsel holt der Verwalter-Client später nach. Danach versiegelt er den Namen des Tresors
-   unter VKₑ₊₁; bis dahin liest jeder Client einen Namen mit dem Schlüssel seiner eigenen Epoche.
-2. Er lädt den Tresor neu, holt die Einträge vom Server und schreibt jeden, der noch in einer
-   früheren Epoche liegt, und jede wartende Änderung neu (`rotateEntries`); was schon in der
-   aktuellen Epoche liegt, bekommt keine neue Version.
-3. Er verpackt die Freigaben der neu geschriebenen Einträge neu (P-10), aber keine von oder an
-   jemanden, der den Tresor oder die Firma verlassen hat, auch wenn der Server sie noch auflistet.
-4. **Aus der Firma entfernen** ruft `DELETE /api/members/:id`; danach lädt der Client die Tresore
-   neu. Nach jedem Laden der Tresore holt ein Verwalter-Client nach, was seine Tresore schulden
-   (`dueExits` mit den Konten, die laut Mitgliederliste ausgetreten sind): ein Entfernen mit
-   Wechsel, einen Wechsel nach einem Entfernen, das der Server ohne ihn behalten hat, und Einträge
-   einer früheren Epoche, etwa weil das Neuschreiben scheiterte oder der Server sie dem
-   rotierenden Gerät verborgen hatte. Jeder Tresor kommt dabei je Stand des Logs einmal dran, und
-   immer nur ein Austritt zur Zeit, damit ein Neuladen mitten im Austritt nicht dieselben Einträge
-   zugleich schreibt.
-5. **Jedes Schreiben kennt die früheren Austritte**: Der `SyncContext` trägt sie
-   (`exposures`, aus dem geprüften Log mit `pastExposures`: wer entfernt wurde und nicht wieder
-   aufgenommen ist, wann, und die Epochen seiner Schlüssel). Ersetzt eine Version eine aus einer
-   dieser Epochen, markiert der Kern die geheimen Felder mit unverändertem Wert für diese Person,
-   gleich, ob ein Schlüsselwechsel sie gesehen hat. Ein Eintrag, den der Server vor dem
-   rotierenden Gerät versteckt hat, bekommt so seine Markierung, sobald ihn jemand schreibt (Test
-   gegen den lügenden Server in `packages/core/src/adversary/exit.test.ts`).
-6. **Solange ein Wechsel aussteht** (`rotationDue`), schreibt kein Client: Der Abgleich bricht ab
-   (`rotation-due`), die Web-App nimmt eine Änderung gar nicht erst in die Warteschlange, bietet
-   weder Anlegen noch Bearbeiten an und zeigt den Hinweis, dass im Tresor ein Schlüsselwechsel
-   aussteht. Lesen bleibt möglich, auch aus der Offline-Kopie.
-7. Die Markierungen stehen unter **Zum Ändern** mit dem Namen der Person, dem Tag und den Feldern;
-   der **Austritts-Bericht** (`exitReport`) liegt in den Mitgliedern neben jeder ausgetretenen
-   Person und rechnet aus den Tresoren, die das Gerät öffnen kann.
+1. **Remove from vault** takes the person out, and with them everyone whom the log still names
+   and who according to the member list has left the company, so that the new key reaches none of
+   them. It checks every `remove` against the log as it stands afterwards
+   (`verifyLog`), then signs the `rotate` (`rotateVaultKey`) and sends both one after the
+   other; if the server does not accept an entry, the rest does not go out, and a removal
+   without a change is caught up on later by the manager's client. After that it seals the name of the vault
+   under VKₑ₊₁; until then every client reads a name with the key of the name's own epoch.
+2. It reloads the vault, fetches the entries from the server and rewrites every one that is still in an
+   earlier epoch, and every waiting change (`rotateEntries`); what is already in the
+   current epoch gets no new version.
+3. It rewraps the shares of the rewritten entries (P-10), but none from or to
+   anyone who has left the vault or the company, even if the server still lists them.
+4. **Remove from the company** calls `DELETE /api/members/:id`; after that the client reloads the
+   vaults. After every load of the vaults a manager's client catches up on what its vaults owe
+   (`dueExits` with the accounts that have left according to the member list): a removal with
+   a key change, a key change after a removal that the server kept without one, and entries
+   of an earlier epoch, for example because the rewriting failed or the server had hidden them from the
+   rotating device. Each vault gets its turn once per state of the log, and
+   only one exit at a time, so that a reload in the middle of the exit does not write the same entries
+   at the same time.
+5. **Every write knows the earlier exits**: the `SyncContext` carries them
+   (`exposures`, from the checked log with `pastExposures`: who was removed and has not been
+   added again, when, and the epochs of their keys). If a version replaces one from one of
+   these epochs, the core marks the secret fields with an unchanged value for this person,
+   no matter whether a key change has seen it. An entry that the server hid from the
+   rotating device thus gets its mark as soon as someone writes it (test
+   against the lying server in `packages/core/src/adversary/exit.test.ts`).
+6. **As long as a key change is due** (`rotationDue`), no client writes: the sync aborts
+   (`rotation-due`), the web app does not even take a change into the queue, offers
+   neither creating nor editing and shows the notice that a key change is due in the
+   vault. Reading remains possible, also from the offline copy.
+7. The marks are under **To change** with the person's name, the day and the fields;
+   the **Exit report** (`exitReport`) is in the members beside every person who has
+   left and is computed from the vaults the device can open.
 
-Umgesetzt in `packages/core/src/membership/rotation.ts` (`rotateVaultKey`, `removeAndRotate`,
+Implemented in `packages/core/src/membership/rotation.ts` (`rotateVaultKey`, `removeAndRotate`,
 `openRings`, `dueExits`), `membership/exit-report.ts` (`exitReport`, `pastExposures`),
-`sync/change-marks.ts`, `sync/device.ts` (`rotateEntries`, ältere Schlüssel zum Lesen,
-`exposures`, `newer-epoch`, `older-epoch`, `stale-key`, `rotation-due`), mit Mutation-Tests bei 100 %, in
-`apps/server/src/sync/log-routes.ts`, `sync/scope.ts` und `apps/server/src/account/members.ts`
-(Migration `0019_members_left`), in `packages/client/src/vaults/vaults.ts` (Schlüssel aller
-Epochen über `openRings`), `packages/client/src/entries/entry-rotation.ts` und in der Web-App unter
-`apps/web/src/vaults/exit.ts` und `apps/web/src/members/member-exit.tsx`.
+`sync/change-marks.ts`, `sync/device.ts` (`rotateEntries`, older keys for reading,
+`exposures`, `newer-epoch`, `older-epoch`, `stale-key`, `rotation-due`), with mutation tests at 100%, in
+`apps/server/src/sync/log-routes.ts`, `sync/scope.ts` and `apps/server/src/account/members.ts`
+(migration `0019_members_left`), in `packages/client/src/vaults/vaults.ts` (keys of all
+epochs via `openRings`), `packages/client/src/entries/entry-rotation.ts` and, in the web app, under
+`apps/web/src/vaults/exit.ts` and `apps/web/src/members/member-exit.tsx`.
 
-Restrisiken:
+Residual risks:
 
-- **Vor dem Wechsel versteckter Eintrag:** `rotateEntries` verschlüsselt nur die Einträge neu, die
-  das rotierende Gerät kennt. Hält der Server einen Eintrag vor diesem Gerät zurück, bleibt er in
-  der alten Epoche, bis ein Verwalter-Client ihn sieht und neu schreibt oder jemand ihn ändert;
-  markiert wird er dann so oder so (Schritt 5). Bis dahin lesen ihn die Mitglieder mit dem alten
-  Schlüssel, den auch die ausgetretene Person hat; neu ist für sie daran nichts.
-- Bis ein Verwalter-Client den Wechsel macht, entscheidet der Server allein; die Person kennt bis
-  dahin den Schlüssel der aktuellen Epoche. Darum schreibt solange kein Client (Schritt 6), und
-  ein Verwalter-Client holt den Wechsel nach, sobald er die Tresore lädt. Geht kein Verwalter
-  online, bleibt der Tresor nur lesbar.
-- **Austritt nach dem Wort des Servers:** Wer die Firma verlassen hat, sagt die Mitgliederliste
-  des Servers (`leftAt`), unsigniert. Behauptet ein Server das zu Unrecht, entfernt ein
-  Verwalter-Client die Person aus seinen Tresoren und wechselt den Schlüssel, nie aber das eigene
-  Konto, mit dem er angemeldet ist. Das nimmt Zugriff,
-  gibt aber keinen; die Person lässt sich wieder aufnehmen, und das Log zeigt, wer sie wann
-  entfernt hat. Den Zugang zum Server kann ein Server ohnehin jederzeit nehmen.
-- Der Austritts-Bericht kennt nur die Tresore, die das Gerät des Verwalters öffnen kann; ein
-  Tresor, in dem er nicht Mitglied ist, fehlt darin.
-- Was die Person vor dem Austritt gelesen hat, kennt sie weiter; diese Passwörter gelten erst nach
-  ihrer Änderung als sicher.
-- Ein Server kann einem Mitglied, das sich den neueren Stand nie gemerkt hat, das Log von vor dem
-  Austritt zeigen. Es schreibt dann unter dem alten Schlüssel, was ein ehrlicher Server ablehnt;
-  sobald es einen neu verschlüsselten Eintrag sieht, merkt es den Angriff (`newer-epoch`). Was es
-  bis dahin schreibt, kann die ausgetretene Person lesen. Jedes Mitglied, das den Eintrag schon in
-  der neuen Epoche hat, lehnt diese Versionen ab (`older-epoch`); ein Gerät, das den Eintrag noch
-  nie gesehen hat, kann es nicht wissen und zeigt sie (wie das Restrisiko in
-  [P-09](#p-09-eintrage-speichern-und-lesen)). Sein nächstes Schreiben geht trotzdem unter den neuen
-  Schlüssel mit neuem EK und markiert, was die Person lesen konnte (Schritt 5); spätere Änderungen
-  liest sie nicht.
-- Clients älterer Versionen kennen `toChange` nicht und verlieren die Markierung beim nächsten
-  Schreiben.
-- Freigaben einzelner Einträge (P-10) verpackt der Verwalter-Client nach dem Wechsel neu; eine
-  Freigabe eines Eintrags, den ein anderes Gerät mitten im Wechsel geschrieben hat, öffnet die
-  neue Version nicht mehr und muss neu geteilt werden.
-- War die Person der einzige Verwalter eines Tresors, kann niemand den Schlüssel wechseln; das löst
-  erst die Firmen-Recovery (Teil c); der Notfallzugriff (Teil d) lässt nur lesen.
+- **Entry hidden before the change:** `rotateEntries` re-encrypts only the entries that
+  the rotating device knows. If the server withholds an entry from this device, it stays in
+  the old epoch until a manager's client sees and rewrites it or someone changes it;
+  it is then marked either way (step 5). Until then the members read it with the old
+  key, which the person who left also has; nothing about it is new to them.
+- Until a manager's client makes the change, the server alone decides; until then the person knows
+  the key of the current epoch. Therefore no client writes during that time (step 6), and
+  a manager's client catches up on the change as soon as it loads the vaults. If no manager goes
+  online, the vault stays read-only.
+- **Exit on the server's word:** who has left the company is stated by the server's member list
+  (`leftAt`), unsigned. If a server claims this wrongly, a
+  manager's client removes the person from its vaults and changes the key, but never its own
+  account, with which it is signed in. That takes access away
+  but gives none; the person can be added again, and the log shows who removed them and
+  when. A server can take away access to the server at any time anyway.
+- The exit report knows only the vaults that the manager's device can open; a
+  vault of which they are not a member is missing from it.
+- What the person read before the exit they still know; these passwords count as secure only after
+  they have been changed.
+- A server can show a member who never remembered the newer state the log from before the
+  exit. They then write under the old key, which an honest server rejects;
+  as soon as they see a re-encrypted entry, they notice the attack (`newer-epoch`). What they
+  write until then the person who left can read. Every member who already has the entry in
+  the new epoch rejects these versions (`older-epoch`); a device that has never
+  seen the entry cannot know and shows them (like the residual risk in
+  [P-09](#p-09-eintrage-speichern-und-lesen)). Its next write nevertheless goes under the new
+  key with a new EK and marks what the person could read (step 5); later changes
+  they do not read.
+- Clients of older versions do not know `toChange` and lose the mark on the next
+  write.
+- The manager's client rewraps shares of single entries (P-10) after the change; a
+  share of an entry that another device wrote in the middle of the change no longer opens the
+  new version and has to be shared again.
+- If the person was the only manager of a vault, nobody can change the key; only
+  company recovery (part c) solves that; emergency access (part d) only allows reading.
 
-**Wehrt ab:** E-26, E-16, E-07.
+**Defends against:** E-26, E-16, E-07.
 
-### P-12 Recovery-Kit
+### P-12 Recovery kit { #p-12-recovery-kit }
 
-Ein Recovery Key (256 Bit) verschlüsselt AK (F-01, Weg `recovery`). Das Kit ist ein Blatt,
-gedruckt oder als PDF, mit Firmenname (F-07 v2, ohne ihn „Eigene Firma“; die Zeile fehlt, solange das Gerät die Richtlinie nicht geprüft hat), Server-Adresse, Konto, Secret Key und Recovery Key und QR-Code. Der Recovery Key
-steht als `R1-` und 52 Zeichen Crockford-Base32 in Fünfergruppen mit einem Prüfzeichen (mod 37) da,
-das jeden einzelnen Tippfehler erkennt. Es wird auf dem Gerät erzeugt und nie hochgeladen. Wer das Kit nutzt,
-legt danach einen neuen Recovery Key an.
+A Recovery Key (256 bits) encrypts AK (F-01, method `recovery`). The kit is a sheet,
+printed or as a PDF, with company name (F-07 v2, “Own company” without it; the line is missing as long as the device has not checked the policy), server address, account, Secret Key and Recovery Key and QR code. The Recovery Key
+is shown as `R1-` and 52 characters of Crockford Base32 in groups of five with a check character (mod 37)
+that detects every single typo. It is generated on the device and never uploaded. Whoever uses the kit
+creates a new Recovery Key afterwards.
 
-Passphrase vergessen: Das Gerät meldet sich mit dem Recovery Key an ([P-02](#p-02-anmelden)), lädt
-die Geheimtexte und öffnet AK mit dem Recovery Key. Dann wählt der Benutzer eine neue Passphrase,
-und das Gerät erzeugt ein neues Konto-Salt und einen neuen Recovery Key, verpackt AK unter beiden neu
-und ersetzt in einem Schritt (`PUT /api/account/unlock`) beide Geheimtexte, das Salt und beide
-Anmelde-Schlüssel. Der Server nimmt das nur mit einer Signatur des bisherigen Recovery-Anmelde-
-Schlüssels über Konto und alle neuen Werte an (Zweck `unlock-renewal`) und nur mit Geheimtexten in
-der Größe eines verpackten AK: Eine Sitzung allein, etwa ein gestohlenes Token, ersetzt nichts.
+Passphrase forgotten: the device signs in with the Recovery Key ([P-02](#p-02-anmelden)), loads
+the ciphertexts and opens AK with the Recovery Key. Then the user chooses a new passphrase,
+and the device generates a new account salt and a new Recovery Key, rewraps AK under both
+and replaces in one step (`PUT /api/account/unlock`) both ciphertexts, the salt and both
+login keys. The server accepts this only with a signature of the previous recovery login
+key over account and all new values (purpose `unlock-renewal`) and only with ciphertexts in
+the size of a wrapped AK: a session alone, such as a stolen token, replaces nothing.
 
-Danach melden die alte Passphrase und der alte Recovery Key nicht mehr an. AK bleibt aber derselbe,
-damit nichts anderes neu verpackt werden muss; wer den alten Recovery-Geheimtext aufbewahrt hat –
-der Server oder wer eine frühere Antwort mitgelesen hat –, öffnet AK mit dem alten Recovery Key
-weiterhin. Ist das Kit in fremde Hände geraten, schützt erst die Erneuerung von AK und der
-Benutzer-Schlüssel (unten, K-307 Teil e).
+After that the old passphrase and the old Recovery Key no longer sign in. But AK stays the same,
+so that nothing else has to be rewrapped; whoever has kept the old recovery ciphertext –
+the server, or whoever recorded an earlier answer – still opens AK with the old Recovery
+Key. If the kit has fallen into the wrong hands, only the renewal of AK and the
+user keys protects (below, K-307 part e).
 
-Ein Gerät, das das Konto kennt, behält seinen Secret Key, sodass die übrigen Geräte weiter
-funktionieren; ein fremdes Gerät kennt ihn nicht und erzeugt einen neuen, den das neue Kit zeigt.
+A device that knows the account keeps its Secret Key, so that the other devices continue to
+work; a foreign device does not know it and generates a new one, which the new kit shows.
 
-Der QR-Code enthält nur einen Link auf die Entsperr-Seite des Servers mit Konto-ID und Secret Key im
-Fragment (`/unlock#account=…&secret=…`), das der Browser nicht an den Server schickt; die App liest
-es beim Öffnen und entfernt es sofort aus der Adresse und dem Eintrag im Verlauf, ob danach entsperrt
-wird oder nicht, auch wenn der Link in einem Tab aufgeht, der schon auf `/unlock` steht
-([P-04](#p-04-neues-gerat)). Der
-Recovery Key steht nie im QR-Code: Ein Foto des Codes allein öffnet kein Konto, es braucht weiter die
-Passphrase. Das PDF schreibt die Web-App selbst (`apps/web/src/kit/`), ohne PDF-Bibliothek; den
-QR-Code erzeugt `uqr`.
+The QR code contains only a link to the server's unlock page with account ID and Secret Key in the
+fragment (`/unlock#account=…&secret=…`), which the browser does not send to the server; the app reads
+it on opening and removes it at once from the address and the history entry, whether or not it is
+then used to unlock, and also if the link opens in a tab that is already on `/unlock`
+([P-04](#p-04-neues-gerat)). The
+Recovery Key is never in the QR code: a photo of the code alone opens no account, it still takes the
+passphrase. The web app writes the PDF itself (`apps/web/src/kit/`), without a PDF library; the
+QR code is generated by `uqr`.
 
-**Drucken** druckt denselben Inhalt über den Druckdialog des Browsers (`kit-sheet.tsx`): ein eigenes
-Element neben der App, das nur im Druck sichtbar ist und dann als Einziges, solange das Kit auf dem
-Bildschirm steht. Seine Druckseite hat keinen Rand, damit der Browser weder Adresse noch Titel dazudruckt.
-Secret Key und Recovery Key stehen nie im Titel, in der Adresse oder im Dateinamen. Was der
-Druckertreiber oder ein Drucker im Netz zwischenspeichert, liegt außerhalb von Kennwort. In der
-Mobile-App fehlt der Knopf: `wry` bringt den WebViews von Android und iOS keinen Druckdialog mit.
+**Print** prints the same content through the browser's print dialog (`kit-sheet.tsx`): a separate
+element beside the app that is visible only in print, and then as the only one, as long as the kit is on the
+screen. Its print page has no margin, so that the browser prints neither address nor title with it.
+Secret Key and Recovery Key are never in the title, the address or the file name. What the
+printer driver or a network printer caches is outside of Kennwort. In the
+mobile app the button is missing: `wry` brings no print dialog to the WebViews of Android and iOS.
 
-#### Schlüssel erneuern nach einem Kit in fremden Händen (K-307 Teil e)
+#### Renewing keys after a kit in the wrong hands (K-307 part e) { #schlussel-erneuern-nach-einem-kit-in-fremden-handen-k-307-teil-e }
 
-Das Kit trägt Secret Key und Recovery Key. Wer beides hat und dazu einen Recovery-Geheimtext (der
-Server, ein Dieb der Datenbank, wer eine frühere Antwort mitgelesen hat), öffnet AK und damit den
-Schlüsselblock: die privaten X-Wing- und Ed25519-Schlüssel. Mit dem X-Wing-Schlüssel entpackt er
-jeden Tresor-Schlüssel, der je an das Konto verpackt wurde und auf dem Server liegt. Ein neuer AK
-allein hilft darum nicht; es braucht neue Benutzer-Schlüssel und in jedem Tresor des Kontos einen
-Schlüsselwechsel. Vorbild sind das Neu-Erzeugen des Secret Key bei 1Password und der Wechsel des
-Kontoschlüssels bei Bitwarden: Beide verschlüsseln alles unter neuen Schlüsseln und melden die
-anderen Geräte ab; anders als dort bezeugt hier nicht der alte Schlüssel das neue Bündel.
+The kit carries Secret Key and Recovery Key. Whoever has both and in addition a recovery ciphertext (the
+server, a thief of the database, whoever recorded an earlier answer) opens AK and with it the
+key block: the private X-Wing and Ed25519 keys. With the X-Wing key they unwrap
+every vault key that was ever wrapped to the account and is on the server. A new AK
+alone therefore does not help; it takes new user keys and a
+key change in every vault of the account. The models are regenerating the Secret Key at 1Password and rotating the
+account key at Bitwarden: both encrypt everything under new keys and sign the
+other devices out; unlike there, here the old key does not vouch for the new bundle.
 
-1. **Neue Schlüssel** (**Einstellungen → Schlüssel erneuern**, `renewKeys` in
+1. **New keys** (**Settings → Renew keys**, `renewKeys` in
    `packages/client/src/account/renewal.ts`, `rekeyAccount` in `packages/core/src/account/rekey.ts`):
-   Das entsperrte Gerät fragt die Passphrase noch einmal ab und prüft sie gegen den Geheimtext auf
-   dem Server, bevor es etwas ändert, denn ein Tippfehler sperrte das Konto für immer. Dann erzeugt
-   es AK′, einen neuen Secret Key, ein neues Konto-Salt, neue X-Wing- und Ed25519-Schlüssel und einen
-   neuen Recovery Key; die Passphrase bleibt und wird mit dem neuen Secret Key neu abgeleitet (F-05).
-   Schlüsselblock und Kontozustand (zusammengeführt mit dem des Servers, Zähler um eins höher) kommen
-   unter AK′, AK′ unter Passphrase und Recovery Key. Jeden Tresor-Schlüssel, den das Gerät hält, jeder
-   Epoche, verpackt es an das neue Bündel (F-02), damit es weiter liest, bis jeder Tresor wechselt.
-   Die ID des persönlichen Tresors, die aus dem alten AK abgeleitet war, steht danach im
-   Kontozustand (`personalVault`).
-2. **Auf dem Server** (`PUT /api/account/rekey`, `apps/server/src/account/rekey.ts`): ersetzt in
-   einer Transaktion Bündel, Schlüsselblock, Kontozustand, beide Geheimtexte von AK, das Salt, beide
-   Anmelde-Schlüssel und die verpackten Tresor-Schlüssel des Kontos, nur mit dem Beweis nach F-11
-   durch den bisherigen Ed25519-Schlüssel, nur auf dem Zähler, den er hält (sonst `409`), und nur mit
-   Tresor-Schlüsseln, die das Konto schon hält, je einmal. Er legt das bisherige Zertifikat in die
-   Geschichte (`superseded_certificates`), führt das Konto ohne Zertifikat, löscht alle anderen
-   Sitzungen (die anderen Geräte koppeln neu, P-04), alle Passkeys des Kontos (wer das Kit hatte,
-   konnte mit einer Sitzung der alten Schlüssel einen eigenen anlegen) und alles, was die alten Schlüssel öffnen oder
-   signiert haben: die Hinterlegung der Firmen-Recovery, an das alte Bündel verpackte Wurzel- und
-   Recovery-Schlüssel, Freigaben und Notfallzugriffe an das Konto und von ihm. Gegen jemanden, der
-   die alten Geheimtexte schon kopiert hat, hilft das Löschen nicht, nur gegen einen späteren
-   Diebstahl.
-3. **Das Gerät** öffnet das Konto unter AK′ mit derselben Sitzung, merkt sich den neuen Secret Key,
-   ersetzt die Offline-Kopie ([P-22](#p-22-offline-kopie)) ganz, hinterlegt AK′ für die
-   Firmen-Recovery neu (P-13), signiert `account-rekey` mit dem neuen Schlüssel ins Audit-Log (P-20)
-   und zeigt das neue Recovery-Kit mit dem Vergleichscode des neuen Bündels (F-04).
-4. **Neues Zertifikat** (`certifyRenewed` in `packages/core/src/membership/members.ts`): Die
-   Mitgliederliste zeigt das Konto als „Neue Schlüssel“ (Status `renewed`: kein Zertifikat, aber ein
-   früheres des gemerkten Wurzelschlüssels). Ein Inhaber oder Admin vergleicht den Code mit der
-   Person, am besten persönlich oder am Telefon, und stellt erst dann ein Zertifikat für das neue
-   Bündel aus, mit der Rolle des Kontos und später als jedes, das er für das Konto gesehen hat; der
-   Server nimmt es nur später als jedes frühere. Hält das Konto selbst den Wurzelschlüssel (Inhaber
-   oder Admin), zertifiziert es sein neues Bündel sofort selbst: Es ist dieselbe Person.
-5. **In jedem Tresor** (`apps/web/src/vaults/renewals.ts`, `rekeyMember` und `dueRekeys` in
-   `packages/core/src/membership/renewal.ts`): Sobald das neue Zertifikat steht, signiert der Client
-   des Kontos mit dem neuen Schlüssel eine `schlüsselerneuerung` in jedem seiner Tresore, gleich mit
-   welcher Rolle; für andere tut das der Client eines Verwalters. Danach steht ein Wechsel aus, den
-   ein Verwalter-Client wie nach einem Austritt signiert ([P-11](#p-11-austritt-und-schlusselwechsel)):
-   VKₑ₊₁ an jedes Mitglied, also an das neue Bündel, alle Einträge neu verschlüsselt, Freigaben neu
-   verpackt. Markiert wird nichts, denn niemand ist gegangen. Bis beides im Log steht, schreibt in dem
-   Tresor niemand (`superseded`, `rotationDue`), und jeder Client warnt.
+   the unlocked device asks for the passphrase once more and checks it against the ciphertext on
+   the server before it changes anything, because a typo would lock the account forever. Then it
+   generates AK′, a new Secret Key, a new account salt, new X-Wing and Ed25519 keys and a
+   new Recovery Key; the passphrase stays and is derived anew with the new Secret Key (F-05).
+   Key block and account state (merged with the server's, counter one higher) go
+   under AK′, AK′ under passphrase and Recovery Key. Every vault key the device holds, of every
+   epoch, it wraps to the new bundle (F-02), so that it can go on reading until every vault changes.
+   The ID of the personal vault, which was derived from the old AK, is in the
+   account state after that (`personalVault`).
+2. **On the server** (`PUT /api/account/rekey`, `apps/server/src/account/rekey.ts`): replaces in
+   one transaction bundle, key block, account state, both ciphertexts of AK, the salt, both
+   login keys and the account's wrapped vault keys, only with the proof according to F-11
+   by the previous Ed25519 key, only on the counter it holds (otherwise `409`), and only with
+   vault keys the account already holds, once each. It puts the previous certificate into the
+   history (`superseded_certificates`), keeps the account without a certificate, deletes all other
+   sessions (the other devices pair again, P-04), all passkeys of the account (whoever had the kit
+   could create one of their own with a session of the old keys) and everything the old keys open or
+   have signed: the company recovery deposit, root and
+   company recovery keys wrapped to the old bundle, shares and emergency access to the account and from it. Against someone who
+   has already copied the old ciphertexts the deletion does not help, only against a later
+   theft.
+3. **The device** opens the account under AK′ with the same session, remembers the new Secret Key,
+   replaces the offline copy ([P-22](#p-22-offline-kopie)) completely, deposits AK′ anew for
+   company recovery (P-13), signs `account-rekey` with the new key into the audit log (P-20)
+   and shows the new recovery kit with the comparison code of the new bundle (F-04).
+4. **New certificate** (`certifyRenewed` in `packages/core/src/membership/members.ts`): the
+   member list shows the account as “New keys” (status `renewed`: no certificate, but an
+   earlier one of the pinned root key). An owner or admin compares the code with the
+   person, ideally in person or on the phone, and only then issues a certificate for the new
+   bundle, with the account's role and later than any they have seen for the account; the
+   server accepts it only if it is later than every earlier one. If the account itself holds the root key (owner
+   or admin), it certifies its new bundle itself at once: it is the same person.
+5. **In every vault** (`apps/web/src/vaults/renewals.ts`, `rekeyMember` and `dueRekeys` in
+   `packages/core/src/membership/renewal.ts`): as soon as the new certificate is in place, the
+   account's client signs a `rekey` with the new key in each of its vaults, no matter
+   with which role; for others a manager's client does that. After that a change is due, which
+   a manager's client signs as after an exit ([P-11](#p-11-austritt-und-schlusselwechsel)):
+   VKₑ₊₁ to every member, so to the new bundle, all entries re-encrypted, shares
+   rewrapped. Nothing is marked, because nobody has left. Until both are in the log, nobody writes in the
+   vault (`superseded`, `rotationDue`), and every client warns.
 
-**Warum `schlüsselerneuerung` statt `entfernen` und `aufnehmen`:** Ist die Person der einzige
-Verwalter eines Tresors, wie immer im persönlichen Tresor, kann sie sich nicht entfernen und dann
-wieder aufnehmen: Nach dem Entfernen ist niemand mehr Verwalter. Ein eigener Eintrag tut beides in
-einem Schritt, mit derselben Rolle und demselben Ablauf, und das Mitglied darf ihn mit dem neuen
-Schlüssel selbst signieren.
+**Why `rekey` instead of `remove` and `add`:** if the person is the only
+manager of a vault, as always in the personal vault, they cannot remove themselves and then
+add themselves again: after the removal nobody is a manager any more. An entry of its own does both in
+one step, with the same role and the same expiry, and the member may sign it themselves with the new
+key.
 
-**Was andere Clients prüfen.** Ein Client nimmt das neue Bündel nur mit einem neueren Zertifikat des
-gemerkten Wurzelschlüssels (P-07); ein Server, der das alte weiter als aktuelles ausliefert, ist
-entlarvt, sobald der Client das neue einmal gesehen hat (ungültig), und ein Log mit einer
-`schlüsselerneuerung` verifiziert ohne das neue Zertifikat nicht. Mit dem alten Schlüssel signierte
-Log-Einträge gelten nur bis zur Ausstellung des neuen Zertifikats (P-06), Datensätze nur, solange das
-Log das alte Bündel nennt, und danach bis zum Wechsel (P-09, ohne signierte Zeit): Was die Person
-vorher schrieb, muss ein Gerät, das es noch nicht hatte, vor dem Wechsel öffnen, sonst schriebe der
-Wechsel eine ältere Fassung darüber. Freigaben und Notfallzugriffe, die der alte
-Schlüssel signiert hat, gelten nicht mehr: Wer das Kit hat, kann mit ihm beliebig zurückdatierte
-signieren, und ein Client, der sie mit dem neuen Schlüssel neu verpackte, bezeugte die Fälschungen.
-Die Person gibt sie neu; die Seite sagt das vorher.
+**What other clients check.** A client accepts the new bundle only with a newer certificate of the
+pinned root key (P-07); a server that keeps delivering the old one as the current one is
+exposed as soon as the client has seen the new one once (invalid), and a log with a
+`rekey` does not verify without the new certificate. Log entries signed with the old key
+count only up to the issuing of the new certificate (P-06), records only as long as the
+log names the old bundle, and after that until the change (P-09, without a signed time): what the person
+wrote before, a device that did not have it yet must open before the change, otherwise the
+change would write an older version over it. Shares and emergency access that the old
+key signed no longer count: whoever has the kit can sign arbitrarily backdated ones
+with it, and a client that rewrapped them with the new key would vouch for the forgeries.
+The person gives them again; the page says so beforehand.
 
-Kein Format der Geheimtexte ändert sich: AK′, Schlüsselblock, Tresor-Schlüssel und Log-Einträge nutzen
-F-01, F-02, F-03 und P-06 wie bisher. Neu sind F-11 mit eigenen Testvektoren, der Vergleichscode nach
-F-04 und die Aktion `schlüsselerneuerung` im Log.
+No ciphertext format changes: AK′, key block, vault keys and log entries use
+F-01, F-02, F-03 and P-06 as before. New are F-11 with its own test vectors, the comparison code according to
+F-04 and the action `rekey` in the log.
 
-Restrisiken:
+Residual risks:
 
-- **Zwischen Erneuerung und neuem Zertifikat** verifiziert das alte Zertifikat Log-Einträge ohne
-  zeitliche Grenze, denn das Ende des alten Bündels sagt nur der Server, unsigniert. Ein ehrlicher
-  Server nimmt vom alten Schlüssel nichts mehr an, weil die alten Anmelde-Schlüssel und Sitzungen weg
-  sind; ein bösartiger Server, der mit dem Dieb zusammenarbeitet, kann bis dahin Log-Einträge im
-  Namen der Person einschieben. Die Tresore schreiben in dieser Zeit nichts.
-- **Datensätze ohne Zeit:** Bis ein Tresor nach der `schlüsselerneuerung` den Wechsel hat, nimmt
-  ein Client einen Datensatz, den der alte Schlüssel signiert, als von der Person. Ein ehrlicher
-  Server nimmt ihn nicht (keine Sitzung, kein Passkey), und niemand schreibt in dem Tresor, bis
-  Erneuerung und Wechsel stehen.
-- **Zurückdatierte Log-Einträge** des alten Schlüssels sind möglich, solange im Tresor seit dem neuen
-  Zertifikat niemand geschrieben hat und die Zeit noch vor dem Zertifikat liegt (wie das Restrisiko
-  abgelaufener Verwalter in P-06).
-- **Andere Geräte** werden abgemeldet; ihre Offline-Kopie öffnet weiter mit altem Secret Key und
-  Passphrase den alten Stand, nichts Neueres. „Dieses Gerät abmelden“ löscht sie.
-- **Inhaber und Admins** halten den privaten Wurzelschlüssel und als Inhaber den
-  Firmen-Recovery-Schlüssel im Kontozustand bzw. an ihr Bündel verpackt; ist ihr Kit in fremden
-  Händen, sind auch diese verraten. Den Wurzelschlüssel ersetzt dann ein Inhaber mit „Neuen
-  Firmenschlüssel anlegen“ (P-07), den Recovery-Schlüssel „Neuen Recovery-Schlüssel anlegen“ (P-13).
-- **Wer erneuert, ehe der Dieb es tut:** Der Dieb kann mit dem alten Schlüssel selbst erneuern und
-  die Person aussperren; ein neues Zertifikat bekommt er ohne den Vergleich mit einem Inhaber oder
-  Admin aber nicht, und die Person meldet sich dort.
+- **Between renewal and new certificate** the old certificate verifies log entries without a
+  time limit, because only the server states the end of the old bundle, unsigned. An honest
+  server accepts nothing more from the old key, because the old login keys and sessions are
+  gone; a malicious server that works with the thief can until then insert log entries in
+  the person's name. The vaults write nothing during this time.
+- **Records without a time:** until a vault has the change after the `rekey`,
+  a client takes a record signed by the old key as the person's. An honest
+  server does not accept it (no session, no passkey), and nobody writes in the vault until
+  renewal and change are in place.
+- **Backdated log entries** of the old key are possible as long as nobody has written in the vault since the new
+  certificate and the time is still before the certificate (like the residual risk
+  of expired managers in P-06).
+- **Other devices** are signed out; their offline copy still opens the old state with the old Secret Key and
+  passphrase, nothing newer. “Sign out this device” deletes it.
+- **Owners and admins** hold the private root key and, as owners, the
+  company recovery key in the account state or wrapped to their bundle; if their kit is in the wrong
+  hands, these are compromised too. An owner then replaces the root key with “Create a new
+  company key” (P-07), the company recovery key with “Make a new key for it” (P-13).
+- **Whoever renews before the thief does:** the thief can renew with the old key themselves and
+  lock the person out; but they do not get a new certificate without the comparison with an owner or
+  admin, and the person contacts them.
 
-**Wehrt ab:** E-01, E-05, E-07.
+**Defends against:** E-01, E-05, E-07.
 
-### P-13 Firmen-Recovery
+### P-13 Company recovery { #p-13-firmen-recovery }
 
-Standard für Firmen, pro Firma abschaltbar (Projektplan, Entscheidungen): Wer Passphrase,
-Recovery-Kit und Geräte verloren hat, bekommt über einen Inhaber wieder Zugang. Vorbild sind die
-„Account Recovery“ von Bitwarden (der Schlüssel des Benutzers an den öffentlichen Schlüssel der
-Organisation verpackt) und die Account Recovery von Passbolt (eine Anfrage, die ein Admin freigibt);
-anders als dort prüfen die Clients jeden Schritt gegen die vom Wurzelschlüssel signierte
-Richtlinie, nicht gegen das Wort des Servers. Die Verpackung ist F-02 (X-Wing als KEM wie im
-Basismodus von RFC 9180, mit Bindung an den Empfänger).
+The default for companies, can be switched off per company (project plan, decisions): whoever has lost passphrase,
+recovery kit and devices gets access again through an owner. The models are
+“Account Recovery” by Bitwarden (the user's key wrapped to the organization's public
+key) and Account Recovery by Passbolt (a request that an admin approves);
+unlike there, the clients check every step against the policy signed by the root
+key, not against the server's word. The wrapping is F-02 (X-Wing as KEM as in the
+base mode of RFC 9180, bound to the recipient).
 
-**Schlüssel anlegen, Schalter in der Richtlinie.** Der Client eines Inhabers erzeugt ein
-X-Wing-Schlüsselpaar, verpackt den privaten Teil an jeden zertifizierten Inhaber (F-02, Zweck
-`company-recovery-key`, Kontext Firmen-ID und Konto-ID) und signiert die nächste Richtlinie (F-07)
-mit `recovery = 1` und dem Fingerabdruck des Schlüssels (F-04). `PUT /api/company/recovery-key`
-nimmt alle drei in einem Schritt, nur von einem Inhaber, nur mit Paketen für genau die aktuellen
-Inhaber, nur mit einer neueren, vom Wurzelschlüssel signierten Richtlinie, deren Fingerabdruck der
-mitgeschickte öffentliche Schlüssel hat; `GET /api/company` gibt den öffentlichen Teil heraus. Ein
-Inhaber nimmt seinen Teil (`GET /api/account/recovery-grant`) nur, wenn dessen öffentlicher Teil den
-Fingerabdruck der gültigen Richtlinie hat; einen Schlüssel, den der Server selbst verpackt hat,
-lehnt er ab. Ausschalten ist eine neue Richtlinie mit `recovery = 0` (`PUT /api/company/policy`);
-dann löscht der Server Schlüssel, Pakete und alle Hinterlegungen. Eine Richtlinie mit Recovery an
-nimmt diese Route nur mit dem Fingerabdruck des Schlüssels, den der Server schon hält (etwa für eine
-neue Sperrzeit). Wird jemand Inhaber, verpackt der Client des Inhabers, der die Rolle gibt, den
-privaten Teil mit (`recoveryGrant` an `PUT /api/members/:id/role`); der Server verlangt das, solange
-die Firma einen Recovery-Schlüssel hat, und löscht das Paket, wenn jemand kein Inhaber mehr ist oder
-geht.
+**Creating the key, switch in the policy.** An owner's client generates an
+X-Wing key pair, wraps the private part to every certified owner (F-02, purpose
+`company-recovery-key`, context company ID and account ID) and signs the next policy (F-07)
+with `recovery = 1` and the key's fingerprint (F-04). `PUT /api/company/recovery-key`
+accepts all three in one step, only from an owner, only with packages for exactly the current
+owners, only with a newer policy signed by the root key, whose fingerprint the
+public key sent along has; `GET /api/company` returns the public part. An
+owner accepts their part (`GET /api/account/recovery-grant`) only if its public part has the
+fingerprint of the valid policy; they reject a key that the server wrapped
+itself. Switching off is a new policy with `recovery = 0` (`PUT /api/company/policy`);
+the server then deletes key, packages and all deposits. This route accepts a policy with recovery on
+only with the fingerprint of the key the server already holds (for example for a
+new lock time). When someone becomes an owner, the client of the owner who gives the role wraps the
+private part along with it (`recoveryGrant` to `PUT /api/members/:id/role`); the server requires this as long as
+the company has a company recovery key, and deletes the package when someone is no longer an owner or
+leaves.
 
-**Hinterlegen (F-08).** Jedes Konto hält seine Hinterlegung beim Öffnen selbst aktuell: Es lädt die
-Richtlinie, prüft sie unter dem gemerkten Wurzelschlüssel und gegen die höchste gesehene Version
-(P-07) und verpackt AK nur an den öffentlichen Schlüssel, dessen Fingerabdruck die Richtlinie nennt
-(`depositFor` in `packages/core/src/membership/recovery-deposit.ts`). Liefert der Server einen
-anderen Schlüssel oder keinen, entsteht keine Hinterlegung, und die Seite „Mitglieder“ sagt das.
-Die Hinterlegung, die der Server hält (`GET /api/account/recovery-deposit`), prüft der Client
-selbst: von ihm signiert, für den Fingerabdruck in Kraft, mit der Bindung an seinen AK. Eine ältere
-für einen früheren Schlüssel, eine, die der Server erfunden hat, oder keine ersetzt er
-(`PUT /api/account/recovery-deposit`; der Server prüft die Signatur mit dem Ed25519-Schlüssel des
-Kontos und den Fingerabdruck des Schlüssels, den er hält). Die Extension hinterlegt nicht; das macht
-die Web-App beim nächsten Entsperren. Erneuert ein Konto seine Schlüssel (P-12), löscht der Server
-die alte Hinterlegung, und das Gerät hinterlegt AK′ gleich danach neu.
+**Depositing (F-08).** Every account keeps its deposit up to date itself on opening: it loads the
+policy, checks it under the pinned root key and against the highest version seen
+(P-07) and wraps AK only to the public key whose fingerprint the policy names
+(`depositFor` in `packages/core/src/membership/recovery-deposit.ts`). If the server delivers a
+different key or none, no deposit is created, and the page “Members” says so.
+The client checks the deposit the server holds (`GET /api/account/recovery-deposit`)
+itself: signed by it, for the fingerprint in force, with the commitment to its AK. It replaces an older one
+for an earlier key, one the server made up, or a missing one
+(`PUT /api/account/recovery-deposit`; the server checks the signature with the account's Ed25519
+key and the fingerprint of the key it holds). The extension does not deposit; the
+web app does that at the next unlock. If an account renews its keys (P-12), the server deletes
+the old deposit, and the device deposits AK′ anew right afterwards.
 
-**Wiederherstellen.** Das neue Gerät des Mitarbeiters („Alles verloren? Über die Firma
-wiederherstellen“) startet eine Kopplung wie in P-04 und zeigt den QR-Code mit Kopplungs-ID,
-Fingerabdruck des Einmal-Schlüssels und dem Kopplungs-Geheimnis `r`. Der Inhaber öffnet den Link auf
-„Gerät hinzufügen“ und wählt unter „Gerät für“ das Mitglied. Sein Client
+**Recovering.** The employee's new device (“Lost everything? Recover through your
+company”) starts a pairing as in P-04 and shows the QR code with pairing ID,
+fingerprint of the ephemeral key and the pairing secret `r`. The owner opens the link on
+“Add device” and chooses the member under “Device for”. Their client
 
-1. nimmt den Einmal-Schlüssel nur mit dem Fingerabdruck aus dem QR-Code und verlangt wie in P-04
-   die Zustimmung des Inhabers, bevor er den Recovery-Schlüssel auch nur lädt: den Gerätecode vom
-   Gerät des Mitglieds und die Passphrase des Inhabers; der Satz im Dialog nennt, dass das andere Gerät das ganze Konto des Mitglieds bekommt
-   und bei ihm liegen muss. Geprüft wird die Passphrase gegen das Stammkonto: Ist die Firma eine
-   weitere des Kontos ([P-27](#p-27-mehrere-firmen-ubergabe-an-den-kunden-und-qr-etiketten)), hat
-   ihr Konto eine Passphrase, die das Gerät erzeugt hat und die der Inhaber nie sieht,
-2. öffnet seinen Recovery-Schlüssel (nur mit dem Fingerabdruck der gültigen Richtlinie),
-3. lädt Hinterlegung, versiegelten Schlüsselblock und Kontozustand des Mitglieds
-   (`GET /api/members/:id/recovery`, nur für Inhaber) und prüft: Die Signatur stammt vom
-   zertifizierten Bündel des Mitglieds und nennt Firma, Konto und den Fingerabdruck in Kraft, AK passt
-   zur Bindung, AK öffnet den Schlüsselblock, dessen Schlüssel dem Zertifikat und dessen
-   Wurzel-Fingerabdruck dem eigenen gleichen, und AK öffnet den Kontozustand unter dem gelieferten
-   Zähler (`approveRecovery`),
-4. verpackt AK, Konto-ID und den Hash des versiegelten Kontozustands an den Einmal-Schlüssel
-   (F-02, Zweck `recovery-device`, Kontext `r`; ohne Secret Key, den der Inhaber nie kannte) und
-   antwortet (`PUT /api/pairings/:id` mit `accountId`; der Server nimmt das nur von einem Inhaber,
-   für ein Mitglied seiner Firma mit Hinterlegung und nur in der Größe eines Recovery-Pakets).
+1. accepts the ephemeral key only with the fingerprint from the QR code and, as in P-04, requires
+   the owner's consent before it even loads the company recovery key: the device code from the
+   member's device and the owner's passphrase; the sentence in the dialog states that the other device gets the member's whole account
+   and must be with them. The passphrase is checked against the home account: if the company is an
+   additional one of the account ([P-27](#p-27-mehrere-firmen-ubergabe-an-den-kunden-und-qr-etiketten)),
+   its account has a passphrase that the device generated and that the owner never sees,
+2. opens its company recovery key (only with the fingerprint of the valid policy),
+3. loads the member's deposit, sealed key block and account state
+   (`GET /api/members/:id/recovery`, only for owners) and checks: the signature comes from the
+   member's certified bundle and names company, account and the fingerprint in force, AK matches
+   the commitment, AK opens the key block, whose keys equal the certificate and whose
+   root fingerprint equals its own, and AK opens the account state under the delivered
+   counter (`approveRecovery`),
+4. wraps AK, account ID and the hash of the sealed account state to the ephemeral key
+   (F-02, purpose `recovery-device`, context `r`; without the Secret Key, which the owner never knew) and
+   answers (`PUT /api/pairings/:id` with `accountId`; the server accepts this only from an owner,
+   for a member of their company with a deposit and only in the size of a recovery package).
 
-Der Server behält das Paket und nennt dem neuen Gerät bis zur Bestätigung nur den Vergleichscode
-aus P-04; beide Geräte zeigen ihn. Die Firmen-Recovery hatte dieselbe Lücke wie P-04 (Issue #175):
-Wer eine Kopplung anmeldete und ihren Link einem Inhaber schickte, bekam den AK des Mitglieds,
-das der Inhaber auswählte, schon nach „Verbinden“ (Angriffstests in
-`apps/server/src/adversary/pairing-attacks.test.ts` und `apps/web/src/recovery/recovery.test.ts`).
-Erst nach „Code stimmt“ auf beiden signiert der Inhaber das Ereignis `recovery` ins Audit-Log (P-20, Gegenstand Konto-ID und Kopplungs-ID) und
-bestätigt; nur wer geantwortet hat, kann bestätigen, nur solange er Inhaber ist und erst, wenn sein
-Ereignis `recovery` für genau diese Kopplung im Log steht (sonst lehnt der Server ab; eine
-Wiederherstellung ohne Spur im Audit-Log gibt es so nicht). Die nächste Abfrage gibt dem neuen Gerät
-das Paket und eine Sitzung für das Mitglied. Das neue Gerät öffnet nur ein Paket, das an `r`
-gebunden ist – ein AK, den der Server selbst an den Einmal-Schlüssel verpackt, scheitert. Dann prüft es: Konto-ID und
-Hash des Kontozustands passen zu dem, was der Server liefert, AK öffnet Schlüsselblock und
-Kontozustand, und der Wurzelschlüssel der Firma hat den Fingerabdruck aus dem Schlüsselblock und hat
-genau dessen Schlüssel für dieses Konto zertifiziert (`checkRecovered`). Danach wählt der
-Mitarbeiter eine neue Passphrase; das Gerät erzeugt einen neuen Secret Key und einen neuen Recovery
-Key und ersetzt die Entsperr-Wege wie in P-12 (`PUT /api/account/unlock`), bewiesen mit dem
-Ed25519-Schlüssel des Kontos aus dem Schlüsselblock (Zweck `unlock-renewal-account`), da weder
-Passphrase noch Recovery Key da sind. Das neue Recovery-Kit wird gezeigt. AK bleibt derselbe; der
-Inhaber kannte ihn ohnehin (das ist der Sinn der Hinterlegung).
+The server keeps the package and until confirmation gives the new device only the comparison code
+from P-04; both devices show it. Company recovery had the same gap as P-04 (issue #175):
+whoever registered a pairing and sent its link to an owner got the AK of the member
+that the owner selected as early as after “Connect” (attack tests in
+`apps/server/src/adversary/pairing-attacks.test.ts` and `apps/web/src/recovery/recovery.test.ts`).
+Only after “Code matches” on both does the owner sign the event `recovery` into the audit log (P-20, subject account ID and pairing ID) and
+confirm; only whoever answered can confirm, only as long as they are an owner and only once their
+event `recovery` for exactly this pairing is in the log (otherwise the server refuses; so there is no
+recovery without a trace in the audit log). The next poll gives the new device
+the package and a session for the member. The new device opens only a package that is bound to `r`
+– an AK that the server itself wraps to the ephemeral key fails. Then it checks: account ID and
+hash of the account state match what the server delivers, AK opens key block and
+account state, and the company's root key has the fingerprint from the key block and has
+certified exactly its keys for this account (`checkRecovered`). After that the
+employee chooses a new passphrase; the device generates a new Secret Key and a new Recovery
+Key and replaces the ways to unlock as in P-12 (`PUT /api/account/unlock`), proven with the
+account's Ed25519 key from the key block (purpose `unlock-renewal-account`), since neither
+passphrase nor Recovery Key is there. The new recovery kit is shown. AK stays the same; the
+owner knew it anyway (that is the point of the deposit).
 
-**Neuer Schlüssel, wenn ein Inhaber geht.** Er hatte den privaten Recovery-Schlüssel und damit jeden
-hinterlegten AK. Entfernt ein Inhaber einen anderen Inhaber aus der Firma oder nimmt ihm die Rolle,
-erzeugt sein Client sofort einen neuen Schlüssel und eine neue Richtlinie (auch von Hand: „Neuen
-Recovery-Schlüssel anlegen“); der Server löscht alle Pakete und Hinterlegungen des alten, und jedes
-Konto hinterlegt beim nächsten Öffnen neu. Wer die alten kopiert hat, öffnet mit ihnen nur die
-alten AK, die aber gültig bleiben: Für ein Konto, dessen AK der Gehende öffnen konnte, gilt dasselbe
-wie für ein Kit in fremden Händen (P-12, K-307 Teil e), wenn der Inhaber nicht ehrlich ging. Den
-Wurzelschlüssel, den er ebenfalls hatte, ersetzt derselbe Client vorher (P-07, K-307 Teil f).
+**New key when an owner leaves.** They had the private company recovery key and with it every
+deposited AK. If an owner removes another owner from the company or takes the role from them,
+their client at once generates a new key and a new policy (also by hand: “Make a new
+key for it”); the server deletes all packages and deposits of the old one, and every
+account deposits anew the next time it is opened. Whoever has copied the old ones opens with them only the
+old AKs, which however stay valid: for an account whose AK the person leaving could open, the same applies
+as for a kit in the wrong hands (P-12, K-307 part e), if the owner did not leave honestly. The
+root key, which they also had, is replaced by the same client before that (P-07, K-307 part f).
 
-Umgesetzt in `packages/crypto/src/company-recovery.ts` (F-08), `packages/core/src/membership/recovery-key.ts`,
-`recovery-deposit.ts` und `recovery-wire.ts`, `packages/core/src/account/pairing.ts` (Recovery-Paket),
+Implemented in `packages/crypto/src/company-recovery.ts` (F-08), `packages/core/src/membership/recovery-key.ts`,
+`recovery-deposit.ts` and `recovery-wire.ts`, `packages/core/src/account/pairing.ts` (recovery package),
 `apps/server/src/account/company-recovery.ts`, `apps/server/src/auth/pairings.ts`,
-`packages/client/src/policy/recovery.ts` und in der Web-App in `apps/web/src/recovery/`,
-`apps/web/src/policy/recovery-section.tsx` und `apps/web/src/account/recover-company-page.tsx`.
+`packages/client/src/policy/recovery.ts` and, in the web app, in `apps/web/src/recovery/`,
+`apps/web/src/policy/recovery-section.tsx` and `apps/web/src/account/recover-company-page.tsx`.
 
-Restrisiko: Wer einmal Inhaber war, kann die AK, die er damals öffnen konnte, behalten. Das neue
-Gerät hat beim Wiederherstellen nichts Eigenes, gegen das es prüfen könnte: Es vertraut dem
-Vergleichscode und dem Inhaber, dem es den QR-Code zeigt. Einen Server, der die Hinterlegung
-löscht oder verweigert, erkennt der Client und hinterlegt neu, kann ihn aber nicht zwingen, sie zu
-behalten.
+Residual risk: whoever was once an owner can keep the AKs they could open at that time. When recovering, the new
+device has nothing of its own to check against: it trusts the
+comparison code and the owner to whom it shows the QR code. The client detects a server that deletes or refuses
+the deposit and deposits anew, but cannot force it to
+keep it.
 
-Weitere Restrisiken (Review von K-307 Teil c):
+Further residual risks (review of K-307 part c):
 
-- **Wurzelschlüssel schlägt Inhaber-Rolle:** Den Wurzelschlüssel, der die Richtlinie signiert,
-  halten auch Admins. Ein Admin kann zusammen mit einem bösartigen Server eine Richtlinie
-  signieren, die seinen eigenen Recovery-Schlüssel nennt, und so alle AK einsammeln. Seit K-307
-  Teil f verliert er diese Macht, sobald er geht oder zum Mitarbeiter wird: Der Client des
-  Inhabers ersetzt dann den Wurzelschlüssel, und eine Richtlinie des alten nimmt kein Client mehr,
-  der den Wechsel bestätigt hat (P-07). Solange er Admin ist, setzt die Grenze zwischen Inhaber
-  und Admin nur der Server durch.
-- **Ältere Richtlinie für neue Mitglieder:** Ein Konto, das noch keine Richtlinie gesehen hat,
-  nimmt jede ältere an, die der Wurzelschlüssel signiert hat, den es gemerkt hat. Nach einem
-  Wechsel des Wurzelschlüssels gilt das nur noch unter dem neuen; eine Richtlinie des alten, den
-  ein gegangener Inhaber oder Admin noch hat, nimmt kein Client, der den Wechsel bestätigt hat.
-- **Erneuerung wiederholbar:** Eine Erneuerung, die mit dem eigenen Ed25519-Schlüssel des Kontos
-  signiert ist, ist nicht an den aktuellen Stand der Entsperrwege gebunden; wer eine Sitzung und
-  die mitgeschnittene Anfrage hat, kann sie wiederholen.
+- **Root key beats owner role:** the root key that signs the policy
+  is also held by admins. An admin can, together with a malicious server, sign a policy
+  that names their own recovery key, and so collect all AKs. Since K-307
+  part f they lose this power as soon as they leave or become an employee: the
+  owner's client then replaces the root key, and no client that has confirmed the change accepts a policy of the old one
+  any more (P-07). As long as they are an admin, only the server enforces the limit between owner
+  and admin.
+- **Older policy for new members:** an account that has not seen a policy yet
+  accepts any older one signed by the root key it has pinned. After a
+  change of the root key this applies only under the new one; a policy of the old one, which
+  an owner or admin who has left still has, is accepted by no client that has confirmed the change.
+- **Renewal can be repeated:** a renewal signed with the account's own Ed25519 key
+  is not bound to the current state of the ways to unlock; whoever has a session and
+  the recorded request can repeat it.
 
-**Wehrt ab:** E-01, E-02, E-10.
+**Defends against:** E-01, E-02, E-10.
 
-### P-14 Notfallzugriff
+### P-14 Emergency access { #p-14-notfallzugriff }
 
-Eine Person des Vertrauens kommt nach einer Wartezeit an die Einträge des Gebenden, wenn ihm etwas
-zustößt. Vorbild ist der „Emergency Access“ von Bitwarden (eine Vertrauensperson, eine Wartezeit, in
-der der Gebende widersprechen kann, „View“ oder „Takeover“) und das Notfall-Kit von 1Password; die
-Verpackung ist F-02 (X-Wing als KEM wie im Basismodus von RFC 9180, an den Empfänger gebunden).
-Anders als bei Bitwarden kann der Server keinen eigenen Schlüssel unterschieben: Jeder Schlüssel
-muss zu einer Bindung passen, die der Gebende signiert hat (F-09), bei Tresor-Schlüsseln zusätzlich
-zu der im Log des Tresors.
+A trusted person gets to the grantor's entries after a waiting time if something
+happens to the grantor. The models are “Emergency Access” by Bitwarden (a trusted person, a waiting time in
+which the grantor can object, “View” or “Takeover”) and the Emergency Kit by 1Password; the
+wrapping is F-02 (X-Wing as KEM as in the base mode of RFC 9180, bound to the recipient).
+Unlike with Bitwarden, the server cannot substitute a key of its own: every key
+must match a commitment that the grantor has signed (F-09), for vault keys additionally
+the one in the vault's log.
 
-**Geben.** Der Gebende wählt unter **Einstellungen → Notfallzugriff** eine Person, deren Bündel der
-gemerkte Wurzelschlüssel zertifiziert hat (E-05), einen Umfang und eine Wartezeit von einem bis 30
-Tagen:
+**Granting.** Under **Settings → Emergency access** the grantor chooses a person whose bundle the
+pinned root key has certified (E-05), a scope and a waiting time of one to 30
+days:
 
-- **Ansehen**: ausgewählte Tresore. Sein Client verpackt den aktuellen VKₑ jedes Tresors an die
-  Person (F-09, Zweck `emergency`).
-- **Vollzugriff**: das ganze Konto. Sein Client verpackt AK an die Person (Zweck
-  `emergency-account`); mit AK öffnet sie den Schlüsselblock und damit jeden Tresor, in dem der
-  Gebende Mitglied ist, auch den persönlichen.
+- **View**: selected vaults. Their client wraps the current VKₑ of each vault to the
+  person (F-09, purpose `emergency`).
+- **Full access**: the whole account. Their client wraps AK to the person (purpose
+  `emergency-account`); with AK the person opens the key block and with it every vault of which the
+  grantor is a member, the personal one too.
 
-Er signiert die Freigabe (F-09) über Firma, beide Konten, den Fingerabdruck des Bündels der Person,
-Umfang, Wartezeit, Zeit und die Bindungen der Schlüssel. `PUT /api/emergency/:person` nimmt sie nur
-vom Gebenden, für ein anderes Mitglied derselben Firma, mit einer gültigen Signatur seines
-Ed25519-Schlüssels, für das Bündel, das der Server für die Person hält, mit einem Paket für genau
-jeden genannten Tresor, in dem der Gebende gerade Mitglied ist, und nur mit einer neueren Zeit als
-die Freigabe, die er schon hält (je Paar gibt es eine). Die Pakete legt der Server getrennt ab;
-`GET /api/emergency` zeigt beiden Seiten die Freigabe ohne sie.
+They sign the grant (F-09) over company, both accounts, the fingerprint of the person's bundle,
+scope, waiting time, time and the commitments of the keys. `PUT /api/emergency/:person` accepts it only
+from the grantor, for another member of the same company, with a valid signature of their
+Ed25519 key, for the bundle the server holds for the person, with a package for exactly
+every named vault of which the grantor is currently a member, and only with a newer time than
+the grant it already holds (there is one per pair). The server stores the packages separately;
+`GET /api/emergency` shows both sides the grant without them.
 
-**Anfragen, widersprechen, früher freigeben.** Die Person fragt mit einer Anfrage an, die sie mit
-ihrer eigenen Uhrzeit signiert (Zweck `emergency-request`); der Server nimmt sie nur, wenn die Zeit
-höchstens fünf Minuten von seiner abweicht, und startet die Wartezeit. Er zeigt die Anfrage dem
-Gebenden: auf der Seite und als Hinweis über jeder Seite der App, solange sie läuft (geladen beim
-Öffnen, mit der Seite und alle fünf Minuten). Bis zum Ende der Wartezeit kann der Gebende
-**widersprechen** (Zweck `emergency-objection`) oder **jetzt freigeben** (Zweck
-`emergency-approval`), beides signiert und an die Zeit der Anfrage gebunden. Jede Aussage nennt
-genau die Freigabe, um die es geht (F-09); der Server nimmt nur Aussagen, die die gespeicherte
-Freigabe nennen. Ein Widerspruch sperrt diese Anfrage für immer; eine neue Anfrage beginnt eine neue
-Wartezeit. Speichert der Gebende eine neue Freigabe (neue Bedingungen oder eine Erneuerung), endet
-eine laufende Anfrage samt Widerspruch und früherer Freigabe: Sie nennen die alte Freigabe und
-gelten für die neue nicht, auch nicht noch einmal eingereicht; die Person fragt neu an.
-**Zurückziehen** löscht die Freigabe; die signierte Rücknahme (Zweck `emergency-revocation`, an die
-Zeit der Freigabe gebunden) bleibt für die Person sichtbar.
+**Requesting, objecting, releasing early.** The person asks with a request that they sign with
+their own time (purpose `emergency-request`); the server accepts it only if the time
+differs from its own by at most five minutes, and starts the waiting time. It shows the request to the
+grantor: on the page and as a notice above every page of the app as long as it is running (loaded on
+opening, with the page and every five minutes). Until the end of the waiting time the grantor can
+**object** (purpose `emergency-objection`) or **release now** (purpose
+`emergency-approval`), both signed and bound to the time of the request. Every statement names
+exactly the grant it is about (F-09); the server accepts only statements that name the stored
+grant. An objection blocks this request forever; a new request starts a new
+waiting time. If the grantor saves a new grant (new terms or a renewal),
+a running request ends together with objection and early release: they name the old grant and
+do not count for the new one, not even if submitted again; the person requests anew.
+**Revoking** deletes the grant; the signed revocation (purpose `emergency-revocation`, bound to the
+time of the grant) stays visible to the person.
 
-**Herausgeben.** `GET /api/emergency/:geber/release` gibt die Pakete erst heraus, wenn eine Anfrage
-läuft, ihr nicht widersprochen wurde und die Wartezeit nach der Uhr des Servers vorbei ist oder der
-Gebende früher freigegeben hat; beim Vollzugriff dazu den versiegelten Schlüsselblock des Gebenden.
-`GET /api/emergency/:geber/vaults` gibt danach die genannten Tresore (beim Vollzugriff alle, mit
-seinen verpackten Schlüsseln), beide nur, solange der Gebende in ihnen Mitglied ist, mit Log, Namen
-und der neuesten Version jedes Eintrags.
+**Handing out.** `GET /api/emergency/:grantor/release` hands out the packages only when a request
+is running, it was not objected to and the waiting time is over by the server's clock or the
+grantor has released early; for full access, the grantor's sealed key block as well.
+`GET /api/emergency/:grantor/vaults` then returns the named vaults (for full access all of them, with
+the grantor's wrapped keys), both only as long as the grantor is a member of them, with log, name
+and the newest version of every entry.
 
-**Prüfen.** Der Client der Person nimmt eine Freigabe nur (`checkGrant`), wenn sie an ihr Konto und
-genau ihr Bündel geht, ein vom gemerkten Wurzelschlüssel zertifiziertes Mitglied derselben Firma
-sie signiert hat und sie nicht älter ist als die neueste Freigabe dieses Gebenden, die sie gesehen
-hat, und nicht genau diese nach einer Rücknahme. Was sie gesehen hat, merkt sie sich im
-Kontozustand (`emergency`: je Gebendem die Zeit der neuesten Freigabe, ob sie zurückgenommen ist,
-und die neueste Anfrage, der widersprochen wurde). Die herausgegebenen Pakete nutzt sie nur
-(`checkRelease`), wenn die Anfrage ihre eigene ist und genau die geprüfte Freigabe nennt, ihr nach
-dem, was sie gesehen hat, nicht widersprochen wurde und die Wartezeit nach ihrer eigenen Uhr vorbei
-ist oder eine signierte Freigabe des Gebenden für genau diese Anfrage und diese Freigabe vorliegt. Dann prüft sie jedes Log mit `verifyLog`
-und nimmt einen Tresor-Schlüssel nur, wenn er zur Bindung der Freigabe passt und das Log dieselbe
-Bindung für die Epoche signiert hat (`openEmergencyVault`; so gibt der Gebende nur Schlüssel
-weiter, die er wirklich hat), AK nur, wenn er den Schlüsselblock des Gebenden öffnet, dessen
-Schlüssel dem Zertifikat und dessen Wurzel-Fingerabdruck dem eigenen gleichen
-(`openEmergencyAccount`, wie P-13 eine Hinterlegung prüft). Die Einträge zeigt sie nur zum Lesen;
-jede Öffnung signiert sie als Ereignis `emergency-access` ins Audit-Log.
+**Checking.** The person's client accepts a grant only (`checkGrant`) if it goes to their account and
+exactly their bundle, a member of the same company certified by the pinned root key
+signed it, and it is not older than the newest grant of this grantor that they have
+seen, and not exactly this one after a revocation. What they have seen they remember in the
+account state (`emergency`: for each grantor the time of the newest grant, whether it is revoked,
+and the newest request that was objected to). They use the packages handed out only
+(`checkRelease`) if the request is their own and names exactly the checked grant, it was, according to
+what they have seen, not objected to, and the waiting time is over by their own clock
+or there is a signed release by the grantor for exactly this request and this grant. Then they check every log with `verifyLog`
+and accept a vault key only if it matches the commitment of the grant and the log has signed the same
+commitment for the epoch (`openEmergencyVault`; so the grantor passes on only keys
+they really have), AK only if it opens the grantor's key block, whose
+keys equal the certificate and whose root fingerprint equals their own
+(`openEmergencyAccount`, as P-13 checks a deposit). They show the entries only for reading;
+they sign every opening as an event `emergency-access` into the audit log.
 
-**Nach einem Schlüsselwechsel** (P-11) erneuert der Client des Gebenden nach jedem Laden der Tresore
-jede Ansehen-Freigabe, die einen älteren VKₑ trägt, mit den aktuellen Schlüsseln und denselben
-Bedingungen (`renewGrants`). Wie jede neue Freigabe beendet das eine laufende Anfrage: Der
-Gebende ist offenbar da und kann eine neue Anfrage sofort freigeben. Bis dahin öffnet der
-Notfallzugriff nur, was vor dem Wechsel geschrieben wurde. Verlässt der Gebende oder die Person die
-Firma, löscht der Server Freigabe und Rücknahme, ebenso, wenn einer von beiden seine Schlüssel
-erneuert ([P-12](#p-12-recovery-kit)): Die Pakete sind an das alte Bündel verpackt oder tragen den
-alten AK, die Signatur den alten Schlüssel. Der Gebende gibt den Zugriff neu.
+**After a key change** (P-11), after every load of the vaults the grantor's client renews
+every View grant that carries an older VKₑ, with the current keys and the same
+terms (`renewGrants`). Like every new grant this ends a running request: the
+grantor is evidently there and can release a new request at once. Until then
+emergency access opens only what was written before the change. If the grantor or the person leaves the
+company, the server deletes grant and revocation, likewise if one of the two renews their
+keys ([P-12](#p-12-recovery-kit)): the packages are wrapped to the old bundle or carry the
+old AK, the signature the old key. The grantor gives the access anew.
 
-**Audit-Log** (P-20): Der Server schreibt `emergency-granted`, `emergency-revoked`,
-`emergency-requested`, `emergency-objected` und `emergency-released` (bei früherer Freigabe mit dem
-Gebenden als Handelndem, sonst beim ersten Abholen nach der Wartezeit); die Person signiert
-`emergency-access` selbst.
+**Audit log** (P-20): the server writes `emergency-granted`, `emergency-revoked`,
+`emergency-requested`, `emergency-objected` and `emergency-released` (on early release with the
+grantor as the actor, otherwise on the first fetch after the waiting time); the person signs
+`emergency-access` themselves.
 
-Umgesetzt in `packages/crypto/src/emergency.ts` (F-09), `packages/core/src/membership/emergency.ts`,
-`emergency-open.ts` und `emergency-wire.ts`, `packages/core/src/account/emergency-seen.ts`,
-`apps/server/src/account/emergency.ts`, `emergency-store.ts` und `emergency-vaults.ts`,
-`packages/client/src/emergency/` und in der Web-App in `apps/web/src/emergency/`.
+Implemented in `packages/crypto/src/emergency.ts` (F-09), `packages/core/src/membership/emergency.ts`,
+`emergency-open.ts` and `emergency-wire.ts`, `packages/core/src/account/emergency-seen.ts`,
+`apps/server/src/account/emergency.ts`, `emergency-store.ts` and `emergency-vaults.ts`,
+`packages/client/src/emergency/` and, in the web app, in `apps/web/src/emergency/`.
 
-Restrisiken:
+Residual risks:
 
-- **Die Wartezeit setzt der Server durch.** Ein bösartiger Server kann sie verkürzen oder einen
-  Widerspruch verschweigen, den die Person noch nicht gesehen hat, aber nur zugunsten der Person,
-  die der Gebende selbst gewählt hat: E-04 ist damit auf die Wartezeit begrenzt, nie auf eine fremde
-  Person. Ein ehrlicher Client der Person zählt die Wartezeit nach seiner eigenen Uhr ab der Zeit,
-  die er selbst signiert hat; eine Person, die mit dem Server zusammenarbeitet, umgeht das.
-- **Eine Rücknahme, die die Person nie gesehen hat,** kann der Server verschweigen und die alte
-  Freigabe weiter herausgeben. Wer sicher gehen will, wechselt nach der Rücknahme die Schlüssel der
-  Tresore (P-11): Der alte VKₑ öffnet dann nichts Neues mehr. Beim Vollzugriff hilft das nicht
-  gegen eine Person, die AK schon hat; dafür ist der Wechsel von AK da (P-12, Teil e).
-- **Vollzugriff gibt AK heraus.** Wer AK hat, kann im Namen des Gebenden signieren; der Server lässt
-  die Person nur lesen, aber nach der Freigabe ist das ein Versprechen, keine Grenze. Darum steht der
-  Vollzugriff in der Oberfläche als „das ganze Konto“ da.
+- **The server enforces the waiting time.** A malicious server can shorten it or conceal an
+  objection that the person has not seen yet, but only in favor of the person
+  whom the grantor chose themselves: E-04 is thus limited to the waiting time, never to a
+  stranger. An honest client of the person counts the waiting time by its own clock from the time
+  it signed itself; a person who works with the server gets around that.
+- **A revocation the person has never seen** the server can conceal, and keep handing out the old
+  grant. Whoever wants to be safe changes the keys of the
+  vaults after the revocation (P-11): the old VKₑ then opens nothing new any more. For full access this does not help
+  against a person who already has AK; the change of AK is there for that (P-12, part e).
+- **Full access hands out AK.** Whoever has AK can sign in the grantor's name; the server lets
+  the person only read, but after the release that is a promise, not a limit. That is why
+  full access is shown in the interface as “the whole account”.
 
-**Wehrt ab:** E-04, E-05, E-16.
+**Defends against:** E-04, E-05, E-16.
 
-### P-15 Was der Server sieht
+### P-15 What the server sees { #p-15-was-der-server-sieht }
 
-| Sieht der Server | Sieht er nicht |
+| The server sees | It does not see |
 | --- | --- |
-| Konten, Firmen, Geräte, Sitzungen, Anmeldezeiten, IP-Adressen | Passphrase, Secret Key, PRF-Ausgabe, AK, private Schlüssel |
-| Tresor-IDs, Mitglieder, Rollen (im signierten Log) | Tresor-Namen und -Beschreibungen (verschlüsselt mit VKₑ) |
-| Eintrags-IDs, Versionen, Größen, Zeitpunkte, Autor; dass ein Eintrag endgültig gelöscht wurde (Grabstein, [P-09](#p-09-eintrage-speichern-und-lesen)) | Titel, URLs, Benutzernamen, Passwörter, TOTP, Notizen, Tags, Favoriten; ob ein Eintrag im Papierkorb liegt |
-| öffentliche Schlüssel, Zertifikate mit den Namen der Mitglieder, Firmen-Richtlinie mit dem Namen der Firma, Fingerabdrücke | Recovery Key, Einladungsgeheimnis, Schlüssel von Einmal-Links |
-| Audit-Ereignisse (wer, was, wann) | Inhalte der Ereignisse, die Einträge betreffen |
-| mit OpenID Connect: Issuer, `sub` und Name der Person beim Anmeldedienst ([P-25](#p-25-anmeldung-uber-openid-connect)) | Token des Anmeldedienstes (nicht gespeichert); einen Schlüssel gibt der Anmeldedienst nie |
-| Mitteilungen: Art, IDs, Zeit, gelesen; Push-Adressen der Geräte ([P-24](#p-24-mitteilungen-und-web-push)) | Namen von Tresoren und Einträgen in Mitteilungen; einen Inhalt in Pushes gibt es nicht |
-| mehrere Firmen in einem Konto: je Firma ein eigenes Konto; dass sie einer Person gehören, nur aus Geräte-ID, Adresse und Zeit ([P-27](#p-27-mehrere-firmen-ubergabe-an-den-kunden-und-qr-etiketten)) | die Zugänge zu den weiteren Konten (versiegelt im Kontozustand des Stammkontos), die Namen, die die Person den weiteren Firmen gibt |
-| nach dem Löschen eines Kontos: Konto-ID, Firma, Rolle, Austrittszeit, öffentliche Schlüssel und Zertifikate, Audit-Ereignisse mit der Konto-ID ([P-28](#p-28-konto-loschen-und-daten-herunterladen)) | alles andere des Kontos: gelöscht |
-| nur bei eingeschalteter Datenleck-Prüfung: die ersten 5 Hex-Zeichen von SHA-1 je Passwort, von welchem Konto ([P-23](#p-23-sicherheits-ubersicht-und-datenleck-prufung)) | Passwörter, ihre vollen Hashes, Treffer; die Wahl selbst steht versiegelt im Kontozustand (er sieht nur, ob Anfragen kommen) |
+| Accounts, companies, devices, sessions, sign-in times, IP addresses | Passphrase, Secret Key, PRF output, AK, private keys |
+| Vault IDs, members, roles (in the signed log) | Vault names and descriptions (encrypted with VKₑ) |
+| Entry IDs, versions, sizes, times, author; that an entry was deleted for good (tombstone, [P-09](#p-09-eintrage-speichern-und-lesen)) | Titles, URLs, usernames, passwords, TOTP, notes, tags, favorites; whether an entry is in the trash |
+| Public keys, certificates with the names of the members, company policy with the name of the company, fingerprints | Recovery Key, invitation secret, keys of one-time links |
+| Audit events (who, what, when) | Contents of the events that concern entries |
+| With OpenID Connect: issuer, `sub` and the person's name at the identity provider ([P-25](#p-25-anmeldung-uber-openid-connect)) | The identity provider's tokens (not stored); the identity provider never gives a key |
+| Notifications: kind, IDs, time, read; push addresses of the devices ([P-24](#p-24-mitteilungen-und-web-push)) | Names of vaults and entries in notifications; there is no content in pushes |
+| Several companies in one account: a separate account per company; that they belong to one person, only from device ID, address and time ([P-27](#p-27-mehrere-firmen-ubergabe-an-den-kunden-und-qr-etiketten)) | The credentials for the additional accounts (sealed in the account state of the home account), the names the person gives the additional companies |
+| After an account is deleted: account ID, company, role, time of leaving, public keys and certificates, audit events with the account ID ([P-28](#p-28-konto-loschen-und-daten-herunterladen)) | Everything else of the account: deleted |
+| Only with the breach check switched on: the first 5 hex characters of SHA-1 per password, from which account ([P-23](#p-23-sicherheits-ubersicht-und-datenleck-prufung)) | Passwords, their full hashes, matches; the choice itself is sealed in the account state (it only sees whether requests come) |
 
-Ein Server kann viele Firmen tragen (Projektplan, Entscheidungen). Sie sind dort strikt getrennt:
-Jede Route unter `/api` liest nur über den Bereich der Firma, zu der die Sitzung gehört
-(`apps/server/src/tenancy/`), und ein Test je Endpunkt prüft, dass keiner Daten einer anderen Firma
-liefert. Die Trennung schützt vor Fehlern und neugierigen Mitarbeitern anderer Firmen; gegen einen
-bösartigen Server schützt, wie überall, erst die Prüfung im Client.
+One server can carry many companies (project plan, decisions). They are strictly separated there:
+every route under `/api` reads only through the scope of the company to which the session belongs
+(`apps/server/src/tenancy/`), and one test per endpoint checks that none delivers data of another
+company. The separation protects against mistakes and curious employees of other companies; against a
+malicious server, as everywhere, only the check in the client protects.
 
-Die Größe der Geheimtexte verrät die ungefähre Länge eines Eintrags; Inhalte werden vor dem
-Verschlüsseln auf ein Vielfaches von 256 Byte aufgefüllt.
+The size of the ciphertexts reveals the approximate length of an entry; contents are padded to a
+multiple of 256 bytes before encryption.
 
-**Wehrt ab:** E-14, E-24.
+**Defends against:** E-14, E-24.
 
-### P-16 Ausgelieferter Code
+### P-16 Delivered code { #p-16-ausgelieferter-code }
 
-- **PWA**: Jede Version hat ein Release-Manifest (Datei → SHA-256), signiert mit dem
-  Release-Schlüssel (Ed25519, F-03, Zweck `release`). Der Service Worker kennt den öffentlichen
-  Schlüssel seit der Installation und aktiviert ein Update erst, wenn Signatur und alle Hashes
-  stimmen. Der Loop signiert mit einem Test-Schlüssel; der echte kommt zur Veröffentlichung.
-  Der Build ist reproduzierbar: Jeder kann einen Commit nachbauen und die Hashes mit dem
-  veröffentlichten Release-Manifest vergleichen (K-408). Einzelheiten unten.
-- **Extension**: Klartext-Oberfläche in der Extension, reproduzierbarer Build je Browser (K-408,
-  „Nachbauen und vergleichen“ unten), Prüfung der Web-App durch die Extension.
-- **Abhängigkeiten**: etwa sechs Laufzeitpakete auf einer Liste mit Begründung (K-102), exakt
-  gepinnt, keine Install-Skripte.
+- **PWA**: every version has a release manifest (file → SHA-256), signed with the
+  release key (Ed25519, F-03, purpose `release`). The service worker has known the public
+  key since installation and activates an update only when the signature and all hashes
+  are correct. The loop signs with a test key; the real one comes with the public release.
+  The build is reproducible: anyone can rebuild a commit and compare the hashes with the
+  published release manifest (K-408). Details below.
+- **Extension**: plaintext interface in the extension, reproducible build per browser (K-408,
+  “Rebuilding and comparing” below), checking of the web app by the extension.
+- **Dependencies**: about six runtime packages on a list with reasons (K-102), pinned
+  exactly, no install scripts.
 
-#### Signierte Releases der PWA
+#### Signed releases of the PWA { #signierte-releases-der-pwa }
 
-Der Build (`apps/web`, `bun run build`) legt neben die Dateien mit Hash im Namen drei Dateien mit
-festem Namen:
+Beside the files with a hash in their name, the build (`apps/web`, `bun run build`) puts three files with
+a fixed name:
 
 ```text
-release.json  = { format: 1, version, sequence, files: { "/pfad": sha256-hex, … } }
-release.sig   = hex(sign(release-sk, "release", Bytes von release.json))       F-03
-sw.js         = der Service Worker, der öffentliche Release-Schlüssel eingebaut
+release.json  = { format: 1, version, sequence, files: { "/path": sha256-hex, … } }
+release.sig   = hex(sign(release-sk, "release", bytes of release.json))        F-03
+sw.js         = the service worker, with the public release key built in
 ```
 
-- `files` nennt jede Datei des Builds außer diesen dreien, auch `index.html`, das Web-App-Manifest
-  und die Icons. `version` sind die ersten 16 Hex-Zeichen des SHA-256 über die Liste der Hashes,
-  derselbe Inhalt ergibt also dieselbe Version. `sequence` ist `SOURCE_DATE_EPOCH`, sonst folgt
-  sie der Commit-Zeit entlang der Geschichte (`git log --first-parent --reverse --format=%ct`):
-  Jeder Commit bekommt seine Commit-Zeit, aber mindestens eins mehr als der Commit davor;
-  außerhalb eines Git-Checkouts die Bauzeit, jeweils in Sekunden. Die Commit-Zeit allein kann von
-  einem Commit zum nächsten stehen bleiben oder zurückgehen (zwei Commits in einer Sekunde, eine
-  nachgehende Uhr, ein später übernommener älterer Commit); dann nähme der Service Worker das neue
-  Release nie, und einer, der frisch auf dem neuen installiert wurde, nähme das alte als Update.
-  So wächst die Zahl mit jedem Commit auf `main`, und derselbe Commit ergibt in einem vollständigen
-  Klon dieselbe Zahl (siehe „Nachbauen“ unten).
-- Signiert werden genau die Bytes von `release.json`; der Service Worker prüft die Signatur, bevor
-  er die Datei überhaupt liest.
-- `sw.js` baut Bun außerhalb von Vite und ohne Hash im Namen. Es bleibt Byte für Byte gleich,
-  solange sich sein Code und der Schlüssel nicht ändern; der Browser tauscht es dann nie aus, und
-  jede neue Version der App kommt über die Prüfung unten.
+- `files` names every file of the build except these three, including `index.html`, the web app manifest
+  and the icons. `version` is the first 16 hex characters of the SHA-256 over the list of hashes,
+  so the same content gives the same version. `sequence` is `SOURCE_DATE_EPOCH`, otherwise it
+  follows the commit time along the history (`git log --first-parent --reverse --format=%ct`):
+  every commit gets its commit time, but at least one more than the commit before it;
+  outside a Git checkout the build time, each in seconds. The commit time alone can stand still or
+  go backwards from one commit to the next (two commits in one second, a
+  clock running slow, an older commit merged later); then the service worker would never accept the new
+  release, and one freshly installed on the new one would accept the old one as an update.
+  This way the number grows with every commit on `main`, and the same commit gives the same
+  number in a full clone (see “Rebuilding” below).
+- Exactly the bytes of `release.json` are signed; the service worker checks the signature before
+  it reads the file at all.
+- `sw.js` is built by Bun outside of Vite and without a hash in its name. It stays the same byte for byte
+  as long as its code and the key do not change; the browser then never replaces it, and
+  every new version of the app comes through the check below.
 
-Ablauf:
+Sequence of steps:
 
-1. **Installation**: Der Service Worker holt `release.json` und `release.sig` am HTTP-Cache vorbei,
-   prüft die Signatur, holt jede genannte Datei und prüft ihren Hash. Erst dann legt er die
-   geprüften Bytes in einen Cache, der nach der Version heißt. Schlägt etwas fehl, scheitert die
-   Installation, und aus dem Service Worker kommt nichts. Er merkt sich die höchste `sequence`, die
-   er je geprüft hat; ein neuer `sw.js` installiert kein älteres Release als dieses, so lässt sich
-   auch über einen Wechsel des Service Workers kein altes Release zurückspielen.
-2. **Ausliefern**: Jede Navigation bekommt `index.html` der aktuellen geprüften Version, jede andere
-   Datei kommt aus den geprüften Caches: erst der aktuellen Version, dann der davor, dann aus jedem
-   geprüften Cache, der noch da ist. Solange eine Version gilt, geht nichts davon ans Netz: Was
-   kein geprüfter Cache hat, beantwortet der Service Worker mit einem Fehler (404, bei einer
-   Navigation 503). Ein Tab, der mehrere Versionen zurückliegt, bekommt dann einen Fehler statt
-   ungeprüftem Code und muss neu laden.
-3. **Pfade des Servers**: Anfragen der App an `/api` und `/auth` gehen unverändert an den Server.
-   Eine Navigation dorthin, etwa über einen Link in einer Mail, und jede Navigation, die kein GET
-   ist, etwa ein Formular, das eine fremde Seite abschickt, liefe sonst als Dokument des Servers
-   ungeprüft unter der Herkunft der App, mit Zugriff auf ihren Speicher und ihre Caches.
-   Der Service Worker gibt deshalb Weiterleitungen unverändert weiter, wie Anmeldeabläufe über
-   `/auth` sie brauchen, und jede andere Antwort nur als Text in einer Sandbox
-   (`Content-Type: text/plain`, `Content-Security-Policy: sandbox`, `nosniff`). Ein künftiger
-   Anmeldeablauf über OpenID Connect muss darum mit einer Weiterleitung in die App enden, nicht mit
-   einer eigenen Seite.
-4. **Update**: Die Seite bittet beim Laden, wenn sie wieder sichtbar wird, und stündlich um eine
-   Prüfung; der Service Worker prüft eins nach dem anderen. Nur ein Release mit höherer `sequence`
-   als die höchste je geprüfte zählt; ein altes, korrekt signiertes Release kann der Server so nicht
-   zurückspielen. Der Service Worker prüft Signatur und alle Hashes, legt die Dateien in einen neuen
-   Cache und meldet dann „Neue Version bereit“. Aktiv wird die Version erst bei der nächsten
-   Navigation, nie unter einer laufenden Seite; die Version davor bleibt für offene Tabs, ältere
-   Caches löscht er. Schlägt eine Prüfung fehl, bleibt alles, wie es war, und nichts wird als
-   bereit gemeldet.
-5. **Gleichzeitig**: Der Zustand (aktuelle, bereite und vorige Version, höchste `sequence`) liegt
-   im Speicher des Service Workers und dahinter im Cache Storage. Jede Änderung gilt sofort und
-   ganz für den Zustand, wie er dann ist; eine Prüfung, die lange auf den Server wartet, macht eine
-   Navigation in der Zwischenzeit also nicht rückgängig. Einen Cache, den eine Prüfung gerade füllt,
-   löscht kein Aufräumen, bevor der Zustand ihn nennt.
+1. **Installation**: the service worker fetches `release.json` and `release.sig` past the HTTP cache,
+   checks the signature, fetches every named file and checks its hash. Only then does it put the
+   checked bytes into a cache named after the version. If anything fails, the
+   installation fails, and nothing comes from the service worker. It remembers the highest `sequence` that
+   it has ever checked; a new `sw.js` installs no release older than this one, so an old
+   release cannot be replayed through a change of the service worker either.
+2. **Serving**: every navigation gets the `index.html` of the current checked version, every other
+   file comes from the checked caches: first that of the current version, then the one before, then any
+   checked cache that is still there. As long as a version is in force, none of this goes to the network: what
+   no checked cache has, the service worker answers with an error (404, for a
+   navigation 503). A tab that is several versions behind then gets an error instead of
+   unchecked code and has to reload.
+3. **Paths of the server**: requests of the app to `/api` and `/auth` go to the server unchanged.
+   A navigation there, for example through a link in an email, and every navigation that is not a GET,
+   for example a form submitted by a foreign page, would otherwise run as a document of the server,
+   unchecked, under the app's origin, with access to its storage and its caches.
+   The service worker therefore passes on redirects unchanged, as sign-in flows via
+   `/auth` need them, and every other answer only as text in a sandbox
+   (`Content-Type: text/plain`, `Content-Security-Policy: sandbox`, `nosniff`). A future
+   sign-in flow via OpenID Connect must therefore end with a redirect into the app, not with
+   a page of its own.
+4. **Update**: the page asks for a check on loading, when it becomes visible again, and
+   hourly; the service worker checks one after the other. Only a release with a higher `sequence`
+   than the highest ever checked counts; so the server cannot replay an old, correctly signed
+   release. The service worker checks the signature and all hashes, puts the files into a new
+   cache and then reports “A new version is ready”. The version becomes active only on the next
+   navigation, never under a running page; the version before it stays for open tabs, older
+   caches it deletes. If a check fails, everything stays as it was, and nothing is reported as
+   ready.
+5. **Concurrency**: the state (current, ready and previous version, highest `sequence`) is
+   in the service worker's memory and behind that in Cache Storage. Every change applies at once and
+   completely to the state as it is then; so a check that waits a long time for the server does not undo
+   a navigation in the meantime. No cleanup deletes a cache that a check is currently filling
+   before the state names it.
 
-Schlüssel: Ohne `KENNWORT_RELEASE_KEY` (Ed25519-Seed, hex) signiert der Build mit dem Test-Schlüssel
-des Loops, dessen Seed öffentlich im Repository steht, und sagt das. Der Service Worker vertraut
-`KENNWORT_RELEASE_PUBLIC_KEY`, sonst der öffentlichen Hälfte des signierenden Schlüssels. Den echten
-Release-Schlüssel erzeugt und verwahrt ein Mensch zur Veröffentlichung.
+Keys: without `KENNWORT_RELEASE_KEY` (Ed25519 seed, hex) the build signs with the loop's test
+key, whose seed is public in the repository, and says so. The service worker trusts
+`KENNWORT_RELEASE_PUBLIC_KEY`, otherwise the public half of the signing key. The real
+release key is generated and kept by a human for the public release.
 
-Restrisiko:
+Residual risk:
 
-- Die erste Installation: Was der Server beim ersten Besuch ausliefert, auch `sw.js` mit seinem
-  Schlüssel, nimmt der Browser ungeprüft. Dasselbe gilt, wenn der Browser den Speicher der Seite
-  räumt; dann ist auch die höchste `sequence` vergessen.
-- Ein geänderter `sw.js`: Der Browser vergleicht `sw.js` bei jeder Navigation mit dem Server und
-  installiert eine andere Fassung ohne Rückfrage. Ein Service Worker kann seinen eigenen Austausch
-  nicht verhindern; ein Server, der einen eigenen `sw.js` ausliefert, umgeht also die Prüfung. Die
-  Prüfung schützt gegen veränderte Dateien der App, nicht gegen einen Server, der gezielt den
-  Service Worker ersetzt. Dagegen soll die Extension helfen, die die Web-App prüft (oben).
-- Dokumente, die eine fremde Seite einbettet: Ein `<object>` oder `<embed>` auf eine Adresse des
-  Servers ist eine Anfrage der fremden Seite, die der Service Worker von Kennwort nie sieht. Ein
-  HTML-Dokument, das der Server darauf antwortet, liefe unter der Herkunft der App; verhindern
-  können das nur Kopfzeilen des Servers, dem Kennwort nicht vertraut. Ein ehrlicher Server sendet
-  sie (`frame-ancestors 'none'`, `X-Frame-Options`, `Cross-Origin-Resource-Policy`, die Sandbox für
-  seine eigenen Antworten, siehe „CSP und Sicherheits-Kopfzeilen“).
-- Die PWA am Handy ohne Extension.
+- The first installation: what the server delivers on the first visit, including `sw.js` with its
+  key, the browser accepts unchecked. The same applies when the browser clears the site's
+  storage; then the highest `sequence` is forgotten too.
+- A changed `sw.js`: the browser compares `sw.js` with the server on every navigation and
+  installs a different version without asking. A service worker cannot prevent its own
+  replacement; so a server that delivers a `sw.js` of its own gets around the check. The
+  check protects against altered files of the app, not against a server that deliberately replaces the
+  service worker. The extension, which checks the web app, is meant to help against that (above).
+- Documents that a foreign page embeds: an `<object>` or `<embed>` pointing to an address of the
+  server is a request of the foreign page, which Kennwort's service worker never sees. An
+  HTML document with which the server answers it would run under the app's origin; only
+  headers of the server, which Kennwort does not trust, can prevent that. An honest server sends
+  them (`frame-ancestors 'none'`, `X-Frame-Options`, `Cross-Origin-Resource-Policy`, the sandbox for
+  its own answers, see “CSP and security headers”).
+- The PWA on the phone without the extension.
 
-#### CSP und Sicherheits-Kopfzeilen
+#### CSP and security headers { #csp-und-sicherheits-kopfzeilen }
 
-Die Web-App läuft unter einer strengen Content Security Policy. Sie hilft nicht gegen einen
-bösartigen Server (der schickt die Kopfzeilen selbst und könnte sie weglassen), sondern gegen alles,
-was über einen ehrlichen Server unter die Herkunft der App gerät: eingeschleustes HTML in einem
-Eintrag, einem Import oder einem Namen, eine fremde Seite, die die App in einen Frame lädt, ein
-Link mit Geheimnis im Fragment, dessen Adresse als Referrer abfließt. Eine Tabelle in
-`packages/core/src/headers/security-headers.ts` legt die Kopfzeilen fest; Server und Service Worker
-nehmen beide sie, sodass sie nicht auseinanderlaufen.
+The web app runs under a strict Content Security Policy. It does not help against a
+malicious server (which sends the headers itself and could leave them out), but against everything
+that gets under the app's origin through an honest server: injected HTML in an
+entry, an import or a name, a foreign page that loads the app in a frame, a
+link with a secret in the fragment whose address leaks as a referrer. A table in
+`packages/core/src/headers/security-headers.ts` defines the headers; server and service worker
+both use it, so that they do not drift apart.
 
-Wer sie setzt:
+Who sets them:
 
-- **Der Server**, wenn er die gebaute Web-App selbst ausliefert (`KENNWORT_WEB_ROOT=<Pfad zu
-  apps/web/dist>`): jede Datei des Builds und jede Seite der App (jeder Pfad ohne Dateiendung, etwa
-  `/entries/…` oder `/s/<id>`, bekommt `index.html`) mit den Kopfzeilen der App. Seine eigenen
-  Antworten (`/api`, `/auth`, `/health`, auch Fehler und Weiterleitungen) bekommen dieselben
-  Kopfzeilen, aber die Policy `default-src 'none'; frame-ancestors 'none'; sandbox`: Als Seite
-  geöffnet, läuft darin nichts. `/assets/…` (Name nach Inhalt) darf ein Jahr im Cache bleiben, alles
-  andere, auch `sw.js`, `release.json` und `release.sig`, nur mit `no-cache`.
-- **Der Service Worker** setzt die Kopfzeilen der App auf jede Antwort aus seinen geprüften Caches.
-  Er legt dort nur die geprüften Bytes ab, nie die Antworten des Netzes mit ihren Kopfzeilen; ohne
-  das liefe jede Seite nach der Installation ohne Policy. Die Kopfzeilen sind damit Teil von
-  `sw.js`, nicht des Release-Manifests: `release.json` nennt die Dateien des Builds, keine
-  Kopfzeilen. HSTS setzt er nicht, das nehmen Browser nur aus dem Netz.
+- **The server**, when it serves the built web app itself (`KENNWORT_WEB_ROOT=<path to
+  apps/web/dist>`): every file of the build and every page of the app (every path without a file extension, such as
+  `/entries/…` or `/s/<id>`, gets `index.html`) with the app's headers. Its own
+  answers (`/api`, `/auth`, `/health`, errors and redirects too) get the same
+  headers, but the policy `default-src 'none'; frame-ancestors 'none'; sandbox`: opened as a
+  page, nothing runs in them. `/assets/…` (named by content) may stay in the cache for a year, everything
+  else, including `sw.js`, `release.json` and `release.sig`, only with `no-cache`.
+- **The service worker** sets the app's headers on every answer from its checked caches.
+  It stores only the checked bytes there, never the network's answers with their headers; without
+  this every page would run without a policy after installation. The headers are thus part of
+  `sw.js`, not of the release manifest: `release.json` names the files of the build, no
+  headers. It does not set HSTS, browsers accept that only from the network.
 
-Die Policy der App, jede Direktive mit ihrem Grund:
+The app's policy, every directive with its reason:
 
-| Direktive | Grund |
+| Directive | Reason |
 | --- | --- |
-| `default-src 'none'` | alles verboten, was unten nicht steht: Frames, Medien-Adressen, Plugins, Prefetch |
-| `script-src 'self'` | nur die gebauten Skripte; kein Inline-Skript, kein `eval`, kein `'wasm-unsafe-eval'`, weil Argon2id aus `@noble/hashes` reines JavaScript ist und nichts sonst WASM braucht. Zod würde beim Anlegen eines Schemas `new Function` ausprobieren; die Web-App schaltet das vor jedem Schema ab (`jitless`), sonst meldete jeder Versuch einen Verstoß |
-| `style-src 'self'` | nur die gebaute CSS-Datei von Tailwind. Kein `'unsafe-inline'`: Solid setzt `style`-Werte (Anker der Popover und Menüs) über das CSSOM (`style.setProperty`), das `style-src` nicht regelt, und die Templates enthalten keine `style`-Attribute |
-| `img-src 'self'` | Icons und Manifest-Bilder; QR-Codes sind SVG-Elemente, gelesene QR-Bilder gehen über `createImageBitmap`, also weder `data:` noch `blob:` |
-| `font-src 'self'` | Geist und Geist Mono liegen im Build (`@fontsource-variable`), nichts von Google Fonts |
-| `connect-src 'self'` | nur der eigene Server (`/api`, `/auth`, Live-Sync, `release.json`) |
-| `manifest-src 'self'`, `worker-src 'self'` | das Web-App-Manifest und `sw.js` |
-| `object-src 'none'`, `base-uri 'none'` | kein Plugin, kein eingeschleustes `<base>`, das relative Adressen umlenkt |
-| `form-action 'self'` | ein eingeschleustes Formular schickt nichts an eine fremde Adresse |
-| `frame-ancestors 'none'` | keine fremde Seite legt die App in einen Frame (Clickjacking) |
-| `upgrade-insecure-requests` | nur hinter https (`KENNWORT_PUBLIC_URL` mit `https://`, im Service Worker eine https-Herkunft); über http auf `localhost` (Entwicklung, E2E) bräche es jede Anfrage |
+| `default-src 'none'` | everything not listed below is forbidden: frames, media addresses, plugins, prefetch |
+| `script-src 'self'` | only the built scripts; no inline script, no `eval`, no `'wasm-unsafe-eval'`, because Argon2id from `@noble/hashes` is pure JavaScript and nothing else needs WASM. Zod would try out `new Function` when creating a schema; the web app switches that off before any schema (`jitless`), otherwise every attempt would report a violation |
+| `style-src 'self'` | only the built CSS file from Tailwind. No `'unsafe-inline'`: Solid sets `style` values (anchors of the popovers and menus) through the CSSOM (`style.setProperty`), which `style-src` does not govern, and the templates contain no `style` attributes |
+| `img-src 'self'` | icons and manifest images; QR codes are SVG elements, QR images that are read go through `createImageBitmap`, so neither `data:` nor `blob:` |
+| `font-src 'self'` | Geist and Geist Mono are in the build (`@fontsource-variable`), nothing from Google Fonts |
+| `connect-src 'self'` | only its own server (`/api`, `/auth`, live sync, `release.json`) |
+| `manifest-src 'self'`, `worker-src 'self'` | the web app manifest and `sw.js` |
+| `object-src 'none'`, `base-uri 'none'` | no plugin, no injected `<base>` that redirects relative addresses |
+| `form-action 'self'` | an injected form sends nothing to a foreign address |
+| `frame-ancestors 'none'` | no foreign page puts the app in a frame (clickjacking) |
+| `upgrade-insecure-requests` | only behind https (`KENNWORT_PUBLIC_URL` with `https://`, in the service worker an https origin); over http on `localhost` (development, E2E) it would break every request |
 
-Die Kamera des QR-Scanners (K-306) braucht keine Direktive: Ihr Bild kommt über `srcObject`, keine
-Adresse. Speichern (Recovery-Kit, Export) geht über einen `blob:`-Link mit `download`, den die
-Policy nicht regelt.
+The camera of the QR scanner (K-306) needs no directive: its picture comes through `srcObject`, not an
+address. Saving (recovery kit, export) goes through a `blob:` link with `download`, which the
+policy does not govern.
 
-Nicht in der Policy: `require-trusted-types-for 'script'`. Solid baut jedes Template über
-`innerHTML` eines `<template>`, und die Registrierung des Service Workers übergibt eine Zeichenkette;
-unter Trusted Types rendert die App nichts (ausprobiert mit `e2e/csp.spec.ts`). Eine Default-Policy,
-die jede Zeichenkette durchlässt, schützte nur zum Schein.
+Not in the policy: `require-trusted-types-for 'script'`. Solid builds every template through
+`innerHTML` of a `<template>`, and the registration of the service worker passes a string;
+under Trusted Types the app renders nothing (tried with `e2e/csp.spec.ts`). A default policy
+that lets every string through would only pretend to protect.
 
-Die übrigen Kopfzeilen, auf jeder Antwort:
+The other headers, on every answer:
 
-| Kopfzeile | Wert und Grund |
+| Header | Value and reason |
 | --- | --- |
-| `X-Content-Type-Options` | `nosniff`: der Browser nimmt den Typ, den der Server nennt; er nennt ihn für jede Datei ausdrücklich |
-| `Referrer-Policy` | `no-referrer`: keine Adresse der App geht an eine andere Seite, auch nicht `/s/<id>` (P-18) |
-| `Cross-Origin-Opener-Policy` | `same-origin`: ein Fenster, das die App öffnet oder das sie öffnet, bekommt keinen Griff auf sie |
-| `Cross-Origin-Resource-Policy` | `same-origin`: fremde Seiten binden keine Datei der App und keine Antwort des Servers ein; die Extension ruft die API mit CORS, das davon nicht betroffen ist |
-| `X-Frame-Options` | `DENY`, für Browser ohne `frame-ancestors` |
-| `Permissions-Policy` | alles verboten außer `camera=(self)` für den QR-Scanner, `clipboard-write=(self)` zum Kopieren und zum Leeren der Zwischenablage (`clipboard-read` bleibt verboten, die Web-App leert ohne zu lesen und nur in einer Nutzergeste), `autoplay=(self)` für das stumme Kamerabild, das erst nach der Freigabe der Kamera startet, oft lange nach dem Klick, und `publickey-credentials-get=(self)` und `-create=(self)` für das Entsperren mit Passkey (K-707); ein Frame anderer Herkunft bekommt kein WebAuthn |
-| `Strict-Transport-Security` | `max-age=31536000`, nur wenn `KENNWORT_PUBLIC_URL` mit `https://` beginnt; ohne `includeSubDomains`, weil andere Hosts unter der Domain des Betreibers vielleicht kein https haben |
+| `X-Content-Type-Options` | `nosniff`: the browser takes the type the server states; the server states it explicitly for every file |
+| `Referrer-Policy` | `no-referrer`: no address of the app goes to another site, not even `/s/<id>` (P-18) |
+| `Cross-Origin-Opener-Policy` | `same-origin`: a window that opens the app or that it opens gets no handle on it |
+| `Cross-Origin-Resource-Policy` | `same-origin`: foreign pages embed no file of the app and no answer of the server; the extension calls the API with CORS, which is not affected by this |
+| `X-Frame-Options` | `DENY`, for browsers without `frame-ancestors` |
+| `Permissions-Policy` | everything forbidden except `camera=(self)` for the QR scanner, `clipboard-write=(self)` for copying and for clearing the clipboard (`clipboard-read` stays forbidden, the web app clears without reading and only in a user gesture), `autoplay=(self)` for the muted camera picture, which starts only after the camera has been allowed, often long after the click, and `publickey-credentials-get=(self)` and `-create=(self)` for unlocking with a passkey (K-707); a frame of another origin gets no WebAuthn |
+| `Strict-Transport-Security` | `max-age=31536000`, only if `KENNWORT_PUBLIC_URL` starts with `https://`; without `includeSubDomains`, because other hosts under the operator's domain may not have https |
 
-Antworten des Servers, die der Service Worker bei einer Navigation weitergibt (`/api`, `/auth`,
-siehe Ablauf oben), macht er weiter zu Text mit `Content-Security-Policy: sandbox`. Anhänge gibt es
-noch nicht; zeigt die App sie einmal an, dann ebenso in einer Sandbox mit opaker Herkunft.
+Answers of the server that the service worker passes on for a navigation (`/api`, `/auth`,
+see the steps above) it still turns into text with `Content-Security-Policy: sandbox`. There are no
+attachments yet; if the app shows them one day, then likewise in a sandbox with an opaque origin.
 
-**Für Betreiber.** Am einfachsten liefert der Server die Web-App selbst aus
-(`KENNWORT_WEB_ROOT`), und der Reverse Proxy reicht alles unverändert an ihn durch, etwa mit Caddy:
+**For operators.** The simplest way is for the server to serve the web app itself
+(`KENNWORT_WEB_ROOT`) and for the reverse proxy to pass everything on to it unchanged, for example with Caddy:
 
 ```text
 kennwort.example.de {
@@ -2644,1397 +2644,1397 @@ kennwort.example.de {
 }
 ```
 
-Caddy holt das Zertifikat, der Server setzt mit `KENNWORT_PUBLIC_URL=https://kennwort.example.de`
-und `KENNWORT_BEHIND_PROXY=true` HSTS und `upgrade-insecure-requests` selbst. Der Proxy soll die
-Kopfzeilen nicht ein zweites Mal setzen: Zwei CSP-Kopfzeilen gelten beide, und zwei
-`Strict-Transport-Security` sind ein Fehler. Wer `includeSubDomains` oder `preload` will, ersetzt
-HSTS im Proxy (`header Strict-Transport-Security "max-age=31536000; includeSubDomains"`). Liefert
-der Proxy die Web-App selbst aus statt des Servers, muss er genau die Kopfzeilen der Tabelle oben
-senden; die Installation (K-703) bringt dafür eine fertige Konfiguration mit
-(`docker/Caddyfile.static`, ein Test vergleicht jeden Wert mit der Tabelle im Code; die
-Standard-Konfiguration `docker/Caddyfile` reicht nur durch und setzt keine Kopfzeile, siehe
-[Installation](installation.md)). Der Entwicklungsserver
-von Vite (Port 5175) sendet keine Policy, weil er Skripte und Styles inline nachlädt; die E2E-Tests
-laufen gegen den Server mit dem Build und damit unter der Policy.
+Caddy gets the certificate; with `KENNWORT_PUBLIC_URL=https://kennwort.example.de`
+and `KENNWORT_BEHIND_PROXY=true` the server sets HSTS and `upgrade-insecure-requests` itself. The proxy should
+not set the headers a second time: two CSP headers both apply, and two
+`Strict-Transport-Security` are an error. Whoever wants `includeSubDomains` or `preload` replaces
+HSTS in the proxy (`header Strict-Transport-Security "max-age=31536000; includeSubDomains"`). If
+the proxy serves the web app itself instead of the server, it must send exactly the headers of the table
+above; the installation (K-703) ships a ready-made configuration for this
+(`docker/Caddyfile.static`, a test compares every value with the table in the code; the
+default configuration `docker/Caddyfile` only passes things through and sets no header, see
+[Installation](installation.md)). Vite's development server
+(port 5175) sends no policy, because it loads scripts and styles inline; the E2E tests
+run against the server with the build and thus under the policy.
 
-Geprüft wird das in CI: Ein Server-Test prüft jede Kopfzeile auf `/`, einem tiefen Pfad, `/s/<id>`,
-den Dateien des Builds und den Antworten des Servers (`apps/server/src/web/web.test.ts`), ein
-Vitest prüft die Antworten des Service Workers, und `e2e/csp.spec.ts` (desktop und `@phone`) legt
-eine Firma an, schreibt einen Eintrag, entsperrt neu und öffnet einen Einmal-Link, ohne dass ein
-einziger Verstoß (`securitypolicyviolation`) oder Konsolenfehler auftritt; ein eingeschleustes
-Inline-Skript läuft dabei nicht. Alle übrigen E2E-Tests laufen ebenfalls unter der Policy.
+This is checked in CI: a server test checks every header on `/`, a deep path, `/s/<id>`,
+the files of the build and the answers of the server (`apps/server/src/web/web.test.ts`), a
+Vitest checks the answers of the service worker, and `e2e/csp.spec.ts` (desktop and `@phone`) creates
+a company, writes an entry, unlocks again and opens a one-time link without a
+single violation (`securitypolicyviolation`) or console error occurring; an injected
+inline script does not run there. All other E2E tests run under the policy as well.
 
-Restrisiko:
+Residual risk:
 
-- Die Policy kommt vom Server und, nach der Installation, aus `sw.js`, also aus derselben Quelle wie
-  der Code; gegen einen bösartigen Server hilft sie nicht (siehe oben, P-16).
-- Ohne Trusted Types prüft der Browser nicht, was in `innerHTML` landet. Die App setzt nie Text des
-  Benutzers als HTML (Solid schreibt Text als Textknoten); ein Fehler dort bliebe aber an
-  `script-src 'self'` hängen, nicht an Trusted Types.
-- Firefox und Safari kennen die `Permissions-Policy` nur zum Teil; dort gilt, was der Browser von
-  sich aus erlaubt.
-- Der erste Abruf über http, bevor HSTS gilt, ist ungeschützt, solange die Domain nicht in der
-  Preload-Liste steht.
+- The policy comes from the server and, after installation, from `sw.js`, so from the same source as
+  the code; it does not help against a malicious server (see above, P-16).
+- Without Trusted Types the browser does not check what ends up in `innerHTML`. The app never sets the
+  user's text as HTML (Solid writes text as text nodes); but a mistake there would be caught by
+  `script-src 'self'`, not by Trusted Types.
+- Firefox and Safari know the `Permissions-Policy` only in part; there, what the browser allows on
+  its own applies.
+- The first request over http, before HSTS applies, is unprotected as long as the domain is not in the
+  preload list.
 
-#### Nachbauen und vergleichen (K-408)
+#### Rebuilding and comparing (K-408) { #nachbauen-und-vergleichen-k-408 }
 
-Der Build ist reproduzierbar: Derselbe Commit ergibt Byte für Byte dieselben Dateien, egal wann, in
-welchem Ordner, in welcher Zeitzone und mit welcher Locale. Damit kann jeder ohne Vertrauen in den
-Server oder in uns prüfen, ob ein signiertes Release aus dem öffentlichen Quelltext stammt:
+The build is reproducible: the same commit gives the same files byte for byte, no matter when, in
+which folder, in which time zone and with which locale. So anyone can check, without trusting the
+server or us, whether a signed release comes from the public source code:
 
 ```sh
 git clone https://github.com/Speicherstadt/kennwort && cd kennwort
-git checkout <Commit des Releases>
-bun install --frozen-lockfile          # dieselbe Bun-Version wie in package.json, packageManager
-curl -o veroeffentlicht.json https://<server>/release.json
-bun run reproducible --release veroeffentlicht.json
+git checkout <commit of the release>
+bun install --frozen-lockfile          # the same Bun version as in package.json, packageManager
+curl -o published.json https://<server>/release.json
+bun run reproducible --release published.json
 ```
 
-`bun run reproducible` baut zweimal von einem sauberen Stand, das zweite Mal mit `TZ` und `LC_ALL`
-auf anderen Werten, hasht jede Datei mit SHA-256 und bricht mit der Liste der abweichenden Dateien
-ab, bei Text mit der ersten abweichenden Zeile. Mit `--release` vergleicht es danach die Web-App mit
-einem veröffentlichten `release.json`: `version` und den Hash jeder Datei. `sequence` und die
-Signatur bleiben dabei außen vor, weil der Nachbau mit dem Test-Schlüssel signiert. Wer die Signatur
-selbst prüfen will, nimmt `release.sig` und den öffentlichen Release-Schlüssel (F-03, Zweck
-`release`). `version` ist der Hash über die Zeilen `<sha256>  <pfad>` in sortierter Reihenfolge,
-dasselbe Format wie die Ausgabe von `sha256sum`.
+`bun run reproducible` builds twice from a clean state, the second time with `TZ` and `LC_ALL`
+set to other values, hashes every file with SHA-256 and aborts with the list of differing files,
+for text with the first differing line. With `--release` it then compares the web app with
+a published `release.json`: `version` and the hash of every file. `sequence` and the
+signature are left out here, because the rebuild signs with the test key. Whoever wants to check the signature
+itself takes `release.sig` and the public release key (F-03, purpose
+`release`). `version` is the hash over the lines `<sha256>  <path>` in sorted order,
+the same format as the output of `sha256sum`.
 
-Verglichen wird alles, was `bun run build` baut:
+Everything that `bun run build` builds is compared:
 
-| Ausgabe | Reproduzierbar |
+| Output | Reproducible |
 | --- | --- |
-| `apps/web/dist` mit `release.json`, `release.sig` und `sw.js` | ja |
-| `apps/extension/dist/chrome`, `firefox`, `safari` | ja (ZIP-Dateien baut der Build keine; verpackt wird für die Stores von Hand) |
-| `apps/server/dist/kennwort-server` (`bun build --compile`) | ja, bei derselben Bun-Version und Plattform; das Binary enthält die Laufzeit von Bun |
+| `apps/web/dist` with `release.json`, `release.sig` and `sw.js` | yes |
+| `apps/extension/dist/chrome`, `firefox`, `safari` | yes (the build makes no ZIP files; packaging for the stores is done by hand) |
+| `apps/server/dist/kennwort-server` (`bun build --compile`) | yes, with the same Bun version and platform; the binary contains Bun's runtime |
 
-Was sonst von Build zu Build wechseln könnte, ist ausgeschlossen: Die Folgenummer kommt aus der
-Geschichte des Commits statt aus der Uhr, Ed25519 signiert ohne Zufall (RFC 8032), dasselbe Manifest mit demselben
-Schlüssel ergibt also dieselbe `release.sig`; `release.json` sortiert die Dateien, Vite und Bun
-benennen Dateien nach ihrem Inhalt und schreiben keine absoluten Pfade und keine Bauzeit. CI baut im
-`unit`-Job nach `bun run build` ein zweites Mal und vergleicht (`bun run reproducible --reuse`); ein
-Build, der davon abweicht, kommt nicht auf `main`.
+What else could vary from build to build is ruled out: the sequence number comes from the
+commit's history instead of the clock, Ed25519 signs without randomness (RFC 8032), so the same manifest with the same
+key gives the same `release.sig`; `release.json` sorts the files, Vite and Bun
+name files by their content and write no absolute paths and no build time. In the `unit` job, after `bun run build`, CI builds
+a second time and compares (`bun run reproducible --reuse`); a
+build that deviates from it does not get onto `main`.
 
-Restrisiko: Der Nachbau beweist, dass der Quelltext dieses Commits genau diese Dateien ergibt, nicht,
-dass der Quelltext und seine Abhängigkeiten (`bun.lock`) gutartig sind; dagegen helfen die
-Prüfungen unter „Abhängigkeiten“ oben und ein Audit.
+Residual risk: the rebuild proves that the source code of this commit gives exactly these files, not
+that the source code and its dependencies (`bun.lock`) are benign; the
+checks under “Dependencies” above and an audit help against that.
 
-**Wehrt ab:** E-22, E-17.
+**Defends against:** E-22, E-17.
 
-### P-17 Ausfüllen
+### P-17 Filling in { #p-17-ausfullen }
 
-- Nur nach Klick oder Enter auf einen Eintrag im Inline-Menü, nie beim Laden einer Seite und nie
-  auf ein Ereignis, das ein Skript der Seite erzeugt (`isTrusted`).
-- Nur bei exakt passendem Host: Die Adresse des Frames wird mit dem URL-Parser normalisiert und mit
-  `tldts` gegen die Public Suffix List gelesen; sie muss genau der Host einer gespeicherten Adresse
-  des Eintrags sein, ohne Eltern- oder Subdomain, und ein öffentliches Suffix (`co.uk`,
-  `github.io`) ist nie eine Website. Ein für https gespeichertes Passwort geht nicht in eine Seite,
-  die über http kommt. Die Adressen kommen aus dem verschlüsselten Eintrag, nicht vom Server
-  (E-14). Popup, Menü und Service Worker nutzen dieselbe Funktion.
-- Nie in einen Frame einer anderen Herkunft: Gefüllt wird nur der oberste Frame oder ein Frame
-  derselben Herkunft wie jeder Frame über ihm. Der Service Worker liest dazu bei jeder Anfrage den
-  Frame-Baum des Browsers (`webNavigation`), nicht, was eine Seite oder Nachricht behauptet, und
-  prüft die Adresse des Frames im Moment des Ausfüllens. Das Passwort geht nur an das eine geprüfte
-  Dokument (`frameId`, `documentId`); ein Frame, der inzwischen navigiert hat, bekommt nichts.
-- Das Inline-Menü ist ein iFrame der Extension in einem eigenen Element mit geschlossenem Shadow
-  Root, im Top Layer. Die Seite kann weder hineinsehen noch die Adresse des Menüs lesen. Die
-  Menü-Seite ist die einzige Seite der Extension, die Websites laden dürfen, in Chrome nur unter
-  einer Adresse, die jede Browser-Sitzung wechselt (`use_dynamic_url`); Firefox und Safari
-  kennen das nicht (unten, „Je Browser“). Jedes Menü trägt eine
-  zufällige Nonce (128 Bit), die nur das Content Script und sein Menü-Frame kennen; der Service
-  Worker lässt sich von genau einem Content Script bestätigen, dass es das Menü mit dieser Nonce
-  geöffnet hat, und das Content Script füllt nur für seine eigene Nonce.
-- Clickjacking (DOM-basiertes Clickjacking auf Extension-Menüs, Marek Tóth, DEF CON 33, 2025): Ein
-  Klick zählt nur, wenn der Browser das Menü seit 500 ms ohne Unterbrechung als sichtbar meldet
-  (IntersectionObserver v2, `trackVisibility`: nicht abgedeckt, ganz im Bild) und 300 ms nach dem
-  Klick noch immer. Vor dem Schreiben prüft das Content Script von der Seite aus: Menü offen im Top
-  Layer und ganz im Bild, weder das Element noch ein Vorfahre durchsichtig, gefiltert, beschnitten
-  oder maskiert, kein Element nach dem Menü in den Top Layer gekommen (nur dort kann etwas über
-  ihm liegen, auch mit `pointer-events: none`), und der Hit-Test der Seite trifft das Menü in der
-  Mitte und nahe jeder Ecke. Chromiums v2 erkennt Abdeckungen, aber keine Deckkraft, die die Seite
-  setzt; die Prüfung des Content Scripts erkennt sie. Restrisiko: eine Abdeckung, die nur kürzer
-  als etwa 100 ms um den Klick liegt, und Abdeckungen in einem geschlossenen Shadow Root der Seite
-  mit `pointer-events: none`, die v2 erst nach seiner Verzögerung meldet. Firefox und Safari
-  kennen v2 nicht; dort füllt das Menü nicht aus und sagt das.
-- Nur in Felder, die die Seite zeigt: Das Menü öffnet nur auf einem sichtbaren Login-Feld, und
-  gefüllt werden nur Felder, die beim Ausfüllen noch sichtbar sind, also angezeigt, nicht
-  `visibility: hidden`, mit allen Deckkräften bis zur Wurzel zusammen mindestens 0,2, mindestens
-  4 × 4 Pixel groß und nicht links oder oberhalb der Seite. Ein verstecktes Passwortfeld hinter
-  einem sichtbaren Benutzernamen-Feld bekommt nichts; das Skript der Seite läse sonst ein Passwort,
-  das der Nutzer nie hat hineingehen sehen.
-- Das Menü öffnet das Konto, das das Popup entsperrt hat, verschiebt die Sperrzeit aber nie: Sonst
-  hielte eine Seite die Extension offen, indem sie immer wieder ein Login-Feld fokussiert. Das
-  Content Script hält keine Geheimnisse und liest keinen Speicherbereich.
-- Das Popup der Extension (K-402) zeigt Einträge nach derselben Regel und kopiert nur auf Klick;
-  ausfüllen kann es nicht. Die Adresse des Tabs sieht es nur über `activeTab`, also nach einem
-  Klick auf das Symbol.
-- Der Einmalcode (TOTP) wird behandelt wie das Passwort. Popup und Menü rechnen ihn auf dem Gerät
-  aus dem Schlüssel im entschlüsselten Eintrag, mit derselben Funktion wie Web-App und CLI
-  (RFC 6238); der Schlüssel verlässt diese Seiten in keiner Nachricht, nur der Code des
-  Augenblicks. Ausgefüllt wird er über denselben Weg mit denselben Prüfungen wie das Passwort
-  (Klick oder Enter mit `isTrusted` bei sichtbarem Menü, exakter Host am Frame-Baum im Moment des
-  Ausfüllens, nie ein Frame anderer Herkunft, nur das eine Dokument, Nonce, Menü unverdeckt, Feld
-  sichtbar), aber in einer eigenen Nachricht, die nur sechs bis acht Ziffern trägt: Mit dem Login
-  reist nie ein Code, und in ein Feld für den Code schreibt das Content Script nichts anderes.
-  Als Feld für den Code gilt nur, was die Seite selbst mit `autocomplete="one-time-code"`
-  auszeichnet; geraten wird nicht. „Kopieren“ im Menü zählt nur mit denselben Prüfungen gegen
-  Clickjacking wie das Ausfüllen, damit eine Seite niemanden in ein verdecktes Menü klicken lässt;
-  nach dem Ausfüllen kopiert das Menü den Code nur, wenn der Nutzer das eingeschaltet hat (aus per
-  Vorgabe), und erst, nachdem Service Worker und Content Script das Ausfüllen angenommen haben.
-  Der iFrame des Menüs darf dafür in die Zwischenablage schreiben (`allow="clipboard-write *"`,
-  mit `*`, weil Chrome das Menü unter der wechselnden Adresse lädt und die Herkunft des Dokuments
-  eine andere ist); das gibt einem Dokument in diesem Rahmen nichts, was die Seite nicht selbst
-  hat, und lesen kann das Menü die Zwischenablage nicht. Restrisiko: Ein im Menü kopierter Code bleibt
-  in der Zwischenablage, bis etwas anderes kopiert wird (das Menü schließt sich, bevor es ihn
-  leeren könnte); er gilt einen Schritt lang, in der Regel 30 Sekunden (RFC 6238), und so lange
-  darüber hinaus, wie der Dienst nachsieht.
-  Die Einstellung liegt in `chrome.storage.session` (`kennwort-settings`) und ist kein Geheimnis.
-- Das Tastenkürzel (`commands`, `_execute_action`) öffnet nur das Popup. Ein eigenes Kommando, das
-  ausfüllt, gibt es nicht und lässt die Build-Regel nicht zu: Ausgefüllt wird weiter nur nach der
-  Wahl eines Eintrags im Menü.
-- Am Handy kopiert Kennwort nur auf Tipp; die App leert die Zwischenablage nach 30 Sekunden und
-  markiert sie als sensibel. Die Web-App liest die Zwischenablage nie (`clipboard-read=()`,
-  [P-16](#p-16-ausgelieferter-code)) und darf sie ohne Nutzergeste nicht beschreiben. Sie leert
-  deshalb ohne Vergleich: nach 30 Sekunden, wenn eine Geste noch gilt, sonst mit dem nächsten
-  Klick oder Tastendruck in Kennwort, außer im selben Fenster wurde seither etwas anderes aus ihr
-  kopiert. Das trifft auch eine fremde Kopie aus der Zwischenzeit; ohne Rückkehr zu Kennwort
-  bleibt die Kopie liegen. Gemerkt wird nur der Zeitpunkt (`sessionStorage`, in der Extension
-  nur im Speicher), nie der Wert ([Handy](handy.md#zwischenablage-und-bildschirmschutz)).
+- Only after a click or Enter on an entry in the inline menu, never when a page loads and never
+  on an event that a script of the page creates (`isTrusted`).
+- Only when the host matches exactly: The frame's address is normalized with the URL parser and read
+  with `tldts` against the Public Suffix List; it must be exactly the host of one of the entry's
+  saved addresses, without parent domains or subdomains, and a public suffix (`co.uk`,
+  `github.io`) is never a website. A password saved for https does not go into a page
+  that arrives over http. The addresses come from the encrypted entry, not from the server
+  (E-14). Popup, menu and service worker use the same function.
+- Never into a frame of another origin: Only the topmost frame is filled, or a frame
+  of the same origin as every frame above it. For this, the service worker reads the browser's frame
+  tree (`webNavigation`) on every request, not what a page or message claims, and
+  checks the frame's address at the moment of filling in. The password goes only to the one checked
+  document (`frameId`, `documentId`); a frame that has navigated in the meantime gets nothing.
+- The inline menu is an iframe of the extension in an element of its own with a closed shadow
+  root, in the top layer. The page can neither look inside nor read the menu's address. The
+  menu page is the only page of the extension that websites may load, in Chrome only under
+  an address that changes with every browser session (`use_dynamic_url`); Firefox and Safari
+  do not know this (below, “Per browser”). Every menu carries a
+  random nonce (128 bits) that only the content script and its menu frame know; the service
+  worker has exactly one content script confirm that it opened the menu with this nonce,
+  and the content script fills only for its own nonce.
+- Clickjacking (DOM-based clickjacking of extension menus, Marek Tóth, DEF CON 33, 2025): A
+  click counts only if the browser has reported the menu as visible for 500 ms without interruption
+  (IntersectionObserver v2, `trackVisibility`: not covered, fully in view) and still does 300 ms after the
+  click. Before writing, the content script checks from the page's side: menu open in the top
+  layer and fully in view, neither the element nor an ancestor transparent, filtered, clipped
+  or masked, no element has entered the top layer after the menu (only there can something lie
+  above it, even with `pointer-events: none`), and the page's hit test meets the menu in the
+  middle and near every corner. Chromium's v2 detects covers, but no opacity that the page
+  sets; the content script's check detects it. Residual risk: a cover that lies there only for less
+  than about 100 ms around the click, and covers in a closed shadow root of the page
+  with `pointer-events: none`, which v2 reports only after its delay. Firefox and Safari
+  do not know v2; there the menu does not fill in and says so.
+- Only into fields that the page shows: The menu opens only on a visible login field, and
+  only fields that are still visible when filling in are filled, that is, displayed, not
+  `visibility: hidden`, with all opacities up to the root together at least 0.2, at least
+  4 × 4 pixels in size and not to the left of or above the page. A hidden password field behind
+  a visible username field gets nothing; otherwise the page's script would read a password
+  that the user never saw go in.
+- The menu opens the account that the popup unlocked, but never postpones the lock time: Otherwise
+  a page would keep the extension open by focusing a login field again and again. The
+  content script holds no secrets and reads no storage area.
+- The extension's popup (K-402) shows entries by the same rule and copies only on a click;
+  it cannot fill in. It sees the tab's address only through `activeTab`, that is, after a
+  click on the icon.
+- The one-time code (TOTP) is treated like the password. Popup and menu compute it on the device
+  from the key in the decrypted entry, with the same function as the web app and the CLI
+  (RFC 6238); the key leaves these pages in no message, only the code of the
+  moment does. It is filled in by the same path with the same checks as the password
+  (click or Enter with `isTrusted` while the menu is visible, exact host by the frame tree at the moment of
+  filling in, never a frame of another origin, only the one document, nonce, menu uncovered, field
+  visible), but in a message of its own that carries only six to eight digits: A code never
+  travels with the login, and the content script writes nothing else into a field for the code.
+  Only what the page itself marks with `autocomplete="one-time-code"` counts as a field for the
+  code; there is no guessing. “Copy” in the menu counts only with the same checks against
+  clickjacking as filling in, so that a page cannot make anyone click into a covered menu;
+  after filling in, the menu copies the code only if the user has switched this on (off by
+  default), and only after the service worker and the content script have accepted the filling in.
+  For this, the menu's iframe may write to the clipboard (`allow="clipboard-write *"`,
+  with `*`, because Chrome loads the menu under the changing address and the document's origin
+  is a different one); this gives a document in this frame nothing that the page does not have
+  itself, and the menu cannot read the clipboard. Residual risk: A code copied in the menu stays
+  on the clipboard until something else is copied (the menu closes before it could clear
+  it); it is valid for one step, usually 30 seconds (RFC 6238), and for as long
+  beyond that as the service tolerates.
+  The setting is in `chrome.storage.session` (`kennwort-settings`) and is not a secret.
+- The keyboard shortcut (`commands`, `_execute_action`) only opens the popup. A command of its own that
+  fills in does not exist, and the build rule does not allow it: Filling in still happens only after
+  an entry is chosen in the menu.
+- On the phone, Kennwort copies only on a tap; the app clears the clipboard after 30 seconds and
+  marks it as sensitive. The web app never reads the clipboard (`clipboard-read=()`,
+  [P-16](#p-16-ausgelieferter-code)) and may not write to it without a user gesture. It therefore
+  clears without comparing: after 30 seconds if a gesture is still valid, otherwise with the next
+  click or key press in Kennwort, unless something else has been copied from Kennwort in the same window
+  since. This also hits something copied elsewhere in the meantime; without a return to Kennwort
+  the copy stays there. Only the time is remembered (`sessionStorage`, in the extension
+  only in memory), never the value ([Phone and app](handy.md#zwischenablage-und-bildschirmschutz)).
 
-**Speichern und Aktualisieren (K-404).** Nach einer Anmeldung bietet die Extension an, ein neues
-Login zu speichern oder ein geändertes Passwort zu aktualisieren:
+**Saving and updating (K-404).** After a sign-in, the extension offers to save a new
+login or to update a changed password:
 
-- Erfasst wird nur ein Absenden, das der Browser zustellt (`isTrusted`) und das höchstens eine
-  Sekunde nach einem echten Klick oder Tastendruck des Nutzers auf das Login selbst kommt: in sein
-  Formular oder auf einen Knopf dieses Formulars, auf den Knopf eines Logins ohne Formular, in das
-  Feld, in dem Enter fiel. `form.submit()` (ohne Ereignis) und `requestSubmit()` eines Skripts
-  erfassen nichts, auch nicht direkt nach einem Klick des Nutzers anderswo (etwa auf ein
-  Cookie-Banner) oder auf ein Label, das die Seite mit dem Knopf des Formulars verknüpft.
-  Gelesen werden nur Felder, die die Seite zeigt (dieselbe Regel wie beim Ausfüllen), nur im
-  obersten Frame oder einem Frame derselben Herkunft wie jeder Frame über ihm.
-- Das Content Script gibt Benutzername und Passwort sofort per Nachricht an den Service Worker und
-  behält nichts; ins DOM der Seite kommt das Passwort nie. Der Service Worker prüft den Frame am
-  Frame-Baum des Browsers (`webNavigation`, `frameId`, `documentId`), nimmt den Host von dort, nicht
-  aus der Nachricht, und hält das Login nur im Arbeitsspeicher, in keinem Speicherbereich, je Tab
-  das neueste. Er bietet es einmal dem obersten Frame des Tabs an, der innerhalb von 30 Sekunden
-  danach fragt, und gibt es einmal an die Leiste, deren Nonce dieser Frame bestätigt; danach und
-  spätestens nach einer Minute hat er es nicht mehr, ebenso wenn der Browser ihn beendet.
-- Die Leiste ist wie das Menü eine Seite der Extension in einem eigenen Element mit geschlossenem
-  Shadow Root im Top Layer, mit eigener Nonce und unter `use_dynamic_url`; sie öffnet sich
-  unsichtbar, öffnet das Konto, das das Popup entsperrt hat (ohne die Sperrzeit zu verschieben),
-  vergleicht mit den Einträgen für den exakten Host und erscheint nur, wenn es etwas anzubieten gibt.
-  Entschlüsselte Einträge gibt es so nur in Seiten der Extension, nie im Service Worker oder Content
-  Script.
-- Speichern, Aktualisieren und „Nie für diese Seite“ zählen nur mit denselben Prüfungen wie das
-  Ausfüllen gegen Clickjacking: Klick vom Browser zugestellt, Leiste seit 500 ms laut
-  IntersectionObserver v2 sichtbar und 300 ms später noch immer, und das Content Script findet ihr
-  Element unmittelbar vor dem Schreiben offen, unverdeckt und undurchsichtig. In Firefox speichert die
-  Leiste darum nicht.
-- Geschrieben wird über den Eintrags-Speicher der Web-App (P-09): verschlüsselt, signiert, an
-  Eintrag, Tresor und Version gebunden; Leser und Tresore mit ausstehendem Schlüsselwechsel (P-11)
-  schreiben nichts. Beim Aktualisieren geht das alte Passwort in die Historie des Eintrags.
-- „Nie für diese Seite“ steht als Liste exakter Hosts im Kontozustand (`neverSave`), verschlüsselt
-  unter AK; zwei Geräte führen ihre Listen zusammen (Vereinigung). Die Liste gilt erst nach dem
-  Entsperren: Gesperrt bietet die Leiste „Entsperren und speichern“ an und schließt sich nach dem
-  Entsperren, wenn der Host auf der Liste steht.
-- Restrisiko: Eine fehlgeschlagene Anmeldung, nach der die Seite eine neue Seite lädt, bietet das
-  falsche Passwort an; beim Aktualisieren bleibt das richtige dann in der Historie.
+- Only a submission is captured that the browser delivers (`isTrusted`) and that comes at most one
+  second after a real click or key press of the user on the login itself: in its
+  form or on a button of this form, on the button of a login without a form, in the
+  field in which Enter was pressed. `form.submit()` (without an event) and `requestSubmit()` of a script
+  capture nothing, not even directly after a click of the user elsewhere (such as on a
+  cookie banner) or on a label that the page ties to the form's button.
+  Only fields that the page shows are read (the same rule as for filling in), only in the
+  topmost frame or a frame of the same origin as every frame above it.
+- The content script hands username and password to the service worker by message at once and
+  keeps nothing; the password never enters the page's DOM. The service worker checks the frame against the
+  browser's frame tree (`webNavigation`, `frameId`, `documentId`), takes the host from there, not
+  from the message, and holds the login only in memory, in no storage area, per tab
+  the newest one. It offers it once to the topmost frame of the tab that asks for it within 30 seconds,
+  and gives it once to the bar whose nonce this frame confirms; after that and
+  after one minute at the latest it no longer has it, likewise if the browser terminates it.
+- Like the menu, the bar is a page of the extension in an element of its own with a closed
+  shadow root in the top layer, with its own nonce and under `use_dynamic_url`; it opens
+  invisibly, opens the account that the popup unlocked (without postponing the lock time),
+  compares with the entries for the exact host and appears only if there is something to offer.
+  Decrypted entries thus exist only in pages of the extension, never in the service worker or content
+  script.
+- Saving, updating and “Never for this site” count only with the same checks against clickjacking as
+  filling in: click delivered by the browser, bar visible for 500 ms according to
+  IntersectionObserver v2 and still visible 300 ms later, and the content script finds its
+  element open, uncovered and opaque immediately before the writing. In Firefox the
+  bar therefore does not save.
+- Writing goes through the web app's entry store (P-09): encrypted, signed, bound to
+  entry, vault and version; readers and vaults with an outstanding key change (P-11)
+  write nothing. When updating, the old password goes into the entry's history.
+- “Never for this site” is stored as a list of exact hosts in the account state (`neverSave`), encrypted
+  under AK; two devices merge their lists (union). The list applies only after
+  unlocking: While locked, the bar offers “Unlock and save” and closes after
+  unlocking if the host is on the list.
+- Residual risk: A failed sign-in after which the site loads a new page offers the
+  wrong password; when updating, the right one then stays in the history.
 
-**Phishing-Warnung (K-405).** Tippt jemand ein gespeichertes Passwort auf einer Seite ein, deren Host
-zu keinem Eintrag mit diesem Passwort passt, warnt die Extension. Vorbild ist Googles Password Alert
-(`google/password-alert`: ein gesalzener SHA-1, von dem 37 Bit bleiben); anders als dort schickt
-das Content Script keine Tastendrücke an den Service Worker. 1Password und Bitwarden schützen laut
-ihren Sicherheits-Whitepapern über den Abgleich der Adresse beim Ausfüllen, wie K-403 hier; die
-Warnung deckt den Fall ab, in dem jemand das Passwort selbst eintippt oder einfügt.
+**Phishing warning (K-405).** If someone types a saved password on a page whose host
+matches no entry with this password, the extension warns. The model is Google's Password Alert
+(`google/password-alert`: a salted SHA-1 of which 37 bits remain); unlike there,
+the content script sends no keystrokes to the service worker. According to their security whitepapers,
+1Password and Bitwarden protect by matching the address when filling in, like K-403 here; the
+warning covers the case in which someone types or pastes the password themselves.
 
-- Seiten der Extension, die die Einträge entschlüsselt haben (Popup, Inline-Menü, Leiste), legen
-  die Alarmliste an: je Eintrag mit Passwort und Website den F-10-Tag des Passworts und die
-  Host-Tags seiner Websites, unter einem Salt, der bei jedem Entsperren neu ist. Sie liegt nur in
-  `chrome.storage.session` (`kennwort-alert`) und nur, solange Schlüssel dort liegen: Wer sie
-  schreibt, prüft das davor und danach; das Sperren, der Alarm der Sperrzeit und der Service Worker
-  bei jeder Anfrage nehmen sie ohne Schlüssel weg. Weder Service Worker noch Content Script sehen
-  ein gespeichertes Passwort.
-- Das Content Script zählt nur einen Wert, den der Nutzer selbst eingegeben hat, in einem
-  Passwortfeld, das die Seite zeigt (dieselbe Regel wie beim Ausfüllen), nur im obersten Frame oder
-  einem Frame derselben Herkunft wie jeder Frame über ihm. `isTrusted` allein genügt dafür nicht:
-  `document.execCommand("insertText")` löst in Chromium ein vertrauenswürdiges `input` ohne jede
-  Handlung des Nutzers aus (Review von K-405). Tippen, Einfügen und Ziehen melden ihre Änderung
-  vorher mit einem vertrauenswürdigen `beforeinput`, `execCommand` nicht; ein `input` zählt daher nur
-  direkt nach einem `beforeinput` im selben Feld, dessen Auslieferung beendet ist (nicht aus dem
-  Handler der Seite heraus geschrieben) und das die Seite nicht abgebrochen hat. Geprüft wird der
-  Wert direkt nach dieser Eingabe und nur, solange das Feld ihn noch hält: Ändert die Seite ihn
-  danach, prüft es nichts. Erst wenn der Nutzer das Feld verlässt, Enter drückt oder das Formular
-  abschickt, bildet es mit dem Salt (beim Fokus geholt, damit auch ein Absenden, das wegnavigiert,
-  noch prüft) den Tag und schickt nur die vier Byte. Den Wert hält es bis dahin im Speicher, wie das
-  Feld selbst, und nach der Prüfung nicht mehr; danach prüft dasselbe Feld erst nach neuer Eingabe
-  wieder.
-- Der Service Worker prüft den Frame am Frame-Baum des Browsers (`webNavigation`, `frameId`,
-  `documentId`), nimmt den Host von dort (auch einen, der selbst eine öffentliche Endung ist, etwa
-  `s3.amazonaws.com`, oder nur ein Label: Für ihn ist kein Eintrag gespeichert, eine Phishing-Seite in
-  einem Bucket dort warnt also), vergleicht den Tag mit der Liste und den Host-Tag der Seite
-  mit den Host-Tags der passenden Einträge. Warnung nur, wenn der Tag passt und keiner dieser
-  Einträge für genau diesen Host gespeichert ist; einmal je Tab, Host und Passwort, solange
-  entsperrt. Die Warnung (Host, Adresse, IDs der Einträge, kein Geheimnis) hält er wie ein Login
-  zum Speichern im Arbeitsspeicher und bietet sie der Leiste des obersten Frames an; die Leiste lädt
-  die Einträge, prüft den exakten Host noch einmal und erscheint erst dann. Das Login, das auf
-  einer Seite mit Warnung abgeschickt wurde, bietet sie nicht zum Speichern an.
-- Die Leiste mit der Warnung hält sich oben: Liegt etwas der Seite im Top Layer über ihr, hat die
-  Seite das Popover geschlossen oder ihr Element umgestylt, holt das Content Script sie alle 250 ms
-  wieder nach oben und setzt ihren Stil zurück. „Trotzdem fortfahren“ und × zählen nur mit denselben
-  Prüfungen wie das Speichern gegen Clickjacking. Die Seite bleibt bedienbar.
-- **Was die Tags verraten**: Vier Byte trennen ein eingetipptes Passwort von einigen Hundert
-  gespeicherten gut genug (ein Fehlalarm etwa einmal in zehn Millionen Prüfungen, und auch dann nur
-  auf einer fremden Seite), lassen aber zu jedem Tag etwa 2^(Entropie − 32) Passwörter übrig: Ein
-  Tag allein bestätigt kein geratenes Passwort, ein erzeugtes Passwort mit 60 Bit und mehr bleibt
-  ganz offen. Ein schwaches Passwort aus einem Wörterbuch mit weniger als 2^32 Einträgen ließe sich
-  mit Liste und Salt eingrenzen; Argon2id kostet je Versuch 1 MiB und einige Millisekunden, und wer
-  den Sitzungsbereich lesen kann, hat dort ohnehin den Account Key. Der Seite verrät die Warnung nur,
-  dass das getippte Passwort für eine andere Website in Kennwort steht; das Passwort selbst hat sie
-  ja schon. Eine Seite kann nicht durchprobieren: Werte, die sie selbst einsetzt oder nach der
-  Eingabe des Nutzers ändert, prüft die Extension nicht, und je Eingabe des Nutzers gibt es höchstens
-  eine Prüfung. Eine Seite, die eine Taste des Nutzers abfängt und im eigenen `beforeinput`-Handler
-  den Wert umschreibt, bevor der Browser die Taste einfügt, kommt so auf höchstens einen geratenen
-  Wert je Tastendruck.
-- Restrisiko: Eine Seite, die es auf Kennwort anlegt, kann das Element der Warnung aus dem DOM
-  nehmen (lesen oder fälschen kann sie es nicht), oder sie immer wieder überdecken, sodass die
-  Warnung flackert; „trotzdem fortfahren“ zählt dann nicht. Ein Passwort, das jemand so schnell
-  eintippt und abschickt, dass die Alarmliste noch nicht angelegt ist (gleich nach dem Entsperren),
-  wird nicht geprüft. Frühere Passwörter und Einträge ohne Website deckt die Warnung nicht ab, ebenso
-  wenig Formulare in einem fremden Frame. Solange die Warnung oben gehalten wird, füllt das
-  Inline-Menü auf dieser Seite nicht aus (es meldet, es sei verdeckt). In Firefox lässt sich die
-  Warnung nicht wegklicken, weil die Sichtbarkeit nicht prüfbar ist; sie geht mit der Seite.
+- Pages of the extension that have decrypted the entries (popup, inline menu, bar) create
+  the alert list: for each entry with password and website, the F-10 tag of the password and the
+  host tags of its websites, under a salt that is new with every unlock. It is only in
+  `chrome.storage.session` (`kennwort-alert`) and only as long as keys are there: Whoever writes it
+  checks this before and after; locking, the alarm of the lock time and the service worker
+  on every request remove it when there are no keys. Neither service worker nor content script sees
+  a saved password.
+- The content script counts only a value that the user entered themselves, in a
+  password field that the page shows (the same rule as for filling in), only in the topmost frame or
+  a frame of the same origin as every frame above it. `isTrusted` alone is not enough for this:
+  In Chromium, `document.execCommand("insertText")` triggers a trusted `input` without any
+  action of the user (review of K-405). Typing, pasting and dragging announce their change
+  beforehand with a trusted `beforeinput`, `execCommand` does not; an `input` therefore counts only
+  directly after a `beforeinput` in the same field whose dispatch has ended (not written from inside
+  the page's handler) and which the page did not cancel. The value is checked
+  directly after this input and only as long as the field still holds it: If the page changes it
+  afterwards, nothing is checked. Only when the user leaves the field, presses Enter or submits the
+  form does the content script compute the tag with the salt (fetched on focus, so that a submission that
+  navigates away is still checked) and send only the four bytes. Until then it holds the value in memory, like the
+  field itself, and after the check no longer; after that the same field checks again only after new
+  input.
+- The service worker checks the frame against the browser's frame tree (`webNavigation`, `frameId`,
+  `documentId`), takes the host from there (even one that is itself a public suffix, such as
+  `s3.amazonaws.com`, or only one label: no entry is saved for it, so a phishing page in
+  a bucket there triggers the warning), compares the tag with the list and the page's host tag
+  with the host tags of the matching entries. A warning only if the tag matches and none of these
+  entries is saved for exactly this host; once per tab, host and password, as long as
+  unlocked. It holds the warning (host, address, IDs of the entries, no secret) in memory like a login
+  to be saved and offers it to the bar of the topmost frame; the bar loads
+  the entries, checks the exact host once more and only then appears. The login that was submitted on
+  a page with a warning is not offered for saving.
+- The bar with the warning keeps itself on top: If something of the page lies above it in the top layer, or if the
+  page has closed the popover or restyled its element, the content script brings it back to the top
+  every 250 ms and resets its style. “Continue anyway” and × count only with the same
+  checks against clickjacking as saving. The page stays usable.
+- **What the tags reveal**: Four bytes separate a typed password from a few hundred
+  saved ones well enough (a false alarm about once in ten million checks, and even then only
+  on another site), but leave about 2^(entropy − 32) passwords for each tag: A
+  tag alone confirms no guessed password, and a generated password with 60 bits and more stays
+  entirely open. A weak password from a dictionary with fewer than 2^32 entries could be
+  narrowed down with list and salt; Argon2id costs 1 MiB and a few milliseconds per attempt, and whoever
+  can read the session area has the account key there anyway. To the page, the warning reveals only
+  that the typed password is stored in Kennwort for another website; the password itself it
+  already has. A page cannot try out passwords: Values that it inserts itself or changes after the
+  user's input are not checked by the extension, and for each input of the user there is at most
+  one check. A page that intercepts a key press of the user and rewrites the value in its own `beforeinput`
+  handler before the browser inserts the key gets in this way at most one guessed
+  value per key press.
+- Residual risk: A page that targets Kennwort can take the warning's element out of the DOM
+  (it cannot read or forge it), or cover it again and again so that the
+  warning flickers; “continue anyway” does not count then. A password that someone types
+  and submits so fast that the alert list has not been created yet (right after unlocking)
+  is not checked. The warning does not cover earlier passwords and entries without a website, nor
+  forms in a foreign frame. As long as the warning is kept on top, the
+  inline menu does not fill in on this page (it reports that it is covered). In Firefox the
+  warning cannot be clicked away, because visibility cannot be checked; it goes away with the page.
 
-**Passkeys (K-406).** Die Extension ist ein WebAuthn-Authenticator für Websites: Sie legt Passkeys
-als Einträge an (F-12) und meldet damit an. Vorbild ist Bitwardens Extension
-(`bitwarden/clients`, `apps/browser/src/autofill/fido2`), die `navigator.credentials` in der Seite
-ersetzt und sonst an den Browser abgibt; der Code ist Kennworts eigener.
+**Passkeys (K-406).** The extension is a WebAuthn authenticator for websites: It creates passkeys
+as entries (F-12) and signs in with them. The model is Bitwarden's extension
+(`bitwarden/clients`, `apps/browser/src/autofill/fido2`), which replaces `navigator.credentials` in the page
+and otherwise hands over to the browser; the code is Kennwort's own.
 
-- Ein Skript im Hauptkontext der Seite (`world: "MAIN"`, `document_start`, in jedem http(s)-Frame)
-  tritt vor `navigator.credentials.create` und `get`. Es nimmt nur `publicKey`-Zeremonien ohne
-  `mediation: "conditional"`, schickt sie mit einem neuen `MessageChannel` an das eigene Fenster,
-  wo nur das Content Script desselben Frames sie annimmt (`event.source`), und baut aus der Antwort
-  ein `PublicKeyCredential`. Was dieses Skript kann, kann die Seite auch: Es entscheidet nichts,
-  hält nichts und erreicht die Extension nicht selbst. Eine Seite, die die Nachricht selbst schickt,
-  kommt so weit wie mit `navigator.credentials` und nicht weiter.
-- Das Content Script prüft Form und Größen (`user.id` höchstens 64 Byte, höchstens 64
-  Credential-IDs, Zeitlimit höchstens zehn Minuten) und gibt die Zeremonie an den Service Worker.
-  Der nimmt sie nur von einem Frame, der nach dem Frame-Baum des Browsers (`webNavigation`) der
-  oberste ist oder dieselbe Herkunft hat wie jeder Frame über ihm, dieselbe Regel wie beim Ausfüllen,
-  und nur für das Dokument, das gefragt hat (`documentId`). Die Herkunft nimmt er aus dem Frame-Baum,
-  nicht aus der Nachricht, und wo der Browser die eigene Herkunft des Dokuments nennt (Chrome:
-  `sender.origin`), muss sie dieselbe sein: Ein Dokument in einer Sandbox (`<iframe sandbox>` oder
-  CSP `sandbox`, wie Websites Anhänge zeigen) hat unter derselben Adresse eine opake Herkunft, und
-  das WebAuthn des Browsers lehnt es ab. Dasselbe prüft das Content Script an `window.origin`.
-  Die rpId muss der Host des Frames sein oder ein registrierbares Suffix
-  davon, gelesen mit `tldts` gegen die Public Suffix List samt privatem Teil: `portal.example.test`
-  darf `example.test` beanspruchen, aber nie `test`, `co.uk`, `github.io` oder die Domain einer
-  anderen Website; sonst endet die Zeremonie in `SecurityError`, ohne dass etwas erscheint. Ein
-  fremder Frame, eine Seite ohne sicheren Kontext (https, http nur auf `localhost`), eine IP-Adresse
-  und eine Registrierung ohne ES256 gehen an das WebAuthn des Browsers, das die Permissions Policy
-  (`publickey-credentials-get`/`-create`) für fremde Frames selbst prüft.
-- Die geprüfte Zeremonie hält der Service Worker nur im Arbeitsspeicher, je Tab eine; eine neue
-  beendet die ältere mit `NotAllowedError`. Er lässt den obersten Frame die Leiste von K-404 öffnen
-  (neue Nonce, geschlossenes Shadow DOM, `use_dynamic_url`) und gibt ihr die Zeremonie einmal.
-  Nimmt sie keine Leiste innerhalb von zehn Sekunden, übernimmt der Browser; nach dem Zeitlimit der
-  Seite (sonst fünf Minuten) endet sie mit `NotAllowedError`, ein Abbruch der Seite (`AbortSignal`)
-  sofort. Die Seite bekommt erst eine Antwort, wenn die Leiste geantwortet hat.
-- Die Leiste öffnet das Konto, das das Popup entsperrt hat (ohne die Sperrzeit zu verschieben), und
-  lädt die Einträge. Gesperrt oder ohne geladene Einträge gibt sie unsichtbar an den Browser ab;
-  die Seite erfährt so nur, dass Kennwort gesperrt ist. Sonst bietet sie „Passkey speichern“ mit
-  der Wahl des Tresors oder „Anmelden als …“ je Passkey für genau diese rpId (bei
-  `allowCredentials` nur unter den erlaubten Credential-IDs) an, dazu immer „Anderes Gerät
-  verwenden“ (Browser) und × (`NotAllowedError`). Passt kein Passkey, erscheint sie trotzdem und
-  sagt das: Die Seite sieht, ob die Leiste erscheint und wie groß ihr Frame ist, und erführe sonst
-  vor jeder Zustimmung, ob Kennwort einen Passkey für eine Credential-ID hält, die sie ausprobiert
-  (WebAuthn Level 3, §14.5.2). Darum hat die Leiste auch immer dieselbe Höhe und rollt, was nicht
-  hineinpasst. Liegt ein Passkey aus `excludeCredentials` schon
-  in Kennwort, sagt sie das und bietet nur „Anderes Gerät verwenden“ an.
-- Speichern und Anmelden zählen nur mit denselben Prüfungen gegen Clickjacking wie das Speichern
-  eines Logins: Klick vom Browser zugestellt, Leiste seit 500 ms laut IntersectionObserver v2
-  sichtbar und 300 ms später noch immer, und das Content Script findet ihr Element unmittelbar davor
-  offen, unverdeckt und undurchsichtig. Benutzer verifiziert (UV) heißt darum: entsperrt und dieser
-  Klick; `userVerification` jeder Stufe ist damit erfüllt. In Firefox, das v2 nicht kennt, signiert
-  die Leiste nicht und verweist auf ein anderes Gerät.
-- Beim Speichern entstehen Schlüssel und Credential-ID in der Leiste; der Passkey geht über den
-  Eintrags-Speicher von P-09 in den gewählten Tresor (Leser und Tresore mit ausstehendem
-  Schlüsselwechsel schreiben nichts), und erst danach bekommt die Seite die Registrierung. Beim
-  Anmelden prüft die Leiste die rpId des Eintrags noch einmal, signiert mit dem Schlüssel aus dem
-  entschlüsselten Eintrag und überschreibt ihre Kopie. Der Zähler bleibt 0, ein Anmelden schreibt
-  also nichts. Kein privater Schlüssel kommt in den Service Worker, das Content Script, die Seite
-  oder einen Speicherbereich.
-- Restrisiko: Eine Seite kann die Funktionen des Browsers über `CredentialsContainer.prototype`
-  selbst aufrufen und Kennwort so umgehen; das nimmt ihr nur den Passkey aus Kennwort. Eine Seite kann eine Zeremonie anstoßen, ohne dass der Nutzer etwas getan
-  hat; die Leiste erscheint dann, signiert aber nichts ohne Klick. `excludeCredentials` erkennt nur
-  Passkeys in Tresoren, die der Nutzer lesen kann.
+- A script in the page's main world (`world: "MAIN"`, `document_start`, in every http(s) frame)
+  steps in front of `navigator.credentials.create` and `get`. It takes only `publicKey` ceremonies without
+  `mediation: "conditional"`, sends them with a new `MessageChannel` to its own window,
+  where only the content script of the same frame accepts them (`event.source`), and builds
+  a `PublicKeyCredential` from the answer. What this script can do, the page can do too: It decides nothing,
+  holds nothing and does not reach the extension itself. A page that sends the message itself
+  gets as far as with `navigator.credentials` and no further.
+- The content script checks form and sizes (`user.id` at most 64 bytes, at most 64
+  credential IDs, timeout at most ten minutes) and gives the ceremony to the service worker.
+  The service worker accepts it only from a frame that, according to the browser's frame tree (`webNavigation`), is the
+  topmost or has the same origin as every frame above it, the same rule as for filling in,
+  and only for the document that asked (`documentId`). It takes the origin from the frame tree,
+  not from the message, and where the browser names the document's own origin (Chrome:
+  `sender.origin`), it must be the same: A document in a sandbox (`<iframe sandbox>` or
+  CSP `sandbox`, the way websites show attachments) has an opaque origin under the same address, and
+  the browser's WebAuthn rejects it. The content script checks the same against `window.origin`.
+  The rpId must be the frame's host or a registrable suffix
+  of it, read with `tldts` against the Public Suffix List including its private part: `portal.example.test`
+  may claim `example.test`, but never `test`, `co.uk`, `github.io` or the domain of
+  another website; otherwise the ceremony ends in `SecurityError` without anything appearing. A
+  foreign frame, a page without a secure context (https, http only on `localhost`), an IP address
+  and a registration without ES256 go to the browser's WebAuthn, which itself checks the permissions policy
+  (`publickey-credentials-get`/`-create`) for foreign frames.
+- The service worker holds the checked ceremony only in memory, one per tab; a new one
+  ends the older one with `NotAllowedError`. It has the topmost frame open the bar from K-404
+  (new nonce, closed shadow DOM, `use_dynamic_url`) and gives it the ceremony once.
+  If no bar takes it within ten seconds, the browser takes over; after the page's timeout
+  (otherwise five minutes) it ends with `NotAllowedError`, an abort by the page (`AbortSignal`)
+  ends it at once. The page gets an answer only once the bar has answered.
+- The bar opens the account that the popup unlocked (without postponing the lock time) and
+  loads the entries. If locked or without loaded entries, it hands over to the browser invisibly;
+  the page thus learns only that Kennwort is locked. Otherwise it offers “Save passkey” with
+  the choice of vault or “Sign in as …” for each passkey for exactly this rpId (with
+  `allowCredentials` only among the allowed credential IDs), and always “Use another
+  device” (browser) and × (`NotAllowedError`). If no passkey matches, it appears anyway and
+  says so: The page sees whether the bar appears and how big its frame is, and would otherwise learn
+  before any consent whether Kennwort holds a passkey for a credential ID that it is trying out
+  (WebAuthn Level 3, §14.5.2). For this reason the bar also always has the same height and scrolls what does not
+  fit. If a passkey from `excludeCredentials` is already
+  in Kennwort, it says so and offers only “Use another device”.
+- Saving and signing in count only with the same checks against clickjacking as saving
+  a login: click delivered by the browser, bar visible for 500 ms according to IntersectionObserver v2
+  and still visible 300 ms later, and the content script finds its element open, uncovered and opaque
+  immediately before. User verified (UV) therefore means: unlocked and this
+  click; `userVerification` of every level is satisfied with it. In Firefox, which does not know v2,
+  the bar does not sign and points to another device.
+- When saving, key and credential ID are created in the bar; the passkey goes through the
+  entry store of P-09 into the chosen vault (readers and vaults with an outstanding
+  key change write nothing), and only after that does the page get the registration. When
+  signing in, the bar checks the entry's rpId once more, signs with the key from the
+  decrypted entry and overwrites its copy. The counter stays 0, so signing in writes
+  nothing. No private key gets into the service worker, the content script, the page
+  or a storage area.
+- Residual risk: A page can call the browser's functions through `CredentialsContainer.prototype`
+  itself and so bypass Kennwort; this only costs it the passkey from Kennwort. A page can start a ceremony without the user having done
+  anything; the bar then appears, but signs nothing without a click. `excludeCredentials` detects only
+  passkeys in vaults that the user can read.
 
-Getestet mit Playwright und geladener Extension gegen Testseiten (`e2e/extension-fill.spec.ts`):
-Ausfüllen auf dem exakten Host per Klick und per Enter; eine Phishing-Domain (Bindestrich statt
-Punkt) bekommt keine Treffer, und selbst eine erzwungene Anfrage des Menüs lehnt der Service Worker
-ab; ein fremdes iFrame auf einer passenden Seite bekommt kein Menü und keine Daten und kann die
-Menü-Seite nicht selbst einbetten; ein abgedecktes Menü (undurchsichtig oder mit
-`pointer-events: none`) und ein fast durchsichtiges (am Element oder an der ganzen Seite) füllen
-nichts aus, derselbe Klick ohne Trick schon; ein Passwortfeld, das die Seite außerhalb der Seite,
-durchsichtig oder ein Pixel groß versteckt, bleibt leer. Zu Einmalcodes
-(`e2e/extension-totp.spec.ts`): eine Anmeldung in zwei Schritten wird ausgefüllt, der Code stimmt
-mit RFC 6238 überein; eine Seite, die das Code-Feld selbst fokussiert und Klicks und Tasten
-vortäuscht, bekommt nichts, ein verstecktes Code-Feld kein Menü; eine ähnlich aussehende Domain,
-eine Subdomain und die übergeordnete Domain bekommen keine Treffer, und eine erzwungene Anfrage
-lehnt der Service Worker ab; ein fremdes iFrame und die eigene Seite in einem fremden Rahmen
-bekommen kein Menü und keinen Code; ein durchsichtiges Menü füllt nichts; die Zwischenablage
-bleibt nach dem Ausfüllen unberührt, solange die Einstellung aus ist. Das Tastenkürzel öffnet auf
-einen echten Tastendruck das Popup und füllt nichts (`e2e/extension-shortcut.spec.ts`). Zum Speichern (`e2e/extension-save.spec.ts`):
-ein neues Login wird angeboten, gespeichert und im Popup gezeigt, ein geändertes Passwort
-aktualisiert und das alte steht in der Historie; dasselbe Passwort, ein verstecktes Passwortfeld,
-`form.submit()` und `requestSubmit()` eines Skripts, auch nach einem Klick des Nutzers auf ein
-Cookie-Banner oder ein Label daneben, eine Seite auf der Liste „Nie für diese Seite“
-und eine verdeckte Leiste speichern nichts, und weder `chrome.storage.local` noch der
-Sitzungsbereich enthalten Passwort oder Host im Klartext. Zur Phishing-Warnung
-(`e2e/extension-alert.spec.ts`): Das Passwort des Portals, eingetippt auf einer ähnlich aussehenden
-Domain, warnt; auf dem Portal selbst, mit einem anderen Passwort, in einem versteckten Feld, für
-einen Wert, den die Seite selbst einsetzt (auch über `execCommand`) oder nach dem Tippen austauscht,
-und gesperrt warnt nichts; eine Seite unter `s3.amazonaws.com` warnt; eine überdeckte oder
-durchsichtig gemachte Warnung kommt wieder nach oben, und „trotzdem fortfahren“ zählt verdeckt
-nicht; der Sitzungsbereich hält weder Passwort noch Host im Klartext und verliert die Alarmliste
-beim Sperren. Zu Passkeys (`e2e/extension-passkey.spec.ts`), gegen eine Test-Relying-Party, die jede Registrierung
-und Anmeldung mit dem Server von SimpleWebAuthn prüft: Ein Passkey wird nach dem Klick in die Leiste
-gespeichert und meldet an; eine ähnlich aussehende Domain, die die rpId des Portals beansprucht,
-bekommt `SecurityError` und keine Leiste; ein fremder Frame, „Anderes Gerät verwenden“ und ein
-gesperrtes Kennwort gehen an das WebAuthn des Browsers (ein virtueller Authenticator); eine
-verdeckte Leiste signiert nichts, und kein Speicherbereich hält etwas vom Passkey. Die Regeln selbst
-prüfen Vitest-Tests neben dem Code (`apps/extension/src/fill`, `save`, `alert`, `content`, `menu`,
-`prompt`, `page`, `passkey`, den Abgleich in `packages/client/src/autofill`) und die Testvektoren von F-10 und F-12.
+Tested with Playwright and the loaded extension against test pages (`e2e/extension-fill.spec.ts`):
+filling in on the exact host by click and by Enter; a phishing domain (hyphen instead of
+dot) gets no matches, and even a forced request of the menu is rejected by the service worker;
+a foreign iframe on a matching page gets no menu and no data and cannot embed the
+menu page itself; a covered menu (opaque or with
+`pointer-events: none`) and an almost transparent one (on the element or on the whole page) fill
+nothing in, while the same click without a trick does; a password field that the page hides outside the page,
+transparent or one pixel in size stays empty. On one-time codes
+(`e2e/extension-totp.spec.ts`): a sign-in in two steps is filled in, the code matches
+RFC 6238; a page that focuses the code field itself and fakes clicks and keys
+gets nothing, a hidden code field gets no menu; a similar-looking domain,
+a subdomain and the parent domain get no matches, and a forced request
+is rejected by the service worker; a foreign iframe and the own page in a foreign frame
+get no menu and no code; a transparent menu fills nothing in; the clipboard
+stays untouched after filling in as long as the setting is off. The keyboard shortcut opens the popup on
+a real key press and fills nothing in (`e2e/extension-shortcut.spec.ts`). On saving (`e2e/extension-save.spec.ts`):
+a new login is offered, saved and shown in the popup, a changed password is
+updated and the old one is in the history; the same password, a hidden password field,
+`form.submit()` and `requestSubmit()` of a script, even after a click of the user on a
+cookie banner or a label next to it, a page on the “Never for this site” list
+and a covered bar save nothing, and neither `chrome.storage.local` nor the
+session area contains password or host in plaintext. On the phishing warning
+(`e2e/extension-alert.spec.ts`): The portal's password, typed on a similar-looking
+domain, triggers a warning; on the portal itself, with another password, in a hidden field, for
+a value that the page inserts itself (also through `execCommand`) or swaps after the typing,
+and while locked, nothing warns; a page under `s3.amazonaws.com` triggers a warning; a warning that is covered or
+made transparent comes back to the top, and “continue anyway” does not count while
+covered; the session area holds neither password nor host in plaintext and loses the alert list
+when locking. On passkeys (`e2e/extension-passkey.spec.ts`), against a test relying party that checks every registration
+and sign-in with SimpleWebAuthn's server: A passkey is saved after the click in the bar
+and signs in; a similar-looking domain that claims the portal's rpId
+gets `SecurityError` and no bar; a foreign frame, “Use another device” and a
+locked Kennwort go to the browser's WebAuthn (a virtual authenticator); a
+covered bar signs nothing, and no storage area holds anything of the passkey. The rules themselves
+are checked by Vitest tests next to the code (`apps/extension/src/fill`, `save`, `alert`, `content`, `menu`,
+`prompt`, `page`, `passkey`, the matching in `packages/client/src/autofill`) and the test vectors of F-10 and F-12.
 
-**Je Browser (K-407):** Ein Manifest aus `apps/extension/src/manifest.ts` für drei Builds
-(`dist/chrome` für Chrome und Edge, `dist/firefox` für Firefox auf dem Desktop und Android,
-`dist/safari` für Safari auf macOS und iOS). Jede Eigenschaft oben gilt in jedem Browser oder ist
-durch etwas Gleichwertiges ersetzt; wo nicht, steht das Restrisiko hier.
+**Per browser (K-407):** One manifest from `apps/extension/src/manifest.ts` for three builds
+(`dist/chrome` for Chrome and Edge, `dist/firefox` for Firefox on the desktop and Android,
+`dist/safari` for Safari on macOS and iOS). Every property above holds in every browser or is
+replaced by something equivalent; where not, the residual risk is stated here.
 
-| Eigenschaft | Chrome, Edge | Firefox (Desktop, Android) | Safari (macOS, iOS) |
+| Property | Chrome, Edge | Firefox (desktop, Android) | Safari (macOS, iOS) |
 | --- | --- | --- | --- |
-| Entsperrte Schlüssel nur in `storage.session` | ja, `setAccessLevel(TRUSTED_CONTEXTS)` | ja; `setAccessLevel` fehlt, der Bereich ist für Content Scripts aber ohnehin gesperrt und lässt sich nicht öffnen | ja, `setAccessLevel` ab Safari 17.1 |
-| Kontozustand auf der Platte (`storage.local`) für Content Scripts geschlossen ([P-03](#p-03-entsperren)) | ab Chrome und Edge 140, davor kennt `setAccessLevel` nur den Sitzungsbereich und der Bereich bleibt offen | nein, `setAccessLevel` fehlt | ab Safari 27.2, davor offen |
-| Sperr-Alarm | `alarms`, Service Worker | `alarms`, Hintergrundseite (Event Page) | `alarms`, Service Worker |
-| Adresse von Menü und Leiste | wechselt je Browser-Sitzung (`use_dynamic_url`) | zufällige UUID je Profil, fest bis zur Neuinstallation | wechselt bei jedem Start von Safari |
-| Klick nur bei sichtbarem Menü (IntersectionObserver v2) | ja | fehlt: kein Ausfüllen, Speichern, Signieren | fehlt: kein Ausfüllen, Speichern, Signieren |
-| Exakter Host, kein fremder Frame, nur auf Klick, nur sichtbare Felder | ja | ja | ja |
-| Nur ein Dokument (`documentId`) | ja | ab Firefox 153, davor nur `frameId` | ab Safari 18.4, davor nur `frameId` |
-| Tastenkürzel öffnet nur das Popup (`_execute_action`) | ja | ja; Firefox für Android kennt keine Kommandos | ja |
+| Unlocked keys only in `storage.session` | yes, `setAccessLevel(TRUSTED_CONTEXTS)` | yes; `setAccessLevel` is missing, but the area is closed to content scripts anyway and cannot be opened | yes, `setAccessLevel` from Safari 17.1 |
+| Account state on disk (`storage.local`) closed to content scripts ([P-03](#p-03-entsperren)) | from Chrome and Edge 140, before that `setAccessLevel` knows only the session area and the area stays open | no, `setAccessLevel` is missing | from Safari 27.2, open before that |
+| Lock alarm | `alarms`, service worker | `alarms`, background page (event page) | `alarms`, service worker |
+| Address of menu and bar | changes per browser session (`use_dynamic_url`) | random UUID per profile, fixed until reinstallation | changes with every start of Safari |
+| Click only with a visible menu (IntersectionObserver v2) | yes | missing: no filling in, saving, signing | missing: no filling in, saving, signing |
+| Exact host, no foreign frame, only on a click, only visible fields | yes | yes | yes |
+| Only one document (`documentId`) | yes | from Firefox 153, before that only `frameId` | from Safari 18.4, before that only `frameId` |
+| Keyboard shortcut only opens the popup (`_execute_action`) | yes | yes; Firefox for Android knows no commands | yes |
 
-- **Kein Ausfüllen ohne v2.** Ohne die Bestätigung des Browsers, dass Menü oder Leiste sichtbar
-  sind, ist die Prüfung des Content Scripts allein (Deckkraft, Top Layer, Hit-Test) die einzige
-  Abwehr gegen Clickjacking; sie übersieht Abdeckungen in einem geschlossenen Shadow Root der Seite
-  mit `pointer-events: none` (oben). Darum füllen Menü und Leiste in Firefox und Safari nicht aus,
-  speichern nicht und signieren keinen Passkey; das Popup kopiert, die Phishing-Warnung zeigt sich
-  und lässt sich nur nicht wegklicken. Die Prüfungen von Content Script und Service Worker laufen
-  trotzdem in beiden Engines und sind dort getestet (`e2e/engines/fill.spec.ts`): Sie stehen
-  zwischen einer Seite und einem Login, sobald ein Browser v2 nachliefert.
-- **Feste Adresse in Firefox.** Firefox liest `use_dynamic_url` nicht; es gibt jeder Installation
-  eine zufällige UUID (`moz-extension://<uuid>`), die erst eine Neuinstallation ändert. Restrisiko:
-  Kennt eine Seite diese Adresse, kann sie die Menü- oder Leisten-Seite selbst einbetten und
-  erkennt, dass Kennwort installiert ist. Füllen, speichern oder signieren kann so ein Rahmen
-  nichts: Ohne die Nonce eines Content Scripts beantwortet der Service Worker keine seiner
-  Nachrichten (`unknown-frame`), und in Firefox füllt das Menü ohnehin nicht. Die Seiten laden
-  nichts von Websites; nur der Server der Firma sieht die Adresse als Herkunft ihrer Anfragen.
-- **Ein Dokument erst ab Firefox 153 und Safari 18.4.** Davor meldet der Frame-Baum keine
-  `documentId`; der Service Worker schickt dann an `frameId` und prüft die Adresse des Frames wie
-  sonst unmittelbar vorher. Restrisiko: ein Frame, der genau zwischen Prüfung und Zustellung auf
-  eine andere Seite navigiert; sein neues Dokument hat aber kein Menü mit dieser Nonce und schreibt
-  nichts.
-- **Server und Herkunft.** Der Server beantwortet CORS für `chrome-extension://<id>`,
-  `moz-extension://<uuid>` und `safari-web-extension://<uuid>` (die UUID in beliebiger
-  Schreibweise, Safari schreibt sie groß), wie für die anderen nur auf `/api` und dem
-  Anmelde-Schlüssel und nie mit Cookies: Jede Anfrage trägt ihr Token selbst, eine fremde
-  Extension bekommt so nichts, was sie nicht schon hätte. Der Service Worker nimmt Nachrichten der
-  eigenen Menü- und Leisten-Seite unter allen drei Schemata an, immer nur mit der eigenen
-  Extension-ID.
-- **Ohne Fenster.** Firefox für Android und Safari auf iOS haben keine `windows`-API: Das Popup
-  findet die Seite als aktiven Tab des zuletzt benutzten Fensters, und „Zum Entsperren öffnen“
-  öffnet es, wo `action.openPopup` nicht geht, in einem Tab. Beides ändert nichts an dem, was die
-  Extension lesen darf (`activeTab` nach einem Klick).
-- **Prüfung je Build.** Jeder Build prüft sein fertiges Manifest
-  (`apps/extension/build/manifest-rules.ts`): dieselben vier Berechtigungen in jedem Browser, keine
-  optionalen Berechtigungen, keine Hosts, kein `<all_urls>`, keine für Websites ladbare Popup-Seite,
-  `use_dynamic_url` nur in Chrome, `gecko` und `gecko_android` nur in Firefox, Safaris
-  Mindestversion nur in Safari. Den Firefox-Build prüft zusätzlich `addons-linter` von Mozilla.
-  Was nur ein echter Browser zeigt – Firefox auf einem Android-Gerät, Safari auf dem Mac –, prüft
-  vor einem Release eine Person.
+- **No filling in without v2.** Without the browser's confirmation that menu or bar are visible,
+  the content script's check alone (opacity, top layer, hit test) is the only
+  defense against clickjacking; it misses covers in a closed shadow root of the page
+  with `pointer-events: none` (above). Therefore menu and bar in Firefox and Safari do not fill in,
+  do not save and sign no passkey; the popup copies, the phishing warning appears
+  and just cannot be clicked away. The checks of content script and service worker run
+  in both engines all the same and are tested there (`e2e/engines/fill.spec.ts`): They stand
+  between a page and a login as soon as a browser adds v2.
+- **Fixed address in Firefox.** Firefox does not read `use_dynamic_url`; it gives every installation
+  a random UUID (`moz-extension://<uuid>`) that only a reinstallation changes. Residual risk:
+  If a page knows this address, it can embed the menu or bar page itself and
+  detects that Kennwort is installed. Such a frame cannot fill in, save or sign
+  anything: Without the nonce of a content script the service worker answers none of its
+  messages (`unknown-frame`), and in Firefox the menu does not fill in anyway. The pages load
+  nothing from websites; only the company's server sees the address as the origin of their requests.
+- **One document only from Firefox 153 and Safari 18.4.** Before that, the frame tree reports no
+  `documentId`; the service worker then sends to `frameId` and checks the frame's address immediately
+  beforehand as usual. Residual risk: a frame that navigates to another page exactly between check and
+  delivery; but its new document has no menu with this nonce and writes
+  nothing.
+- **Server and origin.** The server answers CORS for `chrome-extension://<id>`,
+  `moz-extension://<uuid>` and `safari-web-extension://<uuid>` (the UUID in any
+  letter case, Safari writes it in upper case), as for the others only on `/api` and the
+  login key and never with cookies: Every request carries its token itself, so a foreign
+  extension gets nothing that it would not already have. The service worker accepts messages of its
+  own menu and bar page under all three schemes, always only with its own
+  extension ID.
+- **Without windows.** Firefox for Android and Safari on iOS have no `windows` API: The popup
+  finds the page as the active tab of the last used window, and “Open to unlock”
+  opens it in a tab where `action.openPopup` does not work. Neither changes anything about what the
+  extension may read (`activeTab` after a click).
+- **Check per build.** Every build checks its finished manifest
+  (`apps/extension/build/manifest-rules.ts`): the same four permissions in every browser, no
+  optional permissions, no hosts, no `<all_urls>`, no popup page that websites can load,
+  `use_dynamic_url` only in Chrome, `gecko` and `gecko_android` only in Firefox, Safari's
+  minimum version only in Safari. The Firefox build is additionally checked by Mozilla's `addons-linter`.
+  What only a real browser shows – Firefox on an Android device, Safari on the Mac – is checked
+  by a person before a release.
 
-**In der App unter Android (K-802):** Der Autofill-Dienst der App (`KennwortAutofillService`,
-`apps/mobile/src-tauri/gen/android`, Paket `app.kennwort.autofill`) hält dieselben Regeln ein:
+**In the app on Android (K-802):** The app's autofill service (`KennwortAutofillService`,
+`apps/mobile/src-tauri/gen/android`, package `app.kennwort.autofill`) keeps to the same rules:
 
-- Nur nach einer Handlung der Person: Der Dienst gibt Android einen einzigen Vorschlag
-  („Mit Kennwort ausfüllen“), der keinen Wert trägt, nur eine Anmelde-Activity. Android füllt erst,
-  wenn diese Activity einen Datensatz zurückgibt, und das tut sie nur auf die Antwort der App für
-  genau die offene Anfrage (eine zufällige UUID je Anfrage, `PendingFills.kt`); eine andere Antwort,
-  eine ältere Anfrage oder ein Abbruch füllt nichts. Die App listet die Einträge erst im geöffneten
-  Konto, also nach dem normalen Entsperren, und füllt erst nach dem Tippen auf einen Eintrag.
-- Nur bei exakt passendem Ziel: Eine Website erkennt der Dienst an der Web-Domain, die ein
-  bekannter Browser meldet (`FillTarget.kt`), und nur, wenn die App mit dem Zertifikat dieses
-  Browsers signiert ist (SHA-256 der Signaturzertifikate aus dem `PackageManager`, `Signers.kt`,
-  gegen die Liste in `FillTarget.kt`); jede andere App bekommt ihr eigenes Paket als Ziel,
-  auch wenn sie eine Web-Domain an ihre Ansichten schreibt, denn das kann jede App. Den Host
-  gleicht die App mit derselben Funktion ab wie die Extension (`packages/client/src/autofill`),
-  eine App über `android://Paketname` in einem Adressfeld des Eintrags, nur genau dieses Paket.
-  Eine Seite, die der Browser als http meldet, bekommt nichts; meldet er kein Schema (vor Android
-  9), zählt nur die Domain.
-- Nie in einen fremden Frame: Liegt ein erkanntes Feld in einem anderen Dokument als dem obersten
-  (ein Frame einer anderen Domain oder eines anderen Schemas, etwa ein http-Frame auf einer
-  https-Seite), füllt der Dienst gar nichts.
-- Nur die angefragten Felder: Die Antwort trägt nur Benutzername und Passwort, soweit angefragt;
-  Kotlin prüft das ein zweites Mal (`BridgeJson.kt`). Einmal-Codes füllt der Dienst nie.
-- Speichern: Bestätigt die Person Androids „In Kennwort speichern?“, hält der Dienst die Daten im
-  Speicher und öffnet den Editor der App vorausgefüllt; gespeichert wird erst dort.
-- Schlüssel: Der Dienst hält keinen Schlüssel und kein Geheimnis auf dem Gerät. Biometrie und
-  Keystore nutzt er noch nicht: Ein Geheimnis hinter Biometrie im Keystore wäre ein neuer Weg zu
-  AK, den P-03 nicht vorsieht („nie AK“ auf dem Gerät); er kommt nur mit einem eigenen Abschnitt
-  hier und einem Review. Bis dahin entsperrt die App mit Passphrase oder Passkey wie die Web-App.
-- Eine App unter dem Paketnamen eines bekannten Browsers, aber mit einem anderen Zertifikat
-  signiert, gilt nicht als Browser: Sie bekommt ihr Paket als Ziel, nie eine Web-Domain.
-  Restrisiko: Signiert ein Browser-Hersteller mit einem neuen Zertifikat, füllt Kennwort in diesem
-  Browser nichts, bis die Liste nachgezogen ist.
+- Only after an action of the person: The service gives Android a single suggestion
+  (“Fill with Kennwort”) that carries no value, only an authentication activity. Android fills in only
+  when this activity returns a dataset, and it does that only on the app's answer for
+  exactly the open request (a random UUID per request, `PendingFills.kt`); another answer,
+  an older request or a cancellation fills nothing in. The app lists the entries only in the opened
+  account, that is, after the normal unlocking, and fills in only after a tap on an entry.
+- Only when the target matches exactly: The service recognizes a website by the web domain that a
+  known browser reports (`FillTarget.kt`), and only if the app is signed with this browser's
+  certificate (SHA-256 of the signing certificates from the `PackageManager`, `Signers.kt`,
+  against the list in `FillTarget.kt`); every other app gets its own package as the target,
+  even if it writes a web domain on its views, because any app can do that. The app matches the host
+  with the same function as the extension (`packages/client/src/autofill`),
+  an app through `android://packagename` in an address field of the entry, only exactly this package.
+  A page that the browser reports as http gets nothing; if it reports no scheme (before Android
+  9), only the domain counts.
+- Never into a foreign frame: If a recognized field is in a document other than the topmost
+  (a frame of another domain or another scheme, such as an http frame on an
+  https page), the service fills nothing in at all.
+- Only the requested fields: The answer carries only username and password, as far as requested;
+  Kotlin checks this a second time (`BridgeJson.kt`). The service never fills in one-time codes.
+- Saving: If the person confirms Android's “Save to Kennwort?”, the service holds the data in
+  memory and opens the app's editor prefilled; it is saved only there.
+- Keys: The service holds no key and no secret on the device. It does not use biometrics and
+  the Keystore yet: A secret behind biometrics in the Keystore would be a new way to
+  AK that P-03 does not provide for (“never AK” on the device); it will come only with a section of its own
+  here and a review. Until then the app unlocks with passphrase or passkey like the web app.
+- An app under the package name of a known browser but signed with another certificate
+  does not count as a browser: It gets its package as the target, never a web domain.
+  Residual risk: If a browser vendor signs with a new certificate, Kennwort fills nothing in in this
+  browser until the list has been updated.
 
-**In der App unter iOS:** Die AutoFill-Erweiterung (Credential Provider,
-`apps/mobile/plugins/autofill/ios`) hält dieselben Regeln ein; gebaut wird sie von einer Person auf
-einem Mac und ist bis dahin nicht übersetzt.
+**In the app on iOS:** The AutoFill extension (credential provider,
+`apps/mobile/plugins/autofill/ios`) keeps to the same rules; it is built by a person on
+a Mac and until then has not been compiled.
 
-- Nur nach einer Handlung der Person: iOS öffnet die Erweiterung erst, wenn die Person im
-  Passwort-Menü Kennwort wählt. `provideCredentialWithoutUserInteraction` lehnt immer mit
-  `userInteractionRequired` ab, und Kennwort trägt keine Logins in den `ASCredentialIdentityStore`
-  ein (der hielte Hosts und Benutzernamen unverschlüsselt auf dem Gerät).
-- Übergabe: Eine Erweiterung kann ihre App nicht öffnen. Sie legt deshalb eine Anfrage ohne
-  Geheimnis in die gemeinsame App Group (eine Datei, Schutzklasse „complete“, nicht im Backup),
-  dazu den öffentlichen Teil eines X25519-Schlüssels, den sie für genau diese Anfrage erzeugt und
-  nur im Speicher hält. Die Person wechselt zu Kennwort, entsperrt wie gewohnt und wählt einen
-  Eintrag; die App nimmt die Anfrage dabei aus der Datei (gelesen heißt gelöscht, nach drei Minuten
-  verworfen), prüft die Antwort gegen sie und legt sie mit HPKE versiegelt zurück (RFC 9180,
-  DHKEM(X25519, HKDF-SHA256), HKDF-SHA256, ChaCha20-Poly1305 aus CryptoKit; `info`
-  `kennwort/ios-autofill-handover/v1`, AAD die Anfrage-ID). Kein Passwort liegt im Klartext auf
-  der Platte, und eine Antwort für eine beendete Erweiterung öffnet niemand mehr.
-- Nur bei exakt passendem Ziel: iOS nennt eine Seite über ihre URL, eine App über eine Domain
-  ihrer Associated Domains, die Apple gegen die Website prüft. Die Erweiterung nimmt nur
-  https-Adressen und Domains; nennt iOS mehrere verschiedene Hosts, füllt sie nichts. Den Host
-  gleicht die App mit derselben Funktion ab wie Extension und Android.
-- Nur die angefragten Felder: Swift prüft die Antwort in der App und noch einmal in der
-  Erweiterung (Version, Anfrage-ID, nur Benutzername und Passwort, höchstens 4096 Zeichen je Wert);
-  alles andere füllt nichts.
-- Schlüssel: keiner im Schlüsselbund, keiner hinter Biometrie (P-03). Der Schlüssel der Übergabe
-  lebt nur im Speicher der Erweiterung, so lange sie wartet.
+- Only after an action of the person: iOS opens the extension only when the person chooses Kennwort in the
+  password menu. `provideCredentialWithoutUserInteraction` always refuses with
+  `userInteractionRequired`, and Kennwort registers no logins in the `ASCredentialIdentityStore`
+  (it would hold hosts and usernames unencrypted on the device).
+- Handover: An extension cannot open its app. It therefore places a request without a
+  secret in the shared app group (a file, protection class “complete”, not in the backup),
+  along with the public part of an X25519 key that it generates for exactly this request and
+  holds only in memory. The person switches to Kennwort, unlocks as usual and chooses an
+  entry; in doing so the app takes the request out of the file (read means deleted, discarded after three
+  minutes), checks the answer against it and puts it back sealed with HPKE (RFC 9180,
+  DHKEM(X25519, HKDF-SHA256), HKDF-SHA256, ChaCha20-Poly1305 from CryptoKit; `info`
+  `kennwort/ios-autofill-handover/v1`, AAD the request ID). No password is on disk in
+  plaintext, and an answer for an extension that has ended can no longer be opened by anyone.
+- Only when the target matches exactly: iOS names a page by its URL, an app by a domain
+  of its associated domains, which Apple checks against the website. The extension accepts only
+  https addresses and domains; if iOS names several different hosts, it fills nothing in. The app matches the
+  host with the same function as extension and Android.
+- Only the requested fields: Swift checks the answer in the app and once more in the
+  extension (version, request ID, only username and password, at most 4096 characters per value);
+  anything else fills nothing in.
+- Keys: none in the keychain, none behind biometrics (P-03). The handover key
+  lives only in the extension's memory, as long as it waits.
 
-**Wehrt ab:** E-14.
+**Defends against:** E-14.
 
-### P-18 Einmal-Links
+### P-18 One-time links { #p-18-einmal-links }
 
-Ein Mitglied schickt einen Eintrag oder einen freien Text an jemanden ohne Konto (K-601):
+A member sends an entry or free text to someone without an account (K-601):
 
-1. **Erstellen.** Der Client baut den Inhalt (beim Eintrag jedes Feld mit Wert außer dem Schlüssel
-   eines Einmalcodes; aus einem Passkey nichts), zieht ein neues Geheimnis und verschlüsselt nach
-   [F-15](#f-15-einmal-link-v1), auf Wunsch zusätzlich unter einer Passphrase. Er schickt nur den
-   Geheimtext mit Ablauf (5 Minuten bis 7 Tage) und Zahl der Abrufe (1 bis 10) an
-   `POST /api/links`. Der Server nimmt das nur mit Sitzung, höchstens 64 KiB, je Konto
-   höchstens 50 gültige Links und mit Ratenbegrenzung je Konto, und antwortet mit zwei zufälligen
-   IDs zu 128 Bit: die öffentliche ID, unter der der Ersteller den Link sieht und widerruft, und
-   die Abruf-ID für die Adresse. Von der Abruf-ID speichert er nur SHA-256, so verrät weder die
-   Datenbank noch das Timing der Suche eine Adresse; das Log der Anfragen schreibt statt ihrer
-   `/auth/links/:fetchId`. Der Client setzt die Adresse
-   `/s/<abruf-ID>#<geheimnis>` zusammen und zeigt sie einmal. Ein Link aus einem Eintrag geht nur
-   für Einträge eines Tresors, in dem das Konto bearbeiten oder verwalten darf, wie beim Teilen
+1. **Create.** The client builds the content (for an entry, every field with a value except the key
+   of a one-time code; nothing from a passkey), draws a new secret and encrypts according to
+   [F-15](#f-15-einmal-link-v1), additionally under a passphrase if wanted. It sends only the
+   ciphertext with expiry (5 minutes to 7 days) and number of fetches (1 to 10) to
+   `POST /api/links`. The server accepts this only with a session, at most 64 KiB, per account
+   at most 50 valid links and with rate limiting per account, and answers with two random
+   IDs of 128 bits: the public ID, under which the creator sees and revokes the link, and
+   the fetch ID for the address. Of the fetch ID it stores only SHA-256, so neither the
+   database nor the timing of the lookup reveals an address; in its place the request log writes
+   `/auth/links/:fetchId`. The client assembles the address
+   `/s/<fetch ID>#<secret>` and shows it once. A link from an entry works only
+   for entries of a vault in which the account may edit or manage, as for sharing
    ([P-10](#p-10-einzelnen-eintrag-teilen)).
-2. **Öffnen.** Die Seite `/s/<abruf-ID>` der Web-App braucht kein Konto. Die App nimmt das
-   Fragment vor dem ersten Rendern aus Adresse, Verlauf und Router (`takeStartFragment`, wie beim
-   Kit, der Kopplung und der Einladung) und lädt sonst nichts. Nach einem Abruf, den der Server
-   gezählt hat, merkt sich der Tab im `sessionStorage` die Abruf-ID (nie das Geheimnis), damit
-   die Seite nach einem Neuladen sagen kann, dass der Link hier schon geöffnet wurde. Erst ein Klick auf **Anzeigen**
-   ruft `POST /auth/links/<abruf-ID>/open` auf. Zwei Schritte mit Absicht: Linkvorschauen in
-   Chats und Mailprogrammen und Scanner, die jede Adresse laden, holen nur die statische Seite,
-   und selbst wer sie mit JavaScript rendert, klickt nicht; der Abruf ist ein POST, den kein
-   Prefetch und kein Cache von sich aus schickt. Der Abruf läuft unter `/auth` wie das Abfragen
-   der Kopplung (P-04), weil alles unter `/api` eine Sitzung braucht und der Service Worker nur
-   `/api` und `/auth` an den Server lässt. Er geht ohne Geräte-ID und ohne Sitzung.
-3. **Zählen.** Der Server zieht einen Abruf in einer Transaktion ab, nur solange der Link gilt und
-   Abrufe übrig hat (`UPDATE … WHERE remaining > 0 AND expires_at > now`); der Abruf, der den
-   letzten nimmt, löscht die Zeile, ebenso jeder Versuch auf einen abgelaufenen Link, und jeder
-   Aufruf von Erstellen und Liste räumt Abgelaufenes ab. Unbekannte, falsch geformte,
-   abgelaufene, verbrauchte und widerrufene IDs bekommen dieselbe Antwort (404 mit
-   `{"error":"not-found"}`) auf demselben Weg (die ID wird immer gehasht und gesucht); die
-   Ratenbegrenzung je Adresse bremst das Raten, das bei 128 Bit ohnehin aussichtslos ist.
-   Antworten zu Links tragen `Cache-Control: no-store` und `Referrer-Policy: no-referrer`, die
-   Web-App setzt `no-referrer` für jede Seite; CORS gibt es für diese Wege nicht.
-4. **Lesen.** Der Client prüft den Geheimtext nach F-15 und den Inhalt nach seinem Schema. Fragt
-   der Link nach einer Passphrase, bleibt der abgerufene Geheimtext im Speicher; eine falsche
-   Passphrase kostet keinen weiteren Abruf. Geheime Felder stehen als Punkte bis zum Aufdecken.
-5. **Widerrufen und Audit.** `GET /api/links` zeigt dem Ersteller seine gültigen Links (ohne
-   Adresse), `DELETE /api/links/:id` löscht einen davon, nur den eigenen. Erstellen, jeder
-   erfolgreiche Abruf und jeder Widerruf stehen im Audit-Log ([P-20](#p-20-audit-log)) als
-   `link-created`, `link-opened`, `link-revoked` mit dem Ersteller und der öffentlichen ID, nie mit
-   Abruf-ID, Geheimnis oder Inhalt.
+2. **Open.** The page `/s/<fetch ID>` of the web app needs no account. The app takes the
+   fragment out of address, history and router before the first render (`takeStartFragment`, as for the
+   kit, the pairing and the invitation) and loads nothing else. After a fetch that the server
+   counted, the tab remembers the fetch ID in `sessionStorage` (never the secret), so that
+   the page can say after a reload that the link has already been opened here. Only a click on **Show**
+   calls `POST /auth/links/<fetch ID>/open`. Two steps on purpose: Link previews in
+   chats and mail programs and scanners that load every address fetch only the static page,
+   and even one that renders it with JavaScript does not click; the fetch is a POST that no
+   prefetch and no cache sends on its own. The fetch runs under `/auth` like the polling
+   of the pairing (P-04), because everything under `/api` needs a session and the service worker lets only
+   `/api` and `/auth` through to the server. It goes without a device ID and without a session.
+3. **Count.** The server deducts a fetch in a transaction, only as long as the link is valid and
+   has fetches left (`UPDATE … WHERE remaining > 0 AND expires_at > now`); the fetch that takes the
+   last one deletes the row, as does every attempt on an expired link, and every
+   call of create and list clears away what has expired. Unknown, malformed,
+   expired, used-up and revoked IDs get the same answer (404 with
+   `{"error":"not-found"}`) by the same path (the ID is always hashed and looked up); the
+   rate limiting per address slows down guessing, which is hopeless with 128 bits anyway.
+   Answers about links carry `Cache-Control: no-store` and `Referrer-Policy: no-referrer`, the
+   web app sets `no-referrer` for every page; there is no CORS for these paths.
+4. **Read.** The client checks the ciphertext according to F-15 and the content against its schema. If
+   the link asks for a passphrase, the fetched ciphertext stays in memory; a wrong
+   passphrase costs no further fetch. Secret fields are shown as dots until they are revealed.
+5. **Revoke and audit.** `GET /api/links` shows the creator their valid links (without
+   the address), `DELETE /api/links/:id` deletes one of them, only their own. Creating, every
+   successful fetch and every revocation are in the audit log ([P-20](#p-20-audit-log)) as
+   `link-created`, `link-opened`, `link-revoked` with the creator and the public ID, never with
+   fetch ID, secret or content.
 
-Der Server sieht den Geheimtext, seine ungefähre Länge (auf 256 Byte), Ablauf, Zahl der Abrufe,
-wer den Link erstellt hat und wann er abgerufen wurde, und von wo. Er sieht nie das Geheimnis,
-die Passphrase oder den Inhalt.
+The server sees the ciphertext, its approximate length (to 256 bytes), expiry, number of fetches,
+who created the link and when it was fetched, and from where. It never sees the secret,
+the passphrase or the content.
 
-Restrisiko, ehrlich: **Ablauf und Zahl der Abrufe setzt nur ein ehrlicher Server durch**, wie bei
-Bitwarden Send und jedem Dienst dieser Art. Ein bösartiger Server kann den Geheimtext öfter und
-länger ausliefern, ihn zurückhalten oder einem Abruf einen anderen Geheimtext geben; öffnen kann
-er ihn nicht, und einen fremden oder veränderten Geheimtext erkennt der Empfänger am Tag
-(`apps/server/src/adversary/link-attacks.test.ts`). Wer den ganzen Link hat, liest den Inhalt,
-solange der Server ihn ausliefert; dagegen hilft nur die Passphrase auf einem zweiten Weg. Ein
-Gerät, das die Seite geöffnet hat, behält, was es angezeigt hat. Eine Firmen-Richtlinie für
-Einmal-Links (etwa sie abzuschalten) gibt es noch nicht.
+Residual risk, honestly: **Only an honest server enforces expiry and number of fetches**, as with
+Bitwarden Send and every service of this kind. A malicious server can deliver the ciphertext more often and
+for longer, withhold it or give a fetch a different ciphertext; it cannot open
+it, and the recipient recognizes a foreign or altered ciphertext by the tag
+(`apps/server/src/adversary/link-attacks.test.ts`). Whoever has the whole link reads the content
+as long as the server delivers it; only the passphrase sent by a second channel helps against that. A
+device that has opened the page keeps what it displayed. There is no company policy for
+one-time links (such as switching them off) yet.
 
-**Wehrt ab:** E-20.
+**Defends against:** E-20.
 
-### P-19 Import und Export
+### P-19 Import and export { #p-19-import-und-export }
 
-Der Import liest die Datei nur im Client und verschlüsselt jeden Eintrag nach
+The import reads the file only in the client and encrypts every entry according to
 [P-09](#p-09-eintrage-speichern-und-lesen).
 
-Exportieren dürfen nur Inhaber und Admins der Firma (K-504), einen Tresor oder alle, die ihr Gerät
-öffnet. Der Ablauf:
+Only owners and admins of the company may export (K-504), one vault or all that their device
+opens. The sequence:
 
-1. Der Client prüft die eigene Rolle am Zertifikat, das der gemerkte Wurzelschlüssel bestätigt;
-   wer nicht Inhaber oder Admin ist, bekommt keinen Export angeboten.
-2. Er signiert das Audit-Ereignis `export` ([P-20](#p-20-audit-log)) mit dem Gegenstand
-   `format/umfang/export-ID`, also etwa `kdbx/vault:<tresor-ID>/<16 zufällige Byte>` oder
-   `kennwort-json/all/…`, und schickt es mit `POST /api/audit`. Der Server nimmt es nur von
-   Inhabern und Admins, nur mit einem Gegenstand dieser Form und nur für einen Tresor der eigenen
-   Firma (`apps/server/src/audit/export-access.ts`).
-3. Erst wenn der Server das Ereignis angenommen hat, schreibt der Client die Datei, auf dem
-   Gerät: das eigene verschlüsselte JSON ([F-13](#f-13-verschlusselter-export-v1)), KDBX 4
-   (Argon2id mit 64 MiB und drei Durchläufen, ChaCha20 für Inhalt und inneren Strom, ohne
-   Packen, mit denselben Bausteinen aus `packages/crypto/src/kdbx.ts` wie der Leser) oder CSV in
-   Bitwardens Spalten, unverschlüsselt und nur nach einer Warnung.
-4. Die Datei geht als Blob direkt in den Download, die Adresse widerruft der Client sofort, die
-   Bytes überschreibt er mit Nullen. Zum Server geht nichts außer dem Ereignis.
+1. The client checks its own role by the certificate that the pinned root key confirms;
+   whoever is not an owner or admin is not offered an export.
+2. It signs the audit event `export` ([P-20](#p-20-audit-log)) with the subject
+   `format/scope/export ID`, for example `kdbx/vault:<vault ID>/<16 random bytes>` or
+   `kennwort-json/all/…`, and sends it with `POST /api/audit`. The server accepts it only from
+   owners and admins, only with a subject of this form and only for a vault of their own
+   company (`apps/server/src/audit/export-access.ts`).
+3. Only once the server has accepted the event does the client write the file, on the
+   device: Kennwort's own encrypted JSON ([F-13](#f-13-verschlusselter-export-v1)), KDBX 4
+   (Argon2id with 64 MiB and three passes, ChaCha20 for content and inner stream, without
+   compression, with the same building blocks from `packages/crypto/src/kdbx.ts` as the reader) or CSV in
+   Bitwarden's columns, unencrypted and only after a warning.
+4. The file goes straight into the download as a blob, the client revokes the address at once and
+   overwrites the bytes with zeros. Nothing goes to the server except the event.
 
-Restrisiko: Was ein Gerät entschlüsseln kann, kann ein veränderter Client auch ohne Ereignis
-aufschreiben; die Prüfung des Servers hält den ehrlichen Client an das Log, nicht einen, der es
-umgeht. Gegen einen Server, der ein Ereignis annimmt und später verschweigt, hilft die Hash-Kette
-mit dem gemerkten Stand (P-20). Eine Exportdatei ist so sicher wie ihre Passphrase; die CSV-Datei
-ist es gar nicht, die App warnt und verlangt eine Bestätigung.
+Residual risk: What a device can decrypt, a modified client can also write down without an
+event; the server's check holds the honest client to the log, not one that
+bypasses it. Against a server that accepts an event and later conceals it, the hash chain
+with the remembered head helps (P-20). An export file is as secure as its passphrase; the CSV file
+is not secure at all, the app warns and requires a confirmation.
 
-Die Parser (`packages/core/src/import/`, K-502) sind reine Funktionen ohne Netz, Speicher oder
-Logs: Datei rein, Einträge raus, Fehler als Werte. Kaputte oder böswillige Dateien lassen sie weder
-abstürzen noch hängen (ein Durchgang ohne Rekursion, kein XML mit Dokumenttyp, also keine
-Entitäten, die wachsen); Fuzzing mit fast-check prüft das. Verschlüsselte Fremdexporte erkennen sie
-und lesen sie nicht, außer KeePass' KDBX 4 mit dem Master-Passwort und Bitwardens
-passwortgeschütztem JSON mit dem Export-Passwort (unten). Bei KDBX: Die Bausteine (Argon2d/id,
-AES-KDF, AES-256-CBC, ChaCha20, Salsa20, HMAC-SHA-256) stehen in `packages/crypto/src/kdbx.ts` auf
-`@noble` mit Testvektoren, die Rahmung in `packages/core`. Kopf-Prüfsumme, Kopf-HMAC und jeder
-HMAC-Block werden vor dem Entschlüsseln geprüft; die Kosten der Schlüsselableitung (Argon2 bis
-1 GiB, 100 Durchläufe, 8 GiB Arbeit, 256 Lanes; AES-KDF bis 100 Millionen Runden) und die entpackte Größe
-(64 MiB) haben Grenzen, damit eine böswillige Datei das Gerät nicht lahmlegt.
+The parsers (`packages/core/src/import/`, K-502) are pure functions without network, storage or
+logs: file in, entries out, errors as values. Broken or malicious files neither crash
+nor hang them (one pass without recursion, no XML with a document type, so no
+entities that grow); fuzzing with fast-check checks this. They recognize encrypted exports of other programs
+and do not read them, except KeePass's KDBX 4 with the master password and Bitwarden's
+password-protected JSON with the export password (below). For KDBX: The building blocks (Argon2d/id,
+AES-KDF, AES-256-CBC, ChaCha20, Salsa20, HMAC-SHA-256) are in `packages/crypto/src/kdbx.ts` on
+`@noble` with test vectors, the framing in `packages/core`. Header checksum, header HMAC and every
+HMAC block are checked before decryption; the cost of the key derivation (Argon2 up to
+1 GiB, 100 passes, 8 GiB of work, 256 lanes; AES-KDF up to 100 million rounds) and the unpacked size
+(64 MiB) have limits, so that a malicious file does not paralyze the device.
 
-Bitwardens passwortgeschütztes JSON (K-502 Teil 4) liest der Client nach Bitwardens eigenem Code
+The client reads Bitwarden's password-protected JSON (K-502 part 4) according to Bitwarden's own code
 (`bitwarden/clients`: `base-vault-export.service.ts`, `bitwarden-password-protected-importer.ts`;
 `bitwarden/sdk-internal`: `kdf.rs`, `utils.rs`, `encrypted_json.rs`):
 
-    material = PBKDF2-SHA256(passwort, salz, n, 32)                    (kdfType 0)
-             | Argon2id(passwort, SHA-256(salz), t, m · 1024 KiB, p, 32) (kdfType 1)
+    material = PBKDF2-SHA256(password, salt, n, 32)                    (kdfType 0)
+             | Argon2id(password, SHA-256(salt), t, m · 1024 KiB, p, 32) (kdfType 1)
     enc, mac = HKDF-Expand-SHA256(material, "enc", 32), HKDF-Expand-SHA256(material, "mac", 32)
     EncString = "2." iv "|" ct "|" HMAC-SHA256(mac, iv ‖ ct)          (ct = AES-256-CBC, PKCS#7)
 
-Das Salz ist der Base64-Text der Datei als UTF-8, nicht seine Bytes. Die Bausteine stehen in
-`packages/crypto/src/bitwarden.ts` auf `@noble`, mit Bitwardens eigenen Testvektoren und solchen
-aus einem unabhängigen Generator; die Rahmung in `packages/core/src/import/bitwarden-protected.ts`.
-Die Reihenfolge: erst die KDF-Parameter gegen die Grenzen, dann der Schlüssel, dann der HMAC des
-Prüfwerts `encKeyValidation_DO_NOT_EDIT` (passt er nicht: `wrong-password`), dann der HMAC des
-Inhalts (passt er nicht: `damaged`), beide in konstanter Zeit, und erst danach AES; das PKCS#7 sieht
-also nur authentische Daten und taugt nicht als Orakel. Nur EncStrings vom Typ 2 zählen, Typ 0 ohne
-HMAC endet als `unsupported` (E-17). Die Grenzen sind die Bereiche, die Bitwarden selbst importiert
-(`password-protected-kdf-config.ts`, `kdf-config.ts`), `BITWARDEN_LIMITS`: PBKDF2 mit 5 000 bis
-2 000 000 Iterationen, Argon2id mit 2 bis 10 Durchläufen, 16 bis 1 024 MiB und 1 bis 16 Threads.
-Darunter schreibt kein Bitwarden eine Datei (`unsupported`), darüber endet sie, bevor gerechnet
-wird (`too-costly`); im schlimmsten Fall (Argon2id mit 1 GiB und zehn Durchläufen) rechnet das
-Gerät etwa anderthalb Minuten, ein Viertel mehr als die Obergrenze bei KDBX, und ein Handy mit
-wenig Speicher kann daran scheitern.
-Den kontobeschränkten Export, verschlüsselt mit dem Schlüssel des Bitwarden-Kontos, kann nur
-dieses Konto öffnen: Er endet als `account-encrypted` mit der Bitte um einen passwortgeschützten
-Export. Ein Export ist so sicher wie sein Export-Passwort; Kennwort liest ihn, schützt ihn aber
-nicht.
+The salt is the file's Base64 text as UTF-8, not its bytes. The building blocks are in
+`packages/crypto/src/bitwarden.ts` on `@noble`, with Bitwarden's own test vectors and some
+from an independent generator; the framing in `packages/core/src/import/bitwarden-protected.ts`.
+The order: first the KDF parameters against the limits, then the key, then the HMAC of the
+check value `encKeyValidation_DO_NOT_EDIT` (if it does not match: `wrong-password`), then the HMAC of the
+content (if it does not match: `damaged`), both in constant time, and only after that AES; the PKCS#7 thus
+sees only authentic data and is no use as an oracle. Only EncStrings of type 2 count, type 0 without
+an HMAC ends as `unsupported` (E-17). The limits are the ranges that Bitwarden itself imports
+(`password-protected-kdf-config.ts`, `kdf-config.ts`), `BITWARDEN_LIMITS`: PBKDF2 with 5,000 to
+2,000,000 iterations, Argon2id with 2 to 10 passes, 16 to 1,024 MiB and 1 to 16 threads.
+Below that, no Bitwarden writes a file (`unsupported`), above it, it ends before anything is
+computed (`too-costly`); in the worst case (Argon2id with 1 GiB and ten passes) the
+device computes for about a minute and a half, a quarter more than the upper limit for KDBX, and a phone with
+little memory can fail at it.
+The account-restricted export, encrypted with the key of the Bitwarden account, can be opened only by
+that account: It ends as `account-encrypted` with the request for a password-protected
+export. An export is as secure as its export password; Kennwort reads it, but does not protect
+it.
 
-**Wehrt ab:** E-17, E-18, E-21, E-23.
+**Defends against:** E-17, E-18, E-21, E-23.
 
-### P-20 Audit-Log
+### P-20 Audit log { #p-20-audit-log }
 
-Jedes Ereignis ist ein Glied einer Hash-Kette (`hash = SHA-512/256(enc("kennwort/audit/v1",
-vorgänger-hash, ereignis))`); Ereignisse, die ein Client auslöst (Export, Recovery,
-Schlüsselwechsel, Zugriff im Notfall), signiert er. Clients merken sich den letzten Stand, der
-Export für Prüfer enthält die Kette, und die Prüfung findet jede geänderte, fehlende oder
-eingeschobene Zeile.
+Every event is a link in a hash chain (`hash = SHA-512/256(enc("kennwort/audit/v1",
+previous-hash, event))`); events that a client triggers (export, recovery,
+key change, access in an emergency) are signed by it. Clients remember the last head, the
+export for auditors contains the chain, and the check finds every altered, missing or
+inserted line.
 
-Ein Ereignis ist `enc("kennwort/audit-event/v1", firma, nr, zeit, wer, was, worum, signatur)`; die
-Kette beginnt bei 32 Null-Bytes und hat je Firma eigene Nummern ab 0. Der Server schreibt selbst:
-Anmeldung (jede neue Sitzung), die Sperre einer Herkunft nach einer Serie falscher Anmeldungen
-(`sign-in-locked`; `wer` ist das Konto, `worum` der Weg: `passphrase`, `recovery` oder `delete`),
-Einladung erstellt und angenommen, Tresor angelegt und gelöscht (`vault-deleted`, wenn er das
-signierte `löschen` eines Verwalters speichert, P-06), eine geänderte Passphrase
-(`passphrase-changed`, [P-03](#p-03-entsperren)) und die Schritte des Notfallzugriffs (P-14). Ein
-Client signiert `sign("audit", firma, wer, was, worum)` mit seinem
-Ed25519-Schlüssel (Handlungen: `export`, `recovery`, `key-rotation`, `emergency-access`, seit
-K-307 Teil e `account-rekey` und `audit-export`); nach einer Erneuerung der Schlüssel (P-12) prüft `verifyAudit` eine
-Handlung gegen jeden Schlüssel, den das Konto hatte; `worum` ist eine ID, die er einmal wählt, dieselbe Handlung mit derselben ID
-zweimal gilt als wiederholt. Beim Export nennt `worum` auch Format und Umfang
-(`format/umfang/export-ID`, P-19, `packages/core/src/audit/export-subject.ts`), so steht unter der
-Signatur, wer was wann exportiert hat. Der Export des Protokolls selbst ist `audit-export` mit
-`format/zeilen/export-ID` (`packages/core/src/audit/audit-export-subject.ts`); der Server nimmt ihn
-wie `export` nur von Inhabern und Admins.
+An event is `enc("kennwort/audit-event/v1", company, seq, time, actor, action, subject, signature)`; the
+chain starts at 32 zero bytes and has its own numbers per company, from 0. The server itself writes:
+sign-in (every new session), the lockout of an origin after a series of failed sign-ins
+(`sign-in-locked`; `actor` is the account, `subject` the way: `passphrase`, `recovery` or `delete`),
+invitation created and accepted, vault created and deleted (`vault-deleted`, when it stores the
+signed `delete` of a manager, P-06), a changed passphrase
+(`passphrase-changed`, [P-03](#p-03-entsperren)) and the steps of emergency access (P-14). A
+client signs `sign("audit", company, actor, action, subject)` with its
+Ed25519 key (actions: `export`, `recovery`, `key-rotation`, `emergency-access`, since
+K-307 part e `account-rekey` and `audit-export`); after a renewal of the keys (P-12) `verifyAudit` checks an
+action against every key that the account had; `subject` is an ID that it chooses once, the same action with the same ID
+twice counts as replayed. For an export, `subject` also names format and scope
+(`format/scope/export ID`, P-19, `packages/core/src/audit/export-subject.ts`), so the signature
+covers who exported what; the time comes from the server. The export of the audit log itself is `audit-export` with
+`format/rows/export ID` (`packages/core/src/audit/audit-export-subject.ts`); like `export`, the server accepts it
+only from owners and admins.
 
-Text steht in jeder Zeile wohlgeformt und schon in NFC, sonst gilt die Zeile als fehlerhaft: So haben
-dieselben Worte nur eine Form, und eine wiederholte Handlung lässt sich nicht hinter einer anderen
-Schreibweise verstecken.
+Text is in every line well-formed and already in NFC, otherwise the line counts as faulty: This way
+the same words have only one form, and a replayed action cannot be hidden behind a different
+spelling.
 
-Die Prüfung (`verifyAudit`) meldet die erste Zeile, an der etwas nicht stimmt: andere Firma, Lücke in
-den Nummern, falscher Vorgänger, geänderter Inhalt, fehlende oder falsche Signatur, wiederholte
-Handlung. Weil der Server kein Geheimnis kennt, könnte er die ganze Kette neu berechnen; dagegen
-hilft der Stand, den sich ein Client gemerkt hat: Ist die Kette kürzer, ist sie gekürzt, steht an
-seiner Stelle ein anderer Hash, ist sie umgeschrieben.
+The check (`verifyAudit`) reports the first line at which something is wrong: other company, gap in
+the numbers, wrong predecessor, altered content, missing or wrong signature, replayed
+action. Because the server knows no secret, it could recompute the whole chain; against that
+the head that a client has remembered helps: If the chain is shorter, it has been truncated; if there is a
+different hash in its place, it has been rewritten.
 
-`GET /api/audit` gibt Inhabern und Admins die Kette ihrer Firma als Export für Prüfer, in Seiten
-von höchstens 500 Ereignissen: `?from=<Folgenummer>` nennt den Anfang, `?limit=` eine kleinere
-Seite, und `next` in der Antwort die Folgenummer der nächsten Seite (`null` nach der letzten).
-`?before=end` gibt stattdessen die neueste Seite, `?before=<Folgenummer>` die davor, und `previous`
-nennt die Folgenummer für die nächstältere (`null` am Anfang der Kette). Wer die Kette vorwärts prüft,
-liest alle Seiten und prüft sie am Stück. `POST /api/audit` nimmt eine signierte
-Handlung eines Clients an, je Konto höchstens 1 000 in 24 Stunden (danach `429`).
+`GET /api/audit` gives owners and admins their company's chain as an export for auditors, in pages
+of at most 500 events: `?from=<sequence number>` names the start, `?limit=` a smaller
+page, and `next` in the answer the sequence number of the next page (`null` after the last one).
+`?before=end` instead gives the newest page, `?before=<sequence number>` the one before it, and `previous`
+names the sequence number for the next older one (`null` at the start of the chain). Whoever checks the chain forwards
+reads all pages and checks them in one piece. `POST /api/audit` accepts a signed
+action of a client, at most 1,000 per account in 24 hours (after that `429`).
 
-**Die Seite „Protokoll“** (#184) liest rückwärts und prüft jede Seite für sich und an der Naht zur
-nächstjüngeren (`packages/core/src/audit/stretch.ts`): Eine Zeile, die der Server mitten in einer Seite
-oder genau zwischen zweien weglässt, ist eine Lücke; hört er vor der Nummer 0 auf, fehlt der Anfang.
-Gefiltert wird nur auf dem Gerät, über die geprüften Zeilen; einen Filter am Server gibt es nicht, denn
-eine Zeile, die er weglässt, sähe dann aus wie eine, die nicht passt. Länge und letzter Hash liegen
-danach im Kontozustand (`auditSeen`), und die Seite lädt beim nächsten Mal mindestens bis dorthin: Ein
-gekürztes oder neu berechnetes Log fällt auf jedem Gerät auf, das diesen Stand kennt. Dieser Vergleich
-(`compareSeen`) läuft getrennt von der Kette: Weicht das Log vom gemerkten Stand ab, lädt und prüft die
-Seite es trotzdem bis zur Nummer 0 und meldet beides, auch im JSON-Export (`problem` für die Kette,
-`seenBefore` für den Vergleich). Ein eingespieltes Backup verdeckt so keine geänderte Zeile. Sehen zwei
-Geräte bei gleicher Länge verschiedene Hashes, merkt sich das Zusammenführen einen Hash aus Nullen, den
-kein Log hat. Auch ein längerer Stand ersetzt ihn nicht: Eine erkannte Gabelung meldet die Seite, bis
-eine Person einen neuen Stand annimmt.
+**The “Audit log” page** (#184) reads backwards and checks every page by itself and at the seam to the
+next newer one (`packages/core/src/audit/stretch.ts`): A line that the server leaves out in the middle of a page
+or exactly between two is a gap; if it stops before number 0, the start is missing.
+Filtering happens only on the device, over the checked lines; there is no filter on the server, because
+a line that it leaves out would then look like one that does not match. Length and last hash are
+afterwards in the account state (`auditSeen`), and next time the page loads at least up to there: A
+truncated or recomputed log stands out on every device that knows this head. This comparison
+(`compareSeen`) runs separately from the chain: If the log deviates from the remembered head, the page loads and checks
+it all the same down to number 0 and reports both, also in the JSON export (`problem` for the chain,
+`seenBefore` for the comparison). A restored backup thus does not mask an altered line. If two
+devices see different hashes at the same length, the merge remembers a hash of zeros, which
+no log has. Not even a longer head replaces it: The page reports a detected fork until
+a person accepts a new head.
 
-Von selbst kommt ein Stand nur in den Kontozustand, wenn die Prüfung nichts gefunden hat und das Log
-den Stand fortsetzt, den das Konto in diesem Moment hat: Vor jedem Speichern holt das Gerät den
-Kontozustand vom Server und vergleicht das Log mit dem Stand darin (`headToKeep` in
-`apps/web/src/audit/audit-remember.ts`), auch wenn es selbst nichts Neues zu merken hat. Ein anderes Gerät
-kann inzwischen mehr gesehen haben. Setzt das Log dessen Stand nicht fort, ersetzt das Gerät ihn nicht,
-lädt das Log neu bis dorthin und meldet, was dann nicht passt. Dasselbe prüft es vor der Datei eines
-Exports; lässt sich das Log dabei nicht noch einmal laden, gibt es keine Datei. Den Stand eines anderen
-Geräts behält das Gerät danach auch selbst. Nicht abgewehrt: Der Server liefert dem Gerät einen älteren
-Kontozustand (seine Frische beweist nichts, [P-03](#p-03-entsperren)) oder gar keinen. Dann erfährt es
-vom neueren Stand nichts, und nur ein Gerät, das ihn schon gemerkt hat, bemerkt den Widerspruch. Zeigt
-der Server ihm das gegabelte Log, meldet es die Gabelung und markiert sie im Kontozustand. Die anderen
-Geräte melden sie, sobald sie diesen Kontozustand bekommen; auch den kann der Server ablehnen oder
-zurückhalten. Hat eine Person inzwischen auf einem anderen Gerät einen neuen Stand angenommen, übernimmt
-das Gerät diesen, statt weiter zu warnen. Hat es vor dem Öffnen
-schon den längeren, gegabelten Stand übernommen (etwa beim Entsperren), fehlt ihm das Log zum
-Vergleichen, und der längere gewinnt.
+On its own, a head gets into the account state only if the check found nothing and the log
+continues the head that the account has at that moment: Before every save the device fetches the
+account state from the server and compares the log with the head in it (`headToKeep` in
+`apps/web/src/audit/audit-remember.ts`), even if it has nothing new to remember itself. Another device
+may have seen more in the meantime. If the log does not continue that device's head, the device does not replace it,
+loads the log anew up to there and reports what then does not match. It checks the same before the file of an
+export; if the log cannot be loaded once more in the process, there is no file. After that, the device also keeps
+another device's head itself. Not defended against: The server delivers an older
+account state to the device (its freshness proves nothing, [P-03](#p-03-entsperren)) or none at all. Then it learns
+nothing of the newer head, and only a device that has already remembered it notices the contradiction. If
+the server shows that device the forked log, it reports the fork and marks it in the account state. The other
+devices report it as soon as they get this account state; the server can refuse or
+withhold that too. If a person has meanwhile accepted a new head on another device, the device
+adopts that one instead of continuing to warn. If it had already adopted the longer, forked head before
+the opening (for example when unlocking), it lacks the log to
+compare with, and the longer one wins.
 
-**Neuen Stand annehmen:** Nach einem eingespielten Backup passt das Log nie mehr zum gemerkten Stand. Ob
-es ein Backup war oder ein Angriff, weiß nur, wer den Server betreibt. Ist die Kette selbst bis zur
-Nummer 0 geladen und heil, bietet die Seite deshalb an, den Stand zu ersetzen, nach einem Dialog, der
-sagt, was fehlt oder ersetzt sein kann, und zuerst nach dem Backup fragen lässt. `auditSeen` trägt dafür
-den Zähler `accepted`: Beim Zusammenführen gewinnt der höhere, bei Gleichstand eine Gabelung, dann der
-längere Stand. So setzt ein Gerät mit dem alten, längeren Stand die Entscheidung nicht zurück, und
-danach fällt ein erneut gekürztes Log wieder auf. Hat ein anderes Gerät inzwischen einen anderen Stand
-gespeichert, nimmt das Gerät nichts an und zeigt erst diesen. Nehmen zwei Geräte zugleich verschiedene
-Logs an, ist das wieder eine Gabelung, sobald beide gleich lang sind; sonst gewinnt das längere. Die
-Annahme gilt für ein Konto. Wer sie nach einem Angriff bestätigt, verliert die Meldung darüber.
+**Accepting a new head:** After a restored backup, the log never matches the remembered head again. Whether
+it was a backup or an attack is known only to whoever runs the server. If the chain itself is loaded down to
+number 0 and intact, the page therefore offers to replace the head, after a dialog that
+says what may be missing or replaced, and has the person ask about the backup first. For this, `auditSeen` carries
+the counter `accepted`: When merging, the higher one wins, on a tie a fork, then the
+longer head. So a device with the old, longer head does not undo the decision, and
+after that a log truncated again stands out again. If another device has meanwhile saved a different
+head, the device accepts nothing and shows that one first. If two devices accept different
+logs at the same time, that is again a fork as soon as both are equally long; otherwise the longer one wins. The
+acceptance applies to one account. Whoever confirms it after an attack loses the report about it.
 
-**Unterschriften, die zu keinem bekannten Schlüssel passen** (`packages/core/src/audit/evidence.ts`):
-Ein Gerät kennt nur Schlüssel mit Zertifikat unter einem bestätigten Wurzelschlüssel. Ein ehrliches Log
-enthält auch andere: Wer seine Schlüssel zweimal erneuert, bevor jemand sie bestätigt, hat mit dem
-mittleren unterschrieben, für den es nie ein Zertifikat gibt. Lässt sich ein Schlüssel belegen, zählt
-er: Wer erst nach einem Wechsel des Wurzelschlüssels dazukam, erkennt den alten daran, dass der
-bestätigte neue den Wechsel mitunterschrieben hat (F-14, `earlier-roots.ts`), und prüft damit auch
-Zertifikate von davor. Das gilt nur für das Audit-Log, nicht für Rollen, Namen oder Tresore. Für alles
-andere gilt: Schlüssel gehen nur vorwärts. Eine unpassende Unterschrift ist **falsch** und bleibt ein
-Alarm, wenn
+**Signatures that match no known key** (`packages/core/src/audit/evidence.ts`):
+A device knows only keys with a certificate under a confirmed root key. An honest log
+also contains others: Whoever renews their keys twice before anyone confirms them has signed with the
+middle one, for which there is never a certificate. If a key can be proven, it
+counts: Whoever joined only after a change of the root key recognizes the old one by the fact that the
+confirmed new one co-signed the change (F-14, `earlier-roots.ts`), and so also checks
+certificates from before it. This applies only to the audit log, not to roles, names or vaults. For everything
+else: Keys only ever move forward. A signature that does not match is **wrong** and remains an
+alarm if
 
-- das Log bis zu dieser Zeile schon eine Zeit erreicht hat, zu der der heutige Schlüssel des Kontos
-  bestätigt war (plus 5 Minuten für die Uhren); es zählt die späteste Zeit bis dahin, eine
-  zurückdatierte Zeile am Ende entgeht dem also nicht;
-- davor eine Zeile des Kontos mit dem heutigen Schlüssel steht; oder
-- die nächsten geprüften Zeilen des Kontos davor und danach denselben Schlüssel tragen.
+- the log has, up to this line, already reached a time at which the account's current key
+  was confirmed (plus 5 minutes for the clocks); the latest time up to there counts, so a
+  backdated line at the end does not escape this;
+- before it there is a line of the account with the current key; or
+- the account's nearest checked lines before and after it carry the same key.
 
-Sonst ist sie **nicht prüfbar**: Die Zeile trägt ein Badge, die Prüfung nennt die Anzahl und wird nicht
-grün, das JSON zählt die Nummern unter `unchecked` auf und sagt `whole: false`. Kommen ältere oder neuere
-Seiten dazu, entscheidet das Gerät neu.
+Otherwise it **cannot be checked**: The line carries a badge, the check states the number and does not turn
+green, the JSON lists the numbers under `unchecked` and says `whole: false`. If older or newer
+pages are added, the device decides anew.
 
-*Grenze:* Wer die Kette neu berechnet, kann eine gefälschte Handlung an eine Stelle vor dem heutigen
-Zertifikat setzen oder das Zertifikat zurückhalten. Dann steht sie dort als „nicht prüfbar“, nie als
-geprüft; hatte das Konto das Log schon gesehen, fällt zudem der Stand auf.
+*Limit:* Whoever recomputes the chain can put a forged action in a place before the current
+certificate or withhold the certificate. Then it stands there as “Signature cannot be checked”, never as
+checked; if the account had already seen the log, the head stands out as well.
 
-Vor der Datei eines Exports sucht das
-Gerät sein `audit-export` im nachgeladenen Log, mit den Mitgliedern von jetzt, falls jemand gerade seine
-Schlüssel erneuert hat. Wird das Konto währenddessen gesperrt, entsteht hier wie beim Export der
-Einträge keine Datei. Bestätigt der Server es nur, ohne es einzutragen, gibt es
-keine Datei.
+Before the file of an export, the
+device looks for its `audit-export` in the newly loaded log, with the members as of now, in case someone has just renewed
+their keys. If the account is locked in the meantime, no file is made here, as with the export of
+entries. If the server only confirms it without recording it, there is
+no file.
 
-**Was die Kette nicht beweist:** Zeilen ohne Signatur schreibt der Server selbst; er kann ein Ereignis
-von Anfang an weglassen, erfinden oder mit falscher Zeit eintragen. Neue Ereignisse kann er
-vor jedem Gerät zurückhalten, das den Stand mit ihnen nicht kennt, auch wenn ein anderes Gerät des
-Kontos sie gesehen hat (älterer Kontozustand, siehe oben), und zwei Konten verschiedene Logs zeigen:
-Die Konten vergleichen ihre Stände nicht untereinander. Die Seite sagt das unter „Was die Prüfung nicht
-beweist“.
+**What the chain does not prove:** Lines without a signature are written by the server itself; it can
+leave out an event from the start, make one up or record it with a wrong time. It can withhold new events
+from every device that does not know the head with them, even if another device of the
+account has seen them (older account state, see above), and show two accounts different logs:
+The accounts do not compare their heads with each other. The page says this under “What the check does not
+prove”.
 
-Umgesetzt in `packages/core/src/audit/` (Kette, Signatur, Prüfung am Stück und in Seiten, Dateien;
-Mutation-Tests bei 100 %), `apps/web/src/audit/` (die Seite) und `apps/server/src/audit/` (Tabelle `audit_events`, Routen).
+Implemented in `packages/core/src/audit/` (chain, signature, check in one piece and in pages, files;
+mutation tests at 100%), `apps/web/src/audit/` (the page) and `apps/server/src/audit/` (table `audit_events`, routes).
 
-**Wehrt ab:** E-23.
+**Defends against:** E-23.
 
-### P-21 Sync
+### P-21 Sync { #p-21-sync }
 
-Der Server speichert je Eintrag die Geheimtexte mit Version; Clients laden Änderungen per SSE und
-schreiben mit der Version, von der sie ausgingen. Konflikte löst der Client: Beide Stände bleiben
-erhalten, Felder werden zusammengeführt, bei Widerspruch gewinnt keiner stillschweigend. Eine
-Warteschlange hält Änderungen, solange das Gerät offline ist. Jede Antwort des Servers wird nach
-[P-06](#p-06-mitgliedschafts-log) und [P-09](#p-09-eintrage-speichern-und-lesen) geprüft, bevor sie
-den lokalen Stand ändert.
+For each entry, the server stores the ciphertexts with a version; clients load changes by SSE and
+write with the version they started from. The client resolves conflicts: Both states are
+kept, fields are merged, and in a contradiction neither wins silently. A
+queue holds changes as long as the device is offline. Every answer of the server is checked according to
+[P-06](#p-06-mitgliedschafts-log) and [P-09](#p-09-eintrage-speichern-und-lesen) before it
+changes the local state.
 
-Einträge, ihre Versionen und den Live-Strom gibt der Server nur an Konten, die nach dem
-gespeicherten Mitgliedschafts-Log gerade Mitglied des Tresors sind; neue Versionen nimmt er nur von
-Mitgliedern mit der Rolle „bearbeiten“ oder „verwalten“. Sonst könnten Kollegen ohne Zugriff
-sehen, wie viele Einträge ein Tresor hat und wann sie sich ändern, oder mit Versionen, die jeder
-Client verwirft, die nächste echte Änderung blockieren. Ein offener Live-Strom prüft die
-Mitgliedschaft vor jeder Meldung und jedem Ping erneut und endet, sobald jemand entfernt wurde oder
-seine Zeit abgelaufen ist. Der Stand-in (`packages/core/src/standin/`) prüft dasselbe und nimmt
-Log-Einträge wie der Server: Er läuft `verifyLog` mit dem Wurzelschlüssel, den Zertifikaten und der
-Uhr der Firma, die man ihm gibt, nimmt die Genesis nur von dem Konto, das den Tresor angelegt hat,
-will danach einen Verwalter nach seiner Uhr, nimmt einen
-Schlüsselwechsel nur mit dem neuen Schlüssel für genau die Mitglieder und Versionen nur in der
-aktuellen Epoche (P-11); der gemeinsame Vertrag (`sync/test/contract.ts`) hält beide
-gleich.
+The server gives entries, their versions and the live stream only to accounts that, according to the
+stored membership log, are currently members of the vault; it accepts new versions only from
+members with the role “edit” or “manage”. Otherwise colleagues without access could
+see how many entries a vault has and when they change, or block the next real change with versions that every
+client discards. An open live stream checks the
+membership anew before every message and every ping and ends as soon as someone has been removed or
+their time has expired. The stand-in (`packages/core/src/standin/`) checks the same and accepts
+log entries like the server: It runs `verifyLog` with the root key, the certificates and the
+clock of the company that it is given, accepts the genesis only from the account that created the vault,
+after that requires a manager by its clock, accepts a
+key change only with the new key for exactly the members, and versions only in the
+current epoch (P-11); the shared contract (`sync/test/contract.ts`) keeps both
+the same.
 
-Zusammenführen heißt dreiseitig gegen den Stand, von dem die Änderung ausging: Was nur eine Seite
-geändert hat, gilt; haben beide dasselbe Feld unterschiedlich geändert, bleibt der Wert, der schon
-auf dem Server liegt, und der eigene kommt in die früheren Werte des Eintrags. Hat die eigene Seite
-dabei Name oder Art des Felds geändert, bleibt das eigene Feld als eigenes Feld daneben stehen;
-Titel und Typ der eigenen Seite kommen in die früheren Werte. Tags beider Seiten bleiben, entfernt
-wird, was eine Seite entfernt hat. So geht beim Abgleich nichts verloren. Die früheren Werte
-kürzt erst eine spätere Änderung auf einem Gerät auf die zehn neuesten je Feld, der Abgleich selbst
-nie.
+Merging means three-way against the state from which the change started: What only one side
+changed applies; if both changed the same field differently, the value that is already
+on the server stays, and one's own goes into the entry's earlier values. If one's own side also
+changed the field's name or type, one's own field stays next to it as a separate field;
+title and type of one's own side go into the earlier values. Tags of both sides stay; what
+one side removed is removed. So nothing is lost in the sync. The earlier values are
+cut to the ten newest per field only by a later change on a device, never by the sync
+itself.
 
-Fehlt in einer Antwort des Servers ein Eintrag, den das Gerät kennt, meldet der Client das als
-verborgenen Eintrag (E-15), eine ältere Version als die bekannte als zurückgespielten Stand (E-13); Löschen geschieht nur über einen signierten Grabstein ([P-09](#p-09-eintrage-speichern-und-lesen)). Was der Client
-ablehnt, sammelt ein Abgleich über alle Abrufe, auch die nach einem Konflikt.
+If an answer of the server lacks an entry that the device knows, the client reports this as a
+hidden entry (E-15), and a version older than the known one as a rolled-back state (E-13); deletion happens only through a signed tombstone ([P-09](#p-09-eintrage-speichern-und-lesen)). What the client
+rejects, a sync collects across all fetches, including those after a conflict.
 
-Über HTTP (alle Routen brauchen eine Sitzung und sehen nur Tresore der eigenen Firma):
+Over HTTP (all routes need a session and see only vaults of the account's own company):
 
-| Route | Zweck |
+| Route | Purpose |
 | --- | --- |
-| `POST /api/vaults` | Tresor anlegen; die ID wählt der Client, eine vergebene ID ist vergeben (409) |
-| `GET /api/vaults/:id/records` | die neueste Version jedes Eintrags |
-| `GET /api/vaults/:id/entries/:entry/versions` | alle Versionen eines Eintrags |
-| `PUT /api/vaults/:id/records` | nur als nächste Version; sonst 409 mit dem aktuellen Stand; über einem Grabstein nur ein Grabstein, sonst 409 `deleted` |
-| `GET /api/vaults/:id/events` | SSE: `ready`, dann je neue Version `record` mit Eintrag und Version |
+| `POST /api/vaults` | create a vault; the client chooses the ID, an ID that is taken is taken (409) |
+| `GET /api/vaults/:id/records` | the newest version of every entry |
+| `GET /api/vaults/:id/entries/:entry/versions` | all versions of an entry |
+| `PUT /api/vaults/:id/records` | only as the next version; otherwise 409 with the current state; over a tombstone only a tombstone, otherwise 409 `deleted` |
+| `GET /api/vaults/:id/events` | SSE: `ready`, then for each new version `record` with entry and version |
 
-Mit einem Grabstein ([P-09](#p-09-eintrage-speichern-und-lesen)) löscht der Server alle früheren
-Versionen des Eintrags und seine Freigaben ([P-10](#p-10-einzelnen-eintrag-teilen)); der Grabstein
-selbst bleibt, damit jedes Gerät ihn sieht. Eine Freigabe für einen gelöschten Eintrag nimmt er
-nicht an. Dieselbe Regel gilt im Server-Ersatz, der Vertrag (`sync/test/trash-contract.ts`) hält
-beide gleich.
+With a tombstone ([P-09](#p-09-eintrage-speichern-und-lesen)) the server deletes all earlier
+versions of the entry and its shares ([P-10](#p-10-einzelnen-eintrag-teilen)); the tombstone
+itself stays, so that every device sees it. It does not accept a share for a deleted
+entry. The same rule applies in the stand-in server; the contract (`sync/test/trash-contract.ts`) keeps
+both the same.
 
-Jede neue Version meldet der Server außerdem auf dem Strom des Kontos
-([P-24](#p-24-mitteilungen-und-web-push)) an die Mitglieder des Tresors, als `vault` mit der
-Tresor-ID: Eine offene App hält so einen Strom für alle Tresore statt einen je Tresor, holt den
-genannten Tresor und prüft ihn wie bei jedem Abruf. Kommt der Strom nach einer Unterbrechung zurück,
-holt sie alle.
+The server also reports every new version on the account's stream
+([P-24](#p-24-mitteilungen-und-web-push)) to the members of the vault, as `vault` with the
+vault ID: An open app thus holds one stream for all vaults instead of one per vault, fetches the
+named vault and checks it as on every fetch. If the stream comes back after an interruption,
+it fetches all of them.
 
-Der Server prüft nur, was er ohne Schlüssel prüfen kann: die Firma, Mitgliedschaft und Rolle nach
-dem gespeicherten Log, die Epoche, die nächste Versionsnummer, dass der Autor eines Eintrags die
-angemeldete Person ist, dass auf einen Grabstein nur ein Grabstein folgt, und höchstens 1 MiB je
-Eintrag (die Anfrage, wie sie übertragen wird, der verschlüsselte Inhalt also rund 780 KB; darüber
-`413`). Jedes Feld aus Bytes ist begrenzt, ohne eigene Länge auf 1 MiB, und keine Anfrage an
-irgendeine Route ist größer als 2 MiB. Weil er auf einen Grabstein hin löscht, prüft er an ihm auch
-die Signatur, mit dem öffentlichen Schlüssel, den er für das Konto des Autors hält (403 sonst): Eine
-Sitzung allein, etwa ein gestohlenes Token ohne die Schlüssel des Kontos, löscht nichts. Die
-Signatur jeder anderen Version prüfen weiter nur die Clients. Was eine Firma und ein Konto speichern
-dürfen, hat Obergrenzen ([Grenzen](verwaltung.md#grenzen)): Tresore je Firma und je Konto, Versionen
-je Eintrag und der Speicher aller Einträge der Firma. Über einer Obergrenze antwortet der Server mit
-`403` und `{"error": "limit", "limit": …}` (`vaults`, `account-vaults`, `versions`, `storage`); der
-Client lässt die Änderung in der Warteschlange und nennt der Person die Grenze. Sicherheit geht vor
-Kontingent: Die erste Version eines Eintrags in einer neueren Epoche, also das Neuschreiben nach
-einem Schlüsselwechsel (P-11), nimmt der Server über beide Grenzen hinaus an, einmal je Eintrag und
-Epoche, und zählt sie mit. Sonst bliebe ein Eintrag mit dem Schlüssel lesbar, den eine
-ausgeschiedene Person noch hält. Weil ein Verwalter beliebig viele Epochen beginnen kann, hat die
-Ausnahme eine Decke: das Doppelte der Speicher-Grenze der Firma, darüber `storage` wie sonst. Auch
-das endgültige Löschen eines bestehenden Eintrags (Grabstein) blockieren diese Grenzen nicht, weil
-dabei frühere Versionen wegfallen und Platz frei wird. Ein Ereignis sagt nur, dass es Neues gibt;
-der Client holt den Eintrag und prüft ihn wie jeden anderen. Ein Test liest die Datenbank und findet
-keinen Klartext.
+The server checks only what it can check without a key: the company, membership and role according to
+the stored log, the epoch, the next version number, that the author of an entry is the
+signed-in person, that only a tombstone follows a tombstone, and at most 1 MiB per
+entry (the request as it is transmitted, so the encrypted content about 780 KB; above that
+`413`). Every field of bytes is limited, without a length of its own to 1 MiB, and no request to
+any route is larger than 2 MiB. Because it deletes on a tombstone, it also checks the signature
+on it, with the public key that it holds for the author's account (403 otherwise): A
+session alone, such as a stolen token without the account's keys, deletes nothing. The
+signature of every other version is still checked only by the clients. What a company and an account may
+store has upper limits ([Limits](verwaltung.md#grenzen)): vaults per company and per account, versions
+per entry and the storage of all the company's entries. Above an upper limit the server answers with
+`403` and `{"error": "limit", "limit": …}` (`vaults`, `account-vaults`, `versions`, `storage`); the
+client leaves the change in the queue and tells the person the limit. Security comes before
+quota: The first version of an entry in a newer epoch, that is, the rewriting after
+a key change (P-11), is accepted by the server beyond both limits, once per entry and
+epoch, and counted. Otherwise an entry would stay readable with the key that a
+departed person still holds. Because a manager can start any number of epochs, the
+exception has a ceiling: twice the company's storage limit, above that `storage` as usual. These limits
+do not block the permanent deletion of an existing entry (tombstone) either, because
+earlier versions go away with it and space is freed. An event says only that there is something new;
+the client fetches the entry and checks it like any other. A test reads the database and finds
+no plaintext.
 
-Umgesetzt in `packages/core/src/sync/` (Zod-Schemas für Einträge, Log-Einträge und Zertifikate,
-Warteschlange, Zusammenführen, Server-Ersatz im Speicher, HTTP und SSE), mit Mutation-Tests bei
-100 %, und `apps/server/src/sync/` (Tabellen `vaults` und `entry_records`, Routen, Live-Ereignisse).
+Implemented in `packages/core/src/sync/` (Zod schemas for entries, log entries and certificates,
+queue, merging, stand-in server in memory, HTTP and SSE), with mutation tests at
+100%, and `apps/server/src/sync/` (tables `vaults` and `entry_records`, routes, live events).
 
-Ein **Server-Ersatz** (`packages/core/src/standin/`) bietet dieselbe Sync-API als `fetch`, der
-alles im Speicher hält, Live-Ereignisse eingeschlossen; damit laufen Client-Tests ohne Server, und
-später die Demo (K-706). Eine Vertrags-Testreihe (`sync/test/contract.ts`) läuft gegen den Ersatz
-und gegen den echten Server, mit Status und Antwort jeder Anfrage; weicht einer ab, schlägt sie
-fehl. Seitdem antwortet der Server auch auf unbekannte Routen mit JSON.
+A **stand-in server** (`packages/core/src/standin/`) offers the same sync API as a `fetch` that
+holds everything in memory, live events included; with it, client tests run without a server, and
+later the demo (K-706). A contract test suite (`sync/test/contract.ts`) runs against the stand-in
+and against the real server, with status and answer of every request; if one deviates, it
+fails. Since then the server also answers unknown routes with JSON.
 
-**Wehrt ab:** E-13, E-15.
+**Defends against:** E-13, E-15.
 
-### P-22 Offline-Kopie
+### P-22 Offline copy { #p-22-offline-kopie }
 
-Die Web-App entsperrt und liest auch ohne Server (K-308 Teil b). Dafür hält jedes Gerät eine Kopie
-in IndexedDB (Datenbank `kennwort-offline`), und zwar nur, was ohnehin verschlüsselt ist oder der
-Server sowieso hat:
+The web app also unlocks and reads without a server (K-308 part b). For this, every device keeps a copy
+in IndexedDB (database `kennwort-offline`), and only of what is encrypted anyway or what the
+server has in any case:
 
-| Schlüssel in der Kopie | Inhalt | Geschrieben |
+| Key in the copy | Content | Written |
 | --- | --- | --- |
-| `account` | Konto-ID, zu der die Kopie gehört | beim Öffnen eines Kontos |
-| `keys` | Konto-Salt, AK verpackt unter Passphrase und Recovery Key, Schlüsselblock, Kontozustand (alles F-01 unter AK bzw. den Entsperr-Schlüsseln) | nach jedem Entsperren mit Server, nach einer neuen Passphrase auf diesem Gerät und sobald ein offenes Gerät von einer auf einem anderen erfährt ([P-03](#p-03-entsperren)); nur, wenn der Kontozustand mit diesem AK aufgeht |
-| `state` | der Kontozustand, wie dieses Gerät ihn zuletzt kannte (F-01 unter AK, Zweck `account-state`, mit Zähler) | nach dem Entsperren und nach jedem Schreiben des Kontozustands |
-| `read:<pfad>` | die Antworten des Servers auf Tresorliste, Log und verpackte Tresor-Schlüssel je Tresor, Firma mit ihrem signierten Namen, Mitglieder (der Name nur im signierten Zertifikat) und Freigaben | bei jeder Antwort 200 auf diese Abrufe |
-| `records:<tresor>` | je Eintrag der Datensatz mit der höchsten Version, die die Prüfung nach P-09 bestanden hat, so verschlüsselt, wie der Server ihn schickt | nach jedem Abruf und Schreiben |
-| `synced` | wann die Tresorliste zuletzt vom Server kam | mit der Tresorliste |
+| `account` | account ID to which the copy belongs | when an account is opened |
+| `keys` | account salt, AK wrapped under passphrase and Recovery Key, key block, account state (all F-01 under AK or the unlock keys) | after every unlock with the server, after a new passphrase on this device and as soon as an open device learns of one on another ([P-03](#p-03-entsperren)); only if the account state opens with this AK |
+| `state` | the account state as this device last knew it (F-01 under AK, purpose `account-state`, with counter) | after unlocking and after every write of the account state |
+| `read:<path>` | the server's answers for the vault list, log and wrapped vault keys per vault, company with its signed name, members (the name only in the signed certificate) and shares | on every 200 answer to these fetches |
+| `records:<vault>` | for each entry the record with the highest version that passed the check according to P-09, encrypted as the server sends it | after every fetch and write |
+| `synced` | when the vault list last came from the server | with the vault list |
 
-Nie in der Kopie: Passphrase, Secret Key (der liegt wie bisher im `localStorage`, Projektplan,
-Entscheidungen), AK, private Schlüssel, Tresor- oder Eintrags-Schlüssel und Klartext eines Eintrags.
-Lesbar darin sind die signierten Namen von Firma und Mitgliedern: Ohne sie passten die Unterschriften
-von Richtlinie und Zertifikaten nicht mehr. Einen Namen, den der Server unsigniert mitschickt, lässt das
-Gerät weg. Ein Playwright-Test durchsucht die Kopie nach Titel, Benutzername,
-Passwort und Website eines Eintrags, dem Tresor-Namen, Passphrase, Secret Key und Recovery Key.
+Never in the copy: passphrase, Secret Key (it is in `localStorage` as before, project plan,
+decisions), AK, private keys, vault or entry keys and plaintext of an entry.
+Readable in it are the signed names of company and members: Without them the signatures
+of policy and certificates would no longer match. A name that the server sends along unsigned is left out by the
+device. A Playwright test searches the copy for title, username,
+password and website of an entry, the vault name, passphrase, Secret Key and Recovery Key.
 
-Ablauf:
+Sequence:
 
-1. **Entsperren mit Server**: wie in [P-03](#p-03-entsperren). Danach legt das Gerät den Kontozustand
-   des Servers mit dem eigenen aus `state` zusammen (`mergeStates`, der höhere Stand gewinnt) und
-   speichert `keys` und `state`. Widersprechen sich beide (anderer Wurzelschlüssel, anderes Bündel,
-   anderer Hash an derselben Stelle eines Logs), behält das Gerät seinen eigenen Stand; was dann nicht
-   zu ihm passt, lehnen die Prüfungen der Tresore ab. Ebenso beim Entsperren mit dem Recovery Key
-   ([P-12](#p-12-recovery-kit)). Was es in `state` ablegt, beim Entsperren wie nach jedem Schreiben
-   des Kontozustands, führt es mit dem dort vorhandenen zusammen, unter dem höheren Zähler, ein Tab
-   nach dem anderen (Web Locks): Ein Speichern, das erst nach einem neueren endet, oder ein anderer
-   Tab, dem der Server noch den älteren Stand liefert, nimmt nichts zurück.
-2. **Entsperren ohne Server**: Bekommt die Anmeldung gar keine Antwort (nicht: eine Ablehnung), leitet
-   das Gerät aus Passphrase und Secret Key wie in F-05 ab, öffnet AK aus `keys`, den Schlüsselblock
-   und den Kontozustand aus `state`. Eine falsche Passphrase scheitert wie online an der AAD.
-   Nennt `state` den verpackten AK aus `keys` als abgelöst ([P-03](#p-03-entsperren)), öffnet er
-   ebenfalls nicht, und das Gerät meldet eine falsche Passphrase.
-   Aus derselben Ableitung behält es den Anmelde-Schlüssel ([P-02](#p-02-anmelden)) im Speicher, nie
-   die Passphrase; beim Sperren überschreibt es ihn wie AK. Ein Token gibt es bis dahin nicht.
-3. **Lesen ohne Server**: Die Tresore lädt die App aus `read:<pfad>` und prüft sie genau wie die
-   Antworten des Servers (`verifyLog` gegen den Kontozustand, Bindung des Tresor-Schlüssels,
-   Zertifikate gegen den gepinnten Wurzelschlüssel). Die Einträge holt sie aus `records:<tresor>`
-   und prüft jeden Datensatz nach P-09. Die Kopie ist für den Client nur ein weiterer Server, dem er
-   nicht vertraut.
-4. **Nur lesen**: Solange der Server nicht antwortet, zeigt die App „Offline – nur lesen“ mit der
-   Zeit des letzten Abgleichs und bietet weder Anlegen, Bearbeiten, Löschen, Favorit noch Teilen an. Eine
-   Warteschlange für Änderungen ohne Server baut die Web-App nicht.
-5. **Wieder online**: Sobald der Browser eine Verbindung meldet und sonst alle 30 Sekunden versucht
-   die App den Server. Wurde ohne Server entsperrt, meldet sie sich mit dem Anmelde-Schlüssel an
-   (`signInWithLoginKey`), legt den Kontozustand des Servers mit dem eigenen zusammen und überschreibt
-   den Anmelde-Schlüssel. Dann lädt sie alle Tresore neu, mit allen Prüfungen.
+1. **Unlocking with the server**: as in [P-03](#p-03-entsperren). After that the device merges the server's account
+   state with its own from `state` (`mergeStates`, the higher head wins) and
+   saves `keys` and `state`. If the two contradict each other (different root key, different bundle,
+   different hash at the same place of a log), the device keeps its own state; what then does not
+   match it is rejected by the checks of the vaults. The same applies when unlocking with the Recovery Key
+   ([P-12](#p-12-recovery-kit)). What it puts into `state`, when unlocking as after every write
+   of the account state, it merges with what is already there, under the higher counter, one tab
+   after the other (Web Locks): A save that ends only after a newer one, or another
+   tab to which the server still delivers the older state, takes nothing back.
+2. **Unlocking without the server**: If the sign-in gets no answer at all (not: a refusal), the device
+   derives from passphrase and Secret Key as in F-05, opens AK from `keys`, the key block
+   and the account state from `state`. A wrong passphrase fails at the AAD as it does online.
+   If `state` names the wrapped AK from `keys` as replaced ([P-03](#p-03-entsperren)), it does
+   not open either, and the device reports a wrong passphrase.
+   From the same derivation it keeps the login key ([P-02](#p-02-anmelden)) in memory, never
+   the passphrase; when locking, it overwrites it like AK. Until then there is no token.
+3. **Reading without the server**: The app loads the vaults from `read:<path>` and checks them exactly like the
+   server's answers (`verifyLog` against the account state, commitment to the vault key,
+   certificates against the pinned root key). It fetches the entries from `records:<vault>`
+   and checks every record according to P-09. To the client, the copy is only one more server that it
+   does not trust.
+4. **Read only**: As long as the server does not answer, the app shows “Offline – read only” with the
+   time of the last sync and offers neither creating, editing, deleting, favorite nor sharing. The web app
+   does not build a queue for changes without the server.
+5. **Online again**: As soon as the browser reports a connection, and otherwise every 30 seconds, the
+   app tries the server. If it was unlocked without the server, it signs in with the login key
+   (`signInWithLoginKey`), merges the server's account state with its own and overwrites
+   the login key. Then it loads all vaults anew, with all checks.
 
-**Zurückspielen**: Eine alte Kopie hilft einem bösartigen Server nicht, das Gerät zurückzuwerfen.
-Der Kontozustand in `state` ist unter AK versiegelt, der Server kann ihn weder lesen noch fälschen,
-und er geht in jeden Kontozustand ein, den der Server liefert: Ein kürzeres Log oder ein anderer Hash
-an bekannter Stelle bleibt ein Angriff (E-07), auch wenn der Server einen älteren Kontozustand
-ausliefert. Ein Tresor, den das Gerät neu öffnet, zieht seine Einträge zuerst aus `records:<tresor>`
-und dann vom Server: Eine ältere Version als die gespeicherte meldet es als zurückgespielt (E-13),
-einen fehlenden Eintrag als verborgen (E-15). In `records:<tresor>` kommt nur, was die Prüfung nach
-P-09 besteht, und je Eintrag nur eine höhere Version in keiner älteren Epoche
-([P-11](#p-11-austritt-und-schlusselwechsel)); ein gefälschter Datensatz kann also nicht ersetzen,
-wogegen das Gerät prüft, und eine Version, die ein vom Wechsel ferngehaltenes Mitglied unter dem
-alten Schlüssel geschrieben hat, verdrängt die neu verschlüsselte nicht. Geprüft wird unter dem Schlüssel der Epoche des Datensatzes:
-Nach einem Schlüsselwechsel ([P-11](#p-11-austritt-und-schlusselwechsel)) bleibt auch eine
-Version, die noch nicht neu verschlüsselt ist, in der Kopie und offline lesbar, und die
-Tresor-Schlüssel aller Epochen kommen wie online aus `read:<pfad>`.
+**Rollback**: An old copy does not help a malicious server to set the device back.
+The account state in `state` is sealed under AK, the server can neither read nor forge it,
+and it goes into every account state that the server delivers: A shorter log or a different hash
+at a known place remains an attack (E-07), even if the server delivers an older account
+state. A vault that the device opens anew takes its entries first from `records:<vault>`
+and then from the server: It reports a version older than the stored one as rolled back (E-13),
+a missing entry as hidden (E-15). Only what passes the check according to
+P-09 gets into `records:<vault>`, and for each entry only a higher version in no older epoch
+([P-11](#p-11-austritt-und-schlusselwechsel)); so a forged record cannot replace
+what the device checks against, and a version that a member kept away from the rotation wrote under the
+old key does not displace the newly encrypted one. The check uses the key of the record's epoch:
+After a key change ([P-11](#p-11-austritt-und-schlusselwechsel)), even a
+version that is not yet newly encrypted stays in the copy and readable offline, and the
+vault keys of all epochs come from `read:<path>` as they do online.
 
-**Schlüssel erneuert** ([P-12](#p-12-recovery-kit)): Das Gerät, das erneuert, löscht die Kopie und
-legt `keys` und `state` unter den neuen Schlüsseln neu an; was die alten Schlüssel öffneten, liegt
-danach nicht mehr auf ihm.
+**Keys renewed** ([P-12](#p-12-recovery-kit)): The device that renews deletes the copy and
+creates `keys` and `state` anew under the new keys; what the old keys opened is
+no longer on it after that.
 
-**Sperren und Abmelden**: Sperren lässt die Kopie liegen – sie ist verschlüsselt und genau das, was
-das Entsperren ohne Server braucht. „Dieses Gerät abmelden“ löscht sie ganz, ebenso das Öffnen eines
-anderen Kontos auf dem Gerät. Ohne IndexedDB (manche private Fenster) hält das Gerät keine Kopie und
-braucht den Server wie zuvor.
+**Locking and signing out**: Locking leaves the copy in place – it is encrypted and exactly what
+unlocking without the server needs. “Sign out this device” deletes it entirely, as does opening
+another account on the device. Without IndexedDB (some private windows) the device keeps no copy and
+needs the server as before.
 
-Restrisiko:
+Residual risk:
 
-- Wer das Gerät hat, hat die Kopie und den Secret Key; er muss weiter die Passphrase raten, und das
-  offline, ohne die Sperre des Servers nach fünf Fehlversuchen (P-02). Argon2id (F-05) bremst ihn. Das ist
-  dasselbe wie bei 1Password und Bitwarden, die ihre Daten ebenso verschlüsselt auf dem Gerät halten.
-- Was die Kopie zeigt, ist der Stand des letzten Abgleichs: Ein Eintrag, den jemand seitdem geändert
-  hat, oder ein Zugriff, den ein Verwalter seitdem entzogen hat, ist auf diesem Gerät bis zum
-  nächsten Abgleich noch in der alten Fassung lesbar. Entziehen schützt ohnehin erst mit einem
-  Schlüsselwechsel vor dem, was jemand schon hatte (P-11).
-- Wird dieses Gerät von einem anderen abgemeldet, löscht das die Kopie erst, wenn dieses Gerät selbst
-  abgemeldet wird; sie bleibt verschlüsselt.
-- Hat sich die Passphrase auf einem anderen Gerät geändert, passt der Anmelde-Schlüssel aus der
-  alten Kopie nicht mehr: Die App bleibt offline, bis man sperrt und mit der neuen Passphrase
-  entsperrt. Nach der ersten Ablehnung überschreibt sie den Anmelde-Schlüssel und versucht es nicht
-  weiter, sonst verbrauchten ihre Versuche alle 30 Sekunden die fünf Fehlversuche dieses Geräts
-  (P-02) und schrieben der Person eine Mitteilung.
+- Whoever has the device has the copy and the Secret Key; they still have to guess the passphrase, and that
+  offline, without the server's lockout after five failed attempts (P-02). Argon2id (F-05) slows them down. This is
+  the same as with 1Password and Bitwarden, which also keep their data encrypted on the device.
+- What the copy shows is the state of the last sync: An entry that someone has changed
+  since, or an access that a manager has revoked since, is still readable in the old version on this device until the
+  next sync. In any case, only with a
+  key change does revoking protect against what someone already had (P-11).
+- If this device is signed out from another one, this deletes the copy only when this device itself
+  is signed out; it stays encrypted.
+- If the passphrase was changed on another device, the login key from the
+  old copy no longer matches: The app stays offline until one locks and unlocks with the new
+  passphrase. After the first refusal it overwrites the login key and does not try
+  again, otherwise its attempts every 30 seconds would use up this device's five failed attempts
+  (P-02) and write the person a notification.
 
-Umgesetzt in `apps/web/src/offline/` (Kopie in IndexedDB, `fetch` mit der Kopie dahinter, Hinweis,
-erneuter Versuch), `apps/web/src/session/offline-unlock.ts`, `packages/client/src/entries/entry-store.ts`
-(mit Web-App und Extension geteilt; die Kopie gibt nur die Web-App hinein, die Extension hat keine)
-und `packages/core/src/auth/sign-in.ts` (`signInWithLoginKey`, „unreachable“ für keine Antwort).
+Implemented in `apps/web/src/offline/` (copy in IndexedDB, `fetch` with the copy behind it, notice,
+retry), `apps/web/src/session/offline-unlock.ts`, `packages/client/src/entries/entry-store.ts`
+(shared by web app and extension; only the web app passes the copy in, the extension has none)
+and `packages/core/src/auth/sign-in.ts` (`signInWithLoginKey`, “unreachable” for no answer).
 
-**Wehrt ab:** E-07, E-13, E-15.
+**Defends against:** E-07, E-13, E-15.
 
-### P-23 Sicherheits-Übersicht und Datenleck-Prüfung
+### P-23 Security overview and breach check { #p-23-sicherheits-ubersicht-und-datenleck-prufung }
 
-Die Seite „Sicherheit“ (K-603) zeigt schwache, mehrfach verwendete und geleakte Passwörter, die
-Einträge mit Änderungs-Markierung (P-11) und die Einträge, die in höchstens 30 Tagen ablaufen
-(P-09, Ablaufdatum), dazu für Inhaber und Admins einen Monatsbericht.
-Schwach, mehrfach und bald ablaufend rechnet das Gerät wie unter „Zum Ändern“ aus den entschlüsselten Einträgen im
-Speicher aus (`apps/web/src/entries/to-change.ts`); dafür geht nichts hinaus. Geprüft werden die
-Passwörter der eigenen Tresore, nicht die mit dem Konto geteilten Einträge.
+The “Security” page (K-603) shows weak, reused and breached passwords, the
+entries marked for change (P-11) and the entries that expire in at most 30 days
+(P-09, expiry date), plus a monthly report for owners and admins.
+The device computes weak, reused and soon expiring as under “To change” from the decrypted entries in
+memory (`apps/web/src/entries/to-change.ts`); nothing goes out for this. What is checked are the
+passwords of the account's own vaults, not the entries shared with the account.
 
-**Datenleck-Prüfung** nach dem k-Anonymitäts-Verfahren von Pwned Passwords
-(haveibeenpwned.com/API/v3, „Searching by range“):
+**Breach check** by the k-anonymity method of Pwned Passwords
+(haveibeenpwned.com/API/v3, “Searching by range”):
 
 ```text
-h       = SHA-1(UTF-8(passwort, wie gespeichert))       40 Hex-Zeichen, groß
-präfix  = h[0..5)                                       geht hinaus
-suffix  = h[5..40)                                      bleibt auf dem Gerät
-anfrage = GET /api/pwned/<präfix>                       an den eigenen Kennwort-Server
-server  = GET <KENNWORT_PWNED_URL><präfix>, Add-Padding: true
-antwort = { range: "SUFFIX:ANZAHL\r\n…" }               Polsterzeilen mit ANZAHL 0
-treffer = Zeile mit suffix und ANZAHL > 0
+h       = SHA-1(UTF-8(password, as stored))             40 hex characters, upper case
+prefix  = h[0..5)                                       goes out
+suffix  = h[5..40)                                      stays on the device
+request = GET /api/pwned/<prefix>                       to the company's own Kennwort server
+server  = GET <KENNWORT_PWNED_URL><prefix>, Add-Padding: true
+answer  = { range: "SUFFIX:COUNT\r\n…" }                padding lines with COUNT 0
+match   = line with suffix and COUNT > 0
 ```
 
-1. **Aus, bis die Person sie einschaltet.** Die Wahl steht als `leakCheck: { on, at }` im
-   Kontozustand, versiegelt unter AK (Schlüsselhierarchie); zwischen Geräten gilt die spätere Wahl,
-   bei gleicher Zeit „aus“. Eine neue Wahl trägt die jetzige Zeit, mindestens aber eine Millisekunde
-   nach der bisherigen (`nextChoice`): Auch wenn die Uhr des Geräts, das sie einschaltete, vorging,
-   gilt das spätere „aus“ auf allen Geräten. Je Person statt je Firma, weil eine Firmen-Einstellung in der signierten
-   Richtlinie (F-07) ein neues Format bräuchte, und eine unsignierte der Server einschalten könnte,
-   um Präfixe zu sammeln, die er nie sehen sollte. Solange sie aus ist, geht keine Anfrage hinaus
-   (`createLeakCheck` gibt `off` zurück, ohne zu fragen; Test in `packages/core` und Playwright).
-   Vor jedem Schub fragt die Prüfung erneut, ob sie noch an ist: Wird sie mitten im Lauf
-   ausgeschaltet, geht kein weiterer Präfix hinaus.
-2. **Nur fünf Hex-Zeichen.** Das Gerät schickt je verschiedenem Präfix eine Anfrage, sortiert und
-   höchstens vier zugleich: Die Reihenfolge verrät nicht, zu welchem Eintrag ein Präfix gehört. Der
-   Server nimmt nur genau fünf große Hex-Zeichen (`isRangePrefix`), alles andere beantwortet er mit
-   400, ohne den Dienst zu fragen.
-3. **Über den eigenen Server.** Der Browser spricht nur mit seinem Kennwort-Server; die CSP der
-   Web-App braucht für `connect-src` keinen fremden Host, und Have I Been Pwned sieht die Adresse
-   des Servers statt der Person (Entscheidungen im Projektplan). Der Server fragt mit
-   `Add-Padding: true`, damit jede Antwort etwa gleich groß ist, und reicht die Antwort samt
-   Polsterung unverändert weiter, wenn sie sich als Bereich lesen lässt (`parseRange`), sonst 502;
-   er liest höchstens 1 MiB und bricht eine längere Antwort ab, statt sie im Speicher zu sammeln.
-   Er hält sie eine Stunde im Speicher (höchstens 10 000), nie auf der Platte, und schreibt den
-   Pfad als `/api/pwned/:prefix` ins Log. Je Konto nimmt er 1200 Anfragen in zehn Minuten.
-   Mit `KENNWORT_PWNED_URL` trägt der Betreiber einen Spiegel ein, mit `off` schaltet er die
-   Prüfung für alle ab (404).
-4. **Vergleich auf dem Gerät.** Das Gerät liest den Bereich selbst noch einmal, lässt Zeilen mit
-   Anzahl 0 weg und vergleicht die Suffixe; die Bereiche behält es je Präfix im Speicher, bis das
-   Konto sperrt.
+1. **Off until the person switches it on.** The choice is stored as `leakCheck: { on, at }` in the
+   account state, sealed under AK (key hierarchy); between devices the later choice applies,
+   at the same time “off”. A new choice carries the current time, but at least one millisecond
+   after the previous one (`nextChoice`): Even if the clock of the device that switched it on was ahead,
+   the later “off” applies on all devices. Per person instead of per company, because a company setting in the signed
+   policy (F-07) would need a new format, and an unsigned one could be switched on by the server
+   to collect prefixes that it should never see. As long as it is off, no request goes out
+   (`createLeakCheck` returns `off` without asking; test in `packages/core` and Playwright).
+   Before every batch the check asks again whether it is still on: If it is switched off in the middle of a run,
+   no further prefix goes out.
+2. **Only five hex characters.** The device sends one request per distinct prefix, sorted and
+   at most four at a time: The order does not reveal to which entry a prefix belongs. The
+   server accepts only exactly five upper-case hex characters (`isRangePrefix`); it answers everything else with
+   400 without asking the service.
+3. **Through your own server.** The browser talks only to its Kennwort server; the web app's
+   CSP needs no foreign host for `connect-src`, and Have I Been Pwned sees the address
+   of the server instead of the person's (decisions in the project plan). The server asks with
+   `Add-Padding: true`, so that every answer is about the same size, and passes the answer on unchanged including
+   the padding if it can be read as a range (`parseRange`), otherwise 502;
+   it reads at most 1 MiB and aborts a longer answer instead of collecting it in memory.
+   It keeps it for an hour in memory (at most 10,000), never on disk, and writes the
+   path to the log as `/api/pwned/:prefix`. It accepts 1200 requests in ten minutes per account.
+   With `KENNWORT_PWNED_URL` the operator enters a mirror, with `off` they switch the
+   check off for everyone (404).
+4. **Comparison on the device.** The device reads the range once more itself, leaves out lines with
+   count 0 and compares the suffixes; it keeps the ranges per prefix in memory until the
+   account locks.
 
-**Monatsbericht**: Inhaber und Admins (nach ihrem Zertifikat, wie beim Export) sehen ihn, solange
-der Monat in `reportSeen` (Kontozustand, `YYYY-MM` in UTC) älter ist als der jetzige. Er zählt je
-Tresor Einträge, schwache, mehrfache, geleakte und markierte, ohne Titel: Titel können selbst
-vertraulich sein und stehen in den Listen darunter für den, der handelt. „Gelesen“ schreibt den
-Monat in den Kontozustand. Zugestellt per Push oder Mail wird er mit K-602.
+**Monthly report**: Owners and admins (according to their certificate, as for the export) see it as long as
+the month in `reportSeen` (account state, `YYYY-MM` in UTC) is older than the current one. It counts, per
+vault, entries, weak, reused, breached and marked ones, without titles: Titles can themselves be
+confidential and are in the lists below for whoever acts. “Mark as read” writes the
+month to the account state. It will be delivered by push or mail with K-602.
 
-Was der Präfix verrät: Fünf Hex-Zeichen teilen alle SHA-1-Hashes in 16⁵ = 2²⁰ ≈ 1 Million
-Bereiche; zu jedem gehören rund 800 bis 1000 geleakte Passwörter und unzählige unbekannte. Ein Präfix allein nennt kein Passwort. Wer aber ein Passwort schon vermutet, kann mit
-dem Präfix prüfen, ob die Vermutung passen könnte (eine von einer Million fällt durch).
+What the prefix reveals: Five hex characters divide all SHA-1 hashes into 16⁵ = 2²⁰ ≈ 1 million
+ranges; about 800 to 1000 breached passwords and countless unknown ones belong to each. A prefix alone names no password. But whoever already suspects a password can use
+the prefix to check whether the guess could be right (one in a million slips through).
 
-Restrisiko:
+Residual risk:
 
-- Der Kennwort-Server und der Dienst sehen, welche Präfixe abgefragt werden, der Server auch von
-  welchem Konto und wann. Fragt ein Konto direkt nach dem Speichern eines Eintrags einen neuen
-  Präfix ab, kann der Server Präfix und Eintrags-ID zeitlich verbinden; ein Präfix bleibt dennoch
-  einer von einer Million Bereichen.
-- Ein bösartiger Server kann Treffer verschweigen oder erfinden. Verschwiegen fehlt die Warnung,
-  wie ohne Prüfung; erfunden ändert jemand ein Passwort, das nicht geleakt war. Er erfährt dabei
-  nichts über die Passwörter. Gegen den Dienst selbst schützt nur ein eigener Spiegel.
-- Wie bei jedem Passwort im Speicher (P-03): Malware auf dem entsperrten Gerät ist außerhalb des
-  Modells.
+- The Kennwort server and the service see which prefixes are queried, the server also from
+  which account and when. If an account queries a new prefix directly after saving an entry,
+  the server can link prefix and entry ID by time; even so, a prefix remains
+  one of a million ranges.
+- A malicious server can conceal matches or make them up. If concealed, the warning is missing,
+  as without the check; if made up, someone changes a password that was not breached. The server learns
+  nothing about the passwords in the process. Against the service itself, only a mirror of your own protects.
+- As with every password in memory (P-03): Malware on the unlocked device is outside the
+  model.
 
-Umgesetzt in `packages/crypto/src/pwned.ts` (SHA-1, Präfix und Suffix; Testvektoren aus FIPS 180-4
-und `node:crypto`), `packages/core/src/leaks/` (Bereich lesen, Prüfung mit Speicher, Mutation-Tests
-bei 100 %), `packages/core/src/account/security-prefs.ts` (Wahl und Monat im Kontozustand),
-`apps/server/src/pwned/` (Weiterleitung, Grenze, Speicher) und `apps/web/src/security/` (Seite,
-Listen, Bericht, „Jetzt ändern“ über `packages/client/src/entries/change-password.ts`).
+Implemented in `packages/crypto/src/pwned.ts` (SHA-1, prefix and suffix; test vectors from FIPS 180-4
+and `node:crypto`), `packages/core/src/leaks/` (reading the range, check with memory, mutation tests
+at 100%), `packages/core/src/account/security-prefs.ts` (choice and month in the account state),
+`apps/server/src/pwned/` (forwarding, limit, memory) and `apps/web/src/security/` (page,
+lists, report, “Change now” through `packages/client/src/entries/change-password.ts`).
 
-**Wehrt ab:** E-14.
+**Defends against:** E-14.
 
-### P-24 Mitteilungen und Web-Push
+### P-24 Notifications and web push { #p-24-mitteilungen-und-web-push }
 
-Kennwort sagt Bescheid, wenn für eine Person etwas zu tun ist (K-602): in der App immer, auf Wunsch
-auch als Push auf ihre Geräte. Der Server schreibt eine Mitteilung nur aus Ereignissen, die er
-ohnehin bearbeitet, und nur mit dem, was er ohnehin weiß:
+Kennwort lets a person know when there is something for them to do (K-602): in the app always, if wanted
+also as a push to their devices. The server writes a notification only from events that it
+processes anyway, and only with what it knows anyway:
 
-| Art | Wer sie bekommt | Betreff | Ausgelöst von |
+| Kind | Who gets it | Subject | Triggered by |
 | --- | --- | --- | --- |
-| `access-requested` | die Verwalter des Tresors (gespeichertes Log), nur bei einer neuen Anfrage, nicht bei jeder Wiederholung | Tresor-ID | wer anfragt |
-| `vault-added` | wer aufgenommen wurde (Eintrag `add` im Log) | Tresor-ID | der Verwalter |
-| `vault-renamed`, `vault-deleted` | die übrigen Mitglieder des Tresors (Eintrag `rename` oder `delete` im Log) | Tresor-ID | der Verwalter |
-| `share-received` | wem ein Eintrag zum ersten Mal geteilt wurde | Eintrags-ID | wer teilt |
-| `invitation-accepted` | wer die Einladung erstellt hat | Einladungs-ID | das neue Konto |
-| `member-renewed` | Inhaber und Admins (sie bestätigen die neuen Schlüssel) | Konto-ID | das Konto |
-| `root-changed` | alle Konten der Firma (sie bestätigen den Wechsel, P-07) | – | der Inhaber |
-| `emergency-requested` | der Gebende (er kann in der Wartezeit widersprechen, P-14) | – | die Vertrauensperson |
-| `emergency-answered` | die Vertrauensperson (Widerspruch oder frühere Freigabe) | – | der Gebende |
-| `emergency-granted` | die Vertrauensperson (nur bei der ersten Freigabe, nicht bei einer Erneuerung) | – | der Gebende |
-| `account-recovered` | wessen Konto ein Inhaber wiederhergestellt hat (P-13) | – | der Inhaber |
-| `link-opened` | wer den Einmal-Link erstellt hat | Link-ID (nicht die Abruf-ID) | – |
-| `security-report` | (reserviert für den Monatsbericht aus [P-23](#p-23-sicherheits-ubersicht-und-datenleck-prufung); den rechnet das Gerät selbst aus, der Server schreibt die Art noch nicht) | – | – |
-| `member-enrolled` | Inhaber und Admins (sie vergleichen den Code, [P-25](#p-25-anmeldung-uber-openid-connect)) | Konto-ID | das neue Konto |
-| `update-available` | Inhaber und Admins jeder Firma auf dem Server, einmal je Release | – | – |
-| `backup-failed`, `backup-old` | Inhaber und Admins jeder Firma auf dem Server, einmal je Störung: das automatische Backup ist gescheitert oder das letzte älter als die Frist | – | – |
-| `new-device` | die Person selbst, einmal je Gerät, das ihr Konto noch nicht kannte ([P-04](#p-04-neues-gerat)) | – | – |
-| `sign-in-failed` | das Konto, an dem eine Herkunft die Grenze der Fehlversuche erreicht hat ([P-02](#p-02-anmelden)); keine neue, solange eine ungelesen ist | – | – |
+| `access-requested` | the managers of the vault (stored log), only for a new request, not for every repetition | vault ID | whoever requests |
+| `vault-added` | whoever was added (entry `add` in the log) | vault ID | the manager |
+| `vault-renamed`, `vault-deleted` | the other members of the vault (entry `rename` or `delete` in the log) | vault ID | the manager |
+| `share-received` | whoever an entry was shared with for the first time | entry ID | whoever shares |
+| `invitation-accepted` | whoever created the invitation | invitation ID | the new account |
+| `member-renewed` | owners and admins (they confirm the new keys) | account ID | the account |
+| `root-changed` | all accounts of the company (they confirm the change, P-07) | – | the owner |
+| `emergency-requested` | the grantor (they can object during the waiting time, P-14) | – | the trusted person |
+| `emergency-answered` | the trusted person (objection or early release) | – | the grantor |
+| `emergency-granted` | the trusted person (only on the first grant, not on a renewal) | – | the grantor |
+| `account-recovered` | whoever's account an owner has recovered (P-13) | – | the owner |
+| `link-opened` | whoever created the one-time link | link ID (not the fetch ID) | – |
+| `security-report` | (reserved for the monthly report from [P-23](#p-23-sicherheits-ubersicht-und-datenleck-prufung); the device computes that itself, the server does not write this kind yet) | – | – |
+| `member-enrolled` | owners and admins (they compare the code, [P-25](#p-25-anmeldung-uber-openid-connect)) | account ID | the new account |
+| `update-available` | owners and admins of every company on the server, once per release | – | – |
+| `backup-failed`, `backup-old` | owners and admins of every company on the server, once per disruption: the automatic backup has failed or the last one is older than the allowed period | – | – |
+| `new-device` | the person themselves, once per device that their account did not know yet ([P-04](#p-04-neues-gerat)) | – | – |
+| `sign-in-failed` | the account on which an origin has reached the limit of failed attempts ([P-02](#p-02-anmelden)); no new one as long as one is unread | – | – |
 
-Eine Mitteilung ist eine Zeile mit Art, Betreff-ID, Auslöser-ID, Zeit und „gelesen“. Namen von
-Tresoren und Einträgen kennt der Server nicht (sie sind verschlüsselt, P-15), und auch Namen, die er
-kennt, etwa die Bezeichnung einer Einladung, schreibt er nicht hinein. Der Client setzt die Namen aus
-dem ein, was er selbst geladen und geprüft hat; eine ID, die er nicht kennt, bleibt namenlos
-(„Jemand“, „einen Tresor“). Ein Konto, das die Firma verlassen hat, ein Konto einer anderen Firma
-und wer das Ereignis selbst ausgelöst hat, bekommen nichts. Jedes Konto behält die neuesten 200;
-damit niemand mit Wiederholungen ältere Zeilen verdrängt, etwa eine Bitte um Notfallzugriff, die in
-der Wartezeit gesehen werden muss, schreibt eine wiederholte Zugriffsanfrage keine neue Zeile, und
-von `sign-in-failed`, die jeder Fremde auslösen kann, gibt es höchstens eine ungelesene.
-„Zum Ändern“ rechnet nur das Gerät aus (K-306 Teil 5); davon erfährt der Server nichts, also auch
-keine Mitteilung.
+A notification is a row with kind, subject ID, trigger ID, time and “read”. The server does not know the names of
+vaults and entries (they are encrypted, P-15), and even names that it
+knows, such as the label of an invitation, it does not write into it. The client fills in the names from
+what it has loaded and checked itself; an ID that it does not know stays nameless
+(“Someone”, “a vault”). An account that has left the company, an account of another company
+and whoever triggered the event themselves get nothing. Every account keeps the newest 200;
+so that nobody displaces older rows with repetitions, such as a request for emergency access that
+must be seen during the waiting time, a repeated access request writes no new row, and
+of `sign-in-failed`, which any stranger can trigger, there is at most one unread.
+“To change” is computed only by the device (K-306 part 5); the server learns nothing of it, so there is also
+no notification.
 
-**Live**: `GET /api/notifications/events` ist ein SSE-Strom je Konto wie der Sync (P-21). Er sagt
-nur `notification`, nie was; die App lädt die Liste dann über ihre Sitzung. Ohne Strom lädt sie alle
-fünf Minuten. Bringt der Strom eine neue Mitteilung zu einem Tresor (`vault-added`, `vault-renamed`,
-`vault-deleted`), lädt die Web-App auch die Tresore neu und prüft ihre Logs wie bei jedem Laden; so erscheint ein neuer Name oder ein gelöschter Tresor bei allen Mitgliedern
-sofort, ohne dass die Mitteilung selbst etwas entscheidet. Derselbe Strom sagt `vault` mit der ID
-eines Tresors, in dem das Konto Mitglied ist und der eine neue Version eines Eintrags hat
-([P-21](#p-21-sync)); mehr als die ID steht nicht darin.
+**Live**: `GET /api/notifications/events` is an SSE stream per account like the sync (P-21). It says
+only `notification`, never what; the app then loads the list through its session. Without a stream it loads it every
+five minutes. If the stream brings a new notification about a vault (`vault-added`, `vault-renamed`,
+`vault-deleted`), the web app also loads the vaults anew and checks their logs as on every load; so a new name or a deleted vault appears for all members
+at once, without the notification itself deciding anything. The same stream says `vault` with the ID
+of a vault in which the account is a member and which has a new version of an entry
+([P-21](#p-21-sync)); there is nothing in it beyond the ID.
 
-**Web-Push** (RFC 8030, VAPID nach RFC 8292): Ein Gerät schaltet Push nur nach einem Klick ein; erst
-dann fragt der Browser nach der Erlaubnis für Mitteilungen. Es abonniert beim Push-Dienst seines
-Browsers (Google, Mozilla, Apple, Microsoft) mit dem öffentlichen VAPID-Schlüssel des Servers und
-schickt dem Server nur die Adresse des Abos. Der Server schickt an diese Adresse einen **leeren
-Push**: keinen Inhalt, keine Art, keine ID, nur `TTL` (ein Tag), `Urgency: normal`, das feste
-`Topic: kennwort` und das VAPID-JWT (ES256, `aud` ist die Herkunft des Push-Dienstes, `exp` zwölf
-Stunden). Der Service Worker zeigt dafür immer denselben Text („Neue Mitteilung in Kennwort“, in der
-Sprache des Browsers, aus den Paraglide-Texten beim Bauen eingesetzt) und öffnet bei einem Klick die
-Mitteilungen der App. Was passiert ist, holt die App erst nach dem Entsperren über ihre Sitzung.
+**Web push** (RFC 8030, VAPID according to RFC 8292): A device switches push on only after a click; only
+then does the browser ask for permission for notifications. It subscribes at its browser's push
+service (Google, Mozilla, Apple, Microsoft) with the server's public VAPID key and
+sends the server only the address of the subscription. The server sends an **empty
+push** to this address: no content, no kind, no ID, only `TTL` (one day), `Urgency: normal`, the fixed
+`Topic: kennwort` and the VAPID JWT (ES256, `aud` is the origin of the push service, `exp` twelve
+hours). For it, the service worker always shows the same text (“New notification in Kennwort”, in the
+browser's language, inserted from the Paraglide texts at build time) and on a click opens the
+app's notifications. What happened is fetched by the app only after unlocking, through its session.
 
-Entscheidung: kein verschlüsselter Inhalt nach RFC 8291. Ein Push-Dienst sieht ohnehin, wann und an
-welches Gerät etwas geht; mit Inhalt sähe er dazu dessen Länge, und der Server bräuchte ECDH über
-P-256, HKDF und AES-GCM nur für ein paar Bytes, die die App ohnehin über ihre Sitzung holt. Leer
-braucht es kein Paket und keine Testvektoren. VAPID signiert WebCrypto im Server (`crypto.subtle`,
-ECDSA P-256 mit SHA-256); dessen Ausgabe r‖s ist genau die Form, die JWS verlangt.
+Decision: no encrypted content according to RFC 8291. A push service sees in any case when and to
+which device something goes; with content it would also see its length, and the server would need ECDH over
+P-256, HKDF and AES-GCM only for a few bytes that the app fetches through its session anyway. Empty,
+it needs no package and no test vectors. VAPID is signed by WebCrypto in the server (`crypto.subtle`,
+ECDSA P-256 with SHA-256); its output r‖s is exactly the form that JWS requires.
 
-Den VAPID-Schlüssel erzeugt der Server beim ersten Start und legt ihn in seiner Datenbank ab
-(`server_keys`). Er sagt den Push-Diensten nur, welcher Server schickt; er öffnet nichts.
+The server generates the VAPID key on its first start and stores it in its database
+(`server_keys`). It tells the push services only which server is sending; it opens nothing.
 
-Was ein Push-Dienst sieht: die Adresse des Geräts (die er selbst vergeben hat), die Adresse und
-den öffentlichen Schlüssel des Servers, den Absender aus `KENNWORT_PUSH_SUBJECT`, Zeitpunkt und
-Häufigkeit der Pushes. Er sieht nicht, wer etwas getan hat, was und in welchem Tresor.
+What a push service sees: the address of the device (which it assigned itself), the address and
+the public key of the server, the sender from `KENNWORT_PUSH_SUBJECT`, time and
+frequency of the pushes. It does not see who did something, what, and in which vault.
 
-Der Server schickt nur an Push-Dienste der üblichen Browser (`fcm.googleapis.com`,
-`*.push.services.mozilla.com`, `*.push.apple.com`, `*.notify.windows.com`, weitere über
-`KENNWORT_PUSH_HOSTS`), nur über HTTPS auf dem Standard-Port und ohne Weiterleitungen; eine Adresse,
-die ein Client schickt, kann ihn so nicht in sein eigenes Netz rufen lassen (SSRF). Ein Konto hat
-höchstens 20 Abos. Ein Abo gehört zur Sitzung, die es gespeichert hat: Ist die Sitzung zu Ende
-(abgemeldet, ersetzt, Konto ausgetreten oder neue Schlüssel), löscht der Server das Abo beim
-nächsten Push, statt zu schicken. Antwortet der Push-Dienst mit 404 oder 410, hat er das Abo
-verworfen, und der Server löscht es auch. Welche Arten als Push gehen, wählt jede Person je Art
-(`/api/notifications/preferences`, ohne Wahl alle); in der App erscheinen immer alle.
+The server sends only to push services of the common browsers (`fcm.googleapis.com`,
+`*.push.services.mozilla.com`, `*.push.apple.com`, `*.notify.windows.com`, more through
+`KENNWORT_PUSH_HOSTS`), only over HTTPS on the standard port and without redirects; so an address
+that a client sends cannot make it call into its own network (SSRF). An account has
+at most 20 subscriptions. A subscription belongs to the session that stored it: If the session has ended
+(signed out, replaced, account left or new keys), the server deletes the subscription on the
+next push instead of sending. If the push service answers with 404 or 410, it has discarded the
+subscription, and the server deletes it too. Which kinds go out as a push is chosen by each person per kind
+(`/api/notifications/preferences`, without a choice all); in the app all of them always appear.
 
-Die Content Security Policy und die Prüfung des Service Workers (P-16) bleiben, wie sie sind: Das
-Abo spricht der Browser selbst mit dem Push-Dienst ab, die Seite lädt nichts von dort. `sw.js`
-bekommt `push` und `notificationclick` dazu und bleibt reproduzierbar (K-408).
+The content security policy and the check of the service worker (P-16) stay as they are: The
+browser itself arranges the subscription with the push service, the page loads nothing from there. `sw.js`
+gains `push` and `notificationclick` and stays reproducible (K-408).
 
-**Mail** baut K-602 nicht: Der Server kennt keine Mail-Adressen (Konten haben nur IDs), sie kämen
-als neue persönliche Daten mit Bestätigung und einem SMTP-Client dazu. Steht in der Bauliste unter
-„Zurückgestellt“.
+**Mail** is not built by K-602: The server knows no mail addresses (accounts have only IDs); they would come
+as new personal data, with confirmation and an SMTP client on top. This is in the build list under
+“Deferred”.
 
-Restrisiko:
+Residual risk:
 
-- Eine Mitteilung ist das Wort des Servers, kein Beweis. Ein bösartiger Server kann Mitteilungen
-  weglassen, erfinden oder zu spät schicken. Darum handelt die App nie auf eine Mitteilung hin; sie
-  führt nur zur Seite, auf der der Client selbst prüft (Mitglieder, Log, Notfall). Gerade eine Bitte
-  um Notfallzugriff kann ein bösartiger Server verschweigen, in der Mitteilung wie im Hinweis über
-  jeder Seite; das ist das Restrisiko von P-14 (die Wartezeit setzt nur der Server durch), das
-  Mitteilungen nicht größer und nicht kleiner machen.
-- Wer die Datenbank hat, hat den VAPID-Schlüssel und die Push-Adressen und kann leere Pushes an die
-  Geräte schicken: „Neue Mitteilung“ ohne Inhalt, lästig, nicht gefährlich.
-- Ein Push-Dienst lernt aus Zeitpunkt und Häufigkeit, wann in einer Firma etwas geschieht. `Topic`
-  fasst wartende Pushes für ein Gerät, das aus ist, zu einem zusammen.
+- A notification is the server's word, not proof. A malicious server can leave out notifications,
+  make them up or send them too late. That is why the app never acts on a notification; it
+  only leads to the page on which the client itself checks (members, log, emergency). A request
+  for emergency access in particular can be concealed by a malicious server, in the notification as in the notice above
+  every page; this is the residual risk of P-14 (only the server enforces the waiting time), which
+  notifications make neither larger nor smaller.
+- Whoever has the database has the VAPID key and the push addresses and can send empty pushes to the
+  devices: “New notification” without content, annoying, not dangerous.
+- A push service learns from time and frequency when something happens in a company. `Topic`
+  combines waiting pushes for a device that is off into one.
 
-Umgesetzt in `packages/core/src/notifications/` (Zod-Schemas, nur IDs), `apps/server/src/notifications/`
-(Tabellen, Schreiben aus den Ereignissen, Routen, SSE, VAPID, leerer Push),
-`packages/client/src/session/notifications-api.ts`, `apps/web/src/notifications/` (Glocke, Seite,
-Push-Einstellungen) und `apps/web/src/sw/push.ts` (Text und Klick im Service Worker).
+Implemented in `packages/core/src/notifications/` (Zod schemas, only IDs), `apps/server/src/notifications/`
+(tables, writing from the events, routes, SSE, VAPID, empty push),
+`packages/client/src/session/notifications-api.ts`, `apps/web/src/notifications/` (bell, page,
+push settings) and `apps/web/src/sw/push.ts` (text and click in the service worker).
 
-**Wehrt ab:** E-14.
+**Defends against:** E-14.
 
-### P-25 Anmeldung über OpenID Connect
+### P-25 Sign-in with OpenID Connect { #p-25-anmeldung-uber-openid-connect }
 
-Firmen, die schon einen Anmeldedienst haben (Keycloak, Authentik, Entra ID, in der Suite Kontext),
-können ihn mit Kennwort verbinden (K-604). Der Grundsatz: **Die Ende-zu-Ende-Verschlüsselung hängt
-nicht am Anmeldedienst.** Er bestätigt nur, wer sich anmeldet. Er sieht und verteilt nie einen
-Schlüssel, kein Gerät bekommt von ihm einen, und er gibt niemandem von selbst Zugriff.
+Companies that already have an identity provider (Keycloak, Authentik, Entra ID, in the suite Kontext)
+can connect it to Kennwort (K-604). The principle: **The end-to-end encryption does not
+depend on the identity provider.** It only confirms who is signing in. It never sees or distributes a
+key, no device gets one from it, and it gives nobody access on its own.
 
-**Client nach OpenID Connect Core 1.0**, im Server (`apps/server/src/oidc/`), ohne neues Paket:
+**Client according to OpenID Connect Core 1.0**, in the server (`apps/server/src/oidc/`), without a new package:
 
-1. Konfiguration über `KENNWORT_OIDC_ISSUER`, `KENNWORT_OIDC_CLIENT_ID`,
-   `KENNWORT_OIDC_CLIENT_SECRET`, `KENNWORT_OIDC_SCOPES` (muss `openid` enthalten) und
-   `KENNWORT_OIDC_NAME` (Beschriftung des Knopfs). Der Issuer braucht TLS, außer auf dem eigenen
-   Rechner (Tests). Das Client-Geheimnis steht nie im Log und geht nie an einen Client.
-2. Discovery: Die Konfiguration muss genau den eingestellten Issuer nennen (Discovery §4.3), ihre
-   Adressen brauchen TLS. Der Server hält sie eine Stunde, die Schlüssel (JWKS) ebenso und fragt
-   bei einem unbekannten `kid` höchstens einmal in der Minute neu.
-3. `GET /auth/oidc/start`: Authorization Code mit PKCE (S256, RFC 7636), `state` und `nonce` (je 256
-   Bit). Der Server hält vom `state` nur einen Hash, Nonce und Verifier bei sich; der Browser bekommt
-   ein Cookie (`HttpOnly`, `SameSite=Lax`, nur `/auth/oidc`, zehn Minuten), dessen Hash zum Ablauf
-   passen muss. Ein Rückruf aus einem anderen Browser (Login-CSRF), ein zweiter Rückruf mit
-   demselben `state` und einer nach zehn Minuten finden nichts.
-4. `GET /auth/oidc/callback`: Der Server tauscht den Code mit dem Verifier ein (bei vertraulichem
-   Client mit `client_secret_basic`) und prüft das ID-Token nach Core §3.1.3.7: Signatur mit einem
-   Schlüssel aus dem JWKS, nur RS256, PS256, ES256 und EdDSA (nie `none`, nie HMAC, dessen Geheimnis
-   sonst der öffentliche Schlüssel wäre), der Schlüssel muss zu Algorithmus, `kid` und Zweck `sig`
-   passen, kein unbekanntes `crit`; dann `iss` genau, `aud` enthält die Client-ID, bei mehreren
-   Empfängern oder gesetztem `azp` muss `azp` die Client-ID sein, `exp` nicht abgelaufen, `iat`
-   nicht in der Zukunft und höchstens zehn Minuten alt (je 60 s Spiel), `nonce` genau die des
-   Ablaufs. WebCrypto prüft die Signatur; ein eigenes Verfahren gibt es nicht.
-5. Die Person ist **Issuer und `sub`**, nie eine Mail-Adresse und nie ein Name: Ein Konto wird nur
-   über ein gespeichertes Paar aus Issuer und `sub` gefunden (`oidc_identities`, eindeutig). Wer
-   dieselbe Mail-Adresse unter einem anderen `sub` hat, ist jemand anderes.
-6. Das Ergebnis geht als Einmal-Ticket (256 Bit, der Server hält nur einen Hash, 15 Minuten) im
-   Fragment einer Weiterleitung an `/oidc` der App (P-16: ein Anmeldeablauf über `/auth` endet mit
-   einer Weiterleitung). Die App nimmt das Fragment vor dem ersten Rendern aus Adresse und Verlauf,
-   wie bei Einladung und Einmal-Link.
+1. Configuration through `KENNWORT_OIDC_ISSUER`, `KENNWORT_OIDC_CLIENT_ID`,
+   `KENNWORT_OIDC_CLIENT_SECRET`, `KENNWORT_OIDC_SCOPES` (must contain `openid`) and
+   `KENNWORT_OIDC_NAME` (label of the button). The issuer needs TLS, except on one's own
+   computer (tests). The client secret is never in the log and never goes to a client.
+2. Discovery: The configuration must name exactly the configured issuer (Discovery §4.3), and its
+   addresses need TLS. The server keeps it for an hour, the keys (JWKS) likewise, and for
+   an unknown `kid` asks again at most once a minute.
+3. `GET /auth/oidc/start`: Authorization code with PKCE (S256, RFC 7636), `state` and `nonce` (256
+   bits each). Of the `state` the server keeps only a hash, and nonce and verifier it keeps to itself; the browser gets
+   a cookie (`HttpOnly`, `SameSite=Lax`, only `/auth/oidc`, ten minutes) whose hash must match the
+   flow. A callback from another browser (login CSRF), a second callback with
+   the same `state` and one after ten minutes find nothing.
+4. `GET /auth/oidc/callback`: The server exchanges the code with the verifier (for a confidential
+   client with `client_secret_basic`) and checks the ID token according to Core §3.1.3.7: signature with a
+   key from the JWKS, only RS256, PS256, ES256 and EdDSA (never `none`, never HMAC, whose secret
+   would otherwise be the public key), the key must match algorithm, `kid` and use `sig`,
+   no unknown `crit`; then `iss` exactly, `aud` contains the client ID, with several
+   audiences or a set `azp` the `azp` must be the client ID, `exp` not passed, `iat`
+   not in the future and at most ten minutes old (60 s of leeway each), `nonce` exactly that of the
+   flow. WebCrypto checks the signature; there is no home-made method.
+5. The person is **issuer and `sub`**, never a mail address and never a name: An account is found only
+   through a stored pair of issuer and `sub` (`oidc_identities`, unique). Whoever
+   has the same mail address under another `sub` is someone else.
+6. The result goes as a one-time ticket (256 bits, the server keeps only a hash, 15 minutes) in the
+   fragment of a redirect to `/oidc` of the app (P-16: a sign-in flow through `/auth` ends with
+   a redirect). The app takes the fragment out of address and history before the first render,
+   as for the invitation and the one-time link.
 
-**Ein bestehendes Konto bekommt keine Sitzung vom Anmeldedienst.** Das Ticket nennt nur die
-Konto-ID; die App geht zum Entsperren, und das Konto meldet sich wie immer mit dem Schlüssel aus der
-Passphrase an ([P-02](#p-02-anmelden)). Ein gekaperter oder bösartiger Anmeldedienst kann so weder
-Geheimtexte abholen noch mit der Sitzung eines Admins Mitglieder entfernen. Verknüpft wird ein
-Konto nur aus einer eigenen Sitzung heraus (`POST /api/oidc/link`, dann derselbe Ablauf), einmal und
-nur mit einer Person, die noch keinem anderen Konto gehört.
+**An existing account gets no session from the identity provider.** The ticket names only the
+account ID; the app goes to unlocking, and the account signs in as always with the key from the
+passphrase ([P-02](#p-02-anmelden)). A hijacked or malicious identity provider can thus neither
+fetch ciphertexts nor remove members with an admin's session. An account is linked
+only from within a session of its own (`POST /api/oidc/link`, then the same flow), once and
+only with a person who does not yet belong to another account.
 
-**Aufnahme neuer Personen**, wie eine Einladung ([P-08](#p-08-einladung)), nur ohne Geheimnis im
-Link, darum mit Codevergleich:
+**Enrolling new people**, like an invitation ([P-08](#p-08-einladung)), only without a secret in the
+link, and therefore with a code comparison:
 
-1. Ein Inhaber oder Admin erlaubt sie für seine Firma (`PUT /api/oidc/enrolment`) und gibt den Link
-   zum Beitreten weiter (`/auth/oidc/start?company=<Firmen-ID>`; erlaubt nur eine Firma auf dem
-   Server die Aufnahme, geht es auch ohne). Ohne Erlaubnis bekommt eine unbekannte Person nichts.
-2. Für eine unbekannte Person nennt das Ticket den öffentlichen Wurzelschlüssel der Firma. Das Gerät
-   merkt ihn sich beim ersten Kontakt (TOFU), wählt Konto-ID, Secret Key und Passphrase selbst und
-   legt das Konto an wie ein Eingeladener ([P-01](#p-01-konto-anlegen)); zum Server gehen nur IDs,
-   der öffentliche Anmelde-Schlüssel und die Geheimtexte. Das Konto ist ein Mitglied ohne Zertifikat
-   und ohne Tresor; Inhaber und Admins bekommen die Mitteilung `member-enrolled`.
-3. Das Gerät zeigt zwei Codes (F-04, 60 Ziffern): den des eigenen Bündels und den des gemerkten
-   Wurzelschlüssels. Der Inhaber oder Admin sieht in der Mitgliederliste dieselben beiden („Code
-   vergleichen“) und vergleicht sie mit der Person, persönlich oder am Telefon. Erst dann
-   zertifiziert sein Client das Bündel, immer als Mitglied (`certifyEnrolled`), gleich welche Rolle
-   der Server nennt; das Bündel merkt er sich im Kontozustand wie bei einer Einladung, ein anderes
-   Bündel für dasselbe Konto lehnt er ab.
+1. An owner or admin allows it for their company (`PUT /api/oidc/enrolment`) and passes on the link
+   to join (`/auth/oidc/start?company=<company ID>`; if only one company on the
+   server allows enrollment, it also works without). Without permission, an unknown person gets nothing.
+2. For an unknown person, the ticket names the company's public root key. The device
+   remembers it on first contact (TOFU), chooses account ID, Secret Key and passphrase itself and
+   creates the account like someone invited ([P-01](#p-01-konto-anlegen)); only IDs,
+   the public login key and the ciphertexts go to the server. The account is a member without a certificate
+   and without a vault; owners and admins get the notification `member-enrolled`.
+3. The device shows two codes (F-04, 60 digits): that of its own bundle and that of the remembered
+   root key. The owner or admin sees the same two in the member list (“Compare
+   code”) and compares them with the person, face to face or on the phone. Only then
+   does their client certify the bundle, always as a member (`certifyEnrolled`), no matter which role
+   the server names; it remembers the bundle in the account state as for an invitation and rejects a different
+   bundle for the same account.
 
-Ein Bündel, das der Server oder der Anmeldedienst unterschiebt, hat einen anderen Code; ein
-Wurzelschlüssel, den der Server dem neuen Gerät unterschiebt, auch. Der Server markiert ein solches
-Konto in der Mitgliederliste (`oidc`); die Markierung wählt nur den Weg der Prüfung, sie ersetzt sie
-nicht.
+A bundle that the server or the identity provider slips in has a different code; so does a
+root key that the server slips to the new device. The server marks such an
+account in the member list (`oidc`); the mark only selects the way of checking, it does not replace
+the check.
 
-Was der Server zusätzlich speichert: Issuer, `sub` und den Namen, den der Anmeldedienst nennt (eine
-Beschriftung wie die einer Einladung, sie bestätigt nichts), welche Firmen die Aufnahme erlauben,
-laufende Abläufe (Hashes, Nonce, Verifier, zehn Minuten) und Tickets (Hash, 15 Minuten). Kein Token
-des Anmeldedienstes wird gespeichert.
+What the server stores in addition: issuer, `sub` and the name that the identity provider gives (a
+label like that of an invitation, it confirms nothing), which companies allow enrollment,
+running flows (hashes, nonce, verifier, ten minutes) and tickets (hash, 15 minutes). No token
+of the identity provider is stored.
 
-Restrisiko:
+Residual risk:
 
-- Ein bösartiger Anmeldedienst kann Konten anlegen lassen, die auf einen Codevergleich warten. Das
-  braucht einen Menschen, der den Code vergleicht.
-- Wer den Codevergleich überspringt, zertifiziert auch ein untergeschobenes Bündel; wie bei jedem
-  Vergleichscode schützt nur der Vergleich. Das TOFU des Wurzelschlüssels deckt der zweite Code ab
-  ([P-07](#p-07-firmen-wurzelschlussel-und-zertifikate), Restrisiko des ersten Kontakts).
-- Sperrt der Anmeldedienst jemanden, kommt die Person über ihre Passphrase weiter in Kennwort, bis
-  ein Admin sie aus der Firma entfernt (K-307). Eine Abmeldung beim Anmeldedienst entzieht nichts;
-  SCIM, das das melden würde, ist zurückgestellt (Bauliste).
+- A malicious identity provider can have accounts created that wait for a code comparison. This
+  needs a human who compares the code.
+- Whoever skips the code comparison also certifies a bundle that was slipped in; as with every
+  comparison code, only the comparison protects. The TOFU of the root key is covered by the second code
+  ([P-07](#p-07-firmen-wurzelschlussel-und-zertifikate), residual risk of the first contact).
+- If the identity provider blocks someone, the person still gets into Kennwort with their passphrase until
+  an admin removes them from the company (K-307). A sign-out at the identity provider revokes nothing;
+  SCIM, which would report this, is deferred (build list).
 
-Umgesetzt in `apps/server/src/oidc/` (`settings.ts`, `provider.ts`, `jwt.ts`, `store.ts`,
+Implemented in `apps/server/src/oidc/` (`settings.ts`, `provider.ts`, `jwt.ts`, `store.ts`,
 `callback.ts`, `routes.ts`, `api-routes.ts`), `apps/server/src/db/oidc-schema.ts`,
-`packages/core/src/auth/oidc.ts` (Schemas), `packages/core/src/membership/members.ts`
-(`enrolled`, `certifyEnrolled`), `packages/client/src/session/oidc-api.ts` und in der Web-App in
-`apps/web/src/oidc/` und `apps/web/src/members/enrolled.ts`. Getestet gegen einen nachgebauten
-Anmeldedienst (`apps/server/src/testing/fake-idp.ts`), auch in Playwright.
+`packages/core/src/auth/oidc.ts` (schemas), `packages/core/src/membership/members.ts`
+(`enrolled`, `certifyEnrolled`), `packages/client/src/session/oidc-api.ts` and in the web app in
+`apps/web/src/oidc/` and `apps/web/src/members/enrolled.ts`. Tested against a replica
+identity provider (`apps/server/src/testing/fake-idp.ts`), also in Playwright.
 
-**Wehrt ab:** E-02, E-03, E-06, E-27.
+**Defends against:** E-02, E-03, E-06, E-27.
 
-### P-26 Deep Links
+### P-26 Deep links { #p-26-deep-links }
 
-Andere Apps verweisen auf einen Eintrag oder Tresor nur über offene Wege (K-604): die Adressen der
-App (`/vaults/<id>`, `/vaults/<id>/<eintrag>`, `/entries/<eintrag>`) und das Schema
-`web+kennwort:` (`protocol_handlers` im Manifest; der Browser gibt es an `/open?link=…`), später in
-der Mobile-App `kennwort:`. Ein Link trägt nur IDs (base64url, höchstens 64 Zeichen), nie ein
-Geheimnis; `/open` nimmt nur `vault/<id>`, `vault/<id>/entry/<id>` und `entry/<id>` und führt alles
-andere zu allen Einträgen. Ein Link öffnet nichts von selbst: Gesperrt zeigt die App das Entsperren,
-und danach nur, was das Konto lesen darf.
+Other apps refer to an entry or vault only by open means (K-604): the addresses of the
+app (`/vaults/<id>`, `/vaults/<id>/<entry>`, `/entries/<entry>`) and the scheme
+`web+kennwort:` (`protocol_handlers` in the manifest; the browser passes it to `/open?link=…`), later in
+the mobile app `kennwort:`. A link carries only IDs (base64url, at most 64 characters), never a
+secret; `/open` accepts only `vault/<id>`, `vault/<id>/entry/<id>` and `entry/<id>` and leads everything
+else to all entries. A link opens nothing on its own: While locked, the app shows the unlock screen,
+and after that only what the account may read.
 
-Umgesetzt in `apps/web/src/deep-link.ts` und `apps/web/public/manifest.webmanifest`.
+Implemented in `apps/web/src/deep-link.ts` and `apps/web/public/manifest.webmanifest`.
 
-**Wehrt ab:** E-14.
+**Defends against:** E-14.
 
-### P-27 Mehrere Firmen, Übergabe an den Kunden und QR-Etiketten
+### P-27 Several companies, handover to the customer and QR labels { #p-27-mehrere-firmen-ubergabe-an-den-kunden-und-qr-etiketten }
 
-Für Handwerk und IT-Dienstleister (K-605): eine Person in mehreren Firmen, ein Tresor, der an den
-Kunden geht, und ein Etikett am Gerät, das zum Eintrag führt.
+For trades and IT service providers (K-605): one person in several companies, a vault that goes to the
+customer, and a label on the device that leads to the entry.
 
-**Mehrere Firmen in einem Konto.** Jede Firma behält ihr eigenes Konto auf dem Server: eigene
-Konto-ID, eigener AK, eigene Schlüssel, eigenes Zertifikat ihres Wurzelschlüssels, eigene Logs. Der
-Server trennt sie wie zwei beliebige Konten ([P-15](#p-15-was-der-server-sieht)); an seinem
-Datenmodell (ein Konto, eine Firma) ändert sich nichts. Was sie zu einem Konto macht, liegt im
-Kontozustand des Kontos, das die Person mit ihrer Passphrase entsperrt (Stammkonto): je weiterer
-Firma deren Konto-ID, ihr Secret Key und eine Passphrase, die das Gerät aus 32 Zufallsbyte macht und
-nie zeigt, dazu der Name, den die Person der Firma gibt (`linked` im Kontozustand, F-01 unter AK).
-Dieser Name gehört der Person und bleibt, wenn die Firma sich umbenennt; das Stammkonto heißt im
-Umschalter nach seiner Richtlinie (F-07 v2). Beim Anlegen einer Firma ist der eingegebene Name beides,
-und das Gerät signiert dazu den eigenen Namen ins Zertifikat, wie bei der ersten Firma.
+**Several companies in one account.** Every company keeps its own account on the server: its own
+account ID, its own AK, its own keys, its own certificate from its root key, its own logs. The
+server keeps them apart like any two accounts ([P-15](#p-15-was-der-server-sieht)); nothing changes in its
+data model (one account, one company). What makes them one account is in the
+account state of the account that the person unlocks with their passphrase (home account): for each further
+company its account ID, its Secret Key and a passphrase that the device makes from 32 random bytes and
+never shows, plus the name that the person gives the company (`linked` in the account state, F-01 under AK).
+This name belongs to the person and stays when the company renames itself; in the switcher the home account
+is named after its policy (F-07 v2). When a company is created, the name entered is both,
+and the device also signs the person's own name into the certificate, as for the first company.
 
 ```text
-linked[konto-ID] = { name, at, credentials?: { secretKey (16 Byte), passphrase (32 Byte base64url) } }
+linked[account ID] = { name, at, credentials?: { secretKey (16 bytes), passphrase (32 bytes base64url) } }
 ```
 
-- **Beitreten** mit einem Einladungslink ([P-08](#p-08-einladung)) oder **anlegen** mit dem
-  Einrichtungs-Code ([P-01](#p-01-konto-anlegen)) geht nur vom Stammkonto aus: Das Gerät legt das
-  neue Konto genau wie für eine neue Person an, mit dem Wurzel-Fingerabdruck aus dem Link und dem
-  MAC über das Bündel; der Admin der anderen Firma bestätigt es wie jedes andere. Der Zugang wird
-  zuerst in den Kontozustand geschrieben und erst danach das Konto beim Server angelegt: Ein Konto,
-  das das Stammkonto nicht wieder erreicht, wäre für immer verloren; ein Zugang zu einem Konto, das
-  nie entstand, wird wieder entfernt. Ein eigenes Recovery-Kit bekommt das weitere Konto nicht; es
-  hängt am Kit des Stammkontos (und an der Firmen-Recovery seiner Firma, [P-13](#p-13-firmen-recovery)).
-- **Wechseln** meldet das Gerät beim weiteren Konto an ([P-02](#p-02-anmelden), mit der
-  gespeicherten Passphrase und dem Secret Key) und öffnet es ([P-03](#p-03-entsperren)); das
-  Stammkonto bleibt im Speicher offen. War es nur aus der Offline-Kopie entsperrt, meldet das Gerät
-  es vor dem Wechsel wieder an und wartet darauf höchstens drei Sekunden. Zurück geht es ohne Anmeldung, und das weitere Konto wird dabei
-  im Speicher überschrieben. Das Sperren überschreibt beide. Die Offline-Kopie
-  ([P-22](#p-22-offline-kopie)) gehört dem Stammkonto: Solange eine andere Firma offen ist, hält und
-  liefert sie nichts, sonst mischten sich deren Antworten hinein.
-- **Entfernen** nimmt den Zugang aus dem Kontozustand und lässt einen Grabstein mit Name und Zeit:
-  Beim Zusammenführen gewinnt die Entfernung, damit ein Gerät, das sie noch nicht kennt, den Zugang
-  nicht zurückbringt. Das Konto in der anderen Firma bleibt; aus der Firma nimmt es deren Inhaber
+- **Joining** with an invitation link ([P-08](#p-08-einladung)) or **creating** with the
+  setup code ([P-01](#p-01-konto-anlegen)) works only from the home account: The device creates the
+  new account exactly as for a new person, with the root fingerprint from the link and the
+  MAC over the bundle; the admin of the other company confirms it like any other. The access is
+  first written to the account state and only then is the account created on the server: An account
+  that the home account cannot reach again would be lost forever; an access to an account that
+  never came into being is removed again. The further account gets no recovery kit of its own; it
+  depends on the home account's kit (and on the company recovery of its company, [P-13](#p-13-firmen-recovery)).
+- **Switching** signs the device in to the further account ([P-02](#p-02-anmelden), with the
+  stored passphrase and the Secret Key) and opens it ([P-03](#p-03-entsperren)); the
+  home account stays open in memory. If that was unlocked only from the offline copy, the device signs it
+  in again before the switch and waits at most three seconds for this. Going back works without a sign-in, and the further account is overwritten
+  in memory in the process. Locking overwrites both. The offline copy
+  ([P-22](#p-22-offline-kopie)) belongs to the home account: As long as another company is open, it stores and
+  delivers nothing, otherwise that company's answers would get mixed into it.
+- **Removing** takes the access out of the account state and leaves a tombstone with name and time:
+  When merging, the removal wins, so that a device that does not know of it yet does not bring the access
+  back. The account in the other company stays; it is removed from the company by that company's owner
   ([P-11](#p-11-austritt-und-schlusselwechsel)).
-- Über OpenID Connect bleibt eine Person ein Konto in einer Firma ([P-25](#p-25-anmeldung-uber-openid-connect)):
-  Wer schon verknüpft ist und dem Link zum Beitreten einer anderen Firma folgt, bekommt nur sein
-  bestehendes Konto genannt, keine Aufnahme dort; weitere Firmen kommen über Einladungen.
+- Through OpenID Connect, a person remains one account in one company ([P-25](#p-25-anmeldung-uber-openid-connect)):
+  Whoever is already linked and follows another company's link to join is only told their
+  existing account, with no enrollment there; further companies come through invitations.
 
-Die Web-App baut für jede Firma auf dem Bildschirm alles neu auf (Tresore, Einträge, Cache,
-Richtlinie, Sperrzeit). Die Extension kennt weiter nur das Konto, das in ihr eingegeben wurde.
+The web app builds everything anew for every company on the screen (vaults, entries, cache,
+policy, lock time). The extension still knows only the account that was entered in it.
 
-**Übergabe an den Kunden.** Ein Tresor geht an eine andere Firma des Kontos, in der Regel die des
-Kunden, in der der Handwerker ein bestätigtes Konto hat. Der Server bekommt dabei nichts, was ein
-neuer Tresor nicht ohnehin bringt:
+**Handover to the customer.** A vault goes to another company of the account, usually that of the
+customer, in which the tradesperson has a confirmed account. In the process the server gets nothing that a
+new vault would not bring anyway:
 
-1. In der eigenen Firma entschlüsselt das Gerät die Einträge des Tresors; sie bleiben bis zum Ende,
-   bis zum Abbrechen oder bis zum Sperren im Speicher. Markierungen „Zum Ändern“ fallen weg, sie
-   nennen Konten der eigenen Firma.
-2. Es wechselt in die Firma des Kunden und legt dort einen neuen Tresor an
-   ([P-05](#p-05-tresor-anlegen-und-mitglieder-aufnehmen), Genesis vom Konto des Handwerkers), schreibt
-   jeden Eintrag über den normalen Weg neu ([P-09](#p-09-eintrage-speichern-und-lesen): neue
-   Eintrags-Schlüssel, AAD mit neuem Tresor, signiert) und nimmt die Person, die der Kunde ist, als
-   Verwalter auf – nur, wenn der gemerkte Wurzelschlüssel dieser Firma sie bestätigt.
-3. Danach signiert der Handwerker, solange er noch Verwalter ist, für sich selbst `rolle` mit
-   „bearbeiten“, damit er die Einträge bei der Wartung weiter pflegen kann. Stuft der Kunde ihn
-   später auf „lesen“ herab, schreibt dessen Client die Einträge des Handwerkers neu (P-09).
+1. In the tradesperson's own company, the device decrypts the vault's entries; they stay in memory until the end,
+   until cancellation or until locking. “To change” marks are dropped, they
+   name accounts of the own company.
+2. It switches to the customer's company and creates a new vault there
+   ([P-05](#p-05-tresor-anlegen-und-mitglieder-aufnehmen), genesis from the tradesperson's account), writes
+   every entry anew by the normal path ([P-09](#p-09-eintrage-speichern-und-lesen): new
+   entry keys, AAD with the new vault, signed) and adds the person who is the customer as a
+   manager – only if the pinned root key of this company confirms them.
+3. After that the tradesperson, as long as they are still a manager, signs `role` with “edit” for
+   themselves, so that they can keep maintaining the entries during maintenance work. If the customer later
+   downgrades them to “read”, the customer's client rewrites the tradesperson's entries (P-09).
 
-Ab dann entscheidet der Kunde: Er ist der einzige Verwalter. Entfernt er den Handwerker, wechselt
-sein Client den Schlüssel und schreibt jeden Eintrag unter seiner eigenen Signatur neu
-([P-11](#p-11-austritt-und-schlusselwechsel)). Einen Log-Eintrag, mit dem sich der Handwerker selbst
-wieder zum Verwalter macht, nimmt kein Client (kein Verwalter); ein Log, das der Server auf vor die
-Herabstufung zurückspielt oder gabelt, ist ein Rückfall bzw. eine Gabelung. Der Tresor in der
-eigenen Firma bleibt unverändert; gelöscht wird ein Tresor nur, wenn die letzte Person darin ihr
-Konto löscht ([P-28](#p-28-konto-loschen-und-daten-herunterladen)).
+From then on the customer decides: They are the only manager. If they remove the tradesperson,
+their client changes the key and rewrites every entry under its own signature
+([P-11](#p-11-austritt-und-schlusselwechsel)). A log entry with which the tradesperson makes themselves
+a manager again is accepted by no client (not a manager); a log that the server rolls back to before the
+downgrade or forks is a rollback or a fork, respectively. The vault in the
+own company stays unchanged; a vault is deleted only when the last person in it deletes their
+account ([P-28](#p-28-konto-loschen-und-daten-herunterladen)).
 
-**QR-Etiketten.** Ein Etikett für das Gerät oder die Anlage eines Eintrags trägt im QR-Code nur
-dessen Adresse in der App, `https://<server>/vaults/<tresor-ID>/<eintrag-ID>` ([P-26](#p-26-deep-links)),
-nie ein Passwort, einen Benutzernamen oder einen Titel; die Beschriftung daneben wählt die Person.
-Wer das Etikett fotografiert, kennt zwei IDs; geöffnet wird der Eintrag erst nach dem Entsperren und
-nur für ein Konto, das ihn lesen darf. Den Code erzeugt das Gerät (`uqr`), gedruckt wird über den
-Druckdialog des Browsers auf einer Seite in der Größe des Etiketts; zum Server geht nichts.
+**QR labels.** A label for the device or installation of an entry carries in the QR code only
+its address in the app, `https://<server>/vaults/<vault ID>/<entry ID>` ([P-26](#p-26-deep-links)),
+never a password, a username or a title; the person chooses the caption next to it.
+Whoever photographs the label knows two IDs; the entry is opened only after unlocking and
+only for an account that may read it. The device generates the code (`uqr`), and it is printed through the
+browser's print dialog on a page the size of the label; nothing goes to the server.
 
-Restrisiken:
+Residual risks:
 
-- Der Server kann die Konten einer Person über Geräte-ID, Adresse und Zeit verbinden und erfährt so,
-  dass dieselbe Person in beiden Firmen ist, aber nichts aus deren Daten.
-- Wer das Stammkonto entsperrt, öffnet alle Firmen; ein verlorenes Stammkonto ohne Recovery-Kit
-  nimmt die Zugänge mit (die Firmen-Recovery der anderen Firmen bleibt).
-- Was der Handwerker vor der Übergabe kannte, kennt er weiter; der Schlüsselwechsel schützt nur, was
-  danach kommt. Der Kunde ändert Passwörter, die er nicht teilen will.
+- The server can link a person's accounts by device ID, address and time and so learns
+  that the same person is in both companies, but nothing from their data.
+- Whoever unlocks the home account opens all companies; a lost home account without a recovery kit
+  takes the credentials with it (the company recovery of the other companies remains).
+- What the tradesperson knew before the handover, they still know; the key change protects only what
+  comes after. The customer changes passwords that they do not want to share.
 
-Umgesetzt in `packages/core/src/account/linked.ts` (Zugänge, Zusammenführen, Grabsteine; wie
-`packages/crypto` mit Mutation-Tests bei 100 %), `apps/web/src/session/companies.ts` und
-`lock.ts` (Beitreten, Anlegen, Wechseln, Sperren), `apps/web/src/companies/`,
-`apps/web/src/handover/` und `apps/web/src/labels/`; getestet in
+Implemented in `packages/core/src/account/linked.ts` (credentials, merging, tombstones; like
+`packages/crypto` with mutation tests at 100%), `apps/web/src/session/companies.ts` and
+`lock.ts` (joining, creating, switching, locking), `apps/web/src/companies/`,
+`apps/web/src/handover/` and `apps/web/src/labels/`; tested in
 `packages/core/src/adversary/handover.test.ts`, `apps/server/src/tenancy/linked-accounts.test.ts`,
-`apps/server/src/oidc/oidc-companies.test.ts` und `e2e/handwerk.spec.ts`.
+`apps/server/src/oidc/oidc-companies.test.ts` and `e2e/handwerk.spec.ts`.
 
-**Wehrt ab:** E-06, E-07, E-08, E-10, E-14.
+**Defends against:** E-06, E-07, E-08, E-10, E-14.
 
-### P-28 Konto löschen und Daten herunterladen
+### P-28 Deleting an account and downloading data { #p-28-konto-loschen-und-daten-herunterladen }
 
-Eine Person löscht ihr Konto selbst (K-607, Art. 17 DSGVO) und lädt herunter, was der Server über
-sie speichert (Art. 15 und 20). Der Server kann ein Konto aus der Ende-zu-Ende-Verschlüsselung nicht
-allein entfernen: Die Tresor-Schlüssel wechselt nur der Client eines Verwalters (P-11). Darum geht
-das Löschen über dieselben signierten Mitgliedschaftsänderungen wie ein Austritt.
+A person deletes their account themselves (K-607, Art. 17 GDPR) and downloads what the server stores about
+them (Art. 15 and 20). The server cannot remove an account from the end-to-end encryption
+on its own: Only the client of a manager changes the vault keys (P-11). That is why
+deletion goes through the same signed membership changes as someone leaving.
 
-1. **Passphrase**: Das Gerät prüft die Passphrase zuerst an der eigenen versiegelten Kopie von AK
-   (`unlockWithPassphrase`); ein Tippfehler löscht nichts und zählt nicht als Fehlversuch. Dann holt
-   es mit der Sitzung eine Challenge (`POST /api/account/deletion/challenge`, zwei Minuten gültig,
-   nur für dieses Konto, `way = delete`) und antwortet mit dem Anmeldeschlüssel aus Passphrase und
-   Secret Key (F-05) unter dem Zweck `delete-account` (F-03). Eine solche Antwort meldet nie an, eine
-   Anmelde-Antwort löscht nie, und `POST /auth/login-key/verify` nimmt keine Lösch-Challenge. Eine
-   gestohlene Sitzung allein löscht also nichts; eine falsche Antwort zählt wie eine falsche
-   Anmeldung zur Sperre.
-2. **Was wird aus jedem Tresor** (`deletionPlan`, `packages/core/src/membership/account-deletion.ts`):
-   Ist niemand sonst im Log, wird der Tresor mit allen Versionen gelöscht (`drop`). Bleibt ein
-   anderer Verwalter, signiert das Gerät selbst sein `entfernen` (`leave`); der Verwalter-Client holt
-   den `schlüsselwechsel` nach, weil das Log nun einen Wechsel schuldet (`rotationDue`, P-11).
-   Verwaltet die Person den Tresor nicht, entfernt sie der nächste Verwalter-Client nach der
-   Mitgliederliste des Servers (`await`), wie beim Austritt. Ist sie die einzige Verwalterin eines
-   Tresors, in dem andere bleiben, wartet das Löschen (`sole-manager`): Ohne Verwalter könnte
-   niemand mehr den Schlüssel wechseln.
-3. **Was wird aus der Firma** (`companyFate`): Bleibt niemand sonst, geht die ganze Firma mit allen
-   Tresoren, Konten, dem Audit-Log und den Wurzelwechseln (`erase`). Bleiben andere, aber
-   kein anderer Inhaber, wartet das Löschen (`last-owner`), wie ein Inhaber sich nicht selbst
-   herabstufen kann.
-4. **Server**: `DELETE /api/account` prüft Challenge und Signatur, rechnet Schritt 2 und 3 nach den
-   gespeicherten Logs mit denselben Funktionen nach und löscht in einer Transaktion: Sitzungen,
-   Geräte, Passkeys, Anmeldeschlüssel, Push-Adressen, Mitteilungen, die Person beim Anmeldedienst,
-   Schlüsselbund, Kontozustand und beide AK-Kopien (geleert), verpackte Wurzel- und
-   Recovery-Schlüssel, die Hinterlegung, Notfallzugriffe, Einmal-Links, die eigene Einladung (ihre
-   Beschriftung nennt die Person) und offene Einladungen der Person, Anfragen, Freigaben an
-   sie und an sie verpackte Tresor-Schlüssel. Das Konto bleibt als ausgetreten stehen (`leftAt`), mit
-   öffentlichen Schlüsseln und Zertifikaten: Ohne sie verifizierte kein Log und kein Eintrag mehr,
-   den die Person signiert hat. Das Audit-Log bekommt `member-left` mit der Person als Handelnder und
-   Betroffener.
-5. **Mehrere Firmen** (P-27): Gelöscht wird nur vom Stammkonto aus. Das Gerät meldet sich mit den
-   gespeicherten Zugängen bei jedem weiteren Konto an, prüft alle, löscht dann jedes weitere Konto
-   mit dessen eigener Passphrase und zuletzt das Stammkonto, damit nie ein Konto übrig bleibt, dessen
-   Zugang nur das gelöschte Stammkonto kannte. Danach vergisst das Gerät das Konto samt Offline-Kopie.
-6. **Daten herunterladen**: `GET /api/account/export` liefert als JSON (`kennwort-privacy-export`,
-   Version 2) Konto, öffentliche Schlüssel und Zertifikate, die versiegelten Daten so, wie sie liegen,
-   Geräte mit Adresse und Browser (statt der Geräte-ID ihre SHA-256-Prüfsumme `deviceIdSha256`, seit
-   Version 2, [P-04](#p-04-neues-gerat)), Passkeys, die Person beim Anmeldedienst, Fehlversuche,
-   Mitteilungen, Push-Adressen, die Tresore, deren Log die Person nennt, mit ihrer Rolle,
-   Anfragen, Freigaben, Notfallzugriffe, Einmal-Links, Einladungen und die Audit-Ereignisse, in denen
-   sie handelt oder betroffen ist. Nicht darin sind Sitzungs-Token und Daten anderer Personen; die
-   Einträge stehen im verschlüsselten Export der App (P-19).
+1. **Passphrase**: The device first checks the passphrase against its own sealed copy of AK
+   (`unlockWithPassphrase`); a typo deletes nothing and does not count as a failed attempt. Then it uses the session to fetch
+   a challenge (`POST /api/account/deletion/challenge`, valid for two minutes,
+   only for this account, `way = delete`) and answers with the login key from passphrase and
+   Secret Key (F-05) under the purpose `delete-account` (F-03). Such an answer never signs in, a
+   sign-in answer never deletes, and `POST /auth/login-key/verify` accepts no deletion challenge. So a
+   stolen session alone deletes nothing; a wrong answer counts towards the lockout like a wrong
+   sign-in.
+2. **What becomes of each vault** (`deletionPlan`, `packages/core/src/membership/account-deletion.ts`):
+   If nobody else is in the log, the vault is deleted with all versions (`drop`). If another
+   manager remains, the device signs its own `remove` itself (`leave`); the manager's client
+   catches up on the `rotate`, because the log now owes a rotation (`rotationDue`, P-11).
+   If the person does not manage the vault, the next manager's client removes them according to the
+   server's member list (`await`), as when someone leaves. If they are the only manager of a
+   vault in which others remain, the deletion waits (`sole-manager`): Without a manager
+   nobody could change the key any more.
+3. **What becomes of the company** (`companyFate`): If nobody else remains, the whole company goes with all
+   vaults, accounts, the audit log and the root changes (`erase`). If others remain but
+   no other owner, the deletion waits (`last-owner`), just as an owner cannot downgrade
+   themselves.
+4. **Server**: `DELETE /api/account` checks challenge and signature, recomputes steps 2 and 3 from the
+   stored logs with the same functions and deletes in one transaction: sessions,
+   devices, passkeys, login keys, push addresses, notifications, the person at the identity provider,
+   key block, account state and both copies of AK (emptied), wrapped root and
+   recovery keys, the deposit, emergency accesses, one-time links, the person's own invitation (its
+   label names the person) and open invitations made by the person, requests, shares to
+   them and vault keys wrapped to them. The account stays as one that has left (`leftAt`), with
+   public keys and certificates: Without them, no log and no entry that the person
+   signed would verify any more. The audit log gets `member-left` with the person as actor and
+   as the one concerned.
+5. **Several companies** (P-27): Deletion works only from the home account. The device signs in with the
+   stored credentials for every further account, checks all of them, then deletes every further account
+   with its own passphrase and the home account last, so that no account is ever left over whose
+   access only the deleted home account knew. After that the device forgets the account together with the offline copy.
+6. **Downloading data**: `GET /api/account/export` delivers as JSON (`kennwort-privacy-export`,
+   version 2) account, public keys and certificates, the sealed data as it is stored,
+   devices with address and browser (instead of the device ID its SHA-256 checksum `deviceIdSha256`, since
+   version 2, [P-04](#p-04-neues-gerat)), passkeys, the person at the identity provider, failed attempts,
+   notifications, push addresses, the vaults whose log names the person, with their role,
+   requests, shares, emergency accesses, one-time links, invitations and the audit events in which
+   they are the actor or concerned. Not in it are session tokens and other people's data; the
+   entries are in the app's encrypted export (P-19).
 
-**Was andere Clients prüfen.** Ein selbst signiertes `entfernen` nimmt jeder Client nur von einem
-Verwalter zur signierten Zeit an; ein vom Server erfundenes im Namen eines anderen Mitglieds ist
-`not-manager`, eines mit falscher Signatur `bad-signature`. Mit ihrem alten Schlüssel nimmt sich die
-gelöschte Person nicht wieder auf (`not-manager`), und ein Log, das der Server auf vor ihr
-`entfernen` zurückspielt, ist ein Rückfall. Der neue Tresor-Schlüssel geht nur an die, die bleiben.
+**What other clients check.** Every client accepts a self-signed `remove` only from a
+manager at the signed time; one that the server made up in the name of another member is
+`not-manager`, one with a wrong signature `bad-signature`. With their old key, the
+deleted person cannot add themselves again (`not-manager`), and a log that the server rolls back to before their
+`remove` is a rollback. The new vault key goes only to those who remain.
 
-Restrisiken:
+Residual risks:
 
-- In Tresoren, die die Person nicht verwaltet hat, entscheidet bis zum Wechsel wie beim Austritt die
-  unsignierte Mitgliederliste des Servers (P-11).
-- Was die Person vor dem Löschen entschlüsselt hat, kennt sie weiter; die Markierung „Zum Ändern“
-  zeigt den anderen, was sie lesen konnte.
-- Konto-ID, öffentliche Schlüssel, Zertifikate und das Audit-Log der Firma bleiben, solange die Firma
-  besteht; in den Zertifikaten steht der signierte Name der Person. In Backups des Servers bleibt alles bis zu deren Löschung.
-- Schlägt nach dem Löschen eines weiteren Kontos das des Stammkontos fehl, ist die weitere Firma
-  schon weg; das Stammkonto bleibt und lässt sich erneut löschen.
+- In vaults that the person did not manage, the server's unsigned member list decides until the
+  rotation, as when someone leaves (P-11).
+- What the person decrypted before the deletion, they still know; the “To change” mark
+  shows the others what they could read.
+- Account ID, public keys, certificates and the company's audit log stay as long as the company
+  exists; the certificates contain the person's signed name. In backups of the server everything stays until they are deleted.
+- If, after a further account has been deleted, the deletion of the home account fails, the further company
+  is already gone; the home account stays and can be deleted again.
 
-Umgesetzt in `packages/core/src/membership/account-deletion.ts` (Mutation-Tests bei 100 %),
+Implemented in `packages/core/src/membership/account-deletion.ts` (mutation tests at 100%),
 `packages/core/src/auth/sign-in.ts` (`answerDeletionChallenge`), `apps/server/src/account/deletion.ts`,
-`erase.ts` und `privacy-export.ts`, `packages/client/src/account/deletion.ts` und
-`apps/web/src/privacy/`; getestet in `packages/core/src/adversary/account-deletion.test.ts`,
+`erase.ts` and `privacy-export.ts`, `packages/client/src/account/deletion.ts` and
+`apps/web/src/privacy/`; tested in `packages/core/src/adversary/account-deletion.test.ts`,
 `apps/server/src/account/deletion.test.ts`, `privacy-export.test.ts`,
-`apps/server/src/tenancy/linked-accounts.test.ts` und `e2e/privacy.spec.ts`.
+`apps/server/src/tenancy/linked-accounts.test.ts` and `e2e/privacy.spec.ts`.
 
-**Wehrt ab:** E-06, E-07, E-24.
+**Defends against:** E-06, E-07, E-24.

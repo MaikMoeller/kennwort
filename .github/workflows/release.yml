@@ -10,7 +10,7 @@ name: Release
 #
 # Issue 198: the image carries an SBOM (BuildKit, per platform) and a signed build provenance
 # (actions/attest, Sigstore keyless) for the digest of the multi-arch manifest; docs/updates.md,
-# "Ein Release prüfen", has the commands. Every action and workflow is pinned by commit
+# "Verifying a release", has the commands. Every action and workflow is pinned by commit
 # (scripts/pins.ts), and only the job merge, which runs no code of the repository, may sign.
 #
 # Signed with the loop's TEST release key (apps/web/scripts/release-build.ts): the real key is a
@@ -303,7 +303,7 @@ jobs:
         `bun run reproducible --release release.json` (docs/sicherheitsdesign.md, K-408).
 
   # After a finished version (not a release candidate) the implemented issues are closed with a link to the
-  # release, from the Werkbank (docs/mitwirken.md, „Vom Issue zum Release“)
+  # release, from the Werkbank (docs/mitwirken.md, “From issue to release”)
   issues-schliessen:
     needs: release
     uses: Speicherstadt/werkbank/.github/workflows/issues-schliessen.yml@56fcc32759452cb7ce3f5a0d4e106ec58b774836 # main

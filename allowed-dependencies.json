@@ -10,23 +10,23 @@
       "workspaces": ["packages/ui", "apps/web", "apps/extension"]
     },
     "@tanstack/solid-router": {
-      "reason": "TanStack Router for the web app's addresses and history, code-based routes without codegen (docs/plan.md, Entscheidungen; adopted as a release candidate at the user's request, the first line with Solid 2 support). Its router-core, history, cookie-es and seroval come along; its declared @solidjs/meta, @solid-primitives/refs, @solid-devtools/logger (Solid 1 packages) and isbot are imported by none of the code the web app uses or only by its server rendering, so none of them reaches the shipped bundle (checked with the bundle's source map)",
+      "reason": "TanStack Router for the web app's addresses and history, code-based routes without codegen (docs/plan.md, Decisions; adopted as a release candidate at the user's request, the first line with Solid 2 support). Its router-core, history, cookie-es and seroval come along; its declared @solidjs/meta, @solid-primitives/refs, @solid-devtools/logger (Solid 1 packages) and isbot are imported by none of the code the web app uses or only by its server rendering, so none of them reaches the shipped bundle (checked with the bundle's source map)",
       "workspaces": ["apps/web"]
     },
     "@tanstack/solid-query": {
-      "reason": "TanStack Query for the server data the pages load (devices, groups, members, policy): one in-memory cache per opened account, no persister, keys without secrets (docs/plan.md, Entscheidungen; release candidate with Solid 2 support, adopted at the user's request). Its only dependency is @tanstack/query-core",
+      "reason": "TanStack Query for the server data the pages load (devices, groups, members, policy): one in-memory cache per opened account, no persister, keys without secrets (docs/plan.md, Decisions; release candidate with Solid 2 support, adopted at the user's request). Its only dependency is @tanstack/query-core",
       "workspaces": ["apps/web"]
     },
     "@noble/ciphers": {
-      "reason": "XChaCha20-Poly1305, and AES-256, ChaCha20 and Salsa20 to read KeePass databases (KDBX 4, import only): audited, pure TypeScript, no dependencies of its own; the only cipher library packages/crypto may use (docs/plan.md, Kryptografie)",
+      "reason": "XChaCha20-Poly1305, and AES-256, ChaCha20 and Salsa20 to read KeePass databases (KDBX 4, import only): audited, pure TypeScript, no dependencies of its own; the only cipher library packages/crypto may use (docs/plan.md, Cryptography)",
       "workspaces": ["packages/crypto"]
     },
     "@noble/post-quantum": {
-      "reason": "ML-KEM-768 and X-Wing (X25519 + ML-KEM-768, draft-connolly-cfrg-xwing-kem) to wrap keys post-quantum hybrid; audited, pure TypeScript",
+      "reason": "ML-KEM-768 and X-Wing (X25519 + ML-KEM-768, draft-connolly-cfrg-xwing-kem) to wrap keys post-quantum hybrid; not independently audited yet, so only together with X25519; pure TypeScript",
       "workspaces": ["packages/crypto"]
     },
     "@noble/hashes": {
-      "reason": "SHA-2, HMAC, HKDF-SHA-512, Argon2id, and Argon2d to read KeePass databases (KDBX 4); audited, pure TypeScript, a dependency of the other @noble packages anyway",
+      "reason": "SHA-2, HMAC, HKDF-SHA-512, Argon2id, and Argon2d to read KeePass databases (KDBX 4); audited except for Argon2, pure TypeScript, a dependency of the other @noble packages anyway",
       "workspaces": ["packages/crypto"]
     },
     "@noble/curves": {
@@ -62,7 +62,7 @@
       "workspaces": ["apps/server"]
     },
     "lucide": {
-      "reason": "the icon data of lucide (DESIGN.md: lucide icons), framework-free arrays without dependencies; lucide-solid needs Solid 1 (splitProps, solid-js/web), so packages/ui renders the arrays itself (docs/plan.md, Entscheidungen)",
+      "reason": "the icon data of lucide (DESIGN.md: lucide icons), framework-free arrays without dependencies; lucide-solid needs Solid 1 (splitProps, solid-js/web), so packages/ui renders the arrays itself (docs/plan.md, Decisions)",
       "workspaces": ["packages/ui"]
     },
     "@fontsource-variable/geist": {

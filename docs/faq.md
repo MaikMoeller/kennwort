@@ -1,67 +1,67 @@
 ---
 title: FAQ
 description: >-
-  Häufige Fragen zu Kennwort: Kosten, Selbsthosten, Sicherheit bei einem gehackten Server,
-  vergessene Passphrase, Umzug von anderen Passwortmanagern und Anmeldedienste.
+  Frequently asked questions about Kennwort: cost, self-hosting, security when the server is hacked,
+  a forgotten passphrase, moving from other password managers and identity providers.
 ---
 
-# FAQ
+# FAQ { #faq }
 
-## Was kostet Kennwort?
+## What does Kennwort cost? { #was-kostet-kennwort }
 
-Nichts pro Benutzer. Kennwort ist Open Source (AGPL-3.0); du bezahlst nur den Server, auf dem es
-läuft.
+Nothing per user. Kennwort is open source (AGPL-3.0); you only pay for the server it
+runs on.
 
-## Gibt es Kennwort als Cloud-Dienst?
+## Is Kennwort available as a cloud service? { #gibt-es-kennwort-als-cloud-dienst }
 
-Nein. Kennwort betreibst du selbst, auf einem kleinen Server, einem NAS oder einer VM, oder dein
-IT-Dienstleister tut es für dich ([Installation](installation.md)).
+No. You run Kennwort yourself, on a small server, a NAS or a VM, or your
+IT service provider does it for you ([Installation](installation.md)).
 
-## Was passiert, wenn der Server gehackt wird?
+## What happens if the server is hacked? { #was-passiert-wenn-der-server-gehackt-wird }
 
-Einträge und Tresore speichert der Server nur verschlüsselt; die Namen von Firma und Mitgliedern
-kann er lesen ([Datenschutz](datenschutz.md)). Jede Mitgliedschaft ist
-unterschrieben und jeder verschlüsselte Inhalt an seinen Eintrag gebunden; dein Gerät prüft beides. So kann
-auch ein gehackter Server weder deine Einträge lesen noch jemandem Zugriff geben. Alle 27 Angriffe der
-ETH-Studie zu Passwortmanagern mit bösartigem Server laufen als Tests
-([Sicherheitsdesign](sicherheitsdesign.md)).
+The server stores entries and vaults only encrypted; it can read the names of the company and its members
+([Privacy](datenschutz.md)). Every membership is
+signed and every piece of encrypted content is bound to its entry; your device checks both. So even
+a hacked server can neither read your entries nor give anyone access. All 27 attacks from the
+ETH study of password managers with a malicious server run as tests
+([Security design](sicherheitsdesign.md)).
 
-## Welche Verschlüsselung nutzt Kennwort?
+## Which encryption does Kennwort use? { #welche-verschlusselung-nutzt-kennwort }
 
-XChaCha20-Poly1305 für die Daten, X-Wing (X25519 und ML-KEM-768) gegen künftige Quantenrechner,
-Ed25519 für Unterschriften und Argon2id mit einem Geräteschlüssel (Secret Key) für die Passphrase, alles aus den
-`@noble`-Bibliotheken. Was das bringt und wo die Grenzen liegen, steht unter
-[Kryptografie](kryptografie.md).
+XChaCha20-Poly1305 for the data, X-Wing (X25519 and ML-KEM-768) against future quantum computers,
+Ed25519 for signatures and Argon2id with a Secret Key for the passphrase, all from the
+`@noble` libraries. What that gives you and where the limits are is described under
+[Cryptography](kryptografie.md).
 
-## Ich habe meine Passphrase vergessen.
+## I forgot my passphrase. { #ich-habe-meine-passphrase-vergessen }
 
-Mit dem Notfall-Blatt (Recovery Kit) setzt du eine neue ([Passphrase vergessen](konto.md#passphrase-vergessen)).
-Hat deine Firma die Wiederherstellung durch die Firma eingeschaltet, hilft auch ein Inhaber
-([Wiederherstellung durch die Firma](konto.md#firmen-recovery)). Sonst kann sie niemand zurücksetzen, auch der
-Betreiber nicht.
+With the recovery kit you set a new one ([Forgotten passphrase](konto.md#passphrase-vergessen)).
+If your company has turned on company recovery, an owner can help too
+([Company recovery](konto.md#firmen-recovery)). Otherwise nobody can reset it, not even the
+operator.
 
-## Kann ich von Bitwarden, LastPass oder 1Password umziehen?
+## Can I move from Bitwarden, LastPass or 1Password? { #kann-ich-von-bitwarden-lastpass-oder-1password-umziehen }
 
-Ja, auch von KeePass, Team Password Manager, Passbolt und den Browsern. Der Export wird auf deinem
-Gerät gelesen und nie hochgeladen ([Import und Export](import-export.md)).
+Yes, and also from KeePass, Team Password Manager, Passbolt and the browsers. The export is read on your
+device and never uploaded ([Import and export](import-export.md)).
 
-## Brauche ich einen Anmeldedienst wie Keycloak?
+## Do I need an identity provider like Keycloak? { #brauche-ich-einen-anmeldedienst-wie-keycloak }
 
-Nein. OpenID Connect ist ein Zusatz für Firmen, die schon einen haben; entsperrt wird weiter mit
-deiner Passphrase ([Anmeldedienst](anmeldedienst.md)).
+No. OpenID Connect is an extra for companies that already have one; you still unlock with
+your passphrase ([Single sign-on](anmeldedienst.md)).
 
-## Füllt die Extension Passwörter von selbst aus?
+## Does the extension fill in passwords by itself? { #fullt-die-extension-passworter-von-selbst-aus }
 
-Nein, erst nach deinem Klick, nur auf dem exakten Host und nie in fremde iFrames
-([Browser-Extension](extension.md)).
+No, only after you click, only on the exact host and never into third-party iframes
+([Browser extension](extension.md)).
 
-## Gibt es eine App fürs Handy?
+## Is there an app for the phone? { #gibt-es-eine-app-furs-handy }
 
-Die Web-App lässt sich heute schon installieren. Die App für Android verbindet sich mit deinem
-Server, synchronisiert live und füllt in anderen Apps aus, ist aber noch auf keinem Gerät
-erprobt; der Code für iOS liegt bereit und wird auf einem Mac gebaut ([Handy und App](handy.md)).
+You can already install the web app today. The Android app connects to your
+server, syncs live and fills in logins in other apps, but has not been tried on any device
+yet; the code for iOS is ready and is built on a Mac ([Phone and app](handy.md)).
 
-## Kann ich Kennwort ausprobieren, ohne etwas zu installieren?
+## Can I try Kennwort without installing anything? { #kann-ich-kennwort-ausprobieren-ohne-etwas-zu-installieren }
 
-Ja, in der <a href="/demo/">Demo</a> mit den Testdaten von „Weber Haustechnik“. Sie läuft nur im
-Browser; gib dort keine echten Passwörter ein.
+Yes, in the <a href="/demo/">demo</a> with the test data of “Weber Haustechnik”. It runs only in the
+browser; do not enter any real passwords there.

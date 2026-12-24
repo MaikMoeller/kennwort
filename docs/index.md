@@ -1,10 +1,10 @@
 ---
-title: Kennwort – der Passwortmanager für dein Team
-og_title: "Kennwort: Die Zugänge deines Teams. Nur für euch lesbar."
+title: Kennwort – the password manager for your team
+og_title: "Kennwort: Your team's logins. Readable only by you."
 description: >-
-  Kennwort: der selbst gehostete, Ende-zu-Ende-verschlüsselte Passwortmanager für Teams in kleinen
-  Betrieben. Web-App, Browser-Extension, App und Kommandozeile; der Server kann
-  eure Einträge nicht lesen. Ein Rundgang in Bildern.
+  Kennwort: the self-hosted, end-to-end encrypted password manager for teams in small
+  businesses. Web app, browser extension, app and command line; the server cannot
+  read your entries. A tour in pictures.
 image: assets/screenshots/entry-desktop-light.webp
 hide:
   - navigation
@@ -16,60 +16,60 @@ hide:
 
 <div class="showcase-hero" markdown>
 
-<p class="showcase-kicker">Passwortmanager für kleine Betriebe, selbst gehostet</p>
+<p class="showcase-kicker">Self-hosted password manager for small businesses</p>
 
-# Die Zugänge deines Teams. Nur für euch lesbar.
+# Your team's logins. Readable only by you. { #die-zugange-deines-teams-nur-fur-euch-lesbar }
 
-<p class="showcase-claim">Tresore fürs Team, eine Browser-Extension, die erst nach deinem Klick
-ausfüllt, eine Web-App fürs Handy und eine Kommandozeile. Verschlüsselt wird auf dem Gerät – dein
-Server kann eure Einträge nicht lesen.</p>
+<p class="showcase-claim">Kennwort is a self-hosted, end-to-end encrypted password manager for small
+teams: vaults for the team, a browser extension that fills in only after you click, a web app for the
+phone and a command line. Encryption happens on the device – your server cannot read your entries.</p>
 
-[Demo ausprobieren](https://kennwort.app/demo/){ .md-button .md-button--primary } [Rundgang starten](#rundgang){ .md-button } [Alle Funktionen im Detail](ueberblick.md){ .md-button }
+[Try the demo](https://kennwort.app/demo/){ .md-button .md-button--primary } [Take the tour](#rundgang){ .md-button } [All features in detail](ueberblick.md){ .md-button }
 
 </div>
 
-!!! warning "Version 0.1: zum Ausprobieren, noch nicht extern geprüft"
-    Die Kryptografie folgt offenen Standards, die Angriffe der ETH-Studie laufen als Tests – ein
-    externer Audit fehlt aber noch, und Tests finden nicht jede Schwachstelle. Wer Kennwort schon
-    nutzt, behält bitte eine zweite Kopie seiner Passwörter. Die App für Android wird gebaut, ist aber
-    noch auf keinem Gerät erprobt; der Code für iOS liegt bereit. Die Demo läuft ganz im Browser mit
-    Testdaten; die Passphrase ist `weber-haustechnik`.
+!!! warning "Version 0.1: for trying out, not yet externally audited"
+    The cryptography follows open standards, and the attacks from the ETH study run as tests – but an
+    external audit is still missing, and tests do not find every vulnerability. If you already use
+    Kennwort, please keep a second copy of your passwords. The Android app is being built but has not
+    been tried on any device yet; the code for iOS is ready. The demo runs entirely in the browser with
+    test data; the passphrase is `weber-haustechnik`.
 
 <!-- On a phone the phone's own screen, so nothing has to be read at a quarter of its size. -->
 <div class="showcase-shot showcase-cover" markdown>
-[![Kennwort im Browser: die Einträge von Weber Haustechnik, daneben der Eintrag Sparkasse](assets/screenshots/entry-desktop-light.webp#only-light){ .showcase-cover-wide width="2560" height="1600" }](https://kennwort.app/demo/)
-[![Kennwort im Browser im dunklen Design: die Einträge, daneben der Eintrag Sparkasse](assets/screenshots/entry-desktop-dark.webp#only-dark){ .showcase-cover-wide width="2560" height="1600" }](https://kennwort.app/demo/)
-[![Kennwort am Handy: die Liste der Einträge mit Tab-Leiste](assets/screenshots/entries-phone-light.webp#only-light){ .showcase-cover-phone width="824" height="1678" }](https://kennwort.app/demo/)
-[![Kennwort am Handy im dunklen Design: die Liste der Einträge](assets/screenshots/entries-phone-dark.webp#only-dark){ .showcase-cover-phone width="824" height="1678" }](https://kennwort.app/demo/)
+[![Kennwort in the browser: the entries of Weber Haustechnik, next to them the entry Sparkasse](assets/screenshots/entry-desktop-light.webp#only-light){ .showcase-cover-wide width="2560" height="1600" }](https://kennwort.app/demo/)
+[![Kennwort in the browser in the dark theme: the entries, next to them the entry Sparkasse](assets/screenshots/entry-desktop-dark.webp#only-dark){ .showcase-cover-wide width="2560" height="1600" }](https://kennwort.app/demo/)
+[![Kennwort on the phone: the list of entries with the tab bar](assets/screenshots/entries-phone-light.webp#only-light){ .showcase-cover-phone width="824" height="1678" }](https://kennwort.app/demo/)
+[![Kennwort on the phone in the dark theme: the list of entries](assets/screenshots/entries-phone-dark.webp#only-dark){ .showcase-cover-phone width="824" height="1678" }](https://kennwort.app/demo/)
 </div>
 
 <div class="showcase-feature" id="rundgang" markdown>
 <div markdown>
-<span class="showcase-kicker">Tresore</span>
+<span class="showcase-kicker">Vaults</span>
 
-## Jeder sieht, was er braucht
+## Everyone sees what they need { #jeder-sieht-was-er-braucht }
 
-Ein persönlicher Tresor für jeden, geteilte Tresore für Büro, Baustelle oder Buchhaltung. Rollen
-und Zugriff auf Zeit.
+A personal vault for everyone, shared vaults for the office, the site or accounting. Roles
+and time-limited access.
 </div>
 <div class="showcase-shot" markdown>
-![Die Tresore der Firma mit der Zahl ihrer Personen](assets/screenshots/vaults-desktop-light.webp#only-light){ width="2560" height="1600" loading="lazy" }
-![Die Tresore der Firma, dunkles Design](assets/screenshots/vaults-desktop-dark.webp#only-dark){ width="2560" height="1600" loading="lazy" }
+![The company's vaults with the number of people in each](assets/screenshots/vaults-desktop-light.webp#only-light){ width="2560" height="1600" loading="lazy" }
+![The company's vaults, dark theme](assets/screenshots/vaults-desktop-dark.webp#only-dark){ width="2560" height="1600" loading="lazy" }
 </div>
 </div>
 
 <div class="showcase-feature showcase-feature--flip" markdown>
 <div markdown>
-<span class="showcase-kicker">Einträge</span>
+<span class="showcase-kicker">Entries</span>
 
-## Mehr als Passwörter
+## More than passwords { #mehr-als-passworter }
 
-Logins, Notizen, WLAN, Karten, SSH- und API-Schlüssel, Einmal-Codes und Passkeys. Für Externe ein
-[Einmal-Link](einmal-links.md), der abläuft und sich nur so oft öffnen lässt, wie du wählst.
+Logins, notes, Wi-Fi, cards, SSH and API keys, one-time codes and passkeys. For outsiders, a
+[one-time link](einmal-links.md) that expires and opens only as often as you choose.
 </div>
 <div class="showcase-shot" markdown>
-![Liste der Einträge mit Suche und Filtern](assets/screenshots/entries-desktop-light.webp#only-light){ width="2560" height="1600" loading="lazy" }
-![Liste der Einträge, dunkles Design](assets/screenshots/entries-desktop-dark.webp#only-dark){ width="2560" height="1600" loading="lazy" }
+![List of entries with search and filters](assets/screenshots/entries-desktop-light.webp#only-light){ width="2560" height="1600" loading="lazy" }
+![List of entries, dark theme](assets/screenshots/entries-desktop-dark.webp#only-dark){ width="2560" height="1600" loading="lazy" }
 </div>
 </div>
 
@@ -77,142 +77,142 @@ Logins, Notizen, WLAN, Karten, SSH- und API-Schlüssel, Einmal-Codes und Passkey
 <div markdown>
 <span class="showcase-kicker">Team</span>
 
-## Niemand kommt heimlich dazu
+## Nobody joins in secret { #niemand-kommt-heimlich-dazu }
 
-Jede Mitgliedschaft ist unterschrieben, und jedes Gerät prüft die Unterschriften. Ein Server, der
-einen Fremden in einen Tresor schmuggeln will, fällt auf.
+Every membership is signed, and every device checks the signatures. A server that tries to
+smuggle a stranger into a vault gets noticed.
 </div>
 <div class="showcase-shot" markdown>
-![Mitglieder mit Rollen und bestätigten Schlüsseln](assets/screenshots/members-desktop-light.webp#only-light){ width="2560" height="1600" loading="lazy" }
-![Mitglieder, dunkles Design](assets/screenshots/members-desktop-dark.webp#only-dark){ width="2560" height="1600" loading="lazy" }
+![Members with roles and confirmed keys](assets/screenshots/members-desktop-light.webp#only-light){ width="2560" height="1600" loading="lazy" }
+![Members, dark theme](assets/screenshots/members-desktop-dark.webp#only-dark){ width="2560" height="1600" loading="lazy" }
 </div>
 </div>
 
 <div class="showcase-feature showcase-feature--flip" markdown>
 <div markdown>
-<span class="showcase-kicker">Sicherheit</span>
+<span class="showcase-kicker">Security</span>
 
-## Schwache Passwörter auf einen Blick
+## Weak passwords at a glance { #schwache-passworter-auf-einen-blick }
 
-Schwache, doppelte und geleakte Passwörter der Tresore, die du siehst, in einer Liste – mit dem
-Weg zum Ändern.
+Weak, reused and leaked passwords from the vaults you can see, in one list – with the
+way to change them.
 </div>
 <div class="showcase-shot" markdown>
-![Sicherheit: schwache und mehrfach verwendete Passwörter](assets/screenshots/security-desktop-light.webp#only-light){ width="2560" height="1600" loading="lazy" }
-![Sicherheit, dunkles Design](assets/screenshots/security-desktop-dark.webp#only-dark){ width="2560" height="1600" loading="lazy" }
+![Security: weak and reused passwords](assets/screenshots/security-desktop-light.webp#only-light){ width="2560" height="1600" loading="lazy" }
+![Security, dark theme](assets/screenshots/security-desktop-dark.webp#only-dark){ width="2560" height="1600" loading="lazy" }
 </div>
 </div>
 
 <div class="showcase-feature" markdown>
 <div markdown>
-<span class="showcase-kicker">Mitteilungen</span>
+<span class="showcase-kicker">Notifications</span>
 
-## Du erfährst, was sich ändert
+## You learn what changes { #du-erfahrst-was-sich-andert }
 
-Anna bittet um Zugriff auf einen Tresor, eine Einladung wurde angenommen, ein Einmal-Link wurde
-abgerufen: Kennwort sagt dir Bescheid, wenn jemand auf dich wartet.
+Anna asks for access to a vault, an invitation was accepted, a one-time link was
+opened: Kennwort lets you know when someone is waiting for you.
 </div>
 <div class="showcase-shot" markdown>
-![Mitteilungen der Firma](assets/screenshots/notifications-desktop-light.webp#only-light){ width="2560" height="1600" loading="lazy" }
-![Mitteilungen, dunkles Design](assets/screenshots/notifications-desktop-dark.webp#only-dark){ width="2560" height="1600" loading="lazy" }
+![The company's notifications](assets/screenshots/notifications-desktop-light.webp#only-light){ width="2560" height="1600" loading="lazy" }
+![Notifications, dark theme](assets/screenshots/notifications-desktop-dark.webp#only-dark){ width="2560" height="1600" loading="lazy" }
 </div>
 </div>
 
 <div class="showcase-feature showcase-feature--flip" markdown>
 <div markdown>
-<span class="showcase-kicker">Browser-Extension</span>
+<span class="showcase-kicker">Browser extension</span>
 
-## Ausfüllen erst nach deinem Klick
+## Fills in only after you click { #ausfullen-erst-nach-deinem-klick }
 
-Treffer nur für den exakten Host, nie in fremde iFrames. Neue Logins speichern, Passkeys nutzen,
-eine Warnung, wenn du ein gespeichertes Passwort auf einer Seite eintippst, die nicht zu ihm passt.
+Matches only for the exact host, never into third-party iframes. Save new logins, use passkeys,
+get a warning when you type a saved password on a page that does not match it.
 </div>
 <div class="showcase-shot showcase-popup" markdown>
-![Das Popup der Extension mit dem Login für die Seite](assets/screenshots/popup-extension-light.webp#only-light){ width="720" height="1200" loading="lazy" }
-![Das Popup der Extension, dunkles Design](assets/screenshots/popup-extension-dark.webp#only-dark){ width="720" height="1200" loading="lazy" }
+![The extension's popup with the login for the page](assets/screenshots/popup-extension-light.webp#only-light){ width="720" height="1200" loading="lazy" }
+![The extension's popup, dark theme](assets/screenshots/popup-extension-dark.webp#only-dark){ width="720" height="1200" loading="lazy" }
 </div>
 </div>
 
 <div class="showcase-center" markdown>
-<span class="showcase-kicker">Am Handy</span>
+<span class="showcase-kicker">On the phone</span>
 
-## Am Handy ein Bildschirm nach dem anderen
+## On the phone, one screen at a time { #am-handy-ein-bildschirm-nach-dem-anderen }
 
-Die Web-App lässt sich installieren, mit Tab-Leiste unten. Die App für Android füllt in anderen
-Apps aus (noch auf keinem Gerät erprobt); der Code für iOS liegt bereit.
+The web app can be installed, with a tab bar at the bottom. The Android app fills in logins in other
+apps (not yet tried on any device); the code for iOS is ready.
 
 <div class="showcase-phones" markdown>
-![Liste der Einträge am Handy](assets/screenshots/entries-phone-light.webp#only-light){ width="824" height="1678" loading="lazy" }
-![Liste der Einträge am Handy, dunkel](assets/screenshots/entries-phone-dark.webp#only-dark){ width="824" height="1678" loading="lazy" }
-![Ein Eintrag am Handy](assets/screenshots/entry-phone-light.webp#only-light){ width="824" height="1678" loading="lazy" }
-![Ein Eintrag am Handy, dunkel](assets/screenshots/entry-phone-dark.webp#only-dark){ width="824" height="1678" loading="lazy" }
-![Tresore am Handy](assets/screenshots/vaults-phone-light.webp#only-light){ width="824" height="1678" loading="lazy" }
-![Tresore am Handy, dunkel](assets/screenshots/vaults-phone-dark.webp#only-dark){ width="824" height="1678" loading="lazy" }
-![Sicherheit am Handy](assets/screenshots/security-phone-light.webp#only-light){ width="824" height="1678" loading="lazy" }
-![Sicherheit am Handy, dunkel](assets/screenshots/security-phone-dark.webp#only-dark){ width="824" height="1678" loading="lazy" }
+![List of entries on the phone](assets/screenshots/entries-phone-light.webp#only-light){ width="824" height="1678" loading="lazy" }
+![List of entries on the phone, dark](assets/screenshots/entries-phone-dark.webp#only-dark){ width="824" height="1678" loading="lazy" }
+![An entry on the phone](assets/screenshots/entry-phone-light.webp#only-light){ width="824" height="1678" loading="lazy" }
+![An entry on the phone, dark](assets/screenshots/entry-phone-dark.webp#only-dark){ width="824" height="1678" loading="lazy" }
+![Vaults on the phone](assets/screenshots/vaults-phone-light.webp#only-light){ width="824" height="1678" loading="lazy" }
+![Vaults on the phone, dark](assets/screenshots/vaults-phone-dark.webp#only-dark){ width="824" height="1678" loading="lazy" }
+![Security on the phone](assets/screenshots/security-phone-light.webp#only-light){ width="824" height="1678" loading="lazy" }
+![Security on the phone, dark](assets/screenshots/security-phone-dark.webp#only-dark){ width="824" height="1678" loading="lazy" }
 </div>
 </div>
 
 <div class="showcase-center" markdown>
 
-## Gebaut gegen einen bösartigen Server
+## Built with a malicious server in mind { #gebaut-gegen-einen-bosartigen-server }
 
 </div>
 
 <div class="showcase-cards" markdown>
 <div markdown>
-**Einträge nur verschlüsselt auf dem Server**
+**Entries only encrypted on the server**
 
-Verschlüsselt wird auf deinem Gerät. Passphrase und Schlüssel verlassen es nie.
+Encryption happens on your device. The passphrase and keys never leave it.
 </div>
 <div markdown>
-**Post-Quanten-Schutz**
+**Post-quantum protection**
 
-Schlüssel für Personen mit X-Wing: X25519 und ML-KEM-768 zusammen ([Kryptografie](kryptografie.md)).
+Keys for people use X-Wing: X25519 and ML-KEM-768 together ([Cryptography](kryptografie.md)).
 </div>
 <div markdown>
-**Die ETH-Studie als Tests**
+**The ETH study as tests**
 
-Alle 27 Angriffe des eigenen Katalogs nach der ETH-Studie zu Passwortmanagern mit bösartigem
-Server laufen als Tests.
+All 27 attacks in our own catalog, based on the ETH study of password managers with a malicious
+server, run as tests.
 </div>
 <div markdown>
-**Signierte Updates**
+**Signed updates**
 
-Die installierte Web-App nimmt nur vom Projekt signierte Versionen an, auch wenn dein Server etwas
-anderes ausliefert.
+The installed web app accepts only versions signed by the project, even if your server delivers
+something else.
 </div>
 <div markdown>
-**Passkey oder Passphrase**
+**Passkey or passphrase**
 
-Entsperren mit Passkey (WebAuthn PRF) oder Passphrase und Geräteschlüssel (Secret Key); dazu Notfall-Blatt
-(Recovery Kit) und Notfallzugriff ([Konto](konto.md)).
+Unlock with a passkey (WebAuthn PRF) or with passphrase and Secret Key; plus a recovery kit
+and emergency access ([Account](konto.md)).
 </div>
 <div markdown>
-**Umzug auf dem Gerät**
+**Migration on your device**
 
-Import aus Bitwarden, 1Password, LastPass, KeePass, Passbolt und den Browsern, ohne Umweg über den
-Server ([Import](import-export.md)).
+Import from Bitwarden, 1Password, LastPass, KeePass, Passbolt and the browsers, without a detour
+through the server ([Import](import-export.md)).
 </div>
 <div markdown>
-**Kommandozeile**
+**Command line**
 
-Zugänge in Skripten und auf Servern abrufen ([CLI](cli.md)).
+Fetch logins in scripts and on servers ([CLI](cli.md)).
 </div>
 <div markdown>
-**Open Source, ohne Kosten pro Kopf**
+**Open source, no cost per person**
 
-AGPL-3.0, reproduzierbare Builds, ein Container auf deinem Server ([Installation](installation.md)).
+AGPL-3.0, reproducible builds, one container on your server ([Installation](installation.md)).
 </div>
 </div>
 
 <div class="showcase-hero" markdown>
 
-## Für Handwerk, Büros und IT-Dienstleister
+## For trades, offices and IT service providers { #fur-handwerk-buros-und-it-dienstleister }
 
-<p class="showcase-claim">QR-Etiketten für Geräte, Übergabe an den Kunden, mehrere Firmen in einem
-Konto: <a href="handwerk.html">Handwerk und IT-Dienstleister</a>.</p>
+<p class="showcase-claim">QR labels for devices, handover to the customer, several companies in one
+account: <a href="handwerk.html">Trades and IT service providers</a>.</p>
 
-[Alle Funktionen im Detail](ueberblick.md){ .md-button .md-button--primary } [Installieren](installation.md){ .md-button } [Sicherheitsdesign](sicherheitsdesign.md){ .md-button }
+[All features in detail](ueberblick.md){ .md-button .md-button--primary } [Install](installation.md){ .md-button } [Security design](sicherheitsdesign.md){ .md-button }
 
 </div>

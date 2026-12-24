@@ -7,23 +7,23 @@ const read = (path: string) => readFileSync(join(import.meta.dirname, "..", path
 const plan = read("docs/plan.md");
 const design = read("docs/sicherheitsdesign.md");
 
-const catalog = tableColumn(section(design, "### Angriffskatalog nach der ETH-Studie"));
-const coverage = tableColumn(section(design, "### Abdeckung des Projektplans"));
-const coverageAttacks = tableColumn(section(design, "### Abdeckung des Projektplans"), 2);
-const threats = tableColumn(section(plan, "## Bedrohungsmodell"));
-const cryptography = section(plan, "## Kryptografie");
+const catalog = tableColumn(section(design, "### Attack catalog based on the ETH study"));
+const coverage = tableColumn(section(design, "### Coverage of the project plan"));
+const coverageAttacks = tableColumn(section(design, "### Coverage of the project plan"), 2);
+const threats = tableColumn(section(plan, "## Threat model"));
+const cryptography = section(plan, "## Cryptography");
 const purposes = tableColumn(cryptography);
-const rules = ruleNames(cryptography.slice(cryptography.indexOf("Regeln:")));
+const rules = ruleNames(cryptography.slice(cryptography.indexOf("Rules:")));
 const designProtocols = protocols(design);
-const attackTests = section(design, "### Angriffe als Tests");
+const attackTests = section(design, "### Attacks as tests");
 const testedAttacks = tableColumn(attackTests);
 const testPaths = tableColumn(attackTests, 1);
 
 describe("security design", () => {
   it("reads the plan's threats and crypto rules", () => {
-    expect(threats).toContain("Datenbank gestohlen");
-    expect(rules).toEqual(expect.arrayContaining(["AAD", "Austritt", "Login per Passkey/SSO"]));
-    expect(purposes).toContain("Symmetrisch");
+    expect(threats).toContain("Database stolen");
+    expect(rules).toEqual(expect.arrayContaining(["AAD", "Leaving", "Login by passkey/SSO"]));
+    expect(purposes).toContain("Symmetric");
   });
 
   it.each([...threats, ...rules, ...purposes])("covers the plan's “%s”", (item) => {
@@ -81,6 +81,12 @@ describe("namedPaths", () => {
 describe("section", () => {
   it("ends at the next heading of the same level, not at a deeper one", () => {
     expect(section("## A\nx\n### B\ny\n## C\nz", "## A")).toEqual(["x", "### B", "y"]);
+  });
+});
+
+describe("section with anchors", () => {
+  it("finds a heading that has its anchor written after it", () => {
+    expect(section("## A { #a-b }\nx\n## C { #c }\ny", "## A")).toEqual(["x"]);
   });
 });
 

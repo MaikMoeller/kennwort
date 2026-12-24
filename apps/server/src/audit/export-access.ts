@@ -3,7 +3,7 @@
  * every vault or one vault of the company, as the subject names it. The export itself happens on
  * the device; the client builds the file only once the server took the event, so a member's
  * client gets no export it could hide from the log. A client that skips the server could still
- * decrypt what it can open: that is the limit of any check on the server (P-19, Restrisiko).
+ * decrypt what it can open: that is the limit of any check on the server (P-19, Residual risk).
  */
 import { type ClientAction, parseAuditExportSubject, parseExportSubject } from "@kennwort/core";
 import { and, eq } from "drizzle-orm";

@@ -3,7 +3,7 @@
   "board": { "owner": "Speicherstadt", "nummer": 10 },
   "anleitung": "https://kennwort.app/mitwirken.html#wenn-eine-pruefung-anschlaegt",
   "uebernehmen": "https://kennwort.app/mitwirken.html#etwas-uebernehmen",
-  "konventionen": "docs/entwicklung.md, Konventionen",
+  "konventionen": "docs/entwicklung.md, Conventions",
   "code": [
     "^(apps/[^/]+/src|packages/[^/]+/src|apps/[^/]+/(scripts|build))/.*\\.[cm]?[jt]sx?$",
     "^apps/mobile/(src-tauri/src|plugins)/.*\\.(rs|kt|swift)$",

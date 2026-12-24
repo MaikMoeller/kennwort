@@ -67,7 +67,7 @@ export const createUnlockedStore = (
   const withKept = async (opened: Opened, served: Stored): Promise<Opened> => {
     // Closed to content scripts where the browser can do that for this area: Chrome and Edge from
     // 140, Safari from 27.2, not Firefox (MDN browser-compat-data, StorageArea.setAccessLevel;
-    // docs/sicherheitsdesign.md, "Je Browser"); it is a ciphertext either way
+    // docs/sicherheitsdesign.md, "Per browser"); it is a ciphertext either way
     await restrictToTrustedContexts(disk);
     const { value } = await keepMerged((known) => {
       const { state: merged, kept } = withKeptState(opened, known, served.stateCounter);

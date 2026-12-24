@@ -1,13 +1,13 @@
 # Caddy serves the web build itself and passes only the server's own paths on (K-703,
 # docs/installation.md). Then Caddy must send exactly the headers the server would send with the
-# app's files: the table in docs/sicherheitsdesign.md (P-16, "CSP und Sicherheits-Kopfzeilen"),
+# app's files: the table in docs/sicherheitsdesign.md (P-16, "CSP and security headers"),
 # behind https. A test compares every value with packages/core/src/headers/security-headers.ts
 # (apps/server/src/deploy/deploy.test.ts); change them there, never only here. The server's answers
 # (/api, /auth, /health) keep the sandbox policy it sets itself, so no header is set for them here.
 # Run the server without KENNWORT_WEB_ROOT, and mount the web build (/app/web in the image, or
 # apps/web/dist) at /srv/kennwort-web.
 {$KENNWORT_DOMAIN} {
-	# No request is larger than the server takes (docs/verwaltung.md, "Grenzen")
+	# No request is larger than the server takes (docs/verwaltung.md, "Limits")
 	request_body {
 		max_size 2MiB
 	}

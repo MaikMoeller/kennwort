@@ -1,5 +1,5 @@
 /**
- * A server that lies on purpose (K-206, docs/sicherheitsdesign.md "Angriffe als Tests"): it wraps
+ * A server that lies on purpose (K-206, docs/sicherheitsdesign.md "Attacks as tests"): it wraps
  * an honest one and changes what it answers, the way a compromised server would in the ETH study.
  * The tests run each attack against the client's checks; K-701 adds the rest, K-207 reuses it.
  */

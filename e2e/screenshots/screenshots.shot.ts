@@ -1,10 +1,12 @@
 /**
- * K-705: the screenshots of README.md and docs/index.md („Rundgang“), taken against the e2e server
+ * K-705: the screenshots of README.md and docs/index.md, taken against the e2e server
  * with the test data of Weber Haustechnik. Jonas sets up the company once, saves a few logins, adds
- * the vault „Büro“ and Anna joins (a notification); then every screen is taken on the desktop and
+ * the vault “Office” and Anna joins (a notification); then every screen is taken on the desktop and
  * on a phone, light and dark, at deviceScaleFactor 2, and the extension's popup at 360 × 600.
+ * The entries are made in the German app, with the helpers of the other tests; every picture shows
+ * the English one, like the documentation.
  * Not a test: it runs only under playwright.screenshots.config.ts, by hand or from the workflow
- * „Update screenshots“, and writes PNGs to SCREENSHOT_DIR (default test-results/screenshots), which
+ * “Update screenshots”, and writes PNGs to SCREENSHOT_DIR (default test-results/screenshots), which
  * the workflow turns into WebP under docs/assets/screenshots/.
  */
 import { mkdirSync } from "node:fs";
@@ -21,7 +23,7 @@ const out = process.env.SCREENSHOT_DIR ?? join("test-results", "screenshots");
 
 const LOGINS = [
   {
-    title: "Großhandel Portal",
+    title: "Wholesale portal",
     username: "jonas.weber",
     password: "Kupfer-Rohr-17!",
     website: PORTAL,
@@ -44,7 +46,7 @@ const LOGINS = [
     password: "sommer2019",
     website: "https://datev.test",
   },
-  { title: "WLAN Büro", username: "Weber-Buero", password: "Heizung-Wasser-Licht-42" },
+  { title: "Office Wi-Fi", username: "Weber-Buero", password: "Heizung-Wasser-Licht-42" },
 ];
 
 const schemes = ["light", "dark"] as const;
@@ -72,11 +74,25 @@ const screens = (entry: string) => [
 type Company = { device: string; accountId: string; secretKey: string; entry: string };
 
 const setUpWeber = async (browser: Browser): Promise<Company> => {
-  const page = await newDevice(browser);
-  const owner = await setUpCompany(page, PASSPHRASE, {
+  // In English, because the first load makes the personal vault and names it
+  const english = await browser.newContext({ locale: "en-US", baseURL: SERVER });
+  const first = await english.newPage();
+  const vault = first.waitForResponse(
+    (r) => r.request().method() === "POST" && /\/api\/vaults\/[^/]+\/log$/.test(r.url()),
+  );
+  const owner = await setUpCompany(first, PASSPHRASE, {
     company: "Weber Haustechnik",
     owner: "Jonas Weber",
   });
+  await vault;
+  await english.close();
+  const page = await newDevice(browser);
+  await page.addInitScript(
+    (device) => localStorage.setItem("kennwort-device", device),
+    owner.device,
+  );
+  await page.goto("/entries");
+  await unlock(page);
   const ids: string[] = [];
   for (const login of LOGINS) ids.push(await addEntry(page, login));
   await page.getByRole("button", { name: "Favorit" }).click();
@@ -86,7 +102,7 @@ const setUpWeber = async (browser: Browser): Promise<Company> => {
     .getByRole("button", { name: "Neuer Tresor" })
     .click();
   const dlg = page.getByRole("dialog", { name: "Neuer Tresor" });
-  await dlg.getByLabel("Name", { exact: true }).fill("Büro");
+  await dlg.getByLabel("Name", { exact: true }).fill("Office");
   await dlg.getByRole("button", { name: "Tresor anlegen" }).click();
   const anna = await annaJoins(page, browser);
   await anna.context().close();
@@ -114,7 +130,7 @@ const webScreens = async (browser: Browser, company: Company) => {
         ...options,
         deviceScaleFactor: 2,
         colorScheme,
-        locale: "de-DE",
+        locale: "en-US",
         reducedMotion: "reduce",
         serviceWorkers: "block",
         baseURL: SERVER,
@@ -137,24 +153,22 @@ const webScreens = async (browser: Browser, company: Company) => {
 
 const popupScreens = async (company: Company) => {
   for (const colorScheme of schemes) {
-    const { context, close } = await launchExtension("de-DE", colorScheme, "e2e", 2);
+    const { context, close } = await launchExtension("en-US", colorScheme, "e2e", 2);
     try {
       await context.route("https://*.weber-haustechnik.test/**", (route) =>
         route.fulfill({
           contentType: "text/html",
-          body: '<!doctype html><html lang="de"><title>Portal</title><h1>Portal</h1>',
+          body: '<!doctype html><html lang="en"><title>Portal</title><h1>Portal</h1>',
         }),
       );
       const tab = context.pages()[0] ?? (await context.newPage());
       await tab.goto(PORTAL);
       const popup = await openPopup(context);
       await popup.getByLabel("Server", { exact: true }).fill(SERVER);
-      await popup.getByLabel("Konto-ID", { exact: true }).fill(company.accountId);
-      await popup
-        .getByLabel("Geräteschlüssel (Secret Key)", { exact: true })
-        .fill(company.secretKey);
+      await popup.getByLabel("Account ID", { exact: true }).fill(company.accountId);
+      await popup.getByLabel("Secret Key", { exact: true }).fill(company.secretKey);
       await popup.getByLabel("Passphrase", { exact: true }).fill(PASSPHRASE);
-      await popup.getByRole("button", { name: "Verbinden und entsperren" }).click();
+      await popup.getByRole("button", { name: "Connect and unlock" }).click();
       await expect(popup.getByRole("listitem").first()).toBeVisible({ timeout: 30_000 });
       await popup.setViewportSize({ width: 360, height: 600 });
       await shoot(popup, `popup-extension-${colorScheme}`);
