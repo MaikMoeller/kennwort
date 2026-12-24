@@ -109,10 +109,48 @@ test("a tablet opens a single vault and the favorites", async ({ page, open }) =
       expect((await target.boundingBox())?.height, `${width}px`).toBeGreaterThanOrEqual(44);
   }
 
+  await page.setViewportSize({ width: 768, height: 1024 });
+  for (const scheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    // axe would measure the colors halfway through their fade (transition-colors)
+    await page.evaluate(() => Promise.all(document.getAnimations().map((fade) => fade.finished)));
+    await axe(page);
+  }
+  // The security overview has no sidebar here, so it links back to the entries
+  await filters.getByRole("link", { name: "Sicherheit" }).click();
+  await page.getByRole("main").getByRole("link", { name: "Einträge" }).click();
+  await expect(choice).toBeVisible();
+
   // From lg the sidebar has these ways, not the list
   await page.setViewportSize({ width: 1024, height: 768 });
   await expect(sidebar).toBeVisible();
   await expect(filters).toBeHidden();
+});
+
+// #250: on a tablet the list stays beside the editor, so its selection must not run ahead of a
+// change of page that "Weiter bearbeiten" stops
+test("a tablet keeps the chosen vault true while unsaved changes are kept", async ({
+  page,
+  open,
+}) => {
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await open("/entries");
+  await addEntry(page, { title: unique("Router") });
+  await page.getByRole("button", { name: "Bearbeiten" }).click();
+  const form = page.getByRole("form", { name: "Eintrag bearbeiten" });
+  await form.getByLabel("Titel").fill(unique("Router neu"));
+  const choice = page.getByRole("navigation", { name: "Filter" }).getByLabel("Tresor");
+  const ask = page.getByRole("dialog", { name: "Änderungen verwerfen?" });
+
+  await choice.selectOption({ label: "Persönlich" });
+  await ask.getByRole("button", { name: "Weiter bearbeiten" }).click();
+  await expect(form).toBeVisible();
+  await expect(choice).toHaveValue("");
+
+  await choice.selectOption({ label: "Persönlich" });
+  await ask.getByRole("button", { name: "Verwerfen" }).click();
+  await expect(page).toHaveURL(/\/vaults\/[^/]+$/);
+  await expect(choice.locator("option:checked")).toHaveText("Persönlich");
 });
 
 test("a phone shows one screen at a time with the tab bar @phone", async ({ page, open }) => {
