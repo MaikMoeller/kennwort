@@ -92,7 +92,7 @@ export const finishRecovery = async (
     keyBlock.ed.secretKey,
     options,
   );
-  if (!(await api.replaceUnlock(token, renewed.upload))) {
+  if ((await api.replaceUnlock(token, renewed.upload)) !== "ok") {
     // Not opened after all: AK does not linger in memory
     accountKey.fill(0);
     return { ok: false, error: "failed" };

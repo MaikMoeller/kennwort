@@ -1,5 +1,12 @@
 import type { AccountApi as Api } from "@kennwort/client/session/api.ts";
-import { encodeBytes, loginKeyPair, recoveryLoginKeyPair } from "@kennwort/core";
+import {
+  encodeBytes,
+  loginKeyPair,
+  openState,
+  recoveryLoginKeyPair,
+  retiredBoxId,
+  sealState,
+} from "@kennwort/core";
 import { describe, expect, it } from "vitest";
 import { readDevice } from "./device.ts";
 import { derive, fakeApi, memory, PASSPHRASE } from "./session.test-kit.ts";
@@ -94,7 +101,7 @@ describe("recovering with the Recovery Key", () => {
       error: "unexpected",
     });
     expect(
-      await make({ replaceUnlock: async () => false }).recover(keys.recoveryKey, NEW, id),
+      await make({ replaceUnlock: async () => "failed" }).recover(keys.recoveryKey, NEW, id),
     ).toEqual({
       ok: false,
       error: "unexpected",
@@ -143,5 +150,67 @@ describe("recovering with the Recovery Key", () => {
     expect(upload.recoveryLoginPublicKey).toEqual(
       recoveryLoginKeyPair(result.value.recoveryKey, keys.accountId).publicKey,
     );
+  });
+});
+
+// Issue #248: the account state goes along and names the replaced box; it never overwrites one that
+// another device wrote after this one read it
+describe("recovering while another device writes the account state", () => {
+  /** Before each of the first `times` renewals arrives, the phone has written the next state */
+  const interrupted = async (times: number) => {
+    const api = fakeApi();
+    const { first, keys } = await madeAccount(api);
+    const before = await api.keys("signed-in-0");
+    if (!before) throw new Error("no keys");
+    const box = before.unlock.passphrase;
+    const { accountId } = keys;
+    // AK for the phone, opened before the laptop forgets it
+    expect(await first.unlock(PASSPHRASE)).toEqual({ ok: true, value: true });
+    const opened = first.opened();
+    if (!opened) throw new Error("locked");
+    const accountKey = opened.accountKey.slice();
+    const { state } = opened;
+    first.lock();
+    const sent: number[] = [];
+    const replaceUnlock: Api["replaceUnlock"] = async (token, upload) => {
+      const held = await api.keys(token);
+      if (held && sent.length < times) {
+        const stateCounter = held.stateCounter + 1;
+        const neverSave = [`bank-${stateCounter}.example`];
+        const sealed = sealState(accountKey, accountId, stateCounter, { ...state, neverSave });
+        Object.assign(held, { state: sealed, stateCounter });
+      }
+      sent.push("stateCounter" in upload ? upload.stateCounter : 0);
+      return api.replaceUnlock(token, upload);
+    };
+    const laptop = createSession({ api: { ...api, replaceUnlock }, storage: memory(), derive });
+    const recover = () => laptop.recover(keys.recoveryKey, NEW, encodeBytes(accountId));
+    const heldState = async () => {
+      const held = await api.keys("signed-in-0");
+      if (!held) throw new Error("no keys");
+      const read = openState(accountKey, accountId, held.stateCounter, held.state);
+      return { counter: held.stateCounter, state: read.ok ? read.value : undefined };
+    };
+    return { recover, sent, box, laptop, first, heldState };
+  };
+
+  it("starts once more on top of the state written meanwhile and keeps what it holds", async () => {
+    const { recover, sent, box, laptop, heldState } = await interrupted(1);
+    expect((await recover()).ok).toBe(true);
+    expect(sent).toEqual([1, 2]);
+    const { counter, state } = await heldState();
+    expect(counter).toBe(2);
+    expect(state?.neverSave).toEqual(["bank-1.example"]);
+    expect(state?.retiredUnlock).toEqual([retiredBoxId(box)]);
+    expect(laptop.opened()?.state).toEqual(state);
+  });
+
+  it("gives up after the second time and changes nothing: the old ways still work", async () => {
+    const { recover, sent, laptop, first, heldState } = await interrupted(2);
+    expect(await recover()).toEqual({ ok: false, error: "unexpected" });
+    expect(sent).toEqual([1, 2]);
+    expect(laptop.opened()).toBeUndefined();
+    expect((await heldState()).state?.neverSave).toEqual(["bank-2.example"]);
+    expect(await first.unlock(PASSPHRASE)).toEqual({ ok: true, value: true });
   });
 });

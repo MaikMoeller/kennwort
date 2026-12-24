@@ -1,9 +1,10 @@
 // An owner who forgot the passphrase and sets a new one with the Recovery Key (P-12), for the
 // account and attack tests
 import {
-  encodeBytes,
+  type RenewalUpload,
   renewUnlock,
   signInWithRecoveryKey,
+  unlockToWire,
   unlockWithRecoveryKey,
 } from "@kennwort/core";
 import { quick } from "./owner-with-keys.ts";
@@ -14,29 +15,20 @@ export const renewalOf = async (o: Owner) => {
   const { accountId, secretKey, recoveryKey } = o.owner;
   const signedIn = await signInWithRecoveryKey(o.post, accountId, recoveryKey);
   if (!signedIn.ok) throw new Error(signedIn.error);
-  const unlocked = unlockWithRecoveryKey(await storedOf(o, signedIn.token), recoveryKey);
+  const stored = await storedOf(o, signedIn.token);
+  const unlocked = unlockWithRecoveryKey(stored, recoveryKey);
   if (!unlocked.ok) throw new Error(unlocked.error);
   const { accountKey, state } = unlocked.value;
-  const renewed = renewUnlock(accountKey, accountId, NEW, secretKey, recoveryKey, {
-    derive: quick,
-  });
-  return { ...renewed, state, token: signedIn.token };
+  const { stateCounter } = stored;
+  const replaced = [stored.unlock.passphrase];
+  const account = { accountKey, accountId, state, stateCounter, replaced };
+  const renewed = renewUnlock(account, NEW, secretKey, recoveryKey, { derive: quick });
+  return { ...renewed, token: signedIn.token };
 };
 
-type Renewal = Awaited<ReturnType<typeof renewalOf>>;
+/** Any body, as a client that does not keep to the format would send it */
+export const putUnlock = (o: Owner, body: unknown, token = o.token) =>
+  o.setup.request("/api/account/unlock", { method: "PUT", body, ...(token ? { token } : {}) });
 
-export const putRenewal = (o: Owner, { upload: u, token }: Renewal) =>
-  o.setup.request("/api/account/unlock", {
-    method: "PUT",
-    token,
-    body: {
-      accountSalt: encodeBytes(u.accountSalt),
-      loginPublicKey: encodeBytes(u.loginPublicKey),
-      recoveryLoginPublicKey: encodeBytes(u.recoveryLoginPublicKey),
-      unlock: {
-        passphrase: encodeBytes(u.unlock.passphrase),
-        recovery: encodeBytes(u.unlock.recovery),
-      },
-      proof: encodeBytes(u.proof),
-    },
-  });
+export const putRenewal = (o: Owner, made: { upload: RenewalUpload; token: string }) =>
+  putUnlock(o, unlockToWire(made.upload), made.token);
