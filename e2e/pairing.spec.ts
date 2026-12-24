@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page } from "@playwright/test";
 import { newDevice, PASSPHRASE, setUpCompany, test, unlock } from "./account.ts";
+import { openTeam } from "./company.ts";
 
 // K-303 part 5 (P-04): a new device joins through an unlocked one once its entry code is typed
 // there, and both see the same comparison code (issue 175)
@@ -40,10 +41,17 @@ const unlockToAddDevice = async (page: Page) => {
 };
 
 /** The unlocked device: the entry code read off the new one and the passphrase, then Connect */
-const connect = async (owner: Page, entryCode: string) => {
+const connect = async (owner: Page, entryCode: string, passphrase = PASSPHRASE) => {
   await owner.getByLabel("Gerätecode vom neuen Gerät").fill(entryCode);
-  await owner.getByLabel("Deine Passphrase").fill(PASSPHRASE);
+  await owner.getByLabel("Deine Passphrase").fill(passphrase);
   await owner.getByRole("button", { name: "Verbinden" }).click();
+};
+
+/** Settings, on the devices tab; returns the list of signed-in devices */
+const openSettings = async (page: Page) => {
+  await page.getByRole("link", { name: "Einstellungen" }).filter({ visible: true }).first().click();
+  await page.getByRole("tab", { name: "Geräte und Anmeldung" }).click();
+  return page.getByRole("region", { name: "Angemeldete Geräte" });
 };
 
 /** Both devices show the same code; the new one agrees, the unlocked one confirms */
@@ -233,18 +241,61 @@ test.describe("adding a device", { tag: "@phone" }, () => {
   });
 });
 
-// K-303 part 6: the devices signed in, each can be signed out
-test.describe("the device list", { tag: "@phone" }, () => {
-  const openSettings = async (page: Page) => {
+// K-605 (P-27), issue 249: Jonas has a company of his own and is a member of Max's
+test.describe("adding a device with a further company", { tag: "@phone" }, () => {
+  const openCompanies = async (page: Page, button: string, title: string) => {
     await page
       .getByRole("link", { name: "Einstellungen" })
       .filter({ visible: true })
       .first()
       .click();
-    await page.getByRole("tab", { name: "Geräte und Anmeldung" }).click();
-    return page.getByRole("region", { name: "Angemeldete Geräte" });
+    await page.getByRole("tab", { name: "Firma" }).click();
+    await page.getByRole("button", { name: button, exact: true }).click();
+    await expect(heading(page, title)).toBeVisible();
   };
 
+  test("with the passphrase Jonas knows, while the other company is on screen", async ({
+    page,
+    browser,
+  }) => {
+    test.setTimeout(150_000);
+    // Max sets up Müller Elektro and invites Jonas
+    const max = await newDevice(browser);
+    await setUpCompany(max, "Max Elektro Kabel Schalter");
+    await openTeam(max, "Mitglieder");
+    await max.getByLabel("Name", { exact: true }).fill("Jonas");
+    await max.getByRole("button", { name: "Einladen" }).click();
+    const invitation = await max.getByLabel("Einladungslink").inputValue();
+
+    // Jonas has his own company and joins Max's with his own account
+    await setUpCompany(page);
+    await openCompanies(page, "Firmen", "Firmen");
+    await page.getByLabel("Einladungslink").fill(invitation);
+    await page.getByLabel("Name der Firma").first().fill("Müller Elektro");
+    await page.getByRole("button", { name: "Beitreten" }).click();
+    await expect(heading(page, "Alle Einträge")).toBeVisible({ timeout: 20_000 });
+
+    const device = await newDevice(browser);
+    const pairing = await startPairing(device);
+    await openSettings(page);
+    await page.getByRole("button", { name: "Gerät hinzufügen" }).click();
+    await page.getByLabel("Link vom neuen Gerät").fill(pairing.link);
+    await connect(page, pairing.entryCode, "Falsche Worte hier drin");
+    await expect(page.getByRole("alert")).toHaveText(
+      "Die Passphrase stimmt nicht. Es wurde nichts gesendet.",
+      { timeout: 20_000 },
+    );
+    await connect(page, pairing.entryCode);
+    await compareAndConfirm(page, device);
+
+    await device.reload();
+    await unlock(device, PASSPHRASE);
+    await expect(heading(device, "Alle Einträge")).toBeVisible({ timeout: 20_000 });
+  });
+});
+
+// K-303 part 6: the devices signed in, each can be signed out
+test.describe("the device list", { tag: "@phone" }, () => {
   test("shows both devices; signing the other out ends its session, signing this one out forgets the account", async ({
     page,
     browser,
