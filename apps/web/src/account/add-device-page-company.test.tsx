@@ -153,6 +153,7 @@ const jonasAtMueller = async () => {
       paired.push({ token, pkg });
       return true;
     },
+    auditAction: async () => true,
     confirmPairing: async (token: string) => {
       confirmedBy.push(token);
       return true;
@@ -213,6 +214,10 @@ const enterLink = (root: ParentNode, publicKey: Uint8Array) => {
 };
 const enterCode = (root: ParentNode, publicKey: Uint8Array, secret: Uint8Array) =>
   set(field(root, "Gerätecode vom neuen Gerät"), deviceEntryCode(publicKey, secret), "input");
+const clickConfirm = (root: ParentNode) =>
+  [...root.querySelectorAll("button")]
+    .find((button) => button.textContent?.startsWith("Code stimmt"))
+    ?.click();
 const stakes = (name: string) =>
   `Das andere Gerät bekommt damit das ganze Konto von ${name} und muss jetzt bei ${name} liegen; hat dir jemand anderes den Link oder den Code geschickt, brich ab.`;
 
@@ -267,6 +272,9 @@ describe("the add-device page with a further company on screen", () => {
     expect(alert(root)).toBeUndefined();
     expect(code(root)?.textContent).toMatch(/^\d{3} \d{3}$/);
     expect(made.answered).toHaveLength(1);
+    clickConfirm(root);
+    await until(() => made.confirmedBy.length > 0);
+    expect(made.confirmedBy).toEqual([made.owner.token]);
   });
 });
 
@@ -295,10 +303,7 @@ describe("the own new device with a further company on screen", () => {
     expect(encodeBytes(opened.value.accountId)).toBe(encodeBytes(made.home.accountId));
     expect(encodeBytes(opened.value.accountKey)).toBe(encodeBytes(made.home.accountKey));
 
-    const confirm = [...root.querySelectorAll("button")].find(
-      (button) => button.textContent === "Code stimmt – Gerät hinzufügen",
-    );
-    confirm?.click();
+    clickConfirm(root);
     await until(() => made.confirmedBy.length > 0);
     expect(made.confirmedBy).toEqual([made.home.token]);
   });
