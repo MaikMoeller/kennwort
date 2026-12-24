@@ -5,6 +5,8 @@
  * client checks every signature and every binding itself (packages/client, P-09).
  */
 
+import type { AuditEvent } from "@kennwort/core";
+
 /** An account as the server knows it: sign-in keys and, once uploaded, the sealed key material */
 export type DemoAccount = {
   id: string;
@@ -46,6 +48,8 @@ export type DemoVault = {
 };
 
 export type DemoStore = {
+  /** The company's audit log, oldest first */
+  audit: AuditEvent[];
   /** `policy` as the client signed it at setup, with the company's name (#178) */
   company: { id: string; rootPublicKey: string; policy: unknown } | undefined;
   accounts: Map<string, DemoAccount>;
@@ -60,6 +64,7 @@ export type VaultRole = "read" | "edit" | "manage";
 export type DemoRequest = { requestedAt: number };
 
 export const emptyStore = (): DemoStore => ({
+  audit: [],
   company: undefined,
   accounts: new Map(),
   sessions: new Map(),

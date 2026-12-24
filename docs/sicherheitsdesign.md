@@ -150,7 +150,7 @@ nicht existiert.
 | E-20 | `apps/server/src/adversary/link-attacks.test.ts`, `packages/crypto/src/one-time-link.test.ts`, `apps/server/src/links/links.test.ts` | Schlüssel und Inhalt nie beim Server; passt nicht; öfter ausgeliefert öffnet weiter – Restrisiko, siehe [P-18](#p-18-einmal-links) |
 | E-21 | `packages/core/src/adversary/catalog.test.ts`, `apps/web/src/export/export.test.ts` | ein untergeschobener Eintrag ist nicht zertifiziert und landet nicht im Export; Import und Export laufen nur im Client, zum Server geht nur das Audit-Ereignis |
 | E-22 | `apps/web/src/sw/worker.test.ts`, `apps/web/src/sw/worker.review.test.ts`, `apps/web/src/sw/server-paths.test.ts`, `e2e/pwa.spec.ts` | falscher Hash, falsche Signatur, fehlende Datei, älteres Release |
-| E-23 | `packages/core/src/audit/chain.test.ts`, `apps/server/src/audit/audit.test.ts` | siehe [P-20](#p-20-audit-log) |
+| E-23 | `packages/core/src/audit/chain.test.ts`, `packages/core/src/audit/stretch.test.ts`, `packages/core/src/audit/evidence.test.ts`, `packages/core/src/account/audit-seen.test.ts`, `apps/server/src/audit/audit.test.ts`, `apps/web/src/audit/audit-page.test.tsx`, `apps/web/src/audit/audit-seen.test.tsx`, `apps/web/src/audit/audit-live.test.tsx` | siehe [P-20](#p-20-audit-log) |
 | E-24 | `packages/core/src/adversary/catalog.test.ts`, `apps/server/src/auth/auth.test.ts` | – der Server bekommt nur Konto-ID und eine Signatur, nie Passphrase, Secret Key oder einen Schlüssel daraus |
 | E-25 | `packages/core/src/adversary/catalog.test.ts`, `packages/core/src/account/pairing.test.ts`, `apps/web/src/pairing/pairing.test.ts` | nicht authentisch, anderer Kontozustand, anderes Konto |
 | E-26 | `packages/core/src/adversary/exit.test.ts`, `packages/core/src/adversary/epoch-order.test.ts`, `packages/core/src/membership/rotation.test.ts`, `apps/server/src/sync/rotation-routes.test.ts`, `apps/web/src/offline/local-copy.test.ts` | Wechsel steht aus, Schlüssel zurückgehalten, neuere Epoche, kein Bearbeiter |
@@ -571,7 +571,8 @@ die höchste Version jedes Eintrags, die Einladungen, die das Konto zertifiziert
 dazu, je Konto das Ausstellungsdatum des neuesten Zertifikats, das es gesehen hat, und die
 höchste Version der Firmen-Richtlinie mit ihrer Sperrzeit und ihrem Firmennamen (`companyName`) und die bestätigten Wechsel des
 Wurzelschlüssels (`retiredRoots`, P-07), dazu der Name jedes verpackten AK, den eine in den
-Einstellungen geänderte Passphrase abgelöst hat (`retiredUnlock`, [P-03](#p-03-entsperren)); dazu die Zugänge zu den weiteren Firmen des Kontos
+Einstellungen geänderte Passphrase abgelöst hat (`retiredUnlock`, [P-03](#p-03-entsperren)); dazu Länge und letzter Hash des
+Audit-Logs, wie das Konto es zuletzt geprüft hat, und wie oft eine Person einen neuen Stand angenommen hat (`auditSeen`, [P-20](#p-20-audit-log)); dazu die Zugänge zu den weiteren Firmen des Kontos
 (`linked`, [P-27](#p-27-mehrere-firmen-ubergabe-an-den-kunden-und-qr-etiketten)); dazu, keine Prüfung, sondern eine
 Einstellung, die auf keinem Gerät im Klartext auf die Festplatte soll: die Hosts, für die die Extension nie das
 Speichern anbietet (K-404, P-17). Er ist ein F-01-Geheimtext unter AK (Zweck `account-state`,
@@ -3246,12 +3247,14 @@ Einladung erstellt und angenommen, Tresor angelegt und gelöscht (`vault-deleted
 signierte `löschen` eines Verwalters speichert, P-06), eine geänderte Passphrase
 (`passphrase-changed`, [P-03](#p-03-entsperren)) und die Schritte des Notfallzugriffs (P-14). Ein
 Client signiert `sign("audit", firma, wer, was, worum)` mit seinem
-Ed25519-Schlüssel (Handlungen: `export`, `recovery`, `key-rotation`, `emergency-access` und seit
-K-307 Teil e `account-rekey`); nach einer Erneuerung der Schlüssel (P-12) prüft `verifyAudit` eine
+Ed25519-Schlüssel (Handlungen: `export`, `recovery`, `key-rotation`, `emergency-access`, seit
+K-307 Teil e `account-rekey` und `audit-export`); nach einer Erneuerung der Schlüssel (P-12) prüft `verifyAudit` eine
 Handlung gegen jeden Schlüssel, den das Konto hatte; `worum` ist eine ID, die er einmal wählt, dieselbe Handlung mit derselben ID
 zweimal gilt als wiederholt. Beim Export nennt `worum` auch Format und Umfang
 (`format/umfang/export-ID`, P-19, `packages/core/src/audit/export-subject.ts`), so steht unter der
-Signatur, wer was wann exportiert hat.
+Signatur, wer was wann exportiert hat. Der Export des Protokolls selbst ist `audit-export` mit
+`format/zeilen/export-ID` (`packages/core/src/audit/audit-export-subject.ts`); der Server nimmt ihn
+wie `export` nur von Inhabern und Admins.
 
 Text steht in jeder Zeile wohlgeformt und schon in NFC, sonst gilt die Zeile als fehlerhaft: So haben
 dieselben Worte nur eine Form, und eine wiederholte Handlung lässt sich nicht hinter einer anderen
@@ -3265,12 +3268,93 @@ seiner Stelle ein anderer Hash, ist sie umgeschrieben.
 
 `GET /api/audit` gibt Inhabern und Admins die Kette ihrer Firma als Export für Prüfer, in Seiten
 von höchstens 500 Ereignissen: `?from=<Folgenummer>` nennt den Anfang, `?limit=` eine kleinere
-Seite, und `next` in der Antwort die Folgenummer der nächsten Seite (`null` nach der letzten). Wer
-die Kette prüft, liest alle Seiten und prüft sie am Stück. `POST /api/audit` nimmt eine signierte
+Seite, und `next` in der Antwort die Folgenummer der nächsten Seite (`null` nach der letzten).
+`?before=end` gibt stattdessen die neueste Seite, `?before=<Folgenummer>` die davor, und `previous`
+nennt die Folgenummer für die nächstältere (`null` am Anfang der Kette). Wer die Kette vorwärts prüft,
+liest alle Seiten und prüft sie am Stück. `POST /api/audit` nimmt eine signierte
 Handlung eines Clients an, je Konto höchstens 1 000 in 24 Stunden (danach `429`).
 
-Umgesetzt in `packages/core/src/audit/chain.ts` (Kette, Signatur, Prüfung; Mutation-Tests bei
-100 %) und `apps/server/src/audit/` (Tabelle `audit_events`, Routen).
+**Die Seite „Protokoll“** (#184) liest rückwärts und prüft jede Seite für sich und an der Naht zur
+nächstjüngeren (`packages/core/src/audit/stretch.ts`): Eine Zeile, die der Server mitten in einer Seite
+oder genau zwischen zweien weglässt, ist eine Lücke; hört er vor der Nummer 0 auf, fehlt der Anfang.
+Gefiltert wird nur auf dem Gerät, über die geprüften Zeilen; einen Filter am Server gibt es nicht, denn
+eine Zeile, die er weglässt, sähe dann aus wie eine, die nicht passt. Länge und letzter Hash liegen
+danach im Kontozustand (`auditSeen`), und die Seite lädt beim nächsten Mal mindestens bis dorthin: Ein
+gekürztes oder neu berechnetes Log fällt auf jedem Gerät auf, das diesen Stand kennt. Dieser Vergleich
+(`compareSeen`) läuft getrennt von der Kette: Weicht das Log vom gemerkten Stand ab, lädt und prüft die
+Seite es trotzdem bis zur Nummer 0 und meldet beides, auch im JSON-Export (`problem` für die Kette,
+`seenBefore` für den Vergleich). Ein eingespieltes Backup verdeckt so keine geänderte Zeile. Sehen zwei
+Geräte bei gleicher Länge verschiedene Hashes, merkt sich das Zusammenführen einen Hash aus Nullen, den
+kein Log hat. Auch ein längerer Stand ersetzt ihn nicht: Eine erkannte Gabelung meldet die Seite, bis
+eine Person einen neuen Stand annimmt.
+
+Von selbst kommt ein Stand nur in den Kontozustand, wenn die Prüfung nichts gefunden hat und das Log
+den Stand fortsetzt, den das Konto in diesem Moment hat: Vor jedem Speichern holt das Gerät den
+Kontozustand vom Server und vergleicht das Log mit dem Stand darin (`headToKeep` in
+`apps/web/src/audit/audit-remember.ts`), auch wenn es selbst nichts Neues zu merken hat. Ein anderes Gerät
+kann inzwischen mehr gesehen haben. Setzt das Log dessen Stand nicht fort, ersetzt das Gerät ihn nicht,
+lädt das Log neu bis dorthin und meldet, was dann nicht passt. Dasselbe prüft es vor der Datei eines
+Exports; lässt sich das Log dabei nicht noch einmal laden, gibt es keine Datei. Den Stand eines anderen
+Geräts behält das Gerät danach auch selbst. Nicht abgewehrt: Der Server liefert dem Gerät einen älteren
+Kontozustand (seine Frische beweist nichts, [P-03](#p-03-entsperren)) oder gar keinen. Dann erfährt es
+vom neueren Stand nichts, und nur ein Gerät, das ihn schon gemerkt hat, bemerkt den Widerspruch. Zeigt
+der Server ihm das gegabelte Log, meldet es die Gabelung und markiert sie im Kontozustand. Die anderen
+Geräte melden sie, sobald sie diesen Kontozustand bekommen; auch den kann der Server ablehnen oder
+zurückhalten. Hat eine Person inzwischen auf einem anderen Gerät einen neuen Stand angenommen, übernimmt
+das Gerät diesen, statt weiter zu warnen. Hat es vor dem Öffnen
+schon den längeren, gegabelten Stand übernommen (etwa beim Entsperren), fehlt ihm das Log zum
+Vergleichen, und der längere gewinnt.
+
+**Neuen Stand annehmen:** Nach einem eingespielten Backup passt das Log nie mehr zum gemerkten Stand. Ob
+es ein Backup war oder ein Angriff, weiß nur, wer den Server betreibt. Ist die Kette selbst bis zur
+Nummer 0 geladen und heil, bietet die Seite deshalb an, den Stand zu ersetzen, nach einem Dialog, der
+sagt, was fehlt oder ersetzt sein kann, und zuerst nach dem Backup fragen lässt. `auditSeen` trägt dafür
+den Zähler `accepted`: Beim Zusammenführen gewinnt der höhere, bei Gleichstand eine Gabelung, dann der
+längere Stand. So setzt ein Gerät mit dem alten, längeren Stand die Entscheidung nicht zurück, und
+danach fällt ein erneut gekürztes Log wieder auf. Hat ein anderes Gerät inzwischen einen anderen Stand
+gespeichert, nimmt das Gerät nichts an und zeigt erst diesen. Nehmen zwei Geräte zugleich verschiedene
+Logs an, ist das wieder eine Gabelung, sobald beide gleich lang sind; sonst gewinnt das längere. Die
+Annahme gilt für ein Konto. Wer sie nach einem Angriff bestätigt, verliert die Meldung darüber.
+
+**Unterschriften, die zu keinem bekannten Schlüssel passen** (`packages/core/src/audit/evidence.ts`):
+Ein Gerät kennt nur Schlüssel mit Zertifikat unter einem bestätigten Wurzelschlüssel. Ein ehrliches Log
+enthält auch andere: Wer seine Schlüssel zweimal erneuert, bevor jemand sie bestätigt, hat mit dem
+mittleren unterschrieben, für den es nie ein Zertifikat gibt. Lässt sich ein Schlüssel belegen, zählt
+er: Wer erst nach einem Wechsel des Wurzelschlüssels dazukam, erkennt den alten daran, dass der
+bestätigte neue den Wechsel mitunterschrieben hat (F-14, `earlier-roots.ts`), und prüft damit auch
+Zertifikate von davor. Das gilt nur für das Audit-Log, nicht für Rollen, Namen oder Tresore. Für alles
+andere gilt: Schlüssel gehen nur vorwärts. Eine unpassende Unterschrift ist **falsch** und bleibt ein
+Alarm, wenn
+
+- das Log bis zu dieser Zeile schon eine Zeit erreicht hat, zu der der heutige Schlüssel des Kontos
+  bestätigt war (plus 5 Minuten für die Uhren); es zählt die späteste Zeit bis dahin, eine
+  zurückdatierte Zeile am Ende entgeht dem also nicht;
+- davor eine Zeile des Kontos mit dem heutigen Schlüssel steht; oder
+- die nächsten geprüften Zeilen des Kontos davor und danach denselben Schlüssel tragen.
+
+Sonst ist sie **nicht prüfbar**: Die Zeile trägt ein Badge, die Prüfung nennt die Anzahl und wird nicht
+grün, das JSON zählt die Nummern unter `unchecked` auf und sagt `whole: false`. Kommen ältere oder neuere
+Seiten dazu, entscheidet das Gerät neu.
+
+*Grenze:* Wer die Kette neu berechnet, kann eine gefälschte Handlung an eine Stelle vor dem heutigen
+Zertifikat setzen oder das Zertifikat zurückhalten. Dann steht sie dort als „nicht prüfbar“, nie als
+geprüft; hatte das Konto das Log schon gesehen, fällt zudem der Stand auf.
+
+Vor der Datei eines Exports sucht das
+Gerät sein `audit-export` im nachgeladenen Log, mit den Mitgliedern von jetzt, falls jemand gerade seine
+Schlüssel erneuert hat. Wird das Konto währenddessen gesperrt, entsteht hier wie beim Export der
+Einträge keine Datei. Bestätigt der Server es nur, ohne es einzutragen, gibt es
+keine Datei.
+
+**Was die Kette nicht beweist:** Zeilen ohne Signatur schreibt der Server selbst; er kann ein Ereignis
+von Anfang an weglassen, erfinden oder mit falscher Zeit eintragen. Neue Ereignisse kann er
+vor jedem Gerät zurückhalten, das den Stand mit ihnen nicht kennt, auch wenn ein anderes Gerät des
+Kontos sie gesehen hat (älterer Kontozustand, siehe oben), und zwei Konten verschiedene Logs zeigen:
+Die Konten vergleichen ihre Stände nicht untereinander. Die Seite sagt das unter „Was die Prüfung nicht
+beweist“.
+
+Umgesetzt in `packages/core/src/audit/` (Kette, Signatur, Prüfung am Stück und in Seiten, Dateien;
+Mutation-Tests bei 100 %), `apps/web/src/audit/` (die Seite) und `apps/server/src/audit/` (Tabelle `audit_events`, Routen).
 
 **Wehrt ab:** E-23.
 

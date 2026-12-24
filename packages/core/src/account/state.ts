@@ -9,6 +9,7 @@ import { type RetiredRoot, successorOf } from "../membership/root-change.ts";
 import { err, ok, type Result } from "../result.ts";
 import { bytes, encodeBytes } from "../sync/bytes.ts";
 import { parseJson } from "../sync/record.ts";
+import { AuditSeen, auditSeenToJson, mergeAuditSeen } from "./audit-seen.ts";
 import { EmergencySeen, mergeEmergency } from "./emergency-seen.ts";
 import { LinkedCompanies, linkedToJson, mergeLinked } from "./linked.ts";
 import { mergePasskeys, passkeysToJson, UnlockPasskeys } from "./passkeys.ts";
@@ -100,6 +101,8 @@ export const AccountState = z.object({
    * one again plays it back (retired-unlock.ts)
    */
   retiredUnlock: RetiredUnlock.default([]),
+  /** Where the company's audit log stood when this account last checked it (#184, P-20) */
+  auditSeen: AuditSeen.optional(),
 });
 export type AccountState = z.infer<typeof AccountState>;
 
@@ -129,6 +132,7 @@ const toJson = (state: AccountState) =>
     })),
     linked: linkedToJson(state.linked),
     passkeys: passkeysToJson(state.passkeys),
+    ...auditSeenToJson(state.auditSeen),
   });
 
 export const sealState = (
@@ -294,6 +298,7 @@ export const mergeStates = (
     linked: mergeLinked(mine.linked, theirs.linked),
     passkeys: mergePasskeys(mine.passkeys, theirs.passkeys),
     retiredUnlock: mergeRetiredUnlock(mine.retiredUnlock, theirs.retiredUnlock),
+    ...mergeAuditSeen(mine, theirs),
   });
 };
 

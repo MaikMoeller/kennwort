@@ -371,10 +371,10 @@ Unter **Einstellungen → Exportieren** nimmst du einen Tresor oder alle Tresore
 
 - **Wer**: nur Inhaber und Admins der Firma. Mitglieder sehen den Punkt nicht; wer die Seite
   trotzdem aufruft, liest, dass nur Inhaber und Admins exportieren dürfen.
-- **Audit-Log zuerst**: Bevor ein einziger Eintrag in eine Datei kommt, signiert dein Gerät ein
-  Ereignis `export` mit Umfang und Format ins [Audit-Log](sicherheitsdesign.md#p-20-audit-log),
+- **Protokoll zuerst**: Bevor ein einziger Eintrag in eine Datei kommt, signiert dein Gerät ein
+  Ereignis `export` mit Umfang und Format ins [Protokoll](verwaltung.md#protokoll),
   und der Server muss es annehmen; er nimmt es nur von Inhabern und Admins. Ohne Eintrag – etwa
-  offline – gibt es keinen Export. So steht jeder Export mit wer, was und wann im Log.
+  offline – gibt es keinen Export. So steht jeder Export mit wer, was und wann im Protokoll.
 - **Nur auf dem Gerät**: Die Datei entsteht im Browser und geht direkt in den Download; die
   Adresse der Datei widerruft Kennwort sofort nach dem Klick, die Bytes überschreibt es mit
   Nullen. Zum Server geht nichts außer dem Audit-Ereignis, weder ein Eintrag noch die Passphrase.

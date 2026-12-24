@@ -54,6 +54,8 @@ export const CLIENT_ACTIONS = [
   "emergency-access",
   // The account renewed its keys (K-307 part e, P-12), signed with the new ones
   "account-rekey",
+  // The audit log itself left as a file (issue #184); the subject names format and rows
+  "audit-export",
 ] as const;
 export const AuditAction = z.enum([...SERVER_ACTIONS, ...CLIENT_ACTIONS]);
 export type AuditAction = z.infer<typeof AuditAction>;
@@ -146,24 +148,40 @@ export type AuditCheck = {
   publicKeysOf: (actor: string) => readonly Uint8Array[];
   remembered?: AuditHead;
 };
+/** The check of a part of the log (stretch.ts) */
+export type AuditPartCheck = Omit<AuditCheck, "remembered"> & {
+  /**
+   * The key an actor signs with now and since when (ms), by its confirmed certificates. A signature
+   * that fits no known key is then reported as unchecked, not as forged: evidence.ts tells which of
+   * them are forged. Left out, every such signature counts as forged
+   */
+  currentOf?: (actor: string) => { key: Uint8Array; since: number } | undefined;
+};
+
+/** The known key that signed an actor's own action; none for a server's event or a wrong signature */
+export const signerOf = (event: AuditEvent, check: Pick<AuditCheck, "publicKeysOf">) => {
+  const { action } = event;
+  if (!isClientAction(action)) return undefined;
+  const fields = signedFields({ ...event, action });
+  // An unknown actor has no key, and no key verifies nothing
+  return check
+    .publicKeysOf(event.actor)
+    .find((key) => verify(key, event.signature, "audit", ...fields));
+};
 
 const checkEvent = (
   event: AuditEvent,
   index: number,
   prevHash: Uint8Array,
-  check: AuditCheck,
-): AuditProblem | undefined => {
+  check: AuditPartCheck,
+): AuditProblem | "unchecked" | undefined => {
   if (![event.companyId, event.actor, event.subject].every(isCanonical)) return "malformed";
   if (event.companyId !== check.companyId) return "wrong-company";
   if (event.seq !== index) return "gap";
   if (!constantTimeEqual(event.prevHash, prevHash)) return "broken-chain";
   if (!constantTimeEqual(event.hash, auditHash(prevHash, event))) return "changed";
-  if (!isClientAction(event.action)) return undefined;
-  // An unknown actor has no key, and no key verifies nothing
-  const keys = check.publicKeysOf(event.actor);
-  const fields = signedFields({ ...event, action: event.action });
-  const signed = keys.some((key) => verify(key, event.signature, "audit", ...fields));
-  return signed ? undefined : "bad-signature";
+  if (!isClientAction(event.action) || signerOf(event, check)) return undefined;
+  return check.currentOf ? "unchecked" : "bad-signature";
 };
 
 export type AuditFailure = { problem: AuditProblem; seq: number };
@@ -172,29 +190,64 @@ const failed = (problem: AuditProblem, seq: number) => ({
   error: { problem, seq },
 });
 
+/** What a check of some lines found: the first problem, and the signed lines nobody can check */
+export type AuditPartResult = { unchecked: number[]; problem?: AuditFailure };
+
+const checkLines = (
+  events: readonly AuditEvent[],
+  check: AuditPartCheck,
+  start: { seq: number; prevHash: Uint8Array },
+): AuditPartResult => {
+  const unchecked: number[] = [];
+  for (const [index, event] of events.entries()) {
+    const seq = start.seq + index;
+    const problem = checkEvent(event, seq, events[index - 1]?.hash ?? start.prevHash, check);
+    if (problem === "unchecked") unchecked.push(seq);
+    else if (problem) return { unchecked, problem: { problem, seq } };
+  }
+  return { unchecked };
+};
+
+/**
+ * Checks lines from the middle of the log: gapless, chained and signed from the first one given on.
+ * What came before them only the lines before can say, unless they start at the first event
+ */
+export const verifyAuditPart = (
+  events: readonly AuditEvent[],
+  check: AuditPartCheck,
+): AuditPartResult => {
+  const [first] = events;
+  if (!first) return { unchecked: [] };
+  const prevHash = first.seq === 0 ? AUDIT_GENESIS : first.prevHash;
+  return checkLines(events, check, { seq: first.seq, prevHash });
+};
+
+/** A client signs each action once, for a subject it chose: where the same one stands again */
+export const firstReplay = (events: readonly AuditEvent[]): number | undefined => {
+  const signed = new Set<string>();
+  return events.find((event) => {
+    if (!isClientAction(event.action)) return false;
+    const key = `${event.action}:${event.subject}`;
+    const again = signed.has(key);
+    signed.add(key);
+    return again;
+  })?.seq;
+};
+
 /** Checks the whole chain; the head it returns is what the client remembers next time */
 export const verifyAudit = (
   events: readonly AuditEvent[],
   check: AuditCheck,
 ): { ok: true; value: AuditHead } | { ok: false; error: AuditFailure } => {
-  let prevHash: Uint8Array = AUDIT_GENESIS;
-  // A client signs each action once, for a subject it chose: the same one twice is a replay
-  const signedSubjects = new Set<string>();
-  for (const [index, event] of events.entries()) {
-    const problem = checkEvent(event, index, prevHash, check);
-    if (problem) return failed(problem, index);
-    if (isClientAction(event.action)) {
-      const key = `${event.action}:${event.subject}`;
-      if (signedSubjects.has(key)) return failed("replayed", index);
-      signedSubjects.add(key);
-    }
-    prevHash = event.hash;
-  }
+  const { problem } = checkLines(events, check, { seq: 0, prevHash: AUDIT_GENESIS });
+  const replay = firstReplay(problem ? events.slice(0, problem.seq) : events);
+  if (replay !== undefined) return failed("replayed", replay);
+  if (problem) return { ok: false, error: problem };
   const { remembered } = check;
   if (remembered && events.length < remembered.length) return failed("truncated", events.length);
   if (remembered && remembered.length > 0) {
     const seen = events[remembered.length - 1] as AuditEvent;
     if (!constantTimeEqual(seen.hash, remembered.hash)) return failed("forked", seen.seq);
   }
-  return ok({ length: events.length, hash: prevHash });
+  return ok({ length: events.length, hash: events.at(-1)?.hash ?? AUDIT_GENESIS });
 };

@@ -156,8 +156,23 @@ Liste und Detail nacheinander, mit Zurück-Knopf und einem Bottom Sheet für „
 **Im Fluss bleiben**: Sicherheit behält die Seitenleiste, der Punkt dort ist
 markiert, und in der Rail bleibt „Einträge“ aktiv; „Sicherheit“ ist am Handy ein Filter-Chip neben
 „Zum Ändern“. Die Seiten unter den Einstellungen (Import, Export, Notfallzugriff,
-Einmal-Links, Firmen, Datenschutz, Passphrase ändern, Schlüssel erneuern) markieren „Einstellungen“ in Rail und Tab-Leiste
+Einmal-Links, Firmen, Protokoll, Datenschutz, Passphrase ändern, Schlüssel erneuern) markieren „Einstellungen“ in Rail und Tab-Leiste
 und haben oben den Link „← Einstellungen“.
+
+**Einstellungen → Protokoll** (nur Inhaber und Admins, Gruppe Firma): links ein Panel mit den Filtern
+Von, Bis, Person, Aktion und Tresor (am Handy zwei Spalten), darunter die Ereignisse, das Neueste zuerst,
+50 Zeilen und „Weitere anzeigen“; ab `md` in Spalten Zeit, Person, Aktion mit Ziel, Nummer, am Handy
+führt die Aktion. Rechts (ab `xl`, sonst oben) „Prüfung“ und „Exportieren“. Grün mit Schild nur, wenn das
+ganze Log bis zum ersten Ereignis geprüft ist und nichts offen bleibt; ein Teil steht neutral mit den Nummern von bis und dem Knopf
+„Ganzes Protokoll prüfen“. Stimmt etwas nicht, steht darüber ein Kasten mit rotem Rahmen
+(`role="alert"`) mit Nummer und Grund, je eine Zeile für die Kette und für den Stand, den das Konto kennt,
+und das Ereignis trägt ein rotes Badge. Nicht prüfbare Unterschriften stehen gelb mit Anzahl unter
+„Prüfung“, die Erklärung samt nächstem Schritt offen darunter; grün ist die Prüfung dann nicht.
+„Neuen Stand annehmen“ steht dort nur, wenn die Kette stimmt, und
+öffnet einen Dialog der Art „destruktiv“ mit dem Fokus auf „Abbrechen“. Ladefortschritt, Trefferzahl und
+„Kein Ereignis passt“ sind `role="status"`; verschwindet ein Knopf mit seinem Klick, geht der Fokus auf die
+Liste oder die Überschrift „Prüfung“ statt an den Seitenanfang. „Was die Prüfung nicht beweist“
+klappt darunter auf.
 
 **Einstellungen**: Gruppen mit Titel und einem Satz – Allgemein, Firma, Daten, Konto, Geräte und
 Anmeldung. Sperren ist keine Einstellung (Rail, am Handy Kopfzeile). Jede Gruppe ist eine Karte aus

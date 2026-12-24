@@ -3,7 +3,7 @@
  * transaction that stores it, so two events at once cannot share a sequence number.
  */
 import { AUDIT_GENESIS, type AuditEvent, type AuditFields, chainAudit } from "@kennwort/core";
-import { and, asc, count, desc, eq, gt, gte, inArray } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, gte, inArray, lt } from "drizzle-orm";
 import type { Db } from "../db/database.ts";
 import { auditEvents } from "../db/schema.ts";
 
@@ -54,6 +54,26 @@ export const auditPage = (db: Db, companyId: string, from: number, limit: number
     .orderBy(asc(auditEvents.seq))
     .limit(limit)
     .all()
+    .map(toEvent);
+
+/**
+ * At most `limit` events right before sequence number `before`, or the newest, oldest first
+ * (#184): the primary key read backwards, however long the log is
+ */
+export const auditPageBefore = (db: Db, companyId: string, before: number | "end", limit: number) =>
+  db
+    .select()
+    .from(auditEvents)
+    .where(
+      and(
+        eq(auditEvents.companyId, companyId),
+        before === "end" ? undefined : lt(auditEvents.seq, before),
+      ),
+    )
+    .orderBy(desc(auditEvents.seq))
+    .limit(limit)
+    .all()
+    .reverse()
     .map(toEvent);
 
 /** Whether the company's log holds this action on this subject (P-20), by this actor if one is named */

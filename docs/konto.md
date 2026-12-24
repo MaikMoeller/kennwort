@@ -278,7 +278,7 @@ Was bleibt und was sich ändert:
 - **Secret Key, Recovery-Kit und Passkeys bleiben**, wie sie sind. Du brauchst kein neues Kit.
 - **Die alte Passphrase meldet sich nicht mehr an.** Deine anderen Geräte bleiben verbunden und
   fragen beim nächsten Entsperren nach der neuen Passphrase.
-- Die Änderung steht mit deinem Konto und der Zeit im Audit-Log der Firma.
+- Die Änderung steht mit deinem Konto und der Zeit im [Protokoll](verwaltung.md#protokoll) der Firma.
 
 !!! warning "Was die neue Passphrase nicht kann"
     Ein anderes Gerät, das seit der Änderung keine Verbindung hatte, öffnet seine
@@ -377,7 +377,7 @@ der Server liefere einen anderen Schlüssel, wurde nichts hinterlegt: Sag einem 
 
 Dein Gerät prüft, dass es wirklich dein Konto bekommt: vom Wurzelschlüssel der Firma bestätigt und
 mit genau dem Stand, den der Inhaber gesehen hat. Einen Zugang, den der Server selbst verpackt,
-lehnt es ab. Jede Wiederherstellung steht signiert im Audit-Log.
+lehnt es ab. Jede Wiederherstellung steht signiert im [Protokoll](verwaltung.md#protokoll).
 
 **Wenn ein Inhaber geht.** Er hatte den Recovery-Schlüssel. Entfernt ein Inhaber einen anderen
 Inhaber oder nimmt ihm die Rolle, legt Kennwort sofort einen neuen Recovery-Schlüssel an, und alle
@@ -411,7 +411,7 @@ laufende Anfrage; die Person fragt dann neu an.
 Nach der Wartezeit, oder sobald der Gebende freigibt, öffnet **Öffnen** die Tresore zum Lesen. Dein
 Gerät prüft vorher, dass der Gebende genau das unterschrieben hat, dass deine Anfrage nicht
 widersprochen wurde und dass jeder Schlüssel zum Protokoll seines Tresors passt; jede Öffnung steht
-im Audit-Log.
+im [Protokoll](verwaltung.md#protokoll) der Firma.
 
 !!! note "Was du wissen solltest"
     - Die Wartezeit zählt der Server. Ein Server, der lügt, könnte sie verkürzen, aber nur für die

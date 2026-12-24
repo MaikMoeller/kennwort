@@ -15,6 +15,7 @@ import {
   LifeBuoy,
   Plus,
   RefreshCw,
+  ScrollText,
   ShieldUser,
 } from "@kennwort/ui/icons";
 import type { JSX } from "@solidjs/web";
@@ -35,6 +36,7 @@ export type SettingsProps = {
   onPassphrase?: (() => void) | undefined;
   onRenew?: (() => void) | undefined;
   onCompanies?: (() => void) | undefined;
+  onAudit?: (() => void) | undefined;
   onPrivacy?: (() => void) | undefined;
   devices?: (() => JSX.Element) | undefined;
   names?: NameRows | undefined;
@@ -156,6 +158,12 @@ const groups = (props: SettingsProps) => ({
       help: m.settings_companies_help(),
       icon: Building2,
       open: props.onCompanies,
+    },
+    {
+      label: m.audit_title(),
+      help: m.settings_audit_help(),
+      icon: ScrollText,
+      open: props.onAudit,
     },
   ],
   data: [

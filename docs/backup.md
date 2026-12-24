@@ -180,8 +180,13 @@ Was nach dem Backup geschrieben wurde, ist danach weg: neue Einträge, Änderung
 die Geräte sieht ein älteres Backup aus wie ein Server, der einen alten Stand zurückspielt: Ein
 Gerät, das schon einen neueren Stand eines Tresor-Protokolls oder seines Kontozustands geprüft hat,
 nimmt keinen älteren an und zeigt, was er betrifft, nicht an, statt ihm zu trauen (E-07, E-13 im
-[Sicherheitsdesign](sicherheitsdesign.md)). Nimm deshalb immer das jüngste Backup, und mach eins
-vor jedem Update.
+[Sicherheitsdesign](sicherheitsdesign.md)). Auch das
+[Protokoll](verwaltung.md#protokoll) meldet dann jedem Konto, das mehr davon gesehen hatte, dass sein Ende
+fehlt oder neu geschrieben ist. Sag deshalb den Inhabern und Admins, wann du welches Backup eingespielt
+hast: Nur damit können sie die Meldung von einem Angriff unterscheiden und den
+[neuen Stand annehmen](verwaltung.md#neuen-stand-annehmen), jeder für sein Konto.
+
+Damit möglichst wenig verloren geht, nimm immer das jüngste Backup, und mach eins vor jedem Update.
 
 Hat jemand nach dem Backup seine [Passphrase geändert](konto.md#passphrase-andern), kennt der
 Server wieder nur die alte: Die neue lehnt er ab, und die alte nehmen die Geräte nicht mehr, die

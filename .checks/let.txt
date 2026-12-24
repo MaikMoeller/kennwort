@@ -137,7 +137,6 @@
 1 packages/client/src/session/server-url.ts let url
 1 packages/client/src/session/state-sync.ts let attempt
 1 packages/client/src/vaults/vaults.ts let changed
-1 packages/core/src/audit/chain.ts let prevHash
 1 packages/core/src/export/kdbx-xml.ts let at
 1 packages/core/src/export/kdbx-xml.ts let binary
 1 packages/core/src/export/kdbx-xml.ts let key

@@ -30,6 +30,7 @@ import {
   vaultsPage,
 } from "./app-pages.tsx";
 import { type AppApi, createStores } from "./app-stores.ts";
+import { auditPage } from "./audit/audit-wiring.tsx";
 import { CompaniesPage } from "./companies/companies-page.tsx";
 import { type CompanySwitcher, createCompanySwitch } from "./companies/company-switch.ts";
 import { nameRows } from "./companies/name-rows.tsx";
@@ -162,6 +163,7 @@ const OpenedFrame = (props: {
         importPage={importPage(props.nav, store, allEntries, () => online(entries.saveImport))}
         exportPage={() => <ExportPage deps={exporting} />}
         canExport={exporting.allowed()}
+        auditPage={auditPage(props, store, exporting.allowed)}
         privacyPage={privacyPage(props, store, exporting.allowed)}
         emergencyPage={emergencyPage(props, shownVaults)}
         renewPage={renewPage(props, store, reload)}

@@ -26,6 +26,7 @@ const simplePages = [
   "vaults",
   "import",
   "export",
+  "audit",
   "emergency",
   "links",
   "notifications",

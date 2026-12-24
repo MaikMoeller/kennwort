@@ -20,6 +20,8 @@ export type Route =
   | { page: "vaults" }
   | { page: "import" }
   | { page: "export" }
+  /** Einstellungen → „Protokoll“ (#184): the company's audit log, for owners and admins */
+  | { page: "audit" }
   | { page: "emergency" }
   | { page: "links" }
   | { page: "notifications" }

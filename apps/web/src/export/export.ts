@@ -6,6 +6,7 @@
  * the device, and goes straight to a download. Nothing but the audit event reaches the server.
  */
 import {
+  dayOf,
   type EntryContent,
   type ExportFormat,
   type ExportScope,
@@ -41,13 +42,8 @@ export const vaultsIn = (scope: ExportScope, vaults: readonly SourceVault[]) =>
   scope.kind === "all" ? vaults : vaults.filter((v) => v.idText === scope.vaultId);
 
 /** `kennwort-export-2026-11-22.json`, by the device's date */
-export const fileName = (format: ExportFormat, now: number) => {
-  const date = new Date(now);
-  const day = [date.getFullYear(), date.getMonth() + 1, date.getDate()]
-    .map((part) => String(part).padStart(2, "0"))
-    .join("-");
-  return `kennwort-export-${day}.${FILES[format].extension}`;
-};
+export const fileName = (format: ExportFormat, now: number) =>
+  `kennwort-export-${dayOf(new Date(now))}.${FILES[format].extension}`;
 
 /** The file of the vaults in the format; the passphrase seals JSON and KDBX, CSV has none */
 export const buildExport = async (
@@ -96,6 +92,8 @@ export type ExportDeps = {
   vaults: () => SourceVault[];
   /** Signs the export into the audit log; true once the server took it */
   audit: (subject: string) => Promise<boolean>;
+  /** From now on: whether the account was locked meanwhile */
+  watchLock: () => () => boolean;
   save: (file: ExportFile) => void;
   now: () => number;
   /** 16 random bytes, the export's ID in the log */
@@ -116,17 +114,26 @@ const countIn = (format: ExportFormat, vaults: readonly SourceVault[]) =>
     .flatMap((v) => v.entries)
     .filter((entry) => format === "kennwort-json" || flatCarries(entry)).length;
 
-/** Audit first, then the file, then the download; nothing is written if the log refused it */
+/**
+ * Audit first, then the file, then the download; nothing is written if the log refused it or the
+ * account was locked meanwhile: what a lock takes off the screen must not end up on the disk
+ */
 export const runExport = async (
   deps: ExportDeps,
   request: ExportRequest,
 ): Promise<ExportOutcome> => {
   const vaults = vaultsIn(request.scope, deps.vaults());
   if (vaults.length === 0) return { ok: false, error: "empty" };
+  const locked = deps.watchLock();
   const subject = exportSubject({ format: request.format, scope: request.scope, id: deps.newId() });
   if (!(await deps.audit(subject))) return { ok: false, error: "refused" };
+  if (locked()) return { ok: false, error: "failed" };
   const file = await tryBuild(request, vaults, deps.now());
   if (!file) return { ok: false, error: "failed" };
+  if (locked()) {
+    file.bytes.fill(0);
+    return { ok: false, error: "failed" };
+  }
   const name = file.name;
   deps.save(file);
   return { ok: true, count: countIn(request.format, vaults), name };

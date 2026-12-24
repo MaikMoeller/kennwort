@@ -67,7 +67,7 @@ Link sofort auf dem Server; wer ihn danach öffnet, sieht nur, dass er nicht meh
 der abläuft oder dessen letzter Abruf vorbei ist, verschwindet von selbst. Jedes Konto kann bis zu
 50 Links zugleich haben.
 
-Erstellen, jeder Abruf und jeder Widerruf stehen im Audit-Log der Firma, mit der öffentlichen ID
+Erstellen, jeder Abruf und jeder Widerruf stehen im [Protokoll](verwaltung.md#protokoll) der Firma, mit der öffentlichen ID
 des Links, nie mit dem Inhalt oder dem Link selbst.
 
 ## Was der Server sieht

@@ -130,6 +130,7 @@ describe("runExport", () => {
         order.push(`audit ${subject}`);
         return audit(subject);
       },
+      watchLock: () => () => false,
       save: (file) => {
         order.push(`save ${file.name}`);
         saved.push(file);
@@ -181,6 +182,21 @@ describe("runExport", () => {
       }),
     ).toEqual({ ok: false, error: "empty" });
     expect(empty.order).toEqual([]);
+  });
+
+  it("saves nothing once the account is locked, while the log or the file takes its time", async () => {
+    for (const falls of [1, 2]) {
+      const locked = deps(async () => true);
+      const asked = { times: 0 };
+      locked.deps.watchLock = () => () => {
+        asked.times += 1;
+        return asked.times >= falls;
+      };
+      expect(
+        await runExport(locked.deps, { format: "csv", scope: { kind: "all" }, passphrase: "" }),
+      ).toEqual({ ok: false, error: "failed" });
+      expect(locked.saved).toEqual([]);
+    }
   });
 
   it("answers a file that cannot be written with an error, not a hang", async () => {

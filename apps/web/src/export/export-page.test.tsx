@@ -42,6 +42,7 @@ const deps = (over: Partial<ExportPageDeps> = {}) => {
       audited.push(subject);
       return true;
     },
+    watchLock: () => () => false,
     save: (file) => saved.push({ ...file, bytes: file.bytes.slice() }),
     now: () => Date.UTC(2026, 10, 22, 12),
     newId: () => "BwcHBwcHBwcHBwcHBwcHBw",
@@ -71,7 +72,7 @@ const choose = (root: ParentNode, value: string) => {
 const submit = async (root: ParentNode) => {
   root.querySelector("form")?.requestSubmit();
   flush();
-  await until(() => !root.textContent?.includes("Export wird ins Audit-Log eingetragen"));
+  await until(() => !root.textContent?.includes("Export wird ins Protokoll eingetragen"));
 };
 const alertText = (root: ParentNode) => root.querySelector('[role="alert"]')?.textContent;
 
@@ -93,7 +94,7 @@ describe("ExportPage", () => {
     expect(formats).toEqual(["kennwort-json", "kdbx", "csv"]);
     expect(input(root, 'input[value="kennwort-json"]').checked).toBe(true);
     expect(root.querySelectorAll('input[type="password"]')).toHaveLength(2);
-    expect(root.textContent).toContain("ins Audit-Log");
+    expect(root.textContent).toContain("ins Protokoll");
   });
 });
 
@@ -143,7 +144,7 @@ describe("ExportPage sending the form", () => {
     input(root, 'input[name="passphrase-repeat"]').value = "Pumpe Kessel Rohr";
     root.querySelector("form")?.requestSubmit();
     flush();
-    expect(root.textContent).toContain("Export wird ins Audit-Log eingetragen");
+    expect(root.textContent).toContain("Export wird ins Protokoll eingetragen");
     await until(() => saved.length > 0 && root.textContent?.includes("Export fertig") === true);
     expect(audited).toEqual(["kennwort-json/all/BwcHBwcHBwcHBwcHBwcHBw"]);
     expect(new TextDecoder().decode(saved[0]?.bytes)).toContain('"kennwort":"export"');
@@ -160,7 +161,7 @@ describe("ExportPage sending the form", () => {
     choose(root, "csv");
     input(root, 'input[name="plain-text"]').click();
     await submit(root);
-    expect(alertText(root)).toContain("Der Server hat den Export nicht ins Audit-Log eingetragen");
+    expect(alertText(root)).toContain("Der Server hat den Export nicht ins Protokoll eingetragen");
     expect(saved).toEqual([]);
     expect(input(root, 'input[value="csv"]').checked).toBe(true);
   });

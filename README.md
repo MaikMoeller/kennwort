@@ -62,7 +62,7 @@ Dutzend Leuten.
 - **Entsperren mit Passkey**: in der Web-App mit einem Passkey (WebAuthn PRF) statt der Passphrase, die daneben
   weiter funktioniert; der Server sieht nur den mit dem Passkey verschlüsselten Kontoschlüssel. Passkeys für
   Websites speichert Kennwort gleich mit.
-- **Für Teams gebaut**: Tresore, Rechte, Zugriff auf Zeit, Freigabe durch Verwalter, Audit-Log.
+- **Für Teams gebaut**: Tresore, Rechte, Zugriff auf Zeit, Freigabe durch Verwalter, Protokoll (Audit-Log).
 - **Für Handwerk und IT-Dienstleister**: QR-Etiketten für Geräte, Übergabe der Zugänge an den Kunden, mehrere
   Firmen in einem Konto.
 - **Keine Kosten pro Kopf**: zehn Mitarbeiter kosten so viel wie einer; bezahlt wird nur der Server.

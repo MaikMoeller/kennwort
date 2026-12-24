@@ -6,6 +6,7 @@
  */
 import { bytes, encodeBytes } from "@kennwort/core";
 import { randomBytes, verify } from "@kennwort/crypto";
+import { auditPage, recordDemo } from "./demo-audit.ts";
 import {
   type DemoAccount,
   type DemoStore,
@@ -20,6 +21,7 @@ export type Answer = { status: number; json: unknown };
 export type Request = {
   store: DemoStore;
   params: string[];
+  query: URLSearchParams;
   body: Record<string, unknown>;
   /** The account the bearer token names, if any */
   caller: string | undefined;
@@ -36,6 +38,7 @@ const LOGIN_PURPOSE = { passphrase: "login", recovery: "login-recovery" } as con
 const startSession = (store: DemoStore, accountId: string) => {
   const token = newId(32);
   store.sessions.set(token, accountId);
+  recordDemo(store, { actor: accountId, action: "signed-in", subject: "session" });
   return token;
 };
 
@@ -166,7 +169,7 @@ const vaultFor = (store: DemoStore, caller: string | undefined, vaultId: string 
   return vault && caller && membersOfLog(vault.log).has(caller) ? vault : undefined;
 };
 
-const newVault: Handler = ({ store, body }) => {
+const newVault: Handler = ({ store, caller, body }) => {
   const id = text(body.id);
   if (store.vaults.has(id)) return answer(409, { error: "exists" });
   store.vaults.set(id, {
@@ -177,6 +180,7 @@ const newVault: Handler = ({ store, body }) => {
     nameEpoch: null,
     records: new Map(),
   });
+  if (caller) recordDemo(store, { actor: caller, action: "vault-created", subject: id });
   return answer(201);
 };
 
@@ -240,6 +244,7 @@ const appendLog: Handler = ({ store, caller, params, body }) => {
     vault.nameEpoch = null;
     vault.keys.clear();
     vault.records.clear();
+    recordDemo(store, { actor: caller, action: "vault-deleted", subject: vault.id });
   }
   return answer(201);
 };
@@ -271,6 +276,7 @@ const routes: Route[] = [
   { method: "PUT", pattern: /^\/api\/account\/state$/, handler: putState },
   { method: "GET", pattern: /^\/api\/company$/, handler: company },
   { method: "GET", pattern: /^\/api\/members$/, handler: members },
+  { method: "GET", pattern: /^\/api\/audit$/, handler: auditPage },
   { method: "POST", pattern: /^\/api\/vaults$/, handler: newVault },
   { method: "GET", pattern: /^\/api\/vaults$/, handler: listVaults },
   { method: "GET", pattern: new RegExp(`^/api/vaults/${ID}/log$`), handler: vaultLog },
@@ -291,13 +297,14 @@ export const route = (
   path: string,
   body: Record<string, unknown>,
   token: string | undefined,
+  query = new URLSearchParams(),
 ): Answer => {
   const caller = token ? store.sessions.get(token) : undefined;
   for (const { method: m, pattern, handler, open } of routes) {
     const match = m === method ? pattern.exec(path) : null;
     if (!match) continue;
     if (!open && !caller) return answer(401, { error: "unauthorized" });
-    return handler({ store, params: match.slice(1), body, caller });
+    return handler({ store, params: match.slice(1), query, body, caller });
   }
   // A read stays "not-found" as on a real server: some clients take that for "none yet"
   return method === "GET"

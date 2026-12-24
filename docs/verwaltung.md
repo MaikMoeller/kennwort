@@ -1,7 +1,7 @@
 ---
 title: Verwaltung
 description: >-
-  Kennwort für Inhaber und Admins: Mitglieder, Rollen, Firmen-Richtlinien, Tresore, Audit-Log,
+  Kennwort für Inhaber und Admins: Mitglieder, Rollen, Firmen-Richtlinien, Tresore, Protokoll,
   Sicherheitsbericht, die Grenzen des Servers und sein Betrieb.
 ---
 
@@ -37,7 +37,8 @@ danach wechselt Kennwort den Tresor-Schlüssel und setzt alles, was die Person l
 
 ## Nachvollziehen und prüfen
 
-- **Audit-Log**: wer wann was getan hat, als Hash-Kette, die sich nicht stellenweise ändern lässt;
+- **Protokoll**: wer wann was getan hat, als Hash-Kette, die sich nicht stellenweise ändern lässt, zu
+  lesen unter [Protokoll](#protokoll);
   Exporte, Einmal-Links und Wiederherstellungen stehen darin, ebenso die Sperre einer Herkunft nach
   einer Serie falscher Anmeldungen (`sign-in-locked`, höchstens ein Eintrag je Konto in 15 Minuten).
 - **Neues Gerät**: Meldet sich ein Gerät an, das ein Konto noch nicht kannte, bekommt die Person
@@ -46,6 +47,82 @@ danach wechselt Kennwort den Tresor-Schlüssel und setzt alles, was die Person l
   Passwörter, für Inhaber und Admins jeden Monat als Bericht ([Sicherheits-Übersicht](sicherheit.md)).
 - **Export**: Inhaber und Admins exportieren Tresore verschlüsselt, als KeePass-Datei oder CSV
   ([Import und Export](import-export.md)).
+
+## Protokoll
+
+**Einstellungen → Firma → Protokoll** zeigt Inhabern und Admins das Protokoll der Firma (auch Audit-Log genannt): Zeit,
+Person, Aktion und worum es ging, das Neueste zuerst. Mitglieder sehen den Punkt nicht, und der
+Server gibt ihnen das Log auch nicht heraus. Wer einen einzelnen Eintrag geöffnet hat, steht nicht
+darin.
+
+- **Filter**: Zeitraum (ganze Tage nach der Uhr deines Geräts), Person (wer etwas getan hat oder wen
+  es betrifft), Aktion und Tresor (auch Exporte, die alle Tresore enthielten). Dein Gerät filtert
+  selbst: Der Server erfährt nicht, wonach du suchst, und kann nichts mit dem Filter begründen, was er
+  weglässt.
+- **Seitenweise**: Kennwort lädt zuerst die neuesten 500 Ereignisse und ältere erst, wenn der Filter,
+  „Weitere anzeigen“, ein Export oder „Ganzes Protokoll prüfen“ sie braucht.
+- **Namen**: Ein Name ohne Zusatz ist mit dem Firmenschlüssel unterschrieben. Hat ihn niemand
+  unterschrieben, steht „(Name unbestätigt)“ dabei. Konten und Tresore, die dein Gerät nicht kennt,
+  stehen mit dem Anfang ihrer ID da.
+
+### Was dein Gerät prüft
+
+Dein Gerät rechnet die Hash-Kette über alles Geladene selbst nach, auch von einer Seite zur nächsten,
+und sagt unter **Prüfung**, wie weit es gekommen ist: „Alle … Ereignisse geprüft“ erst, wenn das erste
+Ereignis dabei ist, sonst die Nummern von bis. Fehlt eine Zeile, wurde eine geändert oder passt eine
+Unterschrift nicht, steht dort rot **„Das Protokoll stimmt nicht.“** mit der Nummer. Außerdem merkt
+sich dein Konto, wie lang das Protokoll war und womit es endete. Ist es beim nächsten Mal kürzer oder
+anders, meldet die Seite auch das, zusätzlich zu allem, was sie in der Kette findet.
+
+### Neuen Stand annehmen
+
+Wurde der Server aus einem [Backup](backup.md#wiederherstellen) wiederhergestellt, ist das Protokoll
+kürzer oder anders, als dein Konto es kennt. Die Meldung bleibt, bis du **Neuen Stand annehmen** wählst.
+
+1. Frag, wer den Server betreibt, ob ein Backup eingespielt wurde und wann.
+2. Wenn ja: **Neuen Stand annehmen**, den Dialog lesen und bestätigen. Er sagt, wie viele Ereignisse
+   dein Konto gesehen hatte und wie viele der Server noch zeigt, oder ab wo sie ersetzt sein können.
+3. Wenn nein: Brich ab. Dann hat jemand das Protokoll gekürzt oder umgeschrieben, und nach dem
+   Annehmen meldet dein Konto das nicht mehr.
+
+Den Knopf gibt es nur, wenn die Kette selbst bis zum ersten Ereignis stimmt. Er gilt für dein Konto auf
+allen Geräten; andere Inhaber und Admins entscheiden selbst. Wird das Protokoll danach wieder kürzer,
+meldet die Seite es neu.
+
+### Was die Prüfung nicht beweist
+
+Auch wenn alles grün ist, weißt du nicht,
+
+- ob am Ende etwas fehlt, wovon dieses Gerät noch nichts weiß: Die neuesten Ereignisse kann der
+  Server zurückhalten;
+- ob der Server alles aufgeschrieben und nichts erfunden hat: Die meisten Zeilen schreibt er selbst.
+  Nur Exporte, Wiederherstellungen, erneuerte Schlüssel und geöffnete Notfallzugriffe hat ein Gerät
+  unterschrieben;
+- ob die Zeiten stimmen: Sie sind die Uhr des Servers.
+
+**„Unterschrift nicht prüfbar“** heißt: Dein Gerät kennt den Schlüssel nicht, mit dem die Zeile
+unterschrieben ist. Das kommt vor, wenn ein Konto oder seine neuen Schlüssel noch nicht
+bestätigt sind oder jemand sie zweimal erneuert hat, bevor sie bestätigt waren. Es kann auch eine Fälschung sein; frag die Person, ob
+sie das war. Unter **Prüfung** steht, wie viele es sind, und grün wird sie dann nicht. Kann der Schlüssel
+an dieser Stelle nur ein anderer gewesen sein, meldet die Seite die Zeile als falsch.
+
+### Protokoll exportieren
+
+**Als CSV** und **Als JSON** schreiben genau die Ereignisse der gefilterten Ansicht in eine Datei, auch
+die noch nicht angezeigten, das älteste zuerst. Davor lädt und prüft dein Gerät das ganze Protokoll. Der
+Export steht selbst im Protokoll, mit Format und Zahl der Zeilen und von deinem Gerät unterschrieben;
+ohne diesen Eintrag gibt es keine Datei.
+
+- **CSV** ist für die Tabellenkalkulation. Zellen, die dort eine Formel wären, beginnen mit einem
+  Hochkomma, damit ein Name wie `=…` nichts ausführt.
+- **JSON** enthält dazu den Filter, das Ergebnis der Prüfung und jedes Ereignis so, wie es in der Kette
+  steht. Ungefiltert lässt sich die Kette damit ohne Kennwort nachrechnen
+  ([P-20](sicherheitsdesign.md#p-20-audit-log)).
+
+Stimmt das Protokoll nicht oder ist eine Unterschrift nicht prüfbar, gibt es den Export trotzdem; das
+JSON nennt beides. In der CSV sagt die Spalte `signature_check` je Zeile `checked` (geprüft), `unchecked`
+(nicht prüfbar), `wrong` (falsch), `unknown` (die Prüfung kam nicht bis dorthin) oder `none` (vom Server
+geschrieben, ohne Unterschrift). Ob die Kette stimmt, steht nur im JSON. Sperrst du Kennwort, während der Export läuft, entsteht keine Datei.
 
 ## Grenzen
 
@@ -64,8 +141,9 @@ Fest sind:
 - **Schlüssel erneuern**: Wer seine Konto-Schlüssel erneuert ([Schlüssel erneuern](konto.md#schlussel-erneuern)), schickt
   alle seine Tresor-Schlüssel in einer Anfrage, einen je Tresor und Schlüsselwechsel. In 2 MiB passen
   rund 1 200 davon.
-- **Audit-Log lesen**: `GET /api/audit` antwortet in Seiten von höchstens 500 Ereignissen;
-  `next` nennt die Folgenummer für `?from=`, `null` nach der letzten Seite.
+- **Protokoll lesen**: `GET /api/audit` antwortet in Seiten von höchstens 500 Ereignissen;
+  `next` nennt die Folgenummer für `?from=`, `null` nach der letzten Seite. Rückwärts ab dem neuesten
+  geht es mit `?before=end`, dann mit `?before=` und der Nummer aus `previous`.
 - **Anmeldung**: Abgelaufene Anmelde-Anfragen und Fehlversuche, die für die Sperre nicht mehr zählen,
   löscht der Server beim Start und danach jede Stunde.
 
@@ -167,7 +245,7 @@ Der Server schreibt für jeden Angriffsversuch auf eine Anmeldung eine eigene Lo
 | `event` | Wann |
 | --- | --- |
 | `sign-in-failed` | eine Anmeldung mit falscher Passphrase oder falschem Recovery Key, auch die falsche Passphrase beim Löschen des Kontos |
-| `sign-in-locked` | der Fehlversuch, der diese Herkunft an diesem Konto sperrt (fünf in 15 Minuten); dazu ein Eintrag im Audit-Log, höchstens einer je Konto in 15 Minuten |
+| `sign-in-locked` | der Fehlversuch, der diese Herkunft an diesem Konto sperrt (fünf in 15 Minuten); dazu ein Eintrag im Protokoll, höchstens einer je Konto in 15 Minuten |
 | `sign-in-while-locked` | ein weiterer Versuch aus einer gesperrten Herkunft |
 | `rate-limited` | eine Adresse hat das Limit einer Anmelde-Route erreicht (Antwort 429), mit `path` |
 

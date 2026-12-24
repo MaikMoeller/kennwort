@@ -21,6 +21,7 @@ import {
   toWire,
   type UnlockUpload,
 } from "@kennwort/core";
+import { auditCalls } from "./audit-api.ts";
 import type { DeviceIdentity } from "./device-identity.ts";
 import { deviceCalls } from "./devices-api.ts";
 import { emergencyCalls } from "./emergency-api.ts";
@@ -127,6 +128,7 @@ export const createApi = (send: typeof fetch = fetch, identity?: DeviceIdentity)
     ...memberCalls(call),
     ...policyCalls(call),
     ...recoveryCalls(call),
+    ...auditCalls(call),
     ...vaultCalls(call),
     ...requestCalls(call),
     ...shareCalls(call),
@@ -225,6 +227,7 @@ export type AccountApi = Omit<
   | keyof ReturnType<typeof memberCalls>
   | keyof ReturnType<typeof policyCalls>
   | keyof ReturnType<typeof recoveryCalls>
+  | keyof ReturnType<typeof auditCalls>
   | keyof ReturnType<typeof vaultCalls>
   | keyof ReturnType<typeof requestCalls>
   | keyof ReturnType<typeof shareCalls>

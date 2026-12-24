@@ -29,7 +29,7 @@ findest du dasselbe unter **Einstellungen → Datenschutz**.
 | Mitgliedschafts-Logs der Tresore | wer Mitglied ist, signiert von den Verwaltern | ja |
 | Zugriffsanfragen, geteilte Einträge, Notfallzugriff, Einmal-Links, Einladungen | die Funktionen dahinter | IDs und Zeiten; die Inhalte nur verschlüsselt; die Beschriftung einer Einladung im Klartext |
 | mit OpenID Connect: Issuer, `sub` und Name beim Anmeldedienst | Anmelden über den Anmeldedienst | ja |
-| Audit-Log der Firma: wer wann was getan hat, auch wenn eine Herkunft nach falschen Anmeldungen gesperrt wurde | Nachvollziehbarkeit für Inhaber und Admins | ja, mit Konto-IDs, ohne IP-Adressen |
+| Protokoll der Firma (Audit-Log): wer wann was getan hat, auch wenn eine Herkunft nach falschen Anmeldungen gesperrt wurde | Nachvollziehbarkeit für Inhaber und Admins | ja, mit Konto-IDs, ohne IP-Adressen |
 
 ## Das Log des Servers { #das-log-des-servers }
 
@@ -95,7 +95,7 @@ Es bleiben, solange die Firma besteht:
 - deine Konto-ID mit Firma, Rolle und dem Zeitpunkt des Austritts
 - deine öffentlichen Schlüssel und Zertifikate, darin dein signierter Name: Ohne sie könnten die anderen nicht mehr prüfen, was
   du signiert hast, und jedes Log und jeder Eintrag von dir würde ungültig
-- das Audit-Log der Firma mit deiner Konto-ID: Es ist eine Hash-Kette und lässt sich nicht stellenweise
+- das [Protokoll](verwaltung.md#protokoll) der Firma mit deiner Konto-ID: Es ist eine Hash-Kette und lässt sich nicht stellenweise
   kürzen, ohne dass es jedem Prüfenden auffällt
 
 Dein Name bleibt also in den Zertifikaten stehen. Gelöscht wird er in der Beschriftung deiner Einladung
@@ -106,7 +106,7 @@ und beim Eintrag des Anmeldedienstes auf dem Kennwort-Server.
 - Der letzte Inhaber einer Firma kann sein Konto nicht löschen, solange noch jemand in der Firma ist.
   Mach zuerst jemand anderen zum Inhaber.
 - Wer als einziger einen geteilten Tresor verwaltet, macht zuerst ein anderes Mitglied zum Verwalter.
-- Bist du der Letzte in deiner Firma, wird die ganze Firma mit allem gelöscht, das Audit-Log
+- Bist du der Letzte in deiner Firma, wird die ganze Firma mit allem gelöscht, das Protokoll
   eingeschlossen.
 - Hast du [mehrere Firmen](handwerk.md) in deinem Konto, löschst du es in deiner eigenen Firma; die
   Konten der weiteren Firmen werden zuerst gelöscht, mit denselben Grenzen. Lässt sich eine davon

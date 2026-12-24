@@ -38,7 +38,7 @@ Wer einen Tresor verwaltet, findet beides im Menü **⋯** oben rechts am Tresor
 - **Tresor löschen …**: Der Dialog nennt, wie viele Einträge gelöscht werden und wie viele Personen
   den Zugriff verlieren, und verlangt den Namen des Tresors. Erst wenn er genau stimmt, lässt sich
   **Endgültig löschen** wählen. Der Server löscht dann die Einträge, ihre Freigaben und alle
-  Schlüssel des Tresors, und im Audit-Log der Firma steht, wer ihn gelöscht hat. Bei den anderen
+  Schlüssel des Tresors, und im [Protokoll](verwaltung.md#protokoll) der Firma steht, wer ihn gelöscht hat. Bei den anderen
   Mitgliedern verschwindet der Tresor, sobald ihre App das unterschriebene Löschen geprüft hat,
   auch aus der Kopie für die Arbeit ohne Verbindung.
 

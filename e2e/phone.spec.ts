@@ -130,6 +130,7 @@ test.describe("the phone", { tag: "@phone" }, () => {
       "/settings",
       "/import",
       "/export",
+      "/audit",
       "/emergency",
       "/companies",
       "/privacy",

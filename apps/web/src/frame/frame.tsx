@@ -49,6 +49,8 @@ type FrameProps = {
   /** The export (K-504); the settings offer it only to owners and admins (`canExport`) */
   exportPage?: (() => JSX.Element) | undefined;
   canExport?: boolean | undefined;
+  /** „Protokoll“ (#184): the audit log; the settings offer it to whom `canExport` names */
+  auditPage?: (() => JSX.Element) | undefined;
   /** Konto → Notfallzugriff (K-307 part d); the app passes it with session, API and vaults */
   emergencyPage?: ((toasts: Toasts) => JSX.Element) | undefined;
   /** Konto → Schlüssel erneuern (K-307 part e); the app passes it with session, API and vaults */
@@ -104,6 +106,7 @@ const settingsLinks = (props: FrameProps): Omit<SettingsProps, "devices" | "name
   onAddDevice: props.onAddDevice,
   onImport: props.importPage ? () => props.nav.go("/import") : undefined,
   onExport: props.exportPage && props.canExport ? () => props.nav.go("/export") : undefined,
+  onAudit: props.auditPage && props.canExport ? () => props.nav.go("/audit") : undefined,
   onEmergency: props.emergencyPage ? () => props.nav.go("/emergency") : undefined,
   onPassphrase: props.passphrasePage ? () => props.nav.go("/passphrase") : undefined,
   onRenew: props.renewPage ? () => props.nav.go("/renew") : undefined,
@@ -261,6 +264,9 @@ export const Frame = (props: FrameProps) => {
         </Match>
         <Match when={route().page === "export" && props.exportPage}>
           <SettingsChild nav={props.nav}>{props.exportPage?.()}</SettingsChild>
+        </Match>
+        <Match when={route().page === "audit" && props.auditPage}>
+          <SettingsChild nav={props.nav}>{props.auditPage?.()}</SettingsChild>
         </Match>
         <Match when={route().page === "emergency" && props.emergencyPage}>
           <SettingsChild nav={props.nav}>{props.emergencyPage?.(toasts)}</SettingsChild>
