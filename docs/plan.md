@@ -8,7 +8,7 @@ description: >-
 # Project plan { #projektplan }
 
 A self-hosted password manager for teams in small businesses: web app and browser extension,
-end-to-end encrypted, post-quantum hybrid, safe even against a hacked server. It fits into
+end-to-end encrypted, post-quantum hybrid, built so that even a hacked server cannot read the entries it stores. It fits into
 the Speicherstadt suite but knows no other app: sign-in through OpenID Connect, without a
 Pro version. What is built in detail, and in which order, is in the
 [build list](https://github.com/Speicherstadt/kennwort/blob/main/BAULISTE.md).
@@ -41,7 +41,7 @@ later).
 
 | Question | Decision | Why |
 | --- | --- | --- |
-| Company recovery | Default for companies, can be turned off per company: the owner holds an emergency key and can restore an employee's access | For a small business, “everything is gone” is worse than “the boss can get in in an emergency”; shared vaults have several members anyway |
+| Company recovery | Off at first, an owner can switch it on for the company: the owners then hold an emergency key and can restore an employee's access | For a small business, “everything is gone” can be worse than “the boss can get in in an emergency”; but the key opens every deposited account, so an owner switches it on deliberately. Shared vaults have several members anyway |
 | Operation | Self-hosted, but multi-tenant from the start, so that an IT service provider can run many companies on one server | fits “several companies”; since the server cannot read any entries, hosted operation is unproblematic too |
 | Setup code | The operator's code creates every new company, not only the first; it never opens an existing company | fits multi-tenant operation: an IT service provider creates many companies without restarting the server; getting into a company still takes an invitation |
 | Router and server data of the web app | TanStack Router (`@tanstack/solid-router` 2.0.0-rc.11) and TanStack Query (`@tanstack/solid-query` 6.0.0-rc.6), adopted as release candidates at the user's request, pinned exactly. The router runs without `RouterProvider`, with routes in code (no codegen): it holds address and history, the app reads the page from its match and stays the gatekeeper when locking. Query loads devices, members and policy: one cache per opened account, only in memory, emptied on locking, without a persister, keys without a token or secret. Vaults and entries stay with their own loading, because they decrypt and feed the sync | Only these versions support Solid 2. Risk: according to its package, the router still depends on `@solidjs/meta`, `@solid-primitives/refs` and `@solid-devtools/logger` (for Solid 1) and `isbot`; none of them ends up in the bundle (checked with the source map), there is only one `solid-js`. Together the two make the web app's bundle around 153 kB larger (53 kB gzip), mainly `router-core` and `query-core`. The app reads fragments with secrets (kit, pairing) before the first render and removes them at once from address, history and router |
@@ -217,7 +217,7 @@ Key hierarchy:
 Passkey (PRF) ──────────┐
 Passphrase + Secret Key ──┼─► Account Key (256 bits, random)
 Recovery kit (paper) ─────┘          │
-(Company recovery, default)        ├─► User keys: hybrid KEM + Ed25519
+(Company recovery, opt-in)         ├─► User keys: hybrid KEM + Ed25519
                                    │
 Vault key ◄─────────────────────────┘  wrapped per member
       │
@@ -248,10 +248,10 @@ code and end devices, not in the algorithms.
 | Server secretly adds someone to a vault | signed membership log, clients verify the chain | none |
 | Server slips in a foreign public key | company root key signs employee keys, warning on change | first contact (TOFU) |
 | Server swaps entries or replays old states | AAD with ID and version, version counter in the client | none |
-| Server delivers a manipulated web app | plaintext UI in the extension; PWA with a signed release manifest, service worker checks signature and hashes; extension checks the web app | first installation, a replaced service worker and the PWA on the phone, documented |
+| Server delivers a manipulated web app | plaintext UI in the extension; PWA with a signed release manifest, service worker checks signature and hashes; planned, not built yet: extension checks the web app | first installation, a replaced service worker and the PWA on the phone, documented |
 | Phishing page wants autofill | exact host matching (PSL), only after a click, not in foreign iframes; warning when someone types a stored password themselves on a foreign domain | low |
 | Clickjacking on the autofill menu (DEF CON 2025) | menu as an extension iframe in the closed shadow DOM in the top layer; a click counts only if the menu was visible according to the browser (IntersectionObserver v2) and the content script finds it uncovered and opaque | low |
-| Supply chain in the client | about 6 runtime packages, pinned, no install scripts | low |
+| Supply chain in the client | few runtime packages, pinned, no install scripts | low |
 | SSO account taken over | SSO decrypts nothing, passkey/passphrase needed | none |
 | Employee leaves the company | new vault key, passwords marked to change | copied passwords until they are changed |
 | Malware on the device | automatic locking, keys only in memory | high, outside the model |

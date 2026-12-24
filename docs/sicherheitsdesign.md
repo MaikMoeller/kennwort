@@ -10,7 +10,8 @@ description: >-
 This document defines how Kennwort encrypts, signs and verifies. It is the specification for
 `packages/crypto`, `packages/core` and sync: code that deviates from it is a bug, and a
 change to a format needs a new format version and new test vectors. The why is in the
-[project plan](plan.md); the how is here.
+[project plan](plan.md); the how is here. Auditors find a short way in under
+[Overview for auditors](pruefung.md).
 
 The guiding idea: **the server is not trusted.** It stores and distributes entries
 and vaults only encrypted and signed, plus public keys and the signed names of company and members,
@@ -583,7 +584,7 @@ Implemented in `packages/crypto/src/account.ts` (AK, key block, ways to unlock),
 
 What a client remembers in order to check the server is in the **account state**: the fingerprint of the
 company root key, known key bundles, the latest head of every membership log,
-the highest version of every entry, the invitations that the account has certified, together with the account
+the highest version of every entry shared with the account ([P-10](#p-10-einzelnen-eintrag-teilen)), the invitations that the account has certified, together with the account
 for each, per account the issue date of the newest certificate it has seen, and the
 highest version of the company policy with its lock time and its company name (`companyName`) and the confirmed changes of the
 root key (`retiredRoots`, P-07), plus the name of every wrapped AK that a passphrase changed in the
@@ -2066,7 +2067,7 @@ left. The server stand-in answers the same (contract `sync/test/rotation-contrac
 Implemented in `packages/core/src/membership/rotation.ts` (`rotateVaultKey`, `removeAndRotate`,
 `openRings`, `dueExits`), `membership/exit-report.ts` (`exitReport`, `pastExposures`),
 `sync/change-marks.ts`, `sync/device.ts` (`rotateEntries`, older keys for reading,
-`exposures`, `newer-epoch`, `older-epoch`, `stale-key`, `rotation-due`), with mutation tests at 100%, in
+`exposures`, `newer-epoch`, `older-epoch`, `stale-key`, `rotation-due`), with a mutation test threshold of 100%, in
 `apps/server/src/sync/log-routes.ts`, `sync/scope.ts` and `apps/server/src/account/members.ts`
 (migration `0019_members_left`), in `packages/client/src/vaults/vaults.ts` (keys of all
 epochs via `openRings`), `packages/client/src/entries/entry-rotation.ts` and, in the web app, under
@@ -2273,7 +2274,7 @@ Residual risks:
 
 ### P-13 Company recovery { #p-13-firmen-recovery }
 
-The default for companies, can be switched off per company (project plan, decisions): whoever has lost passphrase,
+Off at first; an owner switches it on for the company (project plan, decisions). Then whoever has lost passphrase,
 recovery kit and devices gets access again through an owner. The models are
 “Account Recovery” by Bitwarden (the user's key wrapped to the organization's public
 key) and Account Recovery by Passbolt (a request that an admin approves);
@@ -2531,8 +2532,8 @@ multiple of 256 bytes before encryption.
   The build is reproducible: anyone can rebuild a commit and compare the hashes with the
   published release manifest (K-408). Details below.
 - **Extension**: plaintext interface in the extension, reproducible build per browser (K-408,
-  “Rebuilding and comparing” below), checking of the web app by the extension.
-- **Dependencies**: about six runtime packages on a list with reasons (K-102), pinned
+  “Rebuilding and comparing” below). Planned, not built yet: the extension checks the web app.
+- **Dependencies**: few runtime packages on a list with reasons (K-102), pinned
   exactly, no install scripts.
 
 #### Signed releases of the PWA { #signierte-releases-der-pwa }
@@ -2614,7 +2615,8 @@ Residual risk:
   installs a different version without asking. A service worker cannot prevent its own
   replacement; so a server that delivers a `sw.js` of its own gets around the check. The
   check protects against altered files of the app, not against a server that deliberately replaces the
-  service worker. The extension, which checks the web app, is meant to help against that (above).
+  service worker. A check of the web app by the extension is meant to help against that; it
+  is planned, not built yet (above).
 - Documents that a foreign page embeds: an `<object>` or `<embed>` pointing to an address of the
   server is a request of the foreign page, which Kennwort's service worker never sees. An
   HTML document with which the server answers it would run under the app's origin; only
@@ -3487,7 +3489,7 @@ The accounts do not compare their heads with each other. The page says this unde
 prove”.
 
 Implemented in `packages/core/src/audit/` (chain, signature, check in one piece and in pages, files;
-mutation tests at 100%), `apps/web/src/audit/` (the page) and `apps/server/src/audit/` (table `audit_events`, routes).
+mutation tests with a threshold of 100%), `apps/web/src/audit/` (the page) and `apps/server/src/audit/` (table `audit_events`, routes).
 
 **Defends against:** E-23.
 
@@ -3573,7 +3575,7 @@ the client fetches the entry and checks it like any other. A test reads the data
 no plaintext.
 
 Implemented in `packages/core/src/sync/` (Zod schemas for entries, log entries and certificates,
-queue, merging, stand-in server in memory, HTTP and SSE), with mutation tests at
+queue, merging, stand-in server in memory, HTTP and SSE), with a mutation test threshold of
 100%, and `apps/server/src/sync/` (tables `vaults` and `entry_records`, routes, live events).
 
 A **stand-in server** (`packages/core/src/standin/`) offers the same sync API as a `fetch` that
@@ -3759,7 +3761,7 @@ Residual risk:
 
 Implemented in `packages/crypto/src/pwned.ts` (SHA-1, prefix and suffix; test vectors from FIPS 180-4
 and `node:crypto`), `packages/core/src/leaks/` (reading the range, check with memory, mutation tests
-at 100%), `packages/core/src/account/security-prefs.ts` (choice and month in the account state),
+with a threshold of 100%), `packages/core/src/account/security-prefs.ts` (choice and month in the account state),
 `apps/server/src/pwned/` (forwarding, limit, memory) and `apps/web/src/security/` (page,
 lists, report, “Change now” through `packages/client/src/entries/change-password.ts`).
 
@@ -4066,7 +4068,7 @@ Residual risks:
   comes after. The customer changes passwords that they do not want to share.
 
 Implemented in `packages/core/src/account/linked.ts` (credentials, merging, tombstones; like
-`packages/crypto` with mutation tests at 100%), `apps/web/src/session/companies.ts` and
+`packages/crypto` with mutation tests with a threshold of 100%), `apps/web/src/session/companies.ts` and
 `lock.ts` (joining, creating, switching, locking), `apps/web/src/companies/`,
 `apps/web/src/handover/` and `apps/web/src/labels/`; tested in
 `packages/core/src/adversary/handover.test.ts`, `apps/server/src/tenancy/linked-accounts.test.ts`,
@@ -4141,7 +4143,7 @@ Residual risks:
 - If, after a further account has been deleted, the deletion of the home account fails, the further company
   is already gone; the home account stays and can be deleted again.
 
-Implemented in `packages/core/src/membership/account-deletion.ts` (mutation tests at 100%),
+Implemented in `packages/core/src/membership/account-deletion.ts` (mutation tests with a threshold of 100%),
 `packages/core/src/auth/sign-in.ts` (`answerDeletionChallenge`), `apps/server/src/account/deletion.ts`,
 `erase.ts` and `privacy-export.ts`, `packages/client/src/account/deletion.ts` and
 `apps/web/src/privacy/`; tested in `packages/core/src/adversary/account-deletion.test.ts`,

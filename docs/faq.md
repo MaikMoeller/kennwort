@@ -22,9 +22,11 @@ IT service provider does it for you ([Installation](installation.md)).
 The server stores entries and vaults only encrypted; it can read the names of the company and its members
 ([Privacy](datenschutz.md)). Every membership is
 signed and every piece of encrypted content is bound to its entry; your device checks both. So even
-a hacked server can neither read your entries nor give anyone access. All 27 attacks from the
+a hacked server can neither read your entries nor give anyone access, as long as your device runs genuine
+code. The web app itself comes from the server, though: a hacked server could deliver a manipulated one. The
+extension and the command line do not load their code from it. All 27 attacks of a catalog based on the
 ETH study of password managers with a malicious server run as tests
-([Security design](sicherheitsdesign.md)).
+([Security design](sicherheitsdesign.md), [Limits](kryptografie.md#grenzen)).
 
 ## Which encryption does Kennwort use? { #welche-verschlusselung-nutzt-kennwort }
 

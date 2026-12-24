@@ -105,17 +105,18 @@ On the phone and in the extension's popup (360 × 600):
 
 ## What Kennwort promises { #was-kennwort-verspricht }
 
-Kennwort is built for the case that the server itself is attacked:
+Kennwort is built for the case that the server itself is attacked. This holds as long as your device
+runs genuine Kennwort code; the web app itself comes from the server ([Limits](kryptografie.md#grenzen)):
 
 - **The server cannot read your entries.** Encryption happens on your device, with
   XChaCha20-Poly1305, X25519 and ML-KEM-768 against future quantum computers, Ed25519 and Argon2id.
   The passphrase and keys never leave the device. What the server can read, such as the names of the company and its members, is
   listed under [Privacy](datenschutz.md).
 - **Nobody gets access in secret.** Every membership is signed, every piece of encrypted content is bound to
-  its entry, vault and version; your device checks both. All 27 attacks from the ETH study of
+  its entry, vault and version; your device checks both. All 27 attacks of a catalog based on the ETH study of
   password managers with a malicious server run as tests.
-- **Updates only when signed.** The installed web app accepts only versions signed by the Kennwort
-  project, even if your server delivers something else.
+- **Updates only when signed.** The installed web app accepts only signed updates. A malicious server
+  can still replace the service worker that checks them ([Limits](kryptografie.md#grenzen)).
 - **Filling in only after a click**, only on the exact host and never into third-party iframes.
 - **Open and verifiable.** Source code under AGPL-3.0, reproducible builds, a handful of
   dependencies in the client.
