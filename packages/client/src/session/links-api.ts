@@ -27,7 +27,7 @@ const fetchError = (status: number): LinkFetchError =>
 
 export const linkCalls = (call: Call) => ({
   createLink: async (token: string, link: LinkCreate) => {
-    const answer = await call(
+    const answer = await call<typeof LinkCreate>(
       "POST",
       "/api/links",
       { ...link, ciphertext: encodeBytes(link.ciphertext) },

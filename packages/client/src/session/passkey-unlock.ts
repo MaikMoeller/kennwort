@@ -16,7 +16,9 @@ import {
   removePasskey,
   type Stored,
   sealPasskeyUnlock,
+  type UnlockPasskeyUpload,
   unlockWithPasskey,
+  type WireSchema,
 } from "@kennwort/core";
 import { constantTimeEqual, overwritten } from "@kennwort/crypto";
 import type { Call } from "./api.ts";
@@ -38,6 +40,9 @@ export type WebAuthn = {
   create: (options: CredentialCreationOptions) => Promise<unknown>;
   get: (options: CredentialRequestOptions) => Promise<unknown>;
 };
+
+/** What Better Auth reads (/auth/passkey/verify-…): its own endpoints, so no schema of ours */
+type PasskeyAnswer = WireSchema<{ response: ReturnType<typeof credentialJson>; name?: string }>;
 
 export type PasskeyDeps = {
   call: Call;
@@ -125,7 +130,7 @@ export const setUpPasskeyUnlock = async (
   if (!prf) return fail("no-prf");
   const rawId = new Uint8Array(created.value.rawId);
   const credentialId = encodeBytes(rawId);
-  const verified = await deps.call(
+  const verified = await deps.call<PasskeyAnswer>(
     "POST",
     "/auth/passkey/verify-registration",
     { response: credentialJson(created.value), name: "Kennwort" },
@@ -143,7 +148,7 @@ export const setUpPasskeyUnlock = async (
   }
   const sealed = sealPasskeyUnlock(prf, salt, rawId, opened.accountKey, opened.accountId);
   prf.fill(0);
-  const put = await deps.call(
+  const put = await deps.call<typeof UnlockPasskeyUpload>(
     "PUT",
     "/api/account/unlock-passkeys",
     { credentialId, sealed: encodeBytes(sealed) },
@@ -232,7 +237,7 @@ export const unlockWithPasskeyOnline = async (
   if (!asserted.ok) return asserted;
   const prf = prfOutput(asserted.value);
   if (!prf) return fail("no-prf");
-  const verified = await deps.call("POST", "/auth/passkey/verify-authentication", {
+  const verified = await deps.call<PasskeyAnswer>("POST", "/auth/passkey/verify-authentication", {
     response: credentialJson(asserted.value),
   });
   const token = verified.status === 200 ? sessionToken(verified.json) : undefined;

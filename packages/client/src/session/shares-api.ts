@@ -15,8 +15,14 @@ const sharesOf = (answer: { status: number; json: unknown }) => {
 
 export const shareCalls = (call: Call) => ({
   putShare: async (token: string, share: Share) =>
-    (await call("PUT", sharesPath(share.vaultId, share.entryId), shareToWire(share), token))
-      .status === 200,
+    (
+      await call<typeof Share>(
+        "PUT",
+        sharesPath(share.vaultId, share.entryId),
+        shareToWire(share),
+        token,
+      )
+    ).status === 200,
   entryShares: async (token: string, vaultId: Uint8Array, entryId: Uint8Array) =>
     sharesOf(await call("GET", sharesPath(vaultId, entryId), undefined, token)),
   deleteShare: async (

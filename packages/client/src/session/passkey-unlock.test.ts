@@ -43,7 +43,7 @@ const server = (options: { tamper?: boolean; failPut?: boolean; failState?: bool
   });
   const u = account.upload;
   let state = u.state;
-  let stateCounter = u.stateCounter;
+  let stateCounter: number = u.stateCounter;
   let sealed: Uint8Array | undefined;
   const sent: Sent[] = [];
   const stored = (): Stored => ({
