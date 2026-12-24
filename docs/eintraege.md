@@ -14,8 +14,8 @@ WLAN-Passwort oder die Firmenkarte. Er liegt in genau einem Tresor; wer dort Mit
 ihn.
 
 Die Liste zeigt die Einträge aller Tresore oder eines einzelnen: In einem breiten Fenster wählst du
-ihn in der Seitenleiste, am Handy und am Tablet hochkant mit der Auswahl **Alle Tresore** neben den
-Filtern über der Liste. Am Handy nennt auch jede Zeile ihren Tresor, bei einem mit dir geteilten
+ihn in der Seitenleiste, in schmalen Fenstern mit der Auswahl **Alle Tresore** neben den Filtern
+über der Liste. Am Handy nennt auch jede Zeile ihren Tresor, bei einem mit dir geteilten
 Eintrag, wer ihn geteilt hat.
 
 ## Arten von Einträgen

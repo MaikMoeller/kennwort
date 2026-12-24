@@ -131,6 +131,8 @@ const VaultChoice = (props: {
       value={chosen()}
       onChange={(event) => {
         const id = event.currentTarget.value;
+        // The URL says what is chosen: a guard (unsaved changes beside the list) may keep it
+        event.currentTarget.value = chosen();
         props.nav.go(
           routePath({ page: "entries", filter: id ? { kind: "vault", id } : { kind: "all" } }),
         );

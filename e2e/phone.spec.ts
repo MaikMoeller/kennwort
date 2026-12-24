@@ -123,12 +123,10 @@ test.describe("the phone", { tag: "@phone" }, () => {
       expectInWidth(box, 360);
       expect(box.width).toBeGreaterThanOrEqual(44);
       expect(box.height).toBeGreaterThanOrEqual(44);
-      // Cut off with an ellipsis, the name would be wider than its box
-      const name = tab.locator("span");
-      expect(
-        await name.evaluate((el) => el.scrollWidth <= el.clientWidth),
-        (await name.textContent()) ?? "",
-      ).toBe(true);
+      // A column narrower than the name would let it reach into its neighbors
+      const name = await boxOf(tab.locator("span"));
+      expect(name.x).toBeGreaterThanOrEqual(box.x);
+      expect(name.x + name.width).toBeLessThanOrEqual(box.x + box.width);
     }
     await expectNoSidewaysScroll(page);
   });

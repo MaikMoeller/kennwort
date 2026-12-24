@@ -28,7 +28,7 @@ export const TabBar = (props: { nav: Navigation }) => (
           )}
         >
           <Icon icon={section.icon} size={22} />
-          <span class="max-w-full truncate">{(section.short ?? section.label)()}</span>
+          <span class="whitespace-nowrap">{(section.short ?? section.label)()}</span>
         </Link>
       )}
     </For>
