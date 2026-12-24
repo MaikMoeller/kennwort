@@ -96,11 +96,20 @@ describe("rememberCertificates", () => {
     expect(second.state()).toMatchObject(knowing(renewed));
   });
 
-  it("notes no bundle for an account it knew none of", async () => {
+  it("notes the bundle with the certificate for an account it knew none of", async () => {
     const fresh = laptop(emptyState(pin), emptyState(pin));
     await fresh.remember(listed);
     expect(fresh.state().certificates).toEqual({ [anna]: 20 });
-    expect(fresh.state().bundles).toEqual({});
+    expect(fresh.state().bundles).toEqual({ [anna]: certificateFingerprint(renewed) });
+  });
+
+  it("leaves two devices able to merge when only one knew the earlier bundle", async () => {
+    // Both saw the renewed bundle while the server took no state; the one that knew none writes first
+    const [knew, fresh] = [laptop(knowing(first)), laptop(emptyState(pin))];
+    await knew.remember(listed);
+    await fresh.remember(listed);
+    const written = mergeStates(fresh.state(), knowing(first));
+    expect(written.ok && mergeStates(knew.state(), written.value).ok).toBe(true);
   });
 
   it("changes nothing for a certificate older than the one known", async () => {

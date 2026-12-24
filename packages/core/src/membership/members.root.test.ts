@@ -1,8 +1,10 @@
-import { ed25519KeyPair, xwingKeyPair } from "@kennwort/crypto";
+import { ed25519KeyPair, rootFingerprint, signRootChange, xwingKeyPair } from "@kennwort/crypto";
 import { describe, expect, it } from "vitest";
+import { emptyState } from "../account/state.ts";
 import { encodeBytes } from "../sync/bytes.ts";
 import { type Certificate, certify } from "./certificate.ts";
 import { CompanyWire, checkMembers, newerCertificates } from "./members.ts";
+import { acceptRootChange } from "./root-change.ts";
 
 // Weber Haustechnik after the root changed (K-307 part f): Anna got a certificate of the new root,
 // Sandra left before the change and keeps only the old root's
@@ -115,6 +117,28 @@ describe("what to remember after the root changed (#247)", () => {
     const own = cert(anna, newRoot.secretKey, 60);
     const waiting = { ...row(anna, forged, [own, forged]), certificate: null };
     expect(after([waiting])).toEqual([own]);
+  });
+});
+
+describe("what the old root had a device remember before the change was confirmed (#247)", () => {
+  it("does not make the account's own certificate look played back afterwards", () => {
+    // Sandra kept the old root; until Max confirms the change, his device takes what she signs
+    const forged = cert(anna, oldRoot.secretKey, 1_000_000);
+    const views = checkMembers(oldRoot.publicKey, [row(anna, forged, [])], {});
+    const [seen] = newerCertificates(oldRoot.publicKey, views, {}) as [Certificate];
+    const poisoned = {
+      ...emptyState(rootFingerprint(oldRoot.publicKey)),
+      certificates: { [encodeBytes(anna.id)]: seen.issuedAt },
+    };
+    const change = signRootChange(oldRoot.secretKey, newRoot.secretKey, company, 50);
+    const state = acceptRootChange(poisoned, [change]);
+    const [annaView] = checkMembers(
+      newRoot.publicKey,
+      members,
+      state?.certificates ?? poisoned.certificates,
+      state?.retiredRoots,
+    );
+    expect(annaView?.status).toBe("certified");
   });
 });
 

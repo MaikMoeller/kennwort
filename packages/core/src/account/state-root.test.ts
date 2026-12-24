@@ -71,6 +71,28 @@ describe("merging states across a root change", () => {
     expect(mergeStates(stale, after)).toEqual({ ok: false, error: "other-root" });
   });
 
+  it("forgets what the side still on the old root saw from the change on (#247)", () => {
+    // Sandra kept the old root: with the server she had the laptop remember a bundle of hers for Anna
+    const [hers, annas, leas] = [1, 2, 3].map((byte) => new Uint8Array(32).fill(byte)) as [
+      Uint8Array,
+      Uint8Array,
+      Uint8Array,
+    ];
+    const laptop = {
+      ...before,
+      certificates: { anna: 500, lea: 99 },
+      bundles: { anna: hers, lea: leas },
+    };
+    const phone = { ...after, certificates: { anna: 100 }, bundles: { anna: annas } };
+    const both = {
+      ...after,
+      certificates: { anna: 100, lea: 99 },
+      bundles: { anna: annas, lea: leas },
+    };
+    expect(mergeStates(laptop, phone)).toEqual({ ok: true, value: both });
+    expect(mergeStates(phone, laptop)).toEqual({ ok: true, value: both });
+  });
+
   it("keeps the confirmed changes through sealing and opening", () => {
     const key32 = new Uint8Array(32).fill(9);
     const account = new Uint8Array(16).fill(4);
