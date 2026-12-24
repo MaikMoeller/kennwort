@@ -35,6 +35,8 @@ export type CompaniesDeps = {
   api: AccountApi;
   derive?: Derive | undefined;
   now?: (() => number) | undefined;
+  /** Signs the account on screen in again, if it was unlocked from the offline copy */
+  reconnect?: (() => Promise<boolean>) | undefined;
   /** The home's offline copy: it keeps nothing while another company is on screen */
   copy?: { suspend: (on: boolean) => void } | undefined;
 };
@@ -99,6 +101,12 @@ export type Handover = {
   writes: ImportWrite[];
 };
 
+/** A switch waits this long for the home's sign-in; a try without an answer must not hold it up */
+const HOME_WAIT_MS = 3000;
+
+const atMost = (ms: number, work: Promise<unknown> | undefined) =>
+  Promise.race([work, new Promise((resolve) => setTimeout(resolve, ms))]);
+
 /** Signs in to another company of the account and puts it on screen; the home needs no sign-in */
 const switcher =
   (deps: CompaniesDeps, lock: CompaniesLock) =>
@@ -113,6 +121,9 @@ const switcher =
     const link = activeLinks(home.state.linked).find((l) => l.accountId === accountId);
     const id = bytes(16).safeParse(accountId);
     if (!link || !id.success) return { ok: false, error: "unexpected" };
+    // Only the account on screen reconnects (offline/reconnect.ts): a home still without a session
+    // gets it now, or it could neither add a device nor write its state until the way back
+    if (ownId(lock.opened()) === ownId(home)) await atMost(HOME_WAIT_MS, deps.reconnect?.());
     const opened = await signInAndUnlock(
       deps.api,
       id.data,
@@ -120,8 +131,9 @@ const switcher =
       link.secretKey,
       deps.derive,
     );
-    // Locked meanwhile: the account just opened goes nowhere and is wiped
-    if (!opened.ok || lock.home() === undefined) {
+    // Locked meanwhile, even if unlocked anew since (the account key is another copy then): the
+    // account just opened goes nowhere and is wiped
+    if (!opened.ok || lock.home()?.accountKey !== home.accountKey) {
       if (opened.ok) opened.value.opened.accountKey.fill(0);
       return opened.ok ? { ok: false, error: "unexpected" } : opened;
     }

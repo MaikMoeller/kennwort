@@ -135,7 +135,7 @@ const invitedAccount = (
   };
 };
 
-const reconnect = async (
+const reconnectWith = async (
   deps: SessionDeps,
   opened: () => Opened | undefined,
   setOpened: (value: Opened) => void,
@@ -164,6 +164,24 @@ const reconnect = async (
   loginKey.fill(0);
   if (stored) await keepAccount(deps.copy, stored, next);
   return true;
+};
+
+/**
+ * The try every half minute (offline/reconnect.ts) and a switch of company share one sign-in: the
+ * server ends the device's earlier session with each new one, so of two at once the account could
+ * keep the dead token. Locked and unlocked anew, the account has a new key and gets its own try.
+ */
+const oneAtATime = (opened: () => Opened | undefined, run: () => Promise<boolean>) => {
+  const running = new WeakMap<Uint8Array, Promise<boolean>>();
+  return () => {
+    const key = opened()?.loginKey;
+    if (!key) return run();
+    const held = running.get(key);
+    if (held) return held;
+    const done = run().finally(() => running.delete(key));
+    running.set(key, done);
+    return done;
+  };
 };
 
 /**
@@ -239,9 +257,10 @@ const accountsInMemory = (deps: SessionDeps) => {
     lock.opened,
     stateUpdater(lock.opened, lock.setOpened, deps.copy),
   );
-  const companies = createCompanies(deps, lock, updateState);
+  const again = oneAtATime(lock.opened, () => reconnectWith(deps, lock.opened, lock.setOpened));
+  const companies = createCompanies({ ...deps, reconnect: again }, lock, updateState);
   reset = companies.reset;
-  return { ...lock, updateState, companies };
+  return { ...lock, updateState, companies, reconnect: again };
 };
 
 /** The identity provider's answer as a sign-up's: an unknown ticket is a broken invitation */
@@ -253,7 +272,7 @@ const oidcOutcome = (
     : { ok: false, error: token.error === "invalid-ticket" ? "invalid-invitation" : token.error };
 
 export const createSession = (deps: SessionDeps) => {
-  const { opened, setOpened, lock, touch, open, setLockAfter, updateState, companies } =
+  const { opened, setOpened, lock, touch, open, setLockAfter, updateState, companies, reconnect } =
     accountsInMemory(deps);
   const { device, setDevice, remember } = deviceMemory(deps);
   const passkey = createPasskeyUnlock(deps, { opened, open, updateState, device });
@@ -348,7 +367,7 @@ export const createSession = (deps: SessionDeps) => {
      * Opened from the offline copy: signs in with the kept sign-in key once the server answers and
      * merges its account state in. True once the account has a token; false while it has none.
      */
-    reconnect: () => reconnect(deps, opened, setOpened),
+    reconnect,
     ...stateChanges(deps.copy, opened, setOpened, updateState),
     /** Several companies in one account (K-605): the home's, the further ones and the switch */
     companies,
