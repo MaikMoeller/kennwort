@@ -57,8 +57,8 @@ Kopf kostet. Kennwort ist die Open-Source-Alternative dazu, die du auf deinem ei
 **Für wen?** Handwerksbetriebe, Praxen, Kanzleien, Agenturen und IT-Dienstleister mit ein paar bis ein paar
 Dutzend Leuten.
 
-- **Nur ihr könnt es lesen**: Ende-zu-Ende-verschlüsselt, mit Post-Quanten-Schutz; der Server sieht nur
-  Verschlüsseltes und kann niemandem heimlich Zugriff geben, siehe [Kryptografie](#kryptografie).
+- **Nur ihr könnt es lesen**: Ende-zu-Ende-verschlüsselt, mit Post-Quanten-Schutz; der Server
+  kann eure Einträge nicht lesen und niemandem heimlich Zugriff geben, siehe [Kryptografie](#kryptografie).
 - **Entsperren mit Passkey**: in der Web-App mit einem Passkey (WebAuthn PRF) statt der Passphrase, die daneben
   weiter funktioniert; der Server sieht nur den mit dem Passkey verschlüsselten Kontoschlüssel. Passkeys für
   Websites speichert Kennwort gleich mit.
@@ -171,8 +171,8 @@ Volume und trägt dieselbe signierte Web-App wie das Release. Mehr: [Installatio
 
 > [!IMPORTANT]
 > Backups macht der Server selbst, während er läuft (in festen Abständen mit `KENNWORT_BACKUP_DIR` oder mit
-> `kennwort-server backup`); sie enthalten nur Chiffretext, nie
-> einen Schlüssel. Ohne Passphrase und Secret Key, das Recovery-Kit oder die Firmen-Recovery kann niemand ein Konto
+> `kennwort-server backup`); Einträge und Tresore stehen darin nur
+> verschlüsselt, die Schlüssel dazu nie im Klartext. Ohne Passphrase und Secret Key, das Recovery-Kit oder die Firmen-Recovery kann niemand ein Konto
 > öffnen, auch der Betreiber nicht. Bewahrt die Recovery-Kits gut auf.
 
 ## FAQ
@@ -186,9 +186,9 @@ Nichts pro Benutzer. Kennwort ist Open Source (AGPL-3.0); du bezahlst nur den Se
 <details>
 <summary><b>Was passiert, wenn der Server gehackt wird?</b></summary>
 
-Der Server speichert nur Verschlüsseltes und öffentliche Schlüssel. Jede Mitgliedschaft ist unterschrieben und
+Einträge und Tresore speichert der Server nur verschlüsselt; die Namen von Firma und Mitgliedern kann er lesen. Jede Mitgliedschaft ist unterschrieben und
 jeder Geheimtext an seinen Eintrag gebunden; dein Gerät prüft beides. So kann auch ein gehackter Server weder
-mitlesen noch jemandem Zugriff geben. Was er trotzdem kann (etwa einen neuen Eintrag verschweigen), steht unter
+deine Einträge lesen noch jemandem Zugriff geben. Was er trotzdem kann (etwa einen neuen Eintrag verschweigen), steht unter
 [Grenzen](https://kennwort.app/kryptografie.html#grenzen).
 </details>
 
@@ -270,7 +270,7 @@ Wie ein Beitrag entsteht, steht unter [Mitwirken](https://kennwort.app/mitwirken
 | `packages/core` | Zod-Schemas, Sync, Mitgliedschafts-Log, Import-Parser, der bösartige Testserver |
 | `packages/client` | Entsperren, Einträge und Autofill-Abgleich, gemeinsam für Web-App, Extension, App und CLI |
 | `packages/ui` | Oberfläche in Solid 2 und Tailwind für Web-App und Extension |
-| `apps/server` | Bun, Hono, Drizzle auf SQLite, Better Auth; speichert nur Geheimtexte |
+| `apps/server` | Bun, Hono, Drizzle auf SQLite, Better Auth; speichert Einträge und Tresore nur verschlüsselt |
 | `apps/web` | Web-App und PWA mit signiertem Service Worker |
 | `apps/extension` | Browser-Extension (MV3) für Chrome, Edge, Firefox und Safari |
 | `apps/mobile` | App mit Tauri 3 und dem Android-Autofill-Dienst |

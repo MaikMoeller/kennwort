@@ -7,8 +7,8 @@ description: >-
 
 # Installation
 
-Kennwort ist ein kleiner Server mit einer SQLite-Datenbank. Er speichert nur Chiffretext, öffentliche
-Schlüssel und was er zum Anmelden braucht; entschlüsselt wird ausschließlich auf den Geräten
+Kennwort ist ein kleiner Server mit einer SQLite-Datenbank. Er speichert Einträge und Tresore nur
+verschlüsselt, dazu öffentliche Schlüssel, die Namen von Firma und Mitgliedern und was er zum Anmelden braucht; entschlüsselt wird ausschließlich auf den Geräten
 ([Sicherheits-Übersicht](sicherheit.md)). Er läuft gut auf einem kleinen Server, einem NAS oder
 einer VM. Davor gehört ein Reverse Proxy mit TLS; die Dateien in `docker/` nehmen dafür Caddy.
 

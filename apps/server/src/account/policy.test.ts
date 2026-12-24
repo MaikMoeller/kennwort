@@ -38,6 +38,19 @@ describe("company policy (K-304 part 4)", () => {
     expect(audit.events.at(-1)).toMatchObject({ action: "policy-changed", subject: "1" });
   });
 
+  it("keeps the company's signed name, beside policies without one (F-07 v2, #178)", async () => {
+    const o = await ownerWithKeys(CODE, PASSPHRASE);
+    expect((await put(o, policyToWire(policyFor(o, 1)))).status).toBe(200);
+    const { signature: _, ...unsigned } = policyFor(o, 2);
+    const root = o.owner.state.rootSecretKey ?? new Uint8Array(32);
+    const named = signPolicy(root, { ...unsigned, name: "Weber Haustechnik" });
+    const swapped = { ...policyToWire(named), name: "Krause Elektro" };
+    expect((await put(o, swapped)).status).toBe(400);
+    expect((await put(o, policyToWire(named))).status).toBe(200);
+    expect(PolicyWire.parse((await company(o)).policy)).toEqual(named);
+    expect((await put(o, policyToWire(named))).status).toBe(409);
+  });
+
   it("takes only a newer version", async () => {
     const o = await ownerWithKeys(CODE, PASSPHRASE);
     expect((await put(o, policyToWire(policyFor(o, 2)))).status).toBe(200);

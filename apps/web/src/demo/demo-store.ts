@@ -46,7 +46,8 @@ export type DemoVault = {
 };
 
 export type DemoStore = {
-  company: { id: string; rootPublicKey: string } | undefined;
+  /** `policy` as the client signed it at setup, with the company's name (#178) */
+  company: { id: string; rootPublicKey: string; policy: unknown } | undefined;
   accounts: Map<string, DemoAccount>;
   sessions: Map<string, string>;
   challenges: Map<string, { accountId: string; way: "passphrase" | "recovery"; challenge: string }>;

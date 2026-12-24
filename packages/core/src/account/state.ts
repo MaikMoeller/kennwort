@@ -55,6 +55,11 @@ export const AccountState = z.object({
    */
   policyLock: z.number().int().min(1).max(60).default(10),
   /**
+   * The company's name in that policy (#178), shown before the policy loads, offline and on the
+   * recovery kit; none while the company has signed none
+   */
+  companyName: z.string().optional(),
+  /**
    * The sites the extension never offers to save a login for ("Nie für diese Seite", K-404), by
    * exact host: kept here so every device of the account knows them and no store on the disk holds
    * them in plain text
@@ -178,10 +183,20 @@ export const newest = (mine: Record<string, number>, theirs: Record<string, numb
     ]),
   );
 
-/** The policy version and its lock time from the side that saw the newer one */
+/**
+ * The policy version, its lock time and the company's name from the side that saw the newer one. An
+ * app from before #178 writes the state back without the name: at the same version the side that
+ * has one keeps it
+ */
 const newerPolicy = (mine: AccountState, theirs: AccountState) => {
   const newer = theirs.policy > mine.policy ? theirs : mine;
-  return { policy: newer.policy, policyLock: newer.policyLock };
+  const companyName =
+    mine.policy === theirs.policy ? (mine.companyName ?? theirs.companyName) : newer.companyName;
+  return {
+    policy: newer.policy,
+    policyLock: newer.policyLock,
+    ...(companyName === undefined ? {} : { companyName }),
+  };
 };
 
 export type MergeError = "other-root" | "other-bundle" | "other-log" | "other-invitation";

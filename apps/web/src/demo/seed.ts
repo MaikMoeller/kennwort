@@ -140,11 +140,12 @@ export const seedDemo = async (options: SeedOptions = {}): Promise<Seeded> => {
     storage: memoryStorage(),
     ...(options.derive ? { derive: options.derive } : {}),
   });
-  const made = await session.setUp("demo", options.passphrase ?? DEMO_PASSPHRASE);
+  const made = await session.setUp("demo", options.passphrase ?? DEMO_PASSPHRASE, {
+    company: data.company.name,
+    owner: data.company.user,
+  });
   if (!made.ok) return fail("setup");
   const owner = session.opened() ?? fail("open");
-  const jonas = store.accounts.get(encodeBytes(owner.accountId));
-  if (jonas) jonas.name = data.company.user;
   const root = {
     fingerprint: owner.state.rootFingerprint,
     secretKey: owner.state.rootSecretKey ?? fail("root"),

@@ -19,9 +19,10 @@ IT-Dienstleister tut es für dich ([Installation](installation.md)).
 
 ## Was passiert, wenn der Server gehackt wird?
 
-Der Server speichert nur Verschlüsseltes und öffentliche Schlüssel. Jede Mitgliedschaft ist
+Einträge und Tresore speichert der Server nur verschlüsselt; die Namen von Firma und Mitgliedern
+kann er lesen ([Datenschutz](datenschutz.md)). Jede Mitgliedschaft ist
 unterschrieben und jeder Geheimtext an seinen Eintrag gebunden; dein Gerät prüft beides. So kann
-auch ein gehackter Server weder mitlesen noch jemandem Zugriff geben. Alle 27 Angriffe der
+auch ein gehackter Server weder deine Einträge lesen noch jemandem Zugriff geben. Alle 27 Angriffe der
 ETH-Studie zu Passwortmanagern mit bösartigem Server laufen als Tests
 ([Sicherheitsdesign](sicherheitsdesign.md)).
 

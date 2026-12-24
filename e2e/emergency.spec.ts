@@ -70,8 +70,8 @@ test.describe("emergency access", { tag: "@phone" }, () => {
 
     // Anna sees the grant and asks for access
     await openEmergency(anna);
-    // The owner who set the company up has no name in the members list
-    await expect(received(anna)).toContainText("Konto ohne Namen");
+    // By the name the owner gave at the setup (#178)
+    await expect(received(anna)).toContainText("Jonas Krüger");
     await expect(received(anna)).toContainText("Ansehen · 7 Tage");
     await received(anna).getByRole("button", { name: "Zugriff anfragen" }).click();
     await expect(received(anna)).toContainText("Angefragt – frei ab");

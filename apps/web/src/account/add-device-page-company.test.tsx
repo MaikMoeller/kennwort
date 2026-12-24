@@ -70,6 +70,7 @@ const jonasOwnsMueller = async () => {
     stateServer(uploads[0] as AccountUpload).deps,
     "Müller Elektro",
     "richtiger-code",
+    "Mia Müller",
   );
   if (!home || !linked.ok) throw new Error("further company");
   flush();

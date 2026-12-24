@@ -106,9 +106,10 @@ Am Handy und im Popup der Extension (360 × 600):
 
 Kennwort ist gegen einen Server gebaut, der selbst angegriffen wird:
 
-- **Der Server sieht nur Verschlüsseltes.** Verschlüsselt wird auf deinem Gerät, mit
+- **Der Server kann deine Einträge nicht lesen.** Verschlüsselt wird auf deinem Gerät, mit
   XChaCha20-Poly1305, X25519 und ML-KEM-768 gegen künftige Quantencomputer, Ed25519 und Argon2id.
-  Passphrase und Schlüssel verlassen das Gerät nie.
+  Passphrase und Schlüssel verlassen das Gerät nie. Was der Server lesen kann, etwa die Namen von Firma und Mitgliedern, steht
+  unter [Datenschutz](datenschutz.md).
 - **Niemand bekommt heimlich Zugriff.** Jede Mitgliedschaft ist unterschrieben, jeder Geheimtext an
   Eintrag, Tresor und Version gebunden; dein Gerät prüft beides. Alle 27 Angriffe der ETH-Studie zu
   Passwortmanagern mit bösartigem Server laufen als Tests.

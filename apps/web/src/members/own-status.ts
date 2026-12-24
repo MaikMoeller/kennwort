@@ -62,6 +62,12 @@ export const createOwnStatus = (
     const [loaded, id] = [people(), accountId()];
     return loaded && id ? waitingOf(loaded, id) : previous;
   });
+  /** The own row of the people as last loaded, and the name it has there (#178) */
+  const me = createMemo<MemberView | undefined>((previous) => {
+    const [loaded, id] = [people(), accountId()];
+    return loaded && id ? find(loaded, id) : previous;
+  });
+  const name = () => personLabel(me());
   const firstSteps = () => {
     const id = accountId();
     return entriesLoaded() && id !== undefined && isOwner(people() ?? [], id);
@@ -81,5 +87,5 @@ export const createOwnStatus = (
       };
     },
   );
-  return { waiting, firstSteps };
+  return { waiting, firstSteps, people, me, name };
 };

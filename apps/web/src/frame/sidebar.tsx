@@ -15,7 +15,6 @@ import {
 } from "@kennwort/ui/icons";
 import type { JSX } from "@solidjs/web";
 import { For, Show } from "solid-js";
-import { company, entries as demoEntries } from "../demo.ts";
 import { toChangeCount } from "../filter.ts";
 import type { Navigation } from "../navigation.ts";
 import type { ListFilter } from "../routes.ts";
@@ -62,11 +61,18 @@ export type CompanySwitch = {
   onSwitch: (id: string) => void;
 };
 
-/** The company's name, or a switch between the companies when the account has more than one */
+/**
+ * The company's name, or a switch between the companies when the account has more than one; „Eigene
+ * Firma“ while no policy signs one (#178)
+ */
 const CompanyName = (props: { companies?: CompanySwitch | undefined }) => (
   <Show
     when={props.companies && props.companies.options().length > 1 ? props.companies : undefined}
-    fallback={<p class="px-2 py-1 font-semibold">{company.name}</p>}
+    fallback={
+      <p class="px-2 py-1 font-semibold wrap-anywhere">
+        {props.companies?.options()[0]?.name ?? m.companies_home()}
+      </p>
+    }
   >
     {(companies) => (
       <select
@@ -138,7 +144,7 @@ export const Sidebar = (props: {
         label={m.nav_to_change()}
         trailing={
           // No „0“: a count is there only when there is something to count (issue 199)
-          <Show when={toChangeCount(props.entries ?? demoEntries)}>
+          <Show when={toChangeCount(props.entries ?? [])}>
             {(count) => <Badge variant="outline">{count()}</Badge>}
           </Show>
         }

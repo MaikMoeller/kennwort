@@ -65,6 +65,17 @@ describe("PrivacyPage", () => {
     );
   });
 
+  // #178: the policy names the company and the certificate the member, both readable by the server
+  it("names the company's and the member's name among what the server keeps", () => {
+    const { root } = show();
+    const [kept, never] = [...root.querySelectorAll("ul")].map((ul) => ul.textContent);
+    expect(kept).toContain("deine Firma und ihr Name");
+    expect(kept).toContain("dein Zertifikat mit deinem Namen");
+    expect(never).toContain("Die Namen von Tresoren und Einträgen");
+    expect(never).not.toContain("Firmen");
+    expect(root.textContent).toContain("Zertifikate mit deinem Namen bleiben");
+  });
+
   it("downloads the data and says so when the server gave none", async () => {
     let downloads = 0;
     const { root } = show({

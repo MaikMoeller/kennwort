@@ -6,6 +6,7 @@ import type { Mark } from "./pdf.ts";
 const texts = {
   title: "Kennwort – Recovery-Kit",
   intro: "Mit Konto-ID, Secret Key und Passphrase entsperrst du ein neues Gerät.",
+  company: "Firma",
   server: "Server",
   account: "Konto-ID",
   secretKey: "Secret Key",
@@ -15,6 +16,7 @@ const texts = {
   keep: "Sicher aufbewahren.",
 };
 const kit = {
+  company: "Fliesen Krüger",
   server: "https://kennwort.weber-haustechnik.de/",
   accountId: "AQEBAQEBAQEBAQEBAQEBAQ",
   secretKey: "K1-ABCDE-FGHJK-MNPQR-STVWX-YZ012",
@@ -26,7 +28,14 @@ const kit = {
 describe("the recovery kit", () => {
   it("shows every key and label on the page", () => {
     const shown = kitMarks(kit).flatMap((mark) => (mark.kind === "text" ? [mark.text] : []));
-    for (const value of [kit.server, kit.accountId, kit.secretKey, kit.recoveryKey, kit.created])
+    for (const value of [
+      kit.company,
+      kit.server,
+      kit.accountId,
+      kit.secretKey,
+      kit.recoveryKey,
+      kit.created,
+    ])
       expect(shown).toContain(value);
     for (const label of Object.values(texts)) expect(shown.join(" ")).toContain(label);
     const file = String.fromCharCode(...kitPdf(kit));
@@ -36,12 +45,28 @@ describe("the recovery kit", () => {
     );
   });
 
-  it("keeps everything on the page", () => {
-    for (const mark of kitMarks(kit)) {
-      expect(mark.x).toBeGreaterThanOrEqual(0);
-      expect(mark.y).toBeGreaterThan(0);
-      expect(mark.y).toBeLessThan(841.89);
-    }
+  it("has no line for the company while its name is not known", () => {
+    const shown = kitMarks({ ...kit, company: undefined }).flatMap((mark) =>
+      mark.kind === "text" ? [mark.text] : [],
+    );
+    expect(shown).not.toContain(texts.company);
+    expect(shown).toContain(kit.secretKey);
+  });
+
+  it("prints the company's name in letters the fonts have and leaves the keys alone", () => {
+    const file = String.fromCharCode(...kitPdf({ ...kit, company: "Şahin Bau" }));
+    expect(file).toContain("(Sahin Bau)");
+    for (const code of [kit.accountId, kit.secretKey, kit.recoveryKey])
+      expect(file).toContain(`(${code})`);
+  });
+
+  it("keeps everything on the page, also with the longest name a company can have", () => {
+    for (const company of [kit.company, "Krüger ".repeat(15).slice(0, 100).trim(), "W".repeat(100)])
+      for (const mark of kitMarks({ ...kit, company })) {
+        expect(mark.x).toBeGreaterThanOrEqual(0);
+        expect(mark.y).toBeGreaterThan(0);
+        expect(mark.y).toBeLessThan(841.89);
+      }
   });
 
   it("puts address, account ID and Secret Key in the link's fragment, never the Recovery Key", () => {

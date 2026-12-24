@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { type APIRequestContext, expect, type Page } from "@playwright/test";
-import { newDevice, PASSPHRASE, SETUP_CODE, setUpCompany, test, unlock } from "./account.ts";
+import { NAMES, newDevice, PASSPHRASE, SETUP_CODE, setUpCompany, test, unlock } from "./account.ts";
 
 // K-303 part 2: set up, keep the kit, lock, unlock, accept an invitation, against a real server
 test.use({ locale: "de-DE" });
@@ -50,12 +50,15 @@ test.describe("an account", { tag: "@phone" }, () => {
     await expect(heading(page, "Firma anlegen")).toBeVisible();
     await axe(page);
     await page.getByLabel("Einrichtungs-Code").fill(SETUP_CODE);
+    await page.getByLabel("Firmenname").fill(NAMES.company);
+    await page.getByLabel("Dein Name").fill(NAMES.owner);
     await page.getByLabel("Passphrase", { exact: true }).fill(PASSPHRASE);
     await page.getByLabel("Passphrase wiederholen").fill(PASSPHRASE);
     await page.getByRole("button", { name: "Firma anlegen" }).click();
 
     await expect(heading(page, "Dein Recovery-Kit")).toBeVisible({ timeout: 20_000 });
     await expect(page.getByTestId("secret-key")).toHaveText(/^K1-/);
+    await expect(page.getByTestId("kit-company")).toHaveText("Fliesen Krüger");
     await expect(page.getByTestId("account-id")).toHaveText(/^[\w-]{22}$/);
     await axe(page);
     const next = page.getByRole("button", { name: "Weiter" });
@@ -88,6 +91,8 @@ test.describe("an account", { tag: "@phone" }, () => {
   }) => {
     await page.goto("/setup");
     await page.getByLabel("Einrichtungs-Code").fill(SETUP_CODE);
+    await page.getByLabel("Firmenname").fill(NAMES.company);
+    await page.getByLabel("Dein Name").fill(NAMES.owner);
     await page.getByLabel("Passphrase", { exact: true }).fill(PASSPHRASE);
     await page.getByLabel("Passphrase wiederholen").fill(PASSPHRASE);
     await page.getByRole("button", { name: "Firma anlegen" }).click();
@@ -104,6 +109,7 @@ test.describe("an account", { tag: "@phone" }, () => {
     expect(pdf.startsWith("%PDF-1.4")).toBe(true);
     for (const value of [accountId, secretKey, recoveryKey, new URL(page.url()).origin])
       expect(pdf).toContain(`(${value})`);
+    expect(pdf).toContain("(Fliesen Kr");
 
     // What the QR code opens on a new device: account ID and Secret Key filled in from the fragment
     const other = await newDevice(browser);
@@ -173,6 +179,8 @@ test.describe("an account", { tag: "@phone" }, () => {
   test("a wrong setup code is refused", async ({ page }) => {
     await page.goto("/setup");
     await page.getByLabel("Einrichtungs-Code").fill("falscher-code-falscher-code");
+    await page.getByLabel("Firmenname").fill(NAMES.company);
+    await page.getByLabel("Dein Name").fill(NAMES.owner);
     await page.getByLabel("Passphrase", { exact: true }).fill(PASSPHRASE);
     await page.getByLabel("Passphrase wiederholen").fill(PASSPHRASE);
     await page.getByRole("button", { name: "Firma anlegen" }).click();

@@ -19,6 +19,7 @@ import {
   sealKeyBlock,
 } from "@kennwort/crypto";
 import { type Certificate, certify } from "../membership/certificate.ts";
+import { type Policy, signPolicy, standardPolicy } from "../membership/policy.ts";
 import { type AccountState, emptyState, sealState } from "./state.ts";
 
 export type CreateDeps = {
@@ -95,16 +96,35 @@ export type NewCompany = {
   owner: NewAccount;
   certificate: Certificate;
   rootPublicKey: Uint8Array;
+  /**
+   * The first policy, which signs the company's name (F-07 v2); none without a name. The owner's
+   * state counts it as seen, so it must go to the server with the setup: a server that then says
+   * there is none is refused (P-07)
+   */
+  policy?: Policy;
 };
 
-/** The first owner: a company ID, the root key, the owner's account and its certificate */
-export const createCompany = (passphrase: string, deps: CreateDeps = {}): NewCompany => {
+/** What the first owner calls the company and themselves, each clean already (cleanMemberName) */
+export type CompanyNames = { company?: string | undefined; owner?: string | undefined };
+
+/**
+ * The first owner: a company ID, the root key, the owner's account and its certificate, with the
+ * names of both signed (#178)
+ */
+export const createCompany = (
+  passphrase: string,
+  deps: CreateDeps = {},
+  names: CompanyNames = {},
+): NewCompany => {
   const random = deps.random ?? randomBytes;
   const root = ed25519KeyPair(random(32));
   const companyId = random(16);
   const owner = createAccount(
     passphrase,
-    emptyState(rootFingerprint(root.publicKey), root.secretKey),
+    {
+      ...emptyState(rootFingerprint(root.publicKey), root.secretKey),
+      ...(names.company === undefined ? {} : { policy: 1, companyName: names.company }),
+    },
     deps,
   );
   const certificate = certify(root.secretKey, {
@@ -114,6 +134,17 @@ export const createCompany = (passphrase: string, deps: CreateDeps = {}): NewCom
     companyId,
     role: "owner",
     issuedAt: Math.floor((deps.now ?? Date.now)() / 1000),
+    ...(names.owner === undefined ? {} : { name: names.owner }),
   });
-  return { companyId, owner, certificate, rootPublicKey: root.publicKey };
+  const policy =
+    names.company === undefined
+      ? {}
+      : {
+          policy: signPolicy(root.secretKey, {
+            ...standardPolicy(companyId),
+            version: 1,
+            name: names.company,
+          }),
+        };
+  return { companyId, owner, certificate, rootPublicKey: root.publicKey, ...policy };
 };

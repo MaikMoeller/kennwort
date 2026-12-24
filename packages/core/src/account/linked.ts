@@ -20,7 +20,7 @@ const Credentials = z.object({
 });
 
 export const LinkedCompany = z.object({
-  /** The name the person gave the company here; the server knows no company names */
+  /** The name the person gave the company here: private, the server never sees it */
   name: z.string().trim().min(1).max(100),
   /** When it was linked, Unix ms */
   at: z.number().int().nonnegative(),

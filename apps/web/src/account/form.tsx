@@ -4,6 +4,7 @@ import { Lock } from "@kennwort/ui/icons";
 import type { JSX } from "@solidjs/web";
 import { Show } from "solid-js";
 import type { SessionError } from "../session/session.ts";
+import type { NamesProblem } from "./names-problem.ts";
 import { type PassphraseWeakness, passphraseWeakness } from "./passphrase-rule.ts";
 
 export const errorText = (
@@ -12,7 +13,8 @@ export const errorText = (
     | "passphrase-mismatch"
     | PassphraseWeakness
     | "passphrase-missing"
-    | "code-missing",
+    | "code-missing"
+    | NamesProblem,
 ): string =>
   ({
     "wrong-code": m.error_wrong_code(),
@@ -28,6 +30,10 @@ export const errorText = (
     "passphrase-common": m.error_passphrase_common(),
     "passphrase-missing": m.error_passphrase_missing(),
     "code-missing": m.error_code_missing(),
+    "company-missing": m.error_company_missing(),
+    "name-missing": m.error_name_missing(),
+    "company-invalid": m.error_company_invalid(),
+    "name-invalid": m.error_name_invalid(),
   })[error];
 
 /**

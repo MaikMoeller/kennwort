@@ -26,8 +26,9 @@ Bitwarden, LastPass, Dashlane und 1Password trotzdem Schlüssel unterschieben, M
 Felder vertauschen oder alte, schwächere Verfahren erzwingen
 ([Bericht bei iTnews](https://www.itnews.com.au/news/researchers-find-critical-vulnerabilities-in-cloud-based-password-managers-623661)).
 
-Kennwort ist von Anfang an gegen genau diesen Server gebaut. Er speichert nur Geheimtexte,
-signierte Einträge und öffentliche Schlüssel; alles, was über Zugriff entscheidet, prüft dein Gerät
+Kennwort ist von Anfang an gegen genau diesen Server gebaut. Er speichert Einträge und Tresore
+nur verschlüsselt und signiert, dazu öffentliche Schlüssel und die signierten, für ihn lesbaren Namen
+von Firma und Mitgliedern; alles, was über Zugriff entscheidet, prüft dein Gerät
 selbst. Aus der Studie und Kennworts eigenen Funktionen entstand ein Katalog von 27 Angriffen
 (E-01 bis E-27), und jeder davon läuft als Test gegen einen Testserver, der absichtlich lügt
 ([Angriffe als Tests](sicherheitsdesign.md#angriffe-als-tests)).

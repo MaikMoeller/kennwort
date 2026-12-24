@@ -15,6 +15,7 @@ import {
 } from "@kennwort/client/session/unlock.ts";
 import {
   bytes,
+  type CompanyNames,
   createAccount,
   createCompany,
   type Derive,
@@ -263,6 +264,25 @@ const accountsInMemory = (deps: SessionDeps) => {
   return { ...lock, updateState, companies, reconnect: again };
 };
 
+type Enrolled = (
+  account: ReturnType<typeof createAccount>,
+  token: Outcome<string> | { ok: false; error: SessionError },
+  upload: (token: string) => Promise<boolean>,
+) => Promise<Outcome<NewKeys>>;
+
+/**
+ * The first owner: company, root key and account, all made on this device, with the names of both
+ * signed (#178)
+ */
+const setUpWith =
+  (deps: SessionDeps, enrolled: Enrolled) =>
+  async (code: string, passphrase: string, names: CompanyNames = {}) => {
+    const company = createCompany(passphrase, deps.derive ? { derive: deps.derive } : {}, names);
+    const { owner, companyId, rootPublicKey, certificate, policy } = company;
+    const token = await deps.api.setup(code, companyId, owner.upload, rootPublicKey, policy);
+    return enrolled(owner, token, (t) => deps.api.uploadKeys(t, owner.upload, certificate));
+  };
+
 /** The identity provider's answer as a sign-up's: an unknown ticket is a broken invitation */
 const oidcOutcome = (
   token: Awaited<ReturnType<AccountApi["enrolOidc"]>>,
@@ -281,11 +301,8 @@ export const createSession = (deps: SessionDeps) => {
     open(value);
     void keepFromServer(deps.api, deps.copy, value);
   };
-  const enrolled = (
-    account: ReturnType<typeof createAccount>,
-    token: Outcome<string> | { ok: false; error: SessionError },
-    upload: (token: string) => Promise<boolean>,
-  ) => finishEnrolment(account, token, upload, remember, openAndKeep);
+  const enrolled: Enrolled = (account, token, upload) =>
+    finishEnrolment(account, token, upload, remember, openAndKeep);
 
   return {
     opened,
@@ -293,19 +310,7 @@ export const createSession = (deps: SessionDeps) => {
     lock,
     touch,
     setLockAfter,
-    /** The first owner: company, root key and account, all made on this device */
-    setUp: async (code: string, passphrase: string) => {
-      const company = createCompany(passphrase, deps.derive ? { derive: deps.derive } : {});
-      const token = await deps.api.setup(
-        code,
-        company.companyId,
-        company.owner.upload,
-        company.rootPublicKey,
-      );
-      return enrolled(company.owner, token, (t) =>
-        deps.api.uploadKeys(t, company.owner.upload, company.certificate),
-      );
-    },
+    setUp: setUpWith(deps, enrolled),
     /**
      * An invited member; root fingerprint and invitation secret come from the link's fragment,
      * never from the server. The MAC binds the new bundle to the secret, so the inviting admin's

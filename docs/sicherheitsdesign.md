@@ -12,8 +12,9 @@ Dieses Dokument legt fest, wie Kennwort verschlüsselt, signiert und prüft. Es 
 Änderung an einem Format braucht eine neue Formatversion und neue Testvektoren. Das Warum steht im
 [Projektplan](plan.md); hier steht das Wie.
 
-Die Leitidee: **Der Server ist nicht vertrauenswürdig.** Er speichert und verteilt nur Geheimtexte,
-signierte Einträge und öffentliche Schlüssel. Alles, was über Zugriff entscheidet, prüft der Client
+Die Leitidee: **Der Server ist nicht vertrauenswürdig.** Er speichert und verteilt Einträge
+und Tresore nur verschlüsselt und signiert, dazu öffentliche Schlüssel und die signierten, für ihn
+lesbaren Namen von Firma und Mitgliedern ([P-15](#p-15-was-der-server-sieht)). Alles, was über Zugriff entscheidet, prüft der Client
 selbst.
 
 ## Bedrohungsmodell
@@ -315,16 +316,27 @@ Umgesetzt in `packages/core/src/membership/member-name.ts` und `certificate.ts`;
 `packages/crypto/vectors/certificate-v2.json`, mit libsodium gerechnet
 (`generate-certificate.ts`).
 
-### F-07 Firmen-Richtlinie v1
+### F-07 Firmen-Richtlinie v1 und v2
 
 ```text
-richtlinie = enc("kennwort/policy/v1", firmen-ID, version, sperren-nach-minuten,
-                 recovery (0 oder 1), fingerabdruck des recovery-schlüssels oder leer)
-signatur   = F-03(wurzel, "policy", richtlinie)
+richtlinie v1 = enc("kennwort/policy/v1", firmen-ID, version, sperren-nach-minuten,
+                    recovery (0 oder 1), fingerabdruck des recovery-schlüssels oder leer)
+richtlinie v2 = enc("kennwort/policy/v2", firmen-ID, version, sperren-nach-minuten,
+                    recovery (0 oder 1), fingerabdruck des recovery-schlüssels oder leer, name)
+signatur      = F-03(wurzel, "policy", richtlinie)
 ```
 
 Die Version zählt von 1 an hoch; ohne Richtlinie gilt die Standardregel (zehn Minuten,
 Firmen-Recovery aus). Sperren nach 1 bis 60 Minuten. Der Fingerabdruck steht nur bei Recovery an.
+
+v2 signiert dazu den Namen der Firma. Eine Richtlinie mit Namen ist v2, eine ohne ist v1, Byte für
+Byte wie bisher: Bestehende Richtlinien bleiben gültig. Der Name folgt der Regel für Mitgliedernamen
+([F-06](#f-06-schlusselbundel-und-zertifikat-v1-und-v2)): Er zählt nur in seiner einen sauberen Form, denn
+`enc` schreibt jede Zeichenkette in NFC. Nimmt der Server den Namen weg, ändert ihn oder setzt er
+einen in eine v1, passt die Signatur nicht mehr. Ein Client von vor v2 kennt das Format nicht und
+hält eine Richtlinie mit Namen für nicht gültig signiert; er bleibt bei der letzten gültigen, bis er
+aktualisiert ist. Umgesetzt in `packages/core/src/membership/policy.ts`; Testvektoren in
+`packages/crypto/vectors/policy-v2.json`, mit libsodium gerechnet (`generate-policy.ts`).
 
 ### F-08 Firmen-Recovery-Hinterlegung v1
 
@@ -557,7 +569,7 @@ Was ein Client sich merkt, um den Server zu prüfen, liegt im **Kontozustand**: 
 Firmen-Wurzelschlüssels, bekannte Schlüsselbündel, der letzte Stand jedes Mitgliedschafts-Logs,
 die höchste Version jedes Eintrags, die Einladungen, die das Konto zertifiziert hat, mit dem Konto
 dazu, je Konto das Ausstellungsdatum des neuesten Zertifikats, das es gesehen hat, und die
-höchste Version der Firmen-Richtlinie mit ihrer Sperrzeit und die bestätigten Wechsel des
+höchste Version der Firmen-Richtlinie mit ihrer Sperrzeit und ihrem Firmennamen (`companyName`) und die bestätigten Wechsel des
 Wurzelschlüssels (`retiredRoots`, P-07), dazu der Name jedes verpackten AK, den eine in den
 Einstellungen geänderte Passphrase abgelöst hat (`retiredUnlock`, [P-03](#p-03-entsperren)); dazu die Zugänge zu den weiteren Firmen des Kontos
 (`linked`, [P-27](#p-27-mehrere-firmen-ubergabe-an-den-kunden-und-qr-etiketten)); dazu, keine Prüfung, sondern eine
@@ -608,6 +620,14 @@ Server ab. Firmen-ID, Konto und Wurzelschlüssel entstehen auf dem Gerät; der
 private Wurzelschlüssel liegt im Kontozustand des Inhabers, weitere Inhaber bekommen ihn verpackt
 (K-304). Sein Zertifikat signiert der Inhaber selbst mit dem neuen Wurzelschlüssel. Der Server nimmt
 die Geheimtexte einmal an und den Kontozustand danach nur mit dem nächsten Zähler.
+
+Die Einrichtung fragt den Namen der Firma und den eigenen. Beide signiert das Gerät mit dem neuen
+Wurzelschlüssel: den eigenen im Zertifikat (F-06 v2), den der Firma in der ersten Richtlinie (F-07
+v2, Version 1, sonst die Standardregel). Die Richtlinie geht mit `POST /auth/setup` an den Server; er
+legt sie zusammen mit der Firma an und nur, wenn sie zu dieser Firma gehört, Version 1 und keine
+Firmen-Recovery hat und der mitgeschickte Wurzelschlüssel sie signiert hat. Der Kontozustand des
+Inhabers merkt sich Version 1 schon beim Anlegen: Sagt der Server danach, es gebe keine Richtlinie,
+lehnt der Client das ab und signiert keine zweite Version 1 ohne Namen.
 
 Umgesetzt in `packages/core/src/account/` (anlegen, Kontozustand mit Zusammenführen, entsperren mit
 Passphrase und Recovery Key), `apps/server/src/account/`, `apps/server/src/auth/setup.ts` und in der
@@ -1366,7 +1386,8 @@ durchgelassen hat.
     - Den Namen bekommt ein Konto mit seinem ersten Zertifikat: bei einer Einladung den, den der
       Einladende eingetippt hat. Sein Client merkt ihn sich dafür im Kontozustand
       (`invitationNames`), bevor der Server von der Einladung erfährt, und signiert beim Bestätigen
-      diesen, nie die Beschriftung, die der Server liefert. Bei einem Konto vom Anmeldedienst
+      diesen, nie die Beschriftung, die der Server liefert. Der erste Inhaber signiert seinen bei der
+      Einrichtung selbst ([P-01](#p-01-konto-anlegen)). Bei einem Konto vom Anmeldedienst
       ([P-25](#p-25-anmeldung-uber-openid-connect)) trägt ihn der Inhaber oder Admin im Dialog des
       Codevergleichs ein; der Name vom Anmeldedienst ist nur der Vorschlag.
     - Ein neuer oder geänderter Name ist ein neues Zertifikat für dasselbe Bündel und dieselbe
@@ -1431,6 +1452,13 @@ durchgelassen hat.
   besteht, ändert nichts: Der Client bleibt bei der letzten gültigen und zeigt eine Warnung. Ihre
   Sperrzeit steht dafür mit der Version im Kontozustand; auch nach einem Neuladen oder auf einem
   anderen Gerät kann der Server sie nicht verlängern, indem er die Richtlinie weglässt.
+  Der **Name der Firma** steht in derselben Richtlinie (F-07 v2). Clients zeigen in Seitenleiste,
+  Einstellungen und Recovery-Kit nur diesen, gemerkt im Kontozustand, und ohne ihn „Eigene Firma“;
+  ein Wort des Servers dafür gibt es nicht. Ändern kann ihn, wer die Richtlinie signieren darf: ein
+  Inhaber mit dem Wurzelschlüssel. Jede neue Richtlinie (Sperrzeit, Firmen-Recovery, neuer
+  Wurzelschlüssel) übernimmt den Namen aus der geprüften. Einen früheren Namen kann der Server einem
+  Gerät, das die neuere Version kennt, nicht unterschieben; einem, das sie nicht kennt, kann er sie
+  wie jede Richtlinie vorenthalten.
   Mit `recovery = 1` nennt sie den Fingerabdruck des Firmen-Recovery-Schlüssels
   ([P-13](#p-13-firmen-recovery)); nur an diesen Schlüssel hinterlegt ein Client.
 - Der gemerkte Fingerabdruck steht im Schlüsselblock unter AK
@@ -1452,8 +1480,8 @@ entfernt oder herabstuft, den Wurzelschlüssel sofort; von Hand geht das unter �
 3. verpackt er den neuen privaten Schlüssel an jeden Inhaber und Admin, der bleibt (F-02, Zweck
    `root-key`), auch an sich selbst: Scheitert danach das Schreiben seines Kontozustands, holt er
    ihn so zurück;
-4. signiert er die nächste Richtlinie (F-07) mit derselben Sperrzeit und demselben
-   Recovery-Schlüssel unter dem neuen Wurzelschlüssel.
+4. signiert er die nächste Richtlinie (F-07) mit derselben Sperrzeit, demselben Firmennamen und
+   demselben Recovery-Schlüssel unter dem neuen Wurzelschlüssel.
 
 `PUT /api/company/root` nimmt das in einer Transaktion, nur von einem Inhaber, nur als Wechsel von
 dem Wurzelschlüssel, den der Server hält (sonst `409`: ein zweiter Wechsel vom alten Schlüssel kommt
@@ -1542,6 +1570,13 @@ Wurzelschlüssel selbst.
    Bündel mit `HMAC-SHA-512(kdf(s, leer, "kennwort/invite/v1", einladungs-ID), bündel)`.
 4. Der Client des Verwalters prüft den MAC und zertifiziert erst dann das Bündel
    ([P-07](#p-07-firmen-wurzelschlussel-und-zertifikate)).
+
+Nach dem Namen fragt die Annahme nicht: Den signiert, wer eingeladen hat, und zwar den selbst
+eingetippten ([P-07](#p-07-firmen-wurzelschlussel-und-zertifikate)). Eine Angabe des Eingeladenen
+käme nur als Wort des Servers an und änderte daran nichts; die Seite sagt darum, wer den Namen
+vergibt. Nach dem Annehmen prüft der Client die Firmen-Richtlinie unter dem Wurzelschlüssel aus dem
+Link, und das Recovery-Kit nennt den signierten Firmennamen. Die Schlüssel zeigt es sofort; solange die
+Prüfung läuft oder wenn sie scheitert, fehlt die Zeile mit der Firma auf der Seite und im PDF.
 
 Ein Bündel, das der Server unterschiebt, hat keinen gültigen MAC; ein Wurzelschlüssel, den er
 unterschiebt, passt nicht zum Link. Die Einladung ist damit in beide Richtungen geprüft.
@@ -2026,7 +2061,7 @@ Restrisiken:
 ### P-12 Recovery-Kit
 
 Ein Recovery Key (256 Bit) verschlüsselt AK (F-01, Weg `recovery`). Das Kit ist ein PDF zum
-Ausdrucken mit Server-Adresse, Konto, Secret Key und Recovery Key und QR-Code. Der Recovery Key
+Ausdrucken mit Firmenname (F-07 v2, ohne ihn „Eigene Firma“; die Zeile fehlt, solange das Gerät die Richtlinie nicht geprüft hat), Server-Adresse, Konto, Secret Key und Recovery Key und QR-Code. Der Recovery Key
 steht als `R1-` und 52 Zeichen Crockford-Base32 in Fünfergruppen mit einem Prüfzeichen (mod 37) da,
 das jeden einzelnen Tippfehler erkennt. Es wird auf dem Gerät erzeugt und nie hochgeladen. Wer das Kit nutzt,
 legt danach einen neuen Recovery Key an.
@@ -2391,11 +2426,11 @@ Restrisiken:
 | Konten, Firmen, Geräte, Sitzungen, Anmeldezeiten, IP-Adressen | Passphrase, Secret Key, PRF-Ausgabe, AK, private Schlüssel |
 | Tresor-IDs, Mitglieder, Rollen (im signierten Log) | Tresor-Namen und -Beschreibungen (verschlüsselt mit VKₑ) |
 | Eintrags-IDs, Versionen, Größen, Zeitpunkte, Autor; dass ein Eintrag endgültig gelöscht wurde (Grabstein, [P-09](#p-09-eintrage-speichern-und-lesen)) | Titel, URLs, Benutzernamen, Passwörter, TOTP, Notizen, Tags, Favoriten; ob ein Eintrag im Papierkorb liegt |
-| öffentliche Schlüssel, Zertifikate, Fingerabdrücke | Recovery Key, Einladungsgeheimnis, Schlüssel von Einmal-Links |
+| öffentliche Schlüssel, Zertifikate mit den Namen der Mitglieder, Firmen-Richtlinie mit dem Namen der Firma, Fingerabdrücke | Recovery Key, Einladungsgeheimnis, Schlüssel von Einmal-Links |
 | Audit-Ereignisse (wer, was, wann) | Inhalte der Ereignisse, die Einträge betreffen |
 | mit OpenID Connect: Issuer, `sub` und Name der Person beim Anmeldedienst ([P-25](#p-25-anmeldung-uber-openid-connect)) | Token des Anmeldedienstes (nicht gespeichert); einen Schlüssel gibt der Anmeldedienst nie |
 | Mitteilungen: Art, IDs, Zeit, gelesen; Push-Adressen der Geräte ([P-24](#p-24-mitteilungen-und-web-push)) | Namen von Tresoren und Einträgen in Mitteilungen; einen Inhalt in Pushes gibt es nicht |
-| mehrere Firmen in einem Konto: je Firma ein eigenes Konto; dass sie einer Person gehören, nur aus Geräte-ID, Adresse und Zeit ([P-27](#p-27-mehrere-firmen-ubergabe-an-den-kunden-und-qr-etiketten)) | die Zugänge zu den weiteren Konten (versiegelt im Kontozustand des Stammkontos), die Namen der Firmen |
+| mehrere Firmen in einem Konto: je Firma ein eigenes Konto; dass sie einer Person gehören, nur aus Geräte-ID, Adresse und Zeit ([P-27](#p-27-mehrere-firmen-ubergabe-an-den-kunden-und-qr-etiketten)) | die Zugänge zu den weiteren Konten (versiegelt im Kontozustand des Stammkontos), die Namen, die die Person den weiteren Firmen gibt |
 | nach dem Löschen eines Kontos: Konto-ID, Firma, Rolle, Austrittszeit, öffentliche Schlüssel und Zertifikate, Audit-Ereignisse mit der Konto-ID ([P-28](#p-28-konto-loschen-und-daten-herunterladen)) | alles andere des Kontos: gelöscht |
 | nur bei eingeschalteter Datenleck-Prüfung: die ersten 5 Hex-Zeichen von SHA-1 je Passwort, von welchem Konto ([P-23](#p-23-sicherheits-ubersicht-und-datenleck-prufung)) | Passwörter, ihre vollen Hashes, Treffer; die Wahl selbst steht versiegelt im Kontozustand (er sieht nur, ob Anfragen kommen) |
 
@@ -3343,13 +3378,15 @@ Server sowieso hat:
 | `account` | Konto-ID, zu der die Kopie gehört | beim Öffnen eines Kontos |
 | `keys` | Konto-Salt, AK verpackt unter Passphrase und Recovery Key, Schlüsselblock, Kontozustand (alles F-01 unter AK bzw. den Entsperr-Schlüsseln) | nach jedem Entsperren mit Server, nach einer neuen Passphrase auf diesem Gerät und sobald ein offenes Gerät von einer auf einem anderen erfährt ([P-03](#p-03-entsperren)); nur, wenn der Kontozustand mit diesem AK aufgeht |
 | `state` | der Kontozustand, wie dieses Gerät ihn zuletzt kannte (F-01 unter AK, Zweck `account-state`, mit Zähler) | nach dem Entsperren und nach jedem Schreiben des Kontozustands |
-| `read:<pfad>` | die Antworten des Servers auf Tresorliste, Log und verpackte Tresor-Schlüssel je Tresor, Firma, Mitglieder (ohne Namen) und Freigaben | bei jeder Antwort 200 auf diese Abrufe |
+| `read:<pfad>` | die Antworten des Servers auf Tresorliste, Log und verpackte Tresor-Schlüssel je Tresor, Firma mit ihrem signierten Namen, Mitglieder (der Name nur im signierten Zertifikat) und Freigaben | bei jeder Antwort 200 auf diese Abrufe |
 | `records:<tresor>` | je Eintrag der Datensatz mit der höchsten Version, die die Prüfung nach P-09 bestanden hat, so verschlüsselt, wie der Server ihn schickt | nach jedem Abruf und Schreiben |
 | `synced` | wann die Tresorliste zuletzt vom Server kam | mit der Tresorliste |
 
 Nie in der Kopie: Passphrase, Secret Key (der liegt wie bisher im `localStorage`, Projektplan,
-Entscheidungen), AK, private Schlüssel, Tresor- oder Eintrags-Schlüssel, Klartext eines Eintrags
-und die Namen der Mitglieder. Ein Playwright-Test durchsucht die Kopie nach Titel, Benutzername,
+Entscheidungen), AK, private Schlüssel, Tresor- oder Eintrags-Schlüssel und Klartext eines Eintrags.
+Lesbar darin sind die signierten Namen von Firma und Mitgliedern: Ohne sie passten die Unterschriften
+von Richtlinie und Zertifikaten nicht mehr. Einen Namen, den der Server unsigniert mitschickt, lässt das
+Gerät weg. Ein Playwright-Test durchsucht die Kopie nach Titel, Benutzername,
 Passwort und Website eines Eintrags, dem Tresor-Namen, Passphrase, Secret Key und Recovery Key.
 
 Ablauf:
@@ -3737,6 +3774,9 @@ Datenmodell (ein Konto, eine Firma) ändert sich nichts. Was sie zu einem Konto 
 Kontozustand des Kontos, das die Person mit ihrer Passphrase entsperrt (Stammkonto): je weiterer
 Firma deren Konto-ID, ihr Secret Key und eine Passphrase, die das Gerät aus 32 Zufallsbyte macht und
 nie zeigt, dazu der Name, den die Person der Firma gibt (`linked` im Kontozustand, F-01 unter AK).
+Dieser Name gehört der Person und bleibt, wenn die Firma sich umbenennt; das Stammkonto heißt im
+Umschalter nach seiner Richtlinie (F-07 v2). Beim Anlegen einer Firma ist der eingegebene Name beides,
+und das Gerät signiert dazu den eigenen Namen ins Zertifikat, wie bei der ersten Firma.
 
 ```text
 linked[konto-ID] = { name, at, credentials?: { secretKey (16 Byte), passphrase (32 Byte base64url) } }
@@ -3880,7 +3920,7 @@ Restrisiken:
 - Was die Person vor dem Löschen entschlüsselt hat, kennt sie weiter; die Markierung „Zum Ändern“
   zeigt den anderen, was sie lesen konnte.
 - Konto-ID, öffentliche Schlüssel, Zertifikate und das Audit-Log der Firma bleiben, solange die Firma
-  besteht; sie tragen keinen Namen. In Backups des Servers bleibt alles bis zu deren Löschung.
+  besteht; in den Zertifikaten steht der signierte Name der Person. In Backups des Servers bleibt alles bis zu deren Löschung.
 - Schlägt nach dem Löschen eines weiteren Kontos das des Stammkontos fehl, ist die weitere Firma
   schon weg; das Stammkonto bleibt und lässt sich erneut löschen.
 

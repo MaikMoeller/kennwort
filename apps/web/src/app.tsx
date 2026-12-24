@@ -20,10 +20,19 @@ import { RecoverPage } from "./account/recover-page.tsx";
 import { renewPage } from "./account/renew-route.tsx";
 import { SetupPage } from "./account/setup-page.tsx";
 import { readDeviceLink, UnlockPage, WelcomePage } from "./account/unlock-page.tsx";
-import { devicesFor, emergencyPage, importPage, noAccessFor, OpenLink } from "./app-pages.tsx";
+import {
+  devicesFor,
+  emergencyPage,
+  importPage,
+  membersPage,
+  noAccessFor,
+  OpenLink,
+  vaultsPage,
+} from "./app-pages.tsx";
 import { type AppApi, createStores } from "./app-stores.ts";
 import { CompaniesPage } from "./companies/companies-page.tsx";
 import { type CompanySwitcher, createCompanySwitch } from "./companies/company-switch.ts";
+import { nameRows } from "./companies/name-rows.tsx";
 import { EmergencyNotice } from "./emergency/emergency-notice.tsx";
 import { createEntryActions } from "./entries/entry-actions.tsx";
 import { markToChange } from "./entries/to-change.ts";
@@ -35,7 +44,6 @@ import { createLabels } from "./labels/label-wiring.tsx";
 import { SecretPage } from "./links/secret-page.tsx";
 import { createInvitationLinks } from "./members/invitation-links.ts";
 import type { MemberExits } from "./members/member-exit.tsx";
-import { MembersPage } from "./members/members-page.tsx";
 import { createOwnStatus } from "./members/own-status.ts";
 import type { Navigation, TakenFragment } from "./navigation.ts";
 import { createNotifications } from "./notifications/notifications-wiring.tsx";
@@ -51,7 +59,6 @@ import { createSecurity } from "./security/security-wiring.tsx";
 import type { Session } from "./session/session.ts";
 import { RotationNotice } from "./vaults/rotation-notice.tsx";
 import { namedMarks, peopleOf, vaultViews } from "./vaults/vault-views.ts";
-import { VaultsPage } from "./vaults/vaults-page.tsx";
 
 /** What the opened account hands the mobile app's autofill picker (mobile/autofill-sheet.tsx) */
 export type AutofillHost = (deps: {
@@ -125,15 +132,7 @@ const OpenedFrame = (props: {
         onLock={() => props.session.lock()}
         onLocale={props.onLocale}
         onAddDevice={() => props.nav.go("/link")}
-        members={() => (
-          <MembersPage
-            session={props.session}
-            api={props.api}
-            origin={location.origin}
-            exits={memberExits}
-            links={invitationLinks}
-          />
-        )}
+        members={membersPage(props, memberExits, invitationLinks)}
         vaults={shownVaults}
         entries={allEntries}
         vaultName={vaultName}
@@ -159,17 +158,7 @@ const OpenedFrame = (props: {
         securityPage={security.page}
         noAccess={noAccessFor(props, store)}
         notifications={notifications}
-        vaultsPage={() => (
-          <VaultsPage
-            nav={props.nav}
-            store={store}
-            api={props.api}
-            session={props.session}
-            exits={exits}
-            entries={allEntries}
-            onHandOver={handover.possible() ? handover.open : undefined}
-          />
-        )}
+        vaultsPage={vaultsPage(props, { store, exits, entries: allEntries }, handover)}
         importPage={importPage(props.nav, store, allEntries, () => online(entries.saveImport))}
         exportPage={() => <ExportPage deps={exporting} />}
         canExport={exporting.allowed()}
@@ -178,6 +167,8 @@ const OpenedFrame = (props: {
         renewPage={renewPage(props, store, reload)}
         passphrasePage={passphrasePage(props)}
         devices={devicesFor(props)}
+        account={own.name()}
+        names={nameRows(props, own, memberExits)}
         notice={() => <OfflineNotice offline={offline()} syncedAt={props.copy?.syncedAt()} />}
       />
       <ShareDialog vaults={store} />
@@ -325,6 +316,7 @@ export const App = (props: {
                   <InvitePage
                     nav={props.nav}
                     session={props.session}
+                    api={props.api}
                     id={r().id}
                     hash={hashFor(shown, "invite")}
                   />

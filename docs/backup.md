@@ -56,8 +56,8 @@ Volume=/mnt/backup/kennwort:/backups:Z
 ## Die Backups auslagern
 
 Auch eine zweite Platte im selben Rechner verbrennt mit. Hol die Dateien regelmäßig vom Server;
-sie enthalten nur Geheimtext ([Was ein Backup enthält](#was-ein-backup-enthalt)), gehören aber
-trotzdem nur in Hände, denen du die Datenbank gäbest.
+Einträge und Tresore stehen darin nur verschlüsselt ([Was ein Backup enthält](#was-ein-backup-enthalt)),
+sie gehören aber trotzdem nur in Hände, denen du die Datenbank gäbest.
 
 ```sh
 # rsync auf einen anderen Rechner; --ignore-existing fasst vorhandene Kopien nie an
@@ -139,12 +139,13 @@ Das Backup ist so verschlüsselt wie die Datenbank selbst; der Server hat nie me
 | Steht im Backup | Steht nicht im Backup |
 | --- | --- |
 | Einträge, Tresorschlüssel und Kontozustand als Chiffretext (XChaCha20-Poly1305, gebunden an Eintrag, Tresor und Version) | ein Klartext-Eintrag, ein Passwort, ein Tresorname |
-| öffentliche Schlüssel, Zertifikate und die signierten Mitglieder-Protokolle | Account Key, Secret Key, Passphrase, Recovery-Kit, ein privater Schlüssel eines Kontos oder der Firma |
+| öffentliche Schlüssel, Zertifikate mit den Namen der Mitglieder, die Richtlinie mit dem Firmennamen und die signierten Mitglieder-Protokolle | Account Key, Secret Key, Passphrase, Recovery-Kit, ein privater Schlüssel eines Kontos oder der Firma |
 | die Anmeldedaten des Servers: Prüfwerte für die Anmeldung mit Passphrase, Passkey-Zugangsdaten (öffentlich), laufende Sitzungen (höchstens 7 Tage gültig) | der Einrichtungs-Code und das Sitzungsgeheimnis (`KENNWORT_AUTH_SECRET`); die stehen in den Einstellungen, nicht in der Datenbank |
 | Mitteilungen, Protokoll der Firma, Einmal-Links als Chiffretext, der VAPID-Schlüssel für Web-Push, die Zuordnung zum Anmeldedienst | – |
 
 Wer ein Backup stiehlt, kann also nichts entschlüsseln ([Bedrohungsmodell](plan.md#bedrohungsmodell),
-„Datenbank gestohlen“), wohl aber versuchen, Passphrasen offline zu raten: Dagegen helfen der Secret
+„Datenbank gestohlen“). Er liest aber die Namen von Firma und Mitgliedern und kann versuchen,
+Passphrasen offline zu raten: Dagegen helfen der Secret
 Key (128 Bit, nie auf dem Server) und Argon2id. Mit den Sitzungen darin und dem
 Sitzungsgeheimnis könnte er sich bis zu sieben Tage als angemeldetes Gerät ausgeben, ohne etwas zu
 lesen. Bewahre Backups deshalb so auf wie die Datenbank: nur für Betreiber lesbar, verschlüsselt,

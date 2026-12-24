@@ -12,6 +12,7 @@ export {
 } from "./account/change-passphrase.ts";
 export {
   type AccountUpload,
+  type CompanyNames,
   type CreateDeps,
   createAccount,
   createCompany,

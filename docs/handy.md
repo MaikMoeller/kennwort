@@ -182,7 +182,8 @@ Play Store, auf dem iPhone aus dem App Store. Android und iOS nehmen ein Update 
 demselben Schlüssel signiert ist wie die installierte App. Darum hat die App
 keinen Service Worker: Der Weg, auf dem die Web-App signierte Releases annimmt
 ([Als App installieren](konto.md#als-app-installieren)), gilt nur für die Web-App und bleibt dort
-unverändert. Mit dem Server tauscht die App wie die Web-App nur verschlüsselte Daten.
+unverändert. Einträge und Tresore gehen wie bei der Web-App nur verschlüsselt an den
+Server und zurück.
 
 Die Inhaltsrichtlinie (CSP) der App ist mindestens so streng wie die der Web-App: dieselben Regeln,
 dazu nur der interne Kanal zwischen Oberfläche und App; der Server kommt darin nicht vor. Ein Test vergleicht beide bei jedem Lauf.

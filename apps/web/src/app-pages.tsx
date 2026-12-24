@@ -1,6 +1,7 @@
 /**
  * Pages the open app hands to its frame with what they need from the stores (app.tsx): the import,
- * emergency access and the way to ask for access to a vault this account cannot open.
+ * members, the vaults, emergency access and the way to ask for access to a vault this account
+ * cannot open.
  */
 import type { ShownEntry } from "@kennwort/client/entries/entries.ts";
 import type { Vault, VaultDeps } from "@kennwort/client/vaults/vaults.ts";
@@ -13,14 +14,20 @@ import { EmergencyPage } from "./emergency/emergency-page.tsx";
 import { writableVaults } from "./entries/entries-wiring.tsx";
 import { DevicesSection } from "./frame/devices-section.tsx";
 import { type ImportDeps, ImportPage } from "./import/import-page.tsx";
+import type { InvitationLinks } from "./members/invitation-links.ts";
+import type { MemberExits } from "./members/member-exit.tsx";
+import { MembersPage } from "./members/members-page.tsx";
 import type { Navigation } from "./navigation.ts";
 import { OidcSection } from "./oidc/oidc-section.tsx";
 import type { Session } from "./session/session.ts";
 import { NoAccess } from "./vaults/no-access.tsx";
 import { requestAccess, vaultIdOf } from "./vaults/vault-members.ts";
 import type { VaultStore } from "./vaults/vault-store.ts";
+import { VaultsPage } from "./vaults/vaults-page.tsx";
 
 type EmergencyApi = Parameters<typeof EmergencyPage>[0]["api"];
+type MembersApi = Parameters<typeof MembersPage>[0]["api"];
+type VaultsProps = Parameters<typeof VaultsPage>[0];
 type DevicesApi = Parameters<typeof DevicesSection>[0]["api"] &
   Parameters<typeof OidcSection>[0]["api"];
 
@@ -68,6 +75,38 @@ export const importPage =
     };
     return <ImportPage nav={nav} deps={deps} />;
   };
+
+/** The members of the company, with the links of the invitations made since unlocking (P-08) */
+export const membersPage =
+  (props: { api: MembersApi; session: Session }, exits: MemberExits, links: InvitationLinks) =>
+  () => (
+    <MembersPage
+      session={props.session}
+      api={props.api}
+      origin={location.origin}
+      exits={exits}
+      links={links}
+    />
+  );
+
+/** The vaults; handing one over shows only where it is possible */
+export const vaultsPage =
+  (
+    props: Pick<VaultsProps, "nav" | "api" | "session">,
+    stores: Pick<VaultsProps, "store" | "exits" | "entries">,
+    handover: { possible: () => boolean; open: NonNullable<VaultsProps["onHandOver"]> },
+  ) =>
+  () => (
+    <VaultsPage
+      nav={props.nav}
+      store={stores.store}
+      api={props.api}
+      session={props.session}
+      exits={stores.exits}
+      entries={stores.entries}
+      onHandOver={handover.possible() ? handover.open : undefined}
+    />
+  );
 
 /** Konto → Notfallzugriff (K-307 part d) with the vaults it may grant and the frame's toasts */
 export const emergencyPage =

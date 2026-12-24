@@ -21,7 +21,6 @@ import {
 } from "@kennwort/ui/icons";
 import type { JSX } from "@solidjs/web";
 import { For, Show } from "solid-js";
-import { entries as demoEntries, vaultName as demoVaultName } from "../demo.ts";
 import { shownDay } from "../entries/expiry-text.ts";
 import { sharingPassword } from "../entries/to-change.ts";
 import type { Navigation } from "../navigation.ts";
@@ -216,7 +215,7 @@ export const EntryDetail = (props: {
   /** The inline editor, shown in this pane instead of the entry while it is open */
   editor?: (() => JSX.Element) | undefined;
 }) => {
-  const all = () => props.entries ?? demoEntries;
+  const all = () => props.entries ?? [];
   const entry = () => all().find((candidate) => candidate.id === props.selected);
   const others = () => {
     const found = entry();
@@ -274,7 +273,7 @@ const Shown = (
             others={props.others}
             nav={props.nav}
             toasts={props.toasts}
-            vaultName={props.vaultName ?? demoVaultName}
+            vaultName={props.vaultName ?? (() => m.vaults_unnamed())}
             onEdit={
               props.onEdit && found.editable !== false ? () => props.onEdit?.(found) : undefined
             }

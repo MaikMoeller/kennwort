@@ -11,10 +11,21 @@ export const PASSPHRASE = "Pumpe Kessel Rohr Ventil";
 
 export type Owner = { token: string; secretKey: string; recoveryKey: string; device: string };
 
+/** What the first owner types at the setup (#178); not the demo's company, which must show nowhere */
+export const NAMES = { company: "Fliesen Krüger", owner: "Jonas Krüger" };
+
 /** Sets up a company in the browser and returns what the kit showed and the owner's session token */
-export const setUpCompany = async (page: Page, passphrase = PASSPHRASE): Promise<Owner> => {
+export const setUpCompany = async (
+  page: Page,
+  passphrase = PASSPHRASE,
+  names = NAMES,
+): Promise<Owner> => {
   await page.goto("/setup");
-  await page.locator("input:not([type=password])").first().fill(SETUP_CODE);
+  // By place, not by label: the page speaks the test's language
+  const fields = page.locator("form input:not([type=password])");
+  await fields.nth(0).fill(SETUP_CODE);
+  await fields.nth(1).fill(names.company);
+  await fields.nth(2).fill(names.owner);
   for (const field of await page.locator("input[type=password]").all())
     await field.fill(passphrase);
   const answer = page.waitForResponse((response) => response.url().endsWith("/auth/setup"));

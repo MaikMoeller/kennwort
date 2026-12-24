@@ -73,7 +73,10 @@ type Company = { device: string; accountId: string; secretKey: string; entry: st
 
 const setUpWeber = async (browser: Browser): Promise<Company> => {
   const page = await newDevice(browser);
-  const owner = await setUpCompany(page);
+  const owner = await setUpCompany(page, PASSPHRASE, {
+    company: "Weber Haustechnik",
+    owner: "Jonas Weber",
+  });
   const ids: string[] = [];
   for (const login of LOGINS) ids.push(await addEntry(page, login));
   await page.getByRole("button", { name: "Favorit" }).click();

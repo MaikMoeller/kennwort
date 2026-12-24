@@ -3,8 +3,8 @@ title: Kennwort – der Passwortmanager für dein Team
 og_title: "Kennwort: Die Zugänge deines Teams. Nur für euch lesbar."
 description: >-
   Kennwort: der selbst gehostete, Ende-zu-Ende-verschlüsselte Passwortmanager für Teams in kleinen
-  Betrieben. Web-App, Browser-Extension, App und Kommandozeile; der Server speichert nur
-  Verschlüsseltes. Ein Rundgang in Bildern.
+  Betrieben. Web-App, Browser-Extension, App und Kommandozeile; der Server kann
+  eure Einträge nicht lesen. Ein Rundgang in Bildern.
 image: assets/screenshots/entry-desktop-light.webp
 hide:
   - navigation
@@ -22,7 +22,7 @@ hide:
 
 <p class="showcase-claim">Tresore fürs Team, eine Browser-Extension, die erst nach deinem Klick
 ausfüllt, eine Web-App fürs Handy und eine Kommandozeile. Verschlüsselt wird auf dem Gerät – dein
-Server speichert nur Geheimtext.</p>
+Server kann eure Einträge nicht lesen.</p>
 
 [Demo ausprobieren](https://kennwort.app/demo/){ .md-button .md-button--primary } [Rundgang starten](#rundgang){ .md-button } [Alle Funktionen im Detail](ueberblick.md){ .md-button }
 
@@ -161,7 +161,7 @@ Apps aus (noch auf keinem Gerät erprobt); der Code für iOS liegt bereit.
 
 <div class="showcase-cards" markdown>
 <div markdown>
-**Nur Geheimtext auf dem Server**
+**Einträge nur verschlüsselt auf dem Server**
 
 Verschlüsselt wird auf deinem Gerät. Passphrase und Schlüssel verlassen es nie.
 </div>

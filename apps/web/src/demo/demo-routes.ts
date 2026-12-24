@@ -43,7 +43,11 @@ const setup: Handler = ({ store, body }) => {
   if (store.company) return answer(409, { error: "company-exists" });
   const companyId = text(body.companyId);
   const accountId = text(body.accountId);
-  store.company = { id: companyId, rootPublicKey: text(body.rootPublicKey) };
+  store.company = {
+    id: companyId,
+    rootPublicKey: text(body.rootPublicKey),
+    policy: body.policy ?? null,
+  };
   store.accounts.set(accountId, {
     id: accountId,
     role: "owner",
@@ -137,7 +141,7 @@ const putState: Handler = ({ store, caller, body }) => {
 
 const company: Handler = ({ store }) =>
   store.company
-    ? answer(200, { ...store.company, policy: null, recoveryPublicKey: null, rootChanges: [] })
+    ? answer(200, { ...store.company, recoveryPublicKey: null, rootChanges: [] })
     : answer(404, { error: "not-found" });
 
 const members: Handler = ({ store }) =>

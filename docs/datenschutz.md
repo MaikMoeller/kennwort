@@ -16,9 +16,9 @@ findest du dasselbe unter **Einstellungen → Datenschutz**.
 
 | Was | Wozu | Lesbar für den Server |
 | --- | --- | --- |
-| Konto: eine zufällige ID, die Firma, die Rolle, wann es angelegt wurde und wann es ausgetreten ist | Anmelden, Rechte prüfen | ja |
+| Konto: eine zufällige ID, die Firma mit ihrem Namen (in den signierten Firmen-Richtlinien), die Rolle, wann es angelegt wurde und wann es ausgetreten ist | Anmelden, Rechte prüfen | ja |
 | öffentlicher Anmeldeschlüssel und Salt, fehlgeschlagene Anmeldungen (Zeitpunkt und Herkunft: Geräte-ID, Sitzung oder ein Schlüssel-Hash der Adresse, nie die Adresse selbst) | Anmelden mit der Passphrase, Sperre nach zu vielen Versuchen | ja (aus dem Schlüssel lässt sich die Passphrase nicht erraten) |
-| öffentliche Schlüssel und Zertifikat, frühere Zertifikate nach einer Schlüsselerneuerung | damit andere prüfen können, was du signiert hast | ja |
+| öffentliche Schlüssel und Zertifikat mit deinem Namen, frühere Zertifikate nach einer Schlüsselerneuerung | damit andere prüfen können, was du signiert hast | ja |
 | Schlüsselbund, Kontozustand und die beiden Kopien des Kontoschlüssels | Entsperren auf jedem Gerät | nein, verschlüsselt |
 | Geräte und Sitzungen: Name des Geräts, Browser, IP-Adresse, wann angemeldet und zuletzt gesehen | Geräteliste, Abmelden einzelner Geräte | ja |
 | bekannte Geräte: die zufällige ID jedes Geräts, von dem du dich angemeldet und das du nicht von einem anderen aus abgemeldet hast, und seit wann | Mitteilung „Neues Gerät“, wenn sich ein unbekanntes anmeldet | ja, statt der ID ihre SHA-256-Prüfsumme |
@@ -52,7 +52,10 @@ Teil von „Daten herunterladen“; frag dafür den Betreiber.
 
 - deine Passphrase, deinen Secret Key und deinen Recovery Key
 - Passwörter, Benutzernamen, Adressen, Notizen und alle anderen Inhalte deiner Einträge
-- die Namen von Tresoren, Einträgen und Firmen
+- die Namen von Tresoren und Einträgen
+
+Den Namen deiner Firma und deinen eigenen kann der Server lesen. Unbemerkt ändern kann er beide nicht,
+weil sie signiert sind.
 
 Wie das technisch gesichert ist, steht im [Sicherheitsdesign](sicherheitsdesign.md#p-15-was-der-server-sieht).
 
@@ -90,13 +93,13 @@ bei den anderen unter „Zum Ändern“.
 Es bleiben, solange die Firma besteht:
 
 - deine Konto-ID mit Firma, Rolle und dem Zeitpunkt des Austritts
-- deine öffentlichen Schlüssel und Zertifikate: Ohne sie könnten die anderen nicht mehr prüfen, was
+- deine öffentlichen Schlüssel und Zertifikate, darin dein signierter Name: Ohne sie könnten die anderen nicht mehr prüfen, was
   du signiert hast, und jedes Log und jeder Eintrag von dir würde ungültig
 - das Audit-Log der Firma mit deiner Konto-ID: Es ist eine Hash-Kette und lässt sich nicht stellenweise
   kürzen, ohne dass es jedem Prüfenden auffällt
 
-Das sind Daten ohne Namen; dein Name steht beim Server höchstens in der Beschriftung einer Einladung
-oder beim Anmeldedienst, und beides wird gelöscht.
+Dein Name bleibt also in den Zertifikaten stehen. Gelöscht wird er in der Beschriftung deiner Einladung
+und beim Eintrag des Anmeldedienstes auf dem Kennwort-Server.
 
 **Grenzen:**
 

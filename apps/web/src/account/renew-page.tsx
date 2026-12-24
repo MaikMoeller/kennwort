@@ -7,6 +7,7 @@ import type { Derive } from "@kennwort/core";
 import { Badge, Button, Icon, Input, m, pageClass } from "@kennwort/ui";
 import { ShieldCheck } from "@kennwort/ui/icons";
 import { createSignal, For, Show } from "solid-js";
+import { companyName } from "../companies/company-name.ts";
 import type { Navigation } from "../navigation.ts";
 import type { Session } from "../session/session.ts";
 import { errorText } from "./form.tsx";
@@ -133,7 +134,11 @@ export const RenewPage = (props: {
                 <h2 id="renew-kit" class="font-semibold">
                   {m.kit_title()}
                 </h2>
-                <KitContent keys={made().keys} onDone={() => props.nav.go("/settings")} />
+                <KitContent
+                  keys={made().keys}
+                  company={companyName(props.session)}
+                  onDone={() => props.nav.go("/settings")}
+                />
               </section>
             </>
           )}

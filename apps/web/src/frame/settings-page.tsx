@@ -23,6 +23,7 @@ import type { Navigation } from "../navigation.ts";
 import { applyTheme, readTheme, type Theme } from "../theme.ts";
 import { Link } from "./link.tsx";
 import { LinkRow } from "./link-row.tsx";
+import { Row } from "./settings-row.tsx";
 import { SectionTabs } from "./settings-tabs.tsx";
 
 export type SettingsProps = {
@@ -36,12 +37,14 @@ export type SettingsProps = {
   onCompanies?: (() => void) | undefined;
   onPrivacy?: (() => void) | undefined;
   devices?: (() => JSX.Element) | undefined;
+  names?: NameRows | undefined;
 };
+
+/** The rows for the company's name and the own one (#178), first in their groups */
+export type NameRows = { company: () => JSX.Element; own: () => JSX.Element };
 
 type SettingLink = { label: string; help: string; icon: IconNode; open: (() => void) | undefined };
 type Group = { id: string; title: string; help: string };
-
-const rowClass = "flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3";
 
 /** A group: title and sentence above a card of rows */
 const SettingsGroup = (props: Group & { children: JSX.Element }) => (
@@ -58,24 +61,12 @@ const SettingsGroup = (props: Group & { children: JSX.Element }) => (
 
 const cardClass = "divide-y divide-border rounded-xl border border-border";
 
-/** A row with label and help on the left, the control on the right */
-const Row = (props: { label: string; help: string; id?: string; children: JSX.Element }) => (
-  <div class={rowClass}>
-    <div class="grid min-w-48 flex-1 gap-0.5">
-      <p id={props.id} class="font-medium">
-        {props.label}
-      </p>
-      <p class="text-xs text-muted-foreground">{props.help}</p>
-    </div>
-    {props.children}
-  </div>
-);
-
-/** The links of a group that this app offers; a group without any is left out */
-const LinkGroup = (props: Group & { links: SettingLink[] }) => (
+/** The links of a group that this app offers, after its own row; a group without any is left out */
+const LinkGroup = (props: Group & { links: SettingLink[]; children?: JSX.Element }) => (
   <Show when={props.links.filter((link) => link.open).length > 0}>
-    <SettingsGroup {...props}>
+    <SettingsGroup id={props.id} title={props.title} help={props.help}>
       <div class={cardClass}>
+        {props.children}
         <For each={props.links}>
           {(link) => (
             <Show when={link.open}>
@@ -254,7 +245,9 @@ export const SettingsPage = (props: SettingsProps) => {
               title={m.settings_group_company()}
               help={m.settings_group_company_help()}
               links={links().company}
-            />
+            >
+              {props.names?.company()}
+            </LinkGroup>
           </Show>
           <Show when={active() === "settings-data"}>
             <LinkGroup
@@ -270,7 +263,9 @@ export const SettingsPage = (props: SettingsProps) => {
               title={m.settings_group_account()}
               help={m.settings_group_account_help()}
               links={links().account}
-            />
+            >
+              {props.names?.own()}
+            </LinkGroup>
           </Show>
           <Show when={active() === "settings-devices"}>
             <SettingsGroup

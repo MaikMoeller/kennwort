@@ -170,10 +170,7 @@ test.describe("vault access flows (K-608)", { tag: "@phone" }, () => {
     await openVaults(sandra);
     await createVault(sandra, "Lohn");
     await selectVault(sandra, "Lohn");
-    await addVaultMembers(sandra, ["Konto ohne Namen"], "Lesen").catch(async () => {
-      // Fallback if Jonas has a label
-      await addVaultMembers(sandra, ["Jonas"], "Lesen");
-    });
+    await addVaultMembers(sandra, ["Jonas Krüger"], "Lesen");
 
     await openVaults(page);
     await selectVault(page, "Lohn");

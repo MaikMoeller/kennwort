@@ -1,11 +1,14 @@
 /**
  * The company policy on the client (K-304, F-07): loaded with the company, checked under the pinned
  * root and against the newest version this account has seen, then applied (the lock time). Owners
- * sign a new version with the root key. A policy that does not check out changes nothing.
+ * sign a new version with the root key: another lock time, or the company's name (#178). A policy
+ * that does not check out changes nothing.
  */
 import {
+  type AccountState,
   bytes,
   checkPolicy,
+  cleanMemberName,
   encodeBytes,
   type PolicyError,
   signPolicy,
@@ -55,9 +58,25 @@ export const loadPolicy = async (
 
 const MINUTE = 60_000;
 
+/** Whether the state does not hold this policy yet; one version may lack the name (#178) */
+const isNews = (state: AccountState, { version, name }: UnsignedPolicy) =>
+  version > state.policy || (version > 0 && version === state.policy && name !== state.companyName);
+
+/** The state with the policy's version, lock time and company name, or without a name */
+const remembering = (state: AccountState, policy: UnsignedPolicy): AccountState => {
+  const { companyName: _, ...rest } = state;
+  return {
+    ...rest,
+    policy: policy.version,
+    policyLock: policy.lockAfterMinutes,
+    ...(policy.name === undefined ? {} : { companyName: policy.name }),
+  };
+};
+
 /**
- * The policy in force: the lock time from a valid policy, its version and lock time remembered for
- * every device; when the check fails or the server is away, the last valid one stays (P-07)
+ * The policy in force: the lock time from a valid policy, its version, lock time and the company's
+ * name remembered for every device; when the check fails or the server is away, the last valid one
+ * stays (P-07)
  */
 export const applyPolicy = async (api: PolicyDeps, session: PolicyAccount) => {
   const opened = session.opened();
@@ -75,16 +94,23 @@ export const applyPolicy = async (api: PolicyDeps, session: PolicyAccount) => {
   session.setLockAfter(minutes * MINUTE);
   if (!loaded.ok) return loaded;
   if (!current) return { ok: false as const, error: "older" as const };
-  const { version } = loaded.value;
-  if (version > opened.state.policy)
+  const policy = loaded.value;
+  if (isNews(opened.state, policy))
     await session.updateState(api, (state) =>
-      version > state.policy ? { ...state, policy: version, policyLock: minutes } : undefined,
+      isNews(state, policy) ? remembering(state, policy) : undefined,
     );
   return loaded;
 };
 
-/** An owner's new lock time: the next version, signed with the root key, then applied here */
-export const saveLockTime = async (api: PolicyDeps, session: PolicyAccount, minutes: number) => {
+/**
+ * An owner's change: the next version, made from the policy in force so that everything else stays,
+ * signed with the root key, then applied here
+ */
+const savePolicy = async (
+  api: PolicyDeps,
+  session: PolicyAccount,
+  change: Partial<Pick<UnsignedPolicy, "lockAfterMinutes" | "name">>,
+) => {
   const opened = session.opened();
   const root = opened?.state.rootSecretKey;
   if (!opened || !root) return false;
@@ -92,9 +118,26 @@ export const saveLockTime = async (api: PolicyDeps, session: PolicyAccount, minu
   if (!current.ok) return false;
   const policy = signPolicy(root, {
     ...current.value,
+    ...change,
     version: current.value.version + 1,
-    lockAfterMinutes: minutes,
   });
   if (!(await api.savePolicy(opened.token, policy))) return false;
   return (await applyPolicy(api, session)).ok;
+};
+
+/** An owner's new lock time */
+export const saveLockTime = (api: PolicyDeps, session: PolicyAccount, minutes: number) =>
+  savePolicy(api, session, { lockAfterMinutes: minutes });
+
+export type CompanyNameError = "bad-name" | "failed";
+
+/** An owner's new name for the company, signed in the next policy (F-07 v2, #178) */
+export const saveCompanyName = async (
+  api: PolicyDeps,
+  session: PolicyAccount,
+  typed: string,
+): Promise<{ ok: true } | { ok: false; error: CompanyNameError }> => {
+  const name = cleanMemberName(typed);
+  if (name === undefined) return { ok: false, error: "bad-name" };
+  return (await savePolicy(api, session, { name })) ? { ok: true } : { ok: false, error: "failed" };
 };

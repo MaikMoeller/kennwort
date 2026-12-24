@@ -43,7 +43,11 @@ entsperrst:
   **Mitglieder** ein. Füge den Einladungslink unter **Firmen** ein und gib der Firma einen Namen.
   Danach bestätigt die andere Firma deine Schlüssel wie bei jedem neuen Mitglied.
 - **Neue Firma anlegen**: Mit dem Einrichtungs-Code des Servers legst du eine Firma an, deren
-  Inhaber du bist – etwa für einen Kunden, dem du Kennwort einrichtest.
+  Inhaber du bist – etwa für einen Kunden, dem du Kennwort einrichtest. Den Namen der Firma und
+  deinen sehen alle ihre Mitglieder.
+
+Benennt sich eine weitere Firma um, behält sie in deinem Umschalter den Namen, den du ihr gegeben
+hast.
 
 Du brauchst dafür keine neue Passphrase und kein neues Recovery-Kit: Dein Konto merkt sich den Weg
 in jede Firma verschlüsselt und öffnet sie für dich. Jede Firma bleibt trotzdem für sich: eigene

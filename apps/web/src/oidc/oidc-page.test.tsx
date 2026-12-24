@@ -33,7 +33,14 @@ const mount = async (hash: string, redeem: OidcApi["redeemTicket"]) => {
   const nav = { go: vi.fn(), replace: vi.fn() } as unknown as Navigation;
   const element = document.createElement("div");
   document.body.append(element);
-  const api = { redeemTicket: vi.fn(redeem) };
+  // No company answers here
+  const api = {
+    redeemTicket: vi.fn(redeem),
+    company: async () => undefined,
+    savePolicy: async () => false,
+    keys: async () => undefined,
+    writeState: async () => ({ ok: false, error: "unexpected" }) as never,
+  };
   dispose = render(() => <OidcPage nav={nav} session={session} api={api} hash={hash} />, element);
   flush();
   await settle();
@@ -93,6 +100,8 @@ describe("OidcPage", () => {
     expect(element.textContent).toContain("Angemeldet als Sandra Weber.");
     fill(element, PASSPHRASE);
     await until(() => element.querySelector("[data-testid=secret-key]") !== null);
+    // No company answers here, so nothing is known about its name: the kit claims none
+    expect(element.querySelector("[data-testid=kit-company]")).toBeNull();
     const opened = session.opened();
     expect(opened?.state.rootFingerprint).toEqual(rootFingerprint(root));
     element.querySelector<HTMLInputElement>("input[type=checkbox]")?.click();

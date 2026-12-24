@@ -9,7 +9,9 @@ import {
   type Certificate,
   type Derive,
   encodeBytes,
+  type Policy,
   type Post,
+  policyToWire,
   SessionWire,
   type Stored,
   StoredWire,
@@ -142,6 +144,8 @@ export const createApi = (send: typeof fetch = fetch, identity?: DeviceIdentity)
       companyId: Uint8Array,
       upload: AccountUpload,
       rootPublicKey: Uint8Array,
+      /** The first policy, which signs the company's name (F-07 v2, #178) */
+      policy?: Policy,
     ) =>
       session(
         await call("POST", "/auth/setup", {
@@ -149,6 +153,7 @@ export const createApi = (send: typeof fetch = fetch, identity?: DeviceIdentity)
           companyId: encodeBytes(companyId),
           ...enrolment(upload),
           rootPublicKey: encodeBytes(rootPublicKey),
+          ...(policy ? { policy: policyToWire(policy) } : {}),
         }),
       ),
     accept: async (invitationId: string, token: string, upload: AccountUpload) =>

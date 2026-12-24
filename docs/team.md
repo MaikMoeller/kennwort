@@ -22,11 +22,12 @@ Hier stehen alle Personen der Firma mit ihrer Rolle (Inhaber, Admin, Mitarbeiter
   Schlüsseln signiert, damit der Server ihn keinem anderen Konto geben kann; alle Geräte der Firma
   zeigen dann diesen Namen. Wer eingeladen wird, bekommt den Namen aus der Einladung, sobald du
   die Person bestätigst. Steht bei jemandem **Name unbestätigt** (etwa bei Konten, die vor dieser
-  Version bestätigt wurden, und beim ersten Inhaber), nennt den Namen bisher nur der Server. Wähl
+  Version bestätigt wurden), nennt den Namen bisher nur der Server. Wähl
   **Namen bestätigen**: Kennwort zeigt einen Code. Vergleiche ihn mit dem, den die Person auf
   ihrem Gerät unter **Meinen Code zeigen** sieht, persönlich oder am Telefon, und trag erst dann
   ihren Namen ein; was der Server vorschlägt, übernimmt Kennwort nicht. Beim eigenen Konto gibt
-  es nichts zu vergleichen. Einen signierten Namen änderst du über den Stift daneben. Solange ein
+  es nichts zu vergleichen. Einen signierten Namen änderst du über den Stift daneben, deinen eigenen auch unter
+  **Einstellungen → Konto** ([Firmenname und Dein Name](konto.md#firmenname-und-dein-name)). Solange ein
   Name unbestätigt ist, steht das auch beim Teilen, bei den Tresor-Mitgliedern, beim
   Notfallzugriff, beim Wiederherstellen unter **Neues Gerät**, in der Frage vor der Rolle
   Inhaber und im Hinweis für Eingeladene, wer sie noch bestätigen muss.

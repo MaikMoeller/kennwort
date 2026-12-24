@@ -27,7 +27,10 @@ export const createCompanySwitch = (companies: Companies, nav: Navigation) => {
     return done.ok;
   };
   return {
-    /** Each company with the name the home gave it; the home is „Eigene Firma“ */
+    /**
+     * Each company with the name the person gave it; the home with the one its policy signs, or
+     * „Eigene Firma“ (#178)
+     */
     options: () =>
       companies.companies().map((company) => ({
         id: company.accountId,

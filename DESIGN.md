@@ -62,7 +62,7 @@ einziges Merkmal: dazu immer Text oder Icon.
 **Desktop (ab `md`, 768 px)**: Rail (56 px) ohne Logo mit Einträgen, Generator, Einmal-Links, Team, Einstellungen und der Glocke der
 Mitteilungen (Zähler als Badge), jeder Punkt mit seinem Namen als Tooltip; unten abgesetzt „Sperren“
 (umrandet, Tooltip „Sperren (Strg+L)“, Strg/Cmd+L sperrt überall) und der Avatar · Seitenleiste (232 px,
-ab `lg`) mit Firma, „Alle Einträge“, „Favoriten“, „Zum Ändern“, „Mit mir geteilt“ (sobald jemand
+ab `lg`) mit Firma (ihr signierter Name, umbrechend; ohne einen „Eigene Firma“, nie Demodaten), „Alle Einträge“, „Favoriten“, „Zum Ändern“, „Mit mir geteilt“ (sobald jemand
 etwas geteilt hat), Tresoren (der persönliche zuerst, geteilte mit Users-Icon und Zahl der Personen), unten der
 Hinweis zur Verschlüsselung · Liste (340 px) mit Titel (bei einem geteilten Tresor daneben „Zugriff · N“, das zu ihm im Team
 führt), Suche (`/`) und Einträgen · Detail mit
@@ -111,6 +111,11 @@ Esc bricht ab, Strg/Cmd+Enter speichert, Enter in einem Feld speichert wie gewoh
 verwerfen?“ mit „Weiter bearbeiten“ (Fokus) und „Verwerfen“ in `--danger`; das ist ein echter
 `<dialog>`, wie jede Bestätigung, die etwas zerstört.
 
+**Firma anlegen**: Einrichtungs-Code, Firmenname, Dein Name, Passphrase zweimal; jedes Feld außer
+„Passphrase wiederholen“ mit einem Satz Hilfe. Fehler nennen das erste leere oder ungültige Feld von
+oben. Das Recovery-Kit danach (Seite und PDF) nennt zuerst die Firma; nach einer Einladung oder über den
+Anmeldedienst erst, wenn ihre Richtlinie geprüft ist, bis dahin fehlt die Zeile.
+
 **Erster Start** (in der Liste): Solange der Inhaber keinen Eintrag sieht, steht bei ihm statt
 „Keine Einträge“ „Erste Schritte“: Titel, ein Satz, darunter eine Karte aus drei Zeilen wie in
 den Einstellungen (`LinkRow`: Icon, Name, ein Satz, Chevron; die ganze Zeile ist anklickbar) – ersten Eintrag
@@ -157,7 +162,9 @@ und haben oben den Link „← Einstellungen“.
 **Einstellungen**: Gruppen mit Titel und einem Satz – Allgemein, Firma, Daten, Konto, Geräte und
 Anmeldung. Sperren ist keine Einstellung (Rail, am Handy Kopfzeile). Jede Gruppe ist eine Karte aus
 Zeilen: links Name und Hilfe, rechts die Steuerung; eine Zeile, die eine eigene Seite öffnet, ist
-ganz anklickbar, mit Icon und Chevron; der Knopf darin heißt nur wie die Zeile. Die Gruppen wechseln
+ganz anklickbar, mit Icon und Chevron; der Knopf darin heißt nur wie die Zeile. „Firma“ beginnt mit
+„Firmenname“, „Konto“ mit „Dein Name“: rechts der Name und „Ändern“ (Dialog), nur für den, der ihn
+ändern darf; sonst sagt die Hilfe, wer es kann. Die Gruppen wechseln
 über Tabs (`role="tablist"` mit Pfeiltasten und roving `tabindex`): ab `md` als klebende vertikale
 Leiste links, am Handy als umbrechende Pill-Leiste oben, damit keine Gruppe abgeschnitten wird.
 

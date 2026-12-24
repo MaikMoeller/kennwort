@@ -102,8 +102,10 @@ test("changes the passphrase in the settings; only the new one unlocks, on every
 test("setup refuses „a b c d“ and a common password", async ({ browser }) => {
   const page = await newDevice(browser);
   await page.goto("/setup");
-  // The setup names a missing code first (issue 199), so the passphrase is judged with one typed
+  // The setup names a missing code or name first (issue 199), so the passphrase is judged with them
   await page.getByLabel("Einrichtungs-Code").fill("weber-setup");
+  await page.getByLabel("Firmenname").fill("Fliesen Krüger");
+  await page.getByLabel("Dein Name").fill("Jonas Krüger");
   for (const [weak, says] of [
     ["a b c d", "zu kurz"],
     ["correct horse battery staple", "zu leicht zu erraten"],

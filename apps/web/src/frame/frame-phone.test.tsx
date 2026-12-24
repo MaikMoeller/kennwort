@@ -3,6 +3,7 @@ import type { JSX } from "@solidjs/web";
 import { render } from "@solidjs/web";
 import { flush } from "solid-js";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { entries, vaultName, vaults } from "../demo-entries.test-kit.ts";
 import { createNavigation, type Navigation } from "../navigation.ts";
 import { Frame } from "./frame.tsx";
 
@@ -29,6 +30,9 @@ const open = (path: string, extra: { onLock?: () => void; notice?: () => JSX.Ele
         onLock={extra.onLock ?? (() => {})}
         onLocale={() => {}}
         onAddDevice={() => {}}
+        entries={() => entries}
+        vaults={() => vaults}
+        vaultName={vaultName}
         notice={extra.notice}
       />
     ),
