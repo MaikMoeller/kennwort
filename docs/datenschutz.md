@@ -57,6 +57,10 @@ part of “Download data”; ask the operator for it.
 The server can read the name of your company and your own. It cannot change either unnoticed,
 because they are signed.
 
+The web app and the extension remember your account ID and Secret Key in the browser on your device, the extension also
+the address of your server, so that the passphrase is enough to unlock. In the extension, **Another account** deletes
+them ([Browser extension](extension.md#festplatte)).
+
 How this is secured technically is described in the [Security design](sicherheitsdesign.md#p-15-was-der-server-sieht).
 
 ## Download data { #daten-herunterladen }

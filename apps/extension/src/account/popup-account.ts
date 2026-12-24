@@ -2,11 +2,11 @@
  * The account in the extension's popup (K-402): connect a server and an account, unlock with the
  * passphrase exactly as the web app does (signInAndUnlock, packages/client), lock by hand or by the
  * lock alarm. The popup is closed and opened all the time, so what is open lives in
- * chrome.storage.session, never on the disk: AK and the session token (cleared on lock) and the
- * device (server, account ID, Secret Key; kept until the browser closes). Each time the popup
- * opens, AK opens the key block and the account state anew from the server's ciphertexts, with the
- * account state this device kept merged in (unlocked-store.ts); that one is a ciphertext and the
- * only thing on the disk (disk-state.ts).
+ * chrome.storage.session, never on the disk: AK and the session token (cleared on lock). The device
+ * (server, account ID, Secret Key) stays until the user picks another account, also over a restart
+ * of the browser (device-store.ts, #269). Each time the popup opens, AK opens the key block and the
+ * account state anew from the server's ciphertexts, with the account state this device kept merged
+ * in (unlocked-store.ts), a ciphertext on the disk (disk-state.ts).
  */
 import type { Api } from "@kennwort/client/session/api.ts";
 import { type Opened, stateUpdater } from "@kennwort/client/session/open-account.ts";
@@ -15,21 +15,16 @@ import { type SessionError, signInAndUnlock } from "@kennwort/client/session/unl
 import { bytes, type Derive } from "@kennwort/core";
 import { parseSecretKey, randomBytes } from "@kennwort/crypto";
 import { createSignal } from "solid-js";
-import type { DiskArea } from "../disk-state.ts";
-import type { SessionArea } from "../session-keys.ts";
 import type { AlarmsApi } from "./auto-lock.ts";
 import { createLockTimer, MINUTE } from "./lock-timer.ts";
-import type { DeviceRecord } from "./records.ts";
-import { createUnlockedStore } from "./unlocked-store.ts";
+import { type DeviceRecord, sameAccount } from "./records.ts";
+import { type Areas, createUnlockedStore, type NotKept } from "./unlocked-store.ts";
 
-export type PopupError = SessionError | ServerError | "invalid-account" | "storage-failed";
+export type PopupError = SessionError | ServerError | NotKept | "invalid-account" | "not-forgotten";
 export type PopupOutcome = { ok: true } | { ok: false; error: PopupError };
 export type Phase = "starting" | "connect" | "locked" | "open";
 
-export type PopupAccountDeps = {
-  area: SessionArea | undefined;
-  /** Where the sealed account state stays over a restart of the browser (disk-state.ts) */
-  disk: DiskArea | undefined;
+export type PopupAccountDeps = Areas & {
   alarms: AlarmsApi | undefined;
   /** The server's API for this device (server-api.ts: fetch against the device's server only) */
   apiFor: (device: DeviceRecord) => Api;
@@ -55,9 +50,10 @@ export type ConnectInput = {
   passphrase: string;
 };
 
-/** The device the user typed, or why it is not one */
+/** The device the user typed, or why it is not one; the known account keeps its device ID */
 const deviceOf = (
   input: ConnectInput,
+  known: DeviceRecord | undefined,
   random: (length: number) => Uint8Array,
 ): { ok: true; value: DeviceRecord } | { ok: false; error: PopupError } => {
   const server = serverOrigin(input.server);
@@ -65,13 +61,44 @@ const deviceOf = (
   const accountId = bytes(16).safeParse(input.accountId.trim());
   const secretKey = parseSecretKey(input.secretKey.trim());
   if (!accountId.success || !secretKey.ok) return { ok: false, error: "invalid-account" };
+  const typed = {
+    server: server.value,
+    accountId: accountId.data,
+    secretKey: secretKey.value,
+    deviceId: random(16),
+  };
+  const deviceId = known && sameAccount(typed, known) ? known.deviceId : typed.deviceId;
+  return { ok: true, value: { ...typed, deviceId } };
+};
+
+/**
+ * What the popup shows. `now` holds plain mirrors: Solid 2 hands back the old value until the next
+ * flush, and lock, touch and the state updates must see what is open right now (as the web app's
+ * createLock)
+ */
+const createShown = (apiFor: PopupAccountDeps["apiFor"]) => {
+  const [phase, setPhase] = createSignal<Phase>("starting");
+  const [device, setDeviceSignal] = createSignal<DeviceRecord>();
+  const [opened, setOpenedSignal] = createSignal<Opened>();
+  const now: {
+    opened?: Opened | undefined;
+    device?: DeviceRecord | undefined;
+    api?: Api | undefined;
+  } = {};
   return {
-    ok: true,
-    value: {
-      server: server.value,
-      accountId: accountId.data,
-      secretKey: secretKey.value,
-      deviceId: random(16),
+    now,
+    phase,
+    setPhase,
+    device,
+    setDevice: (value: DeviceRecord | undefined) => {
+      now.device = value;
+      now.api = value && apiFor(value);
+      setDeviceSignal(value);
+    },
+    opened,
+    setOpened: (value: Opened | undefined) => {
+      now.opened = value;
+      setOpenedSignal(value);
     },
   };
 };
@@ -79,30 +106,14 @@ const deviceOf = (
 export const createPopupAccount = (deps: PopupAccountDeps) => {
   const now = deps.now ?? Date.now;
   const movesLock = deps.movesLock ?? true;
-  const store = createUnlockedStore(deps.area, deps.alarms, deps.disk);
-  const [phase, setPhase] = createSignal<Phase>("starting");
-  const [device, setDeviceSignal] = createSignal<DeviceRecord>();
-  const [opened, setOpenedSignal] = createSignal<Opened>();
-  // Plain mirrors: Solid 2 hands back the old value until the next flush, and lock, touch and the
-  // state updates must see what is open right now (as the web app's createLock)
-  let current: Opened | undefined;
-  let currentDevice: DeviceRecord | undefined;
-  let api: Api | undefined;
-  const setOpened = (value: Opened | undefined) => {
-    current = value;
-    setOpenedSignal(value);
-  };
-  const setDevice = (value: DeviceRecord | undefined) => {
-    currentDevice = value;
-    api = value ? deps.apiFor(value) : undefined;
-    setDeviceSignal(value);
-  };
+  const store = createUnlockedStore(deps, deps.alarms);
+  const shown = createShown(deps.apiFor);
 
   /** Locks: the keys leave the session area and the memory; the device stays */
   const lock = async () => {
-    current?.accountKey.fill(0);
-    setOpened(undefined);
-    setPhase(currentDevice ? "locked" : "connect");
+    shown.now.opened?.accountKey.fill(0);
+    shown.setOpened(undefined);
+    shown.setPhase(shown.now.device ? "locked" : "connect");
     await Promise.all([store.clearKeys(), timer.stop()]);
   };
   const timer = createLockTimer(
@@ -115,73 +126,90 @@ export const createPopupAccount = (deps: PopupAccountDeps) => {
     () => void lock(),
   );
   const open = (value: Opened) => {
-    setOpened(value);
-    setPhase("open");
+    shown.setOpened(value);
+    shown.setPhase("open");
     // The lock time the account state remembers from the last valid policy, until it loads
     if (movesLock) timer.start(value.state.policyLock * MINUTE);
   };
+  /** The device kept here and, if still unlocked, the open account */
+  const restore = async () => {
+    const record = await store.readDevice();
+    shown.setDevice(record);
+    if (!record) return void shown.setPhase("connect");
+    const reopened = await store.reopen(record, deps.apiFor(record), now());
+    if (reopened) return open(reopened);
+    if (movesLock) return lock();
+    shown.setPhase("locked");
+  };
+  /** Another window forgot or changed the account: this one shows what is there now */
+  const changed = async (): Promise<PopupOutcome> => {
+    await restore();
+    return { ok: false, error: "account-changed" };
+  };
 
   /** Signs in and unlocks this device's account with the passphrase (P-02, P-03) */
-  const unlockDevice = async (record: DeviceRecord, passphrase: string): Promise<PopupOutcome> => {
-    const result = await signInAndUnlock(
-      deps.apiFor(record),
-      record.accountId,
-      passphrase,
-      record.secretKey,
-      deps.derive,
-    );
+  const unlockDevice = async (
+    record: DeviceRecord,
+    passphrase: string,
+    known: boolean,
+  ): Promise<PopupOutcome> => {
+    const { accountId, secretKey } = record;
+    const api = deps.apiFor(record);
+    const result = await signInAndUnlock(api, accountId, passphrase, secretKey, deps.derive);
     if (!result.ok) return result;
     const { opened: value, stored } = result.value;
-    const kept = await store.keep(record, value, stored, now());
-    if (!kept || kept === "rolled-back") {
-      value.accountKey.fill(0);
-      await Promise.all([store.clearKeys(), timer.stop()]);
-      return { ok: false, error: kept ?? "storage-failed" };
+    const kept = await store.keep(record, value, stored, now(), known);
+    if (typeof kept !== "string") {
+      shown.setDevice(record);
+      open(kept);
+      return { ok: true };
     }
-    setDevice(record);
-    open(kept);
-    return { ok: true };
+    value.accountKey.fill(0);
+    if (kept === "account-changed") return changed();
+    await Promise.all([store.clearKeys(), timer.stop()]);
+    return { ok: false, error: kept };
   };
 
   return {
-    phase,
-    device,
-    opened,
+    phase: shown.phase,
+    device: shown.device,
+    opened: shown.opened,
     /** The server's API of the connected device */
-    api: () => api,
+    api: () => shown.now.api,
     lock,
     /** Any use pushes the automatic lock back */
-    touch: () => movesLock && current && timer.touch(),
-    /** When the popup opens: the device and, if still unlocked, the open account */
-    restore: async () => {
-      const record = await store.readDevice();
-      setDevice(record);
-      if (!record) return void setPhase("connect");
-      const reopened = await store.reopen(record, deps.apiFor(record), now());
-      if (reopened) return open(reopened);
-      if (movesLock) return lock();
-      setPhase("locked");
-    },
+    touch: () => movesLock && shown.now.opened && timer.touch(),
+    /** When the popup opens */
+    restore,
     connect: async (input: ConnectInput): Promise<PopupOutcome> => {
-      const record = deviceOf(input, deps.random ?? randomBytes);
-      return record.ok ? unlockDevice(record.value, input.passphrase) : record;
+      const record = deviceOf(input, shown.now.device, deps.random ?? randomBytes);
+      return record.ok ? unlockDevice(record.value, input.passphrase, false) : record;
     },
-    unlock: async (passphrase: string): Promise<PopupOutcome> =>
-      currentDevice
-        ? unlockDevice(currentDevice, passphrase)
-        : { ok: false, error: "invalid-account" },
+    /**
+     * The account as it is kept now: another window may have entered a new Secret Key. If it
+     * connected another account, the passphrase typed for the one shown here goes nowhere
+     */
+    unlock: async (passphrase: string): Promise<PopupOutcome> => {
+      const record = await store.readDevice();
+      return record && sameAccount(record, shown.now.device)
+        ? unlockDevice(record, passphrase, true)
+        : changed();
+    },
     /** Another account: locked, and the device and the account state it kept forgotten */
-    forget: async () => {
-      setDevice(undefined);
+    forget: async (): Promise<PopupOutcome> => {
       await lock();
-      await store.clearDevice();
+      if (!(await store.forget())) return { ok: false, error: "not-forgotten" };
+      shown.setDevice(undefined);
+      shown.setPhase("connect");
+      return { ok: true };
     },
     /** The company policy's lock time (K-304); it counts from now on */
-    setLockAfter: (ms: number) => movesLock && current && timer.start(ms),
+    setLockAfter: (ms: number) => movesLock && shown.now.opened && timer.start(ms),
     lockMinutes: timer.minutes,
     // What it writes is kept for the next popup, which merges it into what the server serves
-    updateState: stateUpdater(() => current, setOpened, {
-      keepState: (_accountId, merged) => store.keepState(merged),
+    updateState: stateUpdater(() => shown.now.opened, shown.setOpened, {
+      keepState: async (_accountId, merged) =>
+        shown.now.device && store.keepState(shown.now.device, merged),
     }),
   };
 };

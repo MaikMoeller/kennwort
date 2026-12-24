@@ -3,8 +3,9 @@ import { memoryArea } from "./account/popup.test-kit.ts";
 import { browserDiskState, onlyStateItem, STATE_ITEM } from "./disk-state.ts";
 import { createSessionKeys } from "./session-keys.ts";
 
-// #189: the one thing the extension keeps on the disk is the account state sealed under AK. The
-// area it gets takes that item and nothing else, so no later code can put a key next to it.
+// #189: the one thing the extension keeps in the local area is the account state sealed under AK.
+// The area it gets takes that item and nothing else, so no later code can put a key next to it; the
+// device's account is elsewhere (device-disk.ts, #269).
 const KEPT = { counter: [49, 50], sealed: [1, 2, 3] };
 
 describe("the disk area for the kept account state", () => {

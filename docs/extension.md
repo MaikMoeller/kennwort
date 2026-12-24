@@ -64,7 +64,7 @@ opens the popup in a tab of its own where the browser cannot place it over the p
 
 | Permission | What for |
 | --- | --- |
-| `storage` | `chrome.storage.session` for the unlocked keys and `chrome.storage.local` only for the encrypted account state (below) |
+| `storage` | `chrome.storage.session` for the unlocked keys and `chrome.storage.local` only for the encrypted account state (below); the remembered account in IndexedDB needs no permission |
 | `alarms` | automatic locking, even when the popup is closed |
 | `activeTab` | the address of the tab over which you open the popup – only after you click the icon and only for that tab |
 | `webNavigation` | the frames of a tab and their addresses, so that when filling in, the extension itself checks which frame a password goes into (below) |
@@ -89,9 +89,17 @@ answers requests from the extension with CORS headers, only for its origin
 (`chrome-extension://…`, `moz-extension://…`), only for `/api` and for signing in with the
 sign-in key, and without cookies: every request carries its session token itself.
 
-The extension remembers the server, account ID and Secret Key until you close the browser; after that it
-asks for them again. The web app remembers the account ID and Secret Key in `localStorage`; the extension
-writes neither to disk (below). With **Another account** it forgets all three immediately.
+The extension remembers the server, account ID and Secret Key on this device, like the web app: after
+a restart of the browser, it asks only for the passphrase. The price: whoever has your device needs
+only your passphrase to get into the account ([below](#festplatte)). With **Another account** it
+forgets all three immediately; if the browser does not let them be deleted, it says so. If the browser gives the extension no database, as in some private windows, it remembers them
+only until the browser closes.
+
+If your keys were [renewed](konto.md#schlussel-erneuern) on another device or your account was recovered,
+the remembered Secret Key is an old one, and the right passphrase is refused. The popup says that this
+can be the reason and offers **Enter the Secret Key again**: server and account ID are filled in, the new Secret Key is
+on your new recovery kit.
+
 Unlocking with a passkey is so far available only in the web app ([Account and unlocking](konto.md)); in the extension, the passphrase is the way.
 
 ## The popup { #das-popup }
@@ -374,7 +382,7 @@ as soon as the browser closes, and out of reach for scripts on websites. It hold
 | Item | Content | Gone |
 | --- | --- | --- |
 | `kennwort-keys` | Account Key and session token | on locking, after the lock time and when the browser closes |
-| `kennwort-device` | server, account ID, Secret Key and the device ID for the device list | on “Another account” and when the browser closes |
+| `kennwort-device` | server, account ID, Secret Key and the device ID for the device list | on “Another account” and when the browser closes; the copy on disk (below) stays |
 | `kennwort-settings` | your setting “Copy the one-time code after filling in”; not a secret | when the browser closes |
 | `kennwort-alert` | for the phishing warning, per password a hash of four bytes and hashes of its hosts, under one salt per unlock; no password and no host in plaintext | on locking, after the lock time and when the browser closes |
 
@@ -384,11 +392,12 @@ for saving, and are gone when these close.
 
 ### What is on disk { #festplatte }
 
-Exactly one item, in `chrome.storage.local`:
+Two items, neither of them an unlocked key:
 
 | Item | Content | Gone |
 | --- | --- | --- |
-| `kennwort-state` | the account state as the extension last saw or wrote it, encrypted under the Account Key, and its counter | on “Another account”, when the extension is removed and when you connect another account |
+| `kennwort-remembered`, a database of the extension (IndexedDB) | server, account ID, Secret Key and the device ID, in plaintext | on “Another account” and when the extension is removed; connecting another account replaces it |
+| `kennwort-state` in `chrome.storage.local` | the account state as the extension last saw or wrote it, encrypted under the Account Key, and its counter | on “Another account”, when the extension is removed and when you connect another account |
 
 The account state is the extension's memory: what it has already verified of the server's data, such as the
 key of your company and how far the vaults had got. It is a ciphertext like the one the server
@@ -406,9 +415,13 @@ the extension is like a new device towards a server that delivers an older accou
 match. This is described in more detail in the
 [security design](sicherheitsdesign.md#p-03-entsperren).
 
-The account ID and Secret Key are not on disk: after a browser restart, you still type them in
-again. Whether the extension should keep them on the device like the web app has not been
-decided yet.
+The Secret Key is on disk so that after a browser restart the passphrase is enough, as in the web app.
+Whoever can read your browser profile – on a stolen device without disk encryption, for example – has it
+too, and then only your passphrase protects the account: choose a strong one, encrypt the disk, and
+[renew the keys](konto.md#schlussel-erneuern) if a device gets lost. The passphrase, the Account Key, the
+session token and your private keys never get onto the disk in plaintext. The database belongs to the extension alone:
+scripts on websites, including the extension's own script in the pages, cannot reach it, which is not
+so for `chrome.storage.local` in every browser.
 
 **Automatic locking**: after the company's lock time (otherwise ten minutes) without a click or
 key press in the popup, the extension locks. Because the popup is usually closed, the lock time is an alarm
@@ -418,8 +431,9 @@ a running alarm, it locks as well.
 Otherwise the extension puts nothing into any storage that goes to disk – neither
 `chrome.storage.local` nor `chrome.storage.sync`, `localStorage` or IndexedDB. A test fails
 as soon as its code uses one of them, and every build checks the finished bundle including the packages
-it pulls in. The one exception is a file (`src/disk-state.ts`) that names `chrome.storage.local`
-exactly once and accepts only the item `kennwort-state`; the test and the build check that too.
+it pulls in. The two exceptions are one file each: `src/disk-state.ts` names `chrome.storage.local`
+exactly once and accepts only the item `kennwort-state`, `src/device-disk.ts` names the database exactly
+once and accepts only the four values above; the test and the build check that too.
 That is why the language and light and dark follow the browser and the system; the extension does not remember a choice
 of your own. Its settings (one so far, above) are in `chrome.storage.session` and
 apply only until the browser closes.
@@ -513,7 +527,7 @@ Playwright's Firefox and WebKit, which stands in for Safari, and each take the b
 - **Popup** (`e2e/engines/popup.spec.ts`): the built popup from `dist/firefox` in Firefox and from
   `dist/safari` in WebKit connects to the test server, unlocks, shows the entry for the
   exact host, puts the keys only into the session area, sets the lock alarm and locks
-  again. The test mimics the browser's interfaces (session area, alarms, tabs), in
+  again; opened anew it knows the account from the engine's own IndexedDB. The test mimics the browser's interfaces (session area, alarms, tabs), in
   Firefox as on Android without `windows` and without `setAccessLevel`.
 - **Filling in** (`e2e/engines/fill.spec.ts`, with `apps/extension/harness/engine-harness.ts`): the
   code of the content script and the service worker in the engine itself. The menu opens only on

@@ -3,8 +3,8 @@
  * and is gone when the browser closes (docs/sicherheitsdesign.md, Key hierarchy; AGENTS.md,
  * "Nie"). The popup and the service worker both reach it, so a key survives the popup closing and
  * the worker being stopped, but never touches the disk. What does stay over a restart of the
- * browser is the account state sealed under AK, a ciphertext, and it is not kept here
- * (disk-state.ts).
+ * browser is not kept here: the account state sealed under AK, a ciphertext (disk-state.ts), and a
+ * copy of the device's account, which opens nothing without the passphrase (device-disk.ts, #269).
  */
 
 export type Result<T, E extends string> = { ok: true; value: T } | { ok: false; error: E };
@@ -29,7 +29,7 @@ export type KeyError = "unavailable" | "storage-failed" | "malformed";
 
 /** The unlocked keys; cleared on lock */
 export const KEYS_ITEM = "kennwort-keys";
-/** What the extension knows of its account (server, account ID, Secret Key); kept over a lock */
+/** What the extension knows of its account (server, account ID, Secret Key, device ID); kept over a lock */
 export const DEVICE_ITEM = "kennwort-device";
 /**
  * The alert list of the phishing warning (K-405, alert/alert-list.ts): short tags of the saved
@@ -63,7 +63,8 @@ export const restrictToTrustedContexts = async (
 const encode = (keys: Keys): Record<string, number[]> =>
   Object.fromEntries(Object.entries(keys).map(([name, key]) => [name, Array.from(key)]));
 
-const isByteArray = (value: unknown): value is number[] =>
+/** Bytes as the storage areas hold them */
+export const isByteArray = (value: unknown): value is number[] =>
   Array.isArray(value) && value.every((n) => Number.isInteger(n) && n >= 0 && n <= 255);
 
 const decode = (stored: unknown): Keys | undefined => {
@@ -74,9 +75,9 @@ const decode = (stored: unknown): Keys | undefined => {
 };
 
 /**
- * Store, read and clear one item of an area: the unlocked keys, or the device's account (both gone
- * when the browser closes), or on the disk area the sealed account state (disk-state.ts); every
- * call answers with a value, never a throw
+ * Store, read and clear one item of an area: the unlocked keys or the device's account here (gone
+ * when the browser closes), or on the disk the sealed account state (disk-state.ts) or the device's
+ * account (device-disk.ts); every call answers with a value, never a throw
  */
 export const createSessionKeys = (area: SessionArea | undefined, item = KEYS_ITEM) => {
   const attempt = async <T>(run: (area: SessionArea) => Promise<Result<T, KeyError>>) => {

@@ -63,6 +63,41 @@ describe("the bundle check", () => {
     });
   });
 
+  // #269: the built device-disk.ts is the one place that names the extension's database
+  describe("the exception for the remembered account", () => {
+    const DEVICE = 'const n="kennwort-remembered",r=()=>globalThis.indexedDB;';
+    const DISK = 'const s="kennwort-state",a=()=>t(globalThis.chrome?.storage?.local);';
+
+    it("lets the one use pass, also in one chunk with the kept account state", () => {
+      expect(forbiddenInBundle(DEVICE)).toEqual([]);
+      expect(forbiddenInBundle(`${DISK}${DEVICE}`)).toEqual([]);
+      expect(forbiddenInBundle(`${DEVICE}${DISK}`)).toEqual([]);
+    });
+
+    it.each([
+      ["a second use in the same chunk", `${DEVICE}globalThis.indexedDB.open("k")`],
+      ["a use under another spelling next to it", `${DEVICE}self.indexedDB.open("k")`],
+      ["the use without the database's name", "r=()=>globalThis.indexedDB"],
+      ["the local area next to it", `${DEVICE}chrome?.storage?.local.set({k})`],
+    ])("catches %s", (_name, code) => {
+      expect(forbiddenInBundle(code)).not.toEqual([]);
+    });
+
+    // A content script with the module in it would write the Secret Key into the page's database
+    it("catches a build with the use in two of its files", () => {
+      const out = mkdtempSync(join(tmpdir(), "kennwort-bundle-"));
+      try {
+        writeFileSync(join(out, "popup.js"), DEVICE);
+        writeFileSync(join(out, "content.js"), DEVICE);
+        const both = [join(out, "popup.js"), join(out, "content.js")];
+        expect(forbiddenInBuild(both.slice(0, 1), out)).toEqual([]);
+        expect(forbiddenInBuild(both, out)).not.toEqual([]);
+      } finally {
+        rmSync(out, { recursive: true, force: true });
+      }
+    });
+  });
+
   it("catches the localStorage code of the web app's Paraglide runtime", () => {
     const runtime = readFileSync(join(root, "packages/ui/src/paraglide/runtime.js"), "utf8");
     expect(forbiddenInBundle(runtime)).not.toEqual([]);
@@ -92,7 +127,7 @@ describe("the built extension", () => {
     expect(runtime).toContain("const TREE_SHAKE_LOCAL_STORAGE_STRATEGY_USED = false;");
   });
 
-  it("ships no store besides chrome.storage.session and the one disk module, bundled packages included", () => {
+  it("ships no store besides chrome.storage.session and the two disk modules, bundled packages included", () => {
     const out = mkdtempSync(join(tmpdir(), "kennwort-extension-build-"));
     try {
       execFileSync("bunx", ["vite", "build", "--outDir", out, "--emptyOutDir"], {
@@ -102,10 +137,11 @@ describe("the built extension", () => {
       const scripts = filesIn(out, (name) => /\.(js|html)$/.test(name));
       expect(scripts.some((file) => file.includes("popup"))).toBe(true);
       expect(forbiddenInBuild(scripts, out)).toEqual([]);
-      // The exception is in use: the built extension does keep the sealed state on the disk
+      // The exceptions are in use: the sealed state and the device's account are kept on the disk
       expect(
         usesIn(scripts, (code) => code.match(/\bstorage\?\.local\b/g) ?? [], out),
       ).toHaveLength(1);
+      expect(usesIn(scripts, (code) => code.match(/\bindexedDB\b/g) ?? [], out)).toHaveLength(1);
     } finally {
       rmSync(out, { recursive: true, force: true });
     }

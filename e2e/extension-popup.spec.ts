@@ -4,7 +4,9 @@ import { newDevice, PASSPHRASE, setUpCompany } from "./account.ts";
 import { addEntry } from "./entries.ts";
 import {
   collectErrors,
+  databaseContents,
   expectNoAxeViolations,
+  expectOnlyDeviceRemembered,
   expectOnlySealedStateOnDisk,
   extensionWorker,
   launchExtension,
@@ -24,6 +26,13 @@ const BANK_PASSWORD = "Rohr-Ventil-2026!";
 type Chrome = {
   alarms: { create(name: string, info: { when: number }): Promise<void> };
   storage: Record<"session" | "local" | "sync", { get(keys: null): Promise<object> }>;
+};
+
+type WritableAreas = {
+  session: {
+    get(key: string): Promise<Record<string, object>>;
+    set(items: Record<string, object>): Promise<void>;
+  };
 };
 
 /**
@@ -132,7 +141,7 @@ for (const { locale, colorScheme, text } of cases) {
 
       // Keys only in chrome.storage.session (kennwort-alert: the tags of the phishing warning,
       // K-405, made once the entries are loaded); on the disk only the account state, sealed
-      // under AK (#189), and no other store of the extension holds anything
+      // under AK (#189), and the device's account (#269); no other store holds anything
       await expect
         .poll(async () => Object.keys((await storageAreas(context)).session).sort())
         .toEqual(["kennwort-alert", "kennwort-device", "kennwort-keys"]);
@@ -140,12 +149,9 @@ for (const { locale, colorScheme, text } of cases) {
       expectOnlySealedStateOnDisk(areas.local);
       expect(areas.sync).toEqual({});
       expect(
-        await popup.evaluate(async () => [
-          localStorage.length,
-          sessionStorage.length,
-          (await indexedDB.databases()).length,
-        ]),
-      ).toEqual([0, 0, 0]);
+        await popup.evaluate(async () => [localStorage.length, sessionStorage.length]),
+      ).toEqual([0, 0]);
+      await expectOnlyDeviceRemembered(popup);
 
       // Search, never in passwords
       const search = popup.getByRole("searchbox", { name: text.search });
@@ -207,8 +213,35 @@ for (const { locale, colorScheme, text } of cases) {
   });
 }
 
-// #189: what the extension checked at the server must outlive the browser, and nothing else may
-test("a restart of the browser keeps the sealed account state and forgets account and keys", async ({
+/** Runs in the isolated world of the extension's content script in a page, as its code does */
+const inContentScript = async <T>(page: Page, run: () => Promise<T>): Promise<T> => {
+  const session = await page.context().newCDPSession(page);
+  const worlds: { id: number; origin: string; isolated: boolean }[] = [];
+  session.on("Runtime.executionContextCreated", ({ context }) =>
+    worlds.push({
+      id: context.id,
+      origin: context.origin,
+      isolated: context.auxData?.type === "isolated",
+    }),
+  );
+  await session.send("Runtime.enable");
+  const own = () =>
+    worlds.find((world) => world.isolated && world.origin.startsWith("chrome-extension://"));
+  await expect.poll(() => own() !== undefined).toBe(true);
+  const { result, exceptionDetails } = await session.send("Runtime.evaluate", {
+    expression: `(${run})()`,
+    contextId: own()?.id ?? 0,
+    awaitPromise: true,
+    returnByValue: true,
+  });
+  expect(exceptionDetails).toBeUndefined();
+  await session.detach();
+  return result.value as T;
+};
+
+// #189, #269: what the extension checked at the server and the account of this device outlive the
+// browser, the keys do not
+test("a restart of the browser asks for the passphrase only, and no page gets at what is kept", async ({
   browser,
 }) => {
   test.setTimeout(180_000);
@@ -218,7 +251,7 @@ test("a restart of the browser keeps the sealed account state and forgets accoun
   const text = texts.de;
 
   const first = await launchExtension("de-DE", "light", "e2e");
-  const connect = async (context: BrowserContext) => {
+  const connected = async (context: BrowserContext) => {
     const popup = await openPopup(context);
     await expect(popup.getByRole("heading", { level: 1 })).toHaveText(text.connectTitle);
     await popup.getByLabel(text.server, { exact: true }).fill(SERVER);
@@ -228,29 +261,117 @@ test("a restart of the browser keeps the sealed account state and forgets accoun
     await popup.getByRole("button", { name: text.connect }).click();
     // Both logins; no tab is on the portal here, so none is listed a second time for the page
     await expect(popup.getByRole("listitem")).toHaveCount(2, { timeout: 30_000 });
+    const device = await expectOnlyDeviceRemembered(popup);
+    return { device, areas: await storageAreas(context) };
   };
-  await connect(first.context).catch(async (error) => {
+  const before = await connected(first.context).catch(async (error) => {
     await first.close();
     throw error;
   });
-  const before = await storageAreas(first.context);
-  expectOnlySealedStateOnDisk(before.local);
+  expectOnlySealedStateOnDisk(before.areas.local);
+  const unlocked = before.areas.session["kennwort-keys"] as Record<string, number[]>;
   await first.quit();
 
   const second = await launchExtension("de-DE", "light", "e2e", 1, first.userDataDir);
   try {
-    // The session area is empty: no account, no Secret Key, no key; the popup asks to connect
+    // The session area is empty: no key and no token; the popup knows the account from the disk
     const after = await storageAreas(second.context);
     expect(after.session).toEqual({});
-    expect(after.local).toEqual(before.local);
+    expect(after.local).toEqual(before.areas.local);
     expect(after.sync).toEqual({});
-    const onDisk = JSON.stringify(after.local);
-    for (const plain of [accountId, secretKey, PASSPHRASE, SERVER])
-      expect(onDisk).not.toContain(plain);
-    // Connecting again opens the account with the kept state merged in, and keeps it again
-    await connect(second.context);
+    const popup = await openPopup(second.context);
+    await expect(popup.getByRole("heading", { level: 1 })).toHaveText(text.lockedTitle);
+    await expect(popup.getByText("localhost:5176")).toBeVisible();
+    expect(await expectOnlyDeviceRemembered(popup)).toEqual(before.device);
+    // Neither the passphrase nor AK nor the token is on the disk
+    const onDisk = JSON.stringify([after.local, before.device]);
+    const bytesOf = (value: number[]) => JSON.stringify(value).slice(1, -1);
+    expect(Object.keys(unlocked).sort()).toEqual(["account-key", "token"]);
+    for (const secret of [...Object.values(unlocked), [...new TextEncoder().encode(PASSPHRASE)]])
+      expect(onDisk).not.toContain(bytesOf(secret));
+    expect(JSON.stringify(after.local)).not.toContain(bytesOf(before.device.secret ?? []));
+
+    // A content script runs in a web page: a database it asks for is the page's
+    await second.context.route("https://*.weber-haustechnik.test/**", (route) =>
+      route.fulfill({ contentType: "text/html", body: testPage("Portal") }),
+    );
+    const tab = await second.context.newPage();
+    await tab.goto(PORTAL);
+    expect(await inContentScript(tab, databaseContents)).toEqual([]);
+    await tab.evaluate(() => {
+      indexedDB.open("the-page");
+    });
+    const names = async () => (await indexedDB.databases()).map(({ name }) => name);
+    await expect.poll(() => inContentScript(tab, names)).toEqual(["the-page"]);
+
+    await popup.bringToFront();
+    await popup.getByLabel(text.passphrase, { exact: true }).fill(PASSPHRASE);
+    await popup.getByRole("button", { name: text.unlock, exact: true }).click();
+    await expect(popup.getByRole("searchbox", { name: text.search })).toBeVisible({
+      timeout: 30_000,
+    });
     expectOnlySealedStateOnDisk((await storageAreas(second.context)).local);
+
+    // "Anderes Konto" forgets it on the disk as well
+    await popup.getByRole("button", { name: text.lock, exact: true }).click();
+    await popup.getByRole("button", { name: text.other, exact: true }).click();
+    await expect(popup.getByRole("heading", { level: 1 })).toHaveText(text.connectTitle);
+    expect(await popup.evaluate(databaseContents)).toEqual([]);
+    const forgotten = await storageAreas(second.context);
+    expect([forgotten.session, forgotten.local]).toEqual([{}, {}]);
   } finally {
-    await second.close();
+    await second.quit();
+  }
+
+  const third = await launchExtension("de-DE", "light", "e2e", 1, first.userDataDir);
+  try {
+    const popup = await openPopup(third.context);
+    await expect(popup.getByRole("heading", { level: 1 })).toHaveText(text.connectTitle);
+  } finally {
+    await third.close();
+  }
+});
+
+// #269: the Secret Key kept here is an old one once the keys were renewed on another device
+test("a Secret Key that no longer fits leads to the fields for the new one", async ({
+  browser,
+}) => {
+  test.setTimeout(180_000);
+  const web = await newDevice(browser);
+  const { accountId, secretKey } = await companyWithLogins(web);
+  await web.context().close();
+  const text = texts.de;
+  const { context, close } = await launchExtension("de-DE", "light", "e2e");
+  try {
+    const popup = await openPopup(context);
+    await popup.getByLabel(text.server, { exact: true }).fill(SERVER);
+    await popup.getByLabel(text.accountId, { exact: true }).fill(accountId);
+    await popup.getByLabel(text.secretKey, { exact: true }).fill(secretKey);
+    await popup.getByLabel(text.passphrase, { exact: true }).fill(PASSPHRASE);
+    await popup.getByRole("button", { name: text.connect }).click();
+    await expect(popup.getByRole("listitem")).toHaveCount(2, { timeout: 30_000 });
+    await popup.getByRole("button", { name: text.lock, exact: true }).click();
+    // As after a renewal elsewhere: what is kept here is not what the server knows
+    await (await extensionWorker(context)).evaluate(async () => {
+      const { session } = (globalThis as unknown as { chrome: { storage: WritableAreas } }).chrome
+        .storage;
+      const stored = (await session.get("kennwort-device"))["kennwort-device"];
+      await session.set({ "kennwort-device": { ...stored, secret: new Array(16).fill(9) } });
+    });
+    await popup.getByLabel(text.passphrase, { exact: true }).fill(PASSPHRASE);
+    await popup.getByRole("button", { name: text.unlock, exact: true }).click();
+    await expect(popup.getByRole("alert")).toHaveText(text.wrongPassphrase, { timeout: 30_000 });
+    await expectNoAxeViolations(popup);
+    await popup.getByRole("button", { name: text.newKey }).click();
+    await expect(popup.getByRole("heading", { level: 1 })).toHaveText(text.newKey);
+    await expect(popup.getByLabel(text.server, { exact: true })).toHaveValue(SERVER);
+    await expect(popup.getByLabel(text.accountId, { exact: true })).toHaveValue(accountId);
+    await expectNoAxeViolations(popup);
+    await popup.getByLabel(text.secretKey, { exact: true }).fill(secretKey);
+    await popup.getByLabel(text.passphrase, { exact: true }).fill(PASSPHRASE);
+    await popup.getByRole("button", { name: text.connect }).click();
+    await expect(popup.getByRole("listitem")).toHaveCount(2, { timeout: 30_000 });
+  } finally {
+    await close();
   }
 });

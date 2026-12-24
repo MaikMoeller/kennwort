@@ -41,6 +41,7 @@ things by these names ([Account and unlocking](konto.md#das-recovery-kit)):
 | **Malicious server** (hacked, coerced or run by a malicious operator) | forge, omit or swap any response, replay old responses, show different things to different clients, create accounts and invitations, ignore waiting times and retrieval limits | read ciphertexts or change them unnoticed, forge signatures, give access to clients with valid keys |
 | **Database thief** | read everything the server stores, and guess offline | guess a passphrase without the Secret Key |
 | **Network** | read along where TLS is missing | more than the server (TLS is an addition, not load-bearing) |
+| **Whoever has the locked device or a copy of its browser profile** | read server, account ID and Secret Key there and try passphrases at the server; with the database, or after planting a server of their own and one attempt to unlock, guess offline | get AK or read an entry without the passphrase ([P-03](#p-03-entsperren)) |
 | **Phishing page** | ask for filling, cover menus | get anything filled in without an exact host match and a click |
 | **Someone else's pairing link** (someone registers a pairing themselves and sends its link or QR code) | open and prefill the “Add device” dialog on the real origin, send the device code along | get AK or Secret Key without the person entering the device code and their passphrase themselves ([P-04](#p-04-neues-gerat)) |
 | **Former member** | keep what they have already decrypted | read new entries and new vault keys |
@@ -607,8 +608,9 @@ root key.
 
 Unlocked keys are only in memory (in the extension in `chrome.storage.session`), never in
 `localStorage`, IndexedDB, `chrome.storage.local` or on the server. In IndexedDB, the web app keeps
-only its offline copy of ciphertexts ([P-22](#p-22-offline-kopie)); in `chrome.storage.local`, the
-extension keeps only the sealed account state ([P-03](#p-03-entsperren)).
+only its offline copy of ciphertexts ([P-22](#p-22-offline-kopie)). The extension keeps the sealed
+account state in `chrome.storage.local` and, in IndexedDB, server, account ID, Secret Key and device ID,
+none of which is an unlocked key ([P-03](#p-03-entsperren)).
 
 ## Protocols { #protokolle }
 
@@ -776,8 +778,7 @@ uploading anything. In addition, all functions that seal with AK, open with it o
 pairing package, deposit, emergency access) reject a key of all zeros.
 
 The device remembers account ID and Secret Key (in the web app in `localStorage`, in the extension in
-`chrome.storage.session` until the browser is closed, not on the disk), never the passphrase
-and never AK. If the server
+the IndexedDB of its own origin), never the passphrase and never AK. If the server
 does not answer, the web app unlocks from its offline copy ([P-22](#p-22-offline-kopie)); the
 extension has none, it needs the server. The Secret Key is the second factor against a
 server that guesses passphrases: whoever has only the server's data must also guess 128 bits of Secret
@@ -790,32 +791,48 @@ takes them only as long as the alarm is still running, and with AK opens the key
 account state anew from the server's ciphertexts. When locking, the popup overwrites AK in memory.
 Unlocking uses the same code as in the web app (`packages/client/src/session/unlock.ts`).
 
-**What the extension keeps on the disk.** Exactly one item in `chrome.storage.local`
-(`kennwort-state`): the account state that it last saw or wrote, sealed under AK,
+**What the extension keeps on the disk.** Two things, in two places. The first is one item in
+`chrome.storage.local` (`kennwort-state`): the account state that it last saw or wrote, sealed under AK,
 and its counter. This is an F-01 ciphertext in the same format and under the same
 key as the one that the server holds and that the web app keeps in its offline copy and the CLI in
-`state.json`. So no key is on the disk in plaintext; what is there sealed is
+`state.json`. What is there sealed is
 everything that is in the account state (key hierarchy above): besides the check states, also the hosts
 from “Never for this site”, for the owner the company's private root key (P-07) and, with
 several companies, the access data for the further ones (`linked`, P-27: account ID, Secret Key and the generated
-passphrase). None of it opens without AK, and AK is available only with passphrase and Secret Key,
-neither of which is on the disk. The item survives
+passphrase). None of it opens without AK, and AK is available only with passphrase and Secret Key;
+the passphrase is not on the disk. The item survives
 locking and a restart of the browser, and at every unlock and every opening of the popup the extension
 merges it into the account state that the server delivers
 (`packages/client/src/session/kept-state.ts`, like web app and CLI): an older one that the server
-replays does not set it back (E-07, E-13). Account ID, Secret Key, device ID, AK and
-session token stay in `chrome.storage.session` and are gone after a restart; whether account ID and
-Secret Key may stay on the device as in the web app is undecided (issue #189).
+replays does not set it back (E-07, E-13). AK and session token stay in `chrome.storage.session` and
+are gone after a restart.
 A single file names the storage area (`apps/extension/src/disk-state.ts`), exactly once; what it
 hands out accepts only this item of counter and ciphertext. The rule against storage on the
-disk (`apps/extension/build/storage-rules.ts`) allows exactly this one place, in the source and
-in the finished bundle. Unlike the session area, `chrome.storage.local` is open to the extension's content
+disk (`apps/extension/build/storage-rules.ts`) allows this place and the one below, nothing else, in
+the source and in the finished bundle. Unlike the session area, `chrome.storage.local` is open to the extension's content
 scripts by default. At every unlock and every opening of the popup, the extension asks the browser
 to close it (`setAccessLevel`) before it writes the item; where the
 browser cannot do that for this area (Firefox, Chrome and Edge before 140, Safari before 27.2, below
 “Per browser”), it stays open, and a failure does not hold up the writing. A content script of the extension, or whoever takes over its process, can
 read, delete or replace the item there with an older copy; it gets no more than the
 ciphertext.
+
+The second is the account of this device, so that after a restart of the browser the passphrase is
+enough, as in the web app (issue #269): server, account ID, Secret Key and device ID **in plaintext**, in the
+IndexedDB of the extension's origin (database `kennwort-remembered`), written after a successful unlock.
+Because `chrome.storage.local` is open to content scripts in some browsers, they are not there: IndexedDB
+belongs to an origin, and a content script that opens a database gets the one of the web page it runs in,
+never the extension's ([Chrome, Storage and
+cookies](https://developer.chrome.com/docs/extensions/develop/concepts/storage-and-cookies)). Again a single file names the database
+(`apps/extension/src/device-disk.ts`), exactly once; what it hands out accepts only these four values
+in their exact form (three times 16 bytes, and an origin the extension may connect to), so neither
+passphrase nor AK, token or private key fits in. While the browser runs, a copy is in
+`chrome.storage.session`, from which the inline menu and the bar read too. “Another account” deletes
+both and says so if the disk does not let go; a popup that is still unlocking the forgotten account
+in another window does not bring it back. Where the browser gives no database (some private
+windows), the extension forgets the account when the browser closes. If the Secret Key was changed on another
+device (renewal, recovery), unlocking fails like a wrong passphrase; the popup says that both are possible and
+offers to enter the new Secret Key.
 
 What this defends against and what it does not:
 
@@ -850,15 +867,36 @@ What this defends against and what it does not:
   extension back to that older state. A browser has no counter that someone with write access to the
   profile cannot turn back; the same applies to the offline copy of the
   web app and `state.json` of the CLI.
-- **Visible on the disk:** the counter (how often the account has written its account state) and
-  the size of the ciphertext, not its content and not which account or server it belongs to.
+- **Not defended against, someone else has the device:** Whoever can read the browser's profile (a
+  stolen device without disk encryption, a copy or backup of the profile, malware running as the user) reads the Secret Key.
+  After that only the passphrase protects the account: they can try passphrases at the server, which
+  slows them down per source ([P-02](#p-02-anmelden)). Offline, where nothing but Argon2id slows the
+  guessing, they need something to check a guess against: the server's data, or the answer to one
+  unlock (next point). `kennwort-state` does not help them guess, it opens only under AK. This
+  is the price of not typing in the Secret Key after every restart, and the same as in the web app
+  (`localStorage`) and the CLI (`device.json`). Against it help a strong passphrase, disk encryption, and
+  [renewing the keys](#schlussel-erneuern-nach-einem-kit-in-fremden-handen-k-307-teil-e) after a loss.
+  Deleted values can stay in the browser's files until it overwrites them.
+- **Not defended against, a planted server:** Whoever knows the Secret Key and can also write to the
+  profile, or gets the person to connect the extension to their address, has the extension sign in at a
+  server of theirs. The person's next attempt to unlock there gives them a signature under a salt and a
+  challenge they chose, and with the Secret Key they can check guesses of the passphrase against it offline,
+  without any data of the real server. The passphrase itself is not sent. The only sign is the server's host
+  above the passphrase field. The same goes for the server in the CLI's `device.json` and for the one the
+  mobile app keeps. The web app keeps no server address: it signs in only at the origin it was loaded from,
+  so there it takes control over that origin, and whoever has that delivers the app's code as well.
+- **Visible on the disk:** which server and which account the extension belongs to, the counter (how
+  often the account has written its account state) and the size of the ciphertext, not its content.
 
 Tested in `apps/extension/src/account/popup-restart.test.ts` (after a restart, that is, with an empty
 session area, a server that delivers the older account state does not set the extension back;
-only the item of counter and ciphertext is on the disk; the two cases not defended against
+only the item of counter and ciphertext is in `chrome.storage.local`; the two cases of a missing or reset item
 are recorded as tests), `apps/extension/src/account/popup-account.test.ts` (popup and menu
 write, even at the same time, without taking each other's state back), `apps/extension/src/disk-state.test.ts`
-and `apps/extension/src/storage-guard.test.ts`; for web app and CLI
+and `apps/extension/src/storage-guard.test.ts`; for the remembered account
+`apps/extension/src/device-disk.test.ts`, `apps/extension/src/account/remembered-device.test.ts` (several
+popups, a failing database, an old Secret Key) and `e2e/extension-popup.spec.ts` (a real restart of
+Chromium, and the content script finds only the page's databases); for web app and CLI
 `apps/web/src/offline/local-copy.test.ts` and `apps/cli/src/state-file.test.ts`.
 
 **Unlocking with a passkey (K-707).** While unlocked, a device sets up a passkey under **Settings → Unlock
@@ -3028,6 +3066,7 @@ replaced by something equivalent; where not, the residual risk is stated here.
 | --- | --- | --- | --- |
 | Unlocked keys only in `storage.session` | yes, `setAccessLevel(TRUSTED_CONTEXTS)` | yes; `setAccessLevel` is missing, but the area is closed to content scripts anyway and cannot be opened | yes, `setAccessLevel` from Safari 17.1 |
 | Account state on disk (`storage.local`) closed to content scripts ([P-03](#p-03-entsperren)) | from Chrome and Edge 140, before that `setAccessLevel` knows only the session area and the area stays open | no, `setAccessLevel` is missing | from Safari 27.2, open before that |
+| Remembered account (IndexedDB) closed to content scripts ([P-03](#p-03-entsperren)) | yes, they get the page's databases | yes, likewise | yes, likewise; when the extension's address changes at a start, Safari moves its databases along |
 | Lock alarm | `alarms`, service worker | `alarms`, background page (event page) | `alarms`, service worker |
 | Address of menu and bar | changes per browser session (`use_dynamic_url`) | random UUID per profile, fixed until reinstallation | changes with every start of Safari |
 | Click only with a visible menu (IntersectionObserver v2) | yes | missing: no filling in, saving, signing | missing: no filling in, saving, signing |

@@ -25,12 +25,25 @@ describe("after the browser was closed and started again", () => {
     return { ...made, accountKey };
   };
 
-  it("asks for the account again: neither the device nor a key outlived the session area", async () => {
-    const { restart } = await restarted();
-    const { account } = restart();
+  it("asks for the passphrase only: the device outlived the session area, no key did (#269)", async () => {
+    const { restart, server } = await restarted();
+    const { account, session } = restart();
     await account.restore();
     flush();
-    expect(account.phase()).toBe("connect");
+    expect(account.phase()).toBe("locked");
+    expect(account.device()?.server).toBe(SERVER);
+    expect(account.device()?.secretKey).toEqual(server.secretKeyBytes);
+    expect(session.items.size).toBe(0);
+    expect(await account.unlock(PASSPHRASE)).toEqual({ ok: true });
+    // The other pages read the session area, so the device is there again as well
+    expect([...session.items.keys()].sort()).toEqual([DEVICE_ITEM, KEYS_ITEM]);
+  });
+
+  it("is the same device to the server as before the restart", async () => {
+    const { restart, account: before } = await restarted();
+    const { account } = restart();
+    await account.restore();
+    expect(account.device()?.deviceId).toEqual(before.device()?.deviceId);
   });
 
   it("refuses the older account state of a malicious server", async () => {
@@ -47,8 +60,8 @@ describe("after the browser was closed and started again", () => {
     expect(new TextDecoder().decode(Uint8Array.from(kept.counter))).toBe("1");
   });
 
-  it("keeps on the disk only the sealed state: no key, token, account ID or Secret Key", async () => {
-    const { restart, input, disk, server, accountKey } = await restarted();
+  it("keeps in the local area only the sealed state: no key, token, account ID or Secret Key", async () => {
+    const { restart, input, disk, deviceDisk, server, accountKey } = await restarted();
     const { account, session } = restart();
     await account.connect(input);
     const opened = account.opened();
@@ -68,7 +81,20 @@ describe("after the browser was closed and started again", () => {
       expect(onDisk).not.toContain(bytesOf(secret));
     for (const text of [PASSPHRASE, opened.token, server.accountId, server.secretKey, SERVER])
       expect(onDisk).not.toContain(text);
-    // The unlocked keys and the device are where they were: in the session area only
+    // The remembered account (#269) is elsewhere and holds nothing that opens anything alone
+    expect([...deviceDisk.items.keys()]).toEqual([DEVICE_ITEM]);
+    const device = deviceDisk.items.get(DEVICE_ITEM) as object;
+    expect(Object.keys(device).sort()).toEqual(["account", "device", "secret", "server"]);
+    const remembered = stored(deviceDisk);
+    for (const secret of [
+      accountKey,
+      opened.keyBlock.ed.secretKey,
+      opened.keyBlock.xwing.secretKey,
+      new TextEncoder().encode(opened.token),
+      new TextEncoder().encode(PASSPHRASE),
+    ])
+      expect(remembered).not.toContain(bytesOf(secret));
+    // The unlocked keys are where they were: in the session area only
     expect([...session.items.keys()].sort()).toEqual([DEVICE_ITEM, KEYS_ITEM]);
   });
 
@@ -99,12 +125,14 @@ describe("after the browser was closed and started again", () => {
       expect(plain).not.toContain(field);
   });
 
-  it('removes the kept state from the disk with the account ("Anderes Konto")', async () => {
-    const { restart, input, disk } = await restarted();
+  it('removes kept state and account from the disk ("Anderes Konto")', async () => {
+    const { restart, input, disk, deviceDisk } = await restarted();
     const { account, session } = restart();
     await account.connect(input);
     expect(disk.items.has(STATE_ITEM)).toBe(true);
-    await account.forget();
+    expect(deviceDisk.items.has(DEVICE_ITEM)).toBe(true);
+    expect(await account.forget()).toEqual({ ok: true });
+    expect(deviceDisk.items.size).toBe(0);
     expect(disk.items.size).toBe(0);
     expect(session.items.size).toBe(0);
   });

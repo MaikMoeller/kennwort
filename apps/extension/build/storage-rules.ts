@@ -4,9 +4,11 @@
  * over the sources (src/storage-guard.test.ts) and by the check over the built bundle
  * (build/check-bundle.ts). Kept outside src/, which the guard scans, since it names them all.
  *
- * One exception (#189): src/disk-state.ts keeps the account state sealed under AK, a ciphertext,
- * in chrome.storage.local. That file alone may name the area, exactly once and next to the name of
- * its one item; every other rule holds for it as well, and a build may contain that use once.
+ * Two exceptions, each one file that alone may name its store, exactly once and next to the name of
+ * what it keeps there: src/disk-state.ts keeps the account state sealed under AK, a ciphertext, in
+ * chrome.storage.local (#189), and src/device-disk.ts keeps server, account ID, Secret Key and
+ * device ID in IndexedDB (#269). Every other rule holds for them as well, and a build may contain
+ * each use once.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -32,21 +34,52 @@ const SOURCE_RULES: [string, RegExp][] = [
 export const forbiddenInSource = (source: string): string[] =>
   SOURCE_RULES.filter(([, pattern]) => pattern.test(source)).map(([name]) => name);
 
-/** The one source file, relative to src/, that may name the local area */
-export const DISK_STATE_MODULE = "disk-state.ts";
-/** How it names it, in the source and in the built code, and the one item it may keep there */
-const DISK_STATE_USE = /\bchrome\?\.storage\?\.local\b/g;
-const DISK_STATE_ITEM = /(["'`])kennwort-state\1/;
+/**
+ * A module that may use one store on the disk: how it names it, in the source and in the built code,
+ * exactly once and next to the name of what it keeps there
+ */
+export type DiskModule = {
+  /** The one source file, relative to src/ */
+  file: string;
+  use: string;
+  /** The use as BUNDLE_RULE finds it */
+  found: string;
+  keeps: string;
+  /** What stands for the use when every other rule is applied to the source */
+  instead: string;
+};
 
-const namesDiskStateOnce = (text: string) =>
-  text.match(DISK_STATE_USE)?.length === 1 && DISK_STATE_ITEM.test(text);
+/** The account state sealed under AK (#189) */
+export const DISK_STATE: DiskModule = {
+  file: "disk-state.ts",
+  use: "chrome?.storage?.local",
+  found: "storage?.local",
+  keeps: "kennwort-state",
+  instead: "chrome?.storage?.session",
+};
+/** Server, account ID, Secret Key and device ID, closed to content scripts (#269) */
+export const DEVICE_DISK: DiskModule = {
+  file: "device-disk.ts",
+  use: "globalThis.indexedDB",
+  found: "indexedDB",
+  keeps: "kennwort-remembered",
+  instead: "undefined",
+};
+export const DISK_MODULES = [DISK_STATE, DEVICE_DISK];
 
-/** What the disk module breaks: its one use of the local area aside, every rule above */
-export const forbiddenInDiskStateModule = (source: string): string[] => [
-  ...(namesDiskStateOnce(source)
+/** How often a text names the module's store in the module's way */
+const usesOf = (module: DiskModule, text: string) => text.split(module.use).length - 1;
+
+const namesItOnce = (module: DiskModule, text: string) =>
+  usesOf(module, text) === 1 &&
+  ['"', "'", "`"].some((quote) => text.includes(`${quote}${module.keeps}${quote}`));
+
+/** What a disk module breaks: its one use of its store aside, every rule above */
+export const forbiddenInDiskModule = (module: DiskModule, source: string): string[] => [
+  ...(namesItOnce(module, source)
     ? []
-    : ["not exactly one chrome?.storage?.local, next to its item kennwort-state"]),
-  ...forbiddenInSource(source.replace(DISK_STATE_USE, "chrome?.storage?.session")),
+    : [`not exactly one ${module.use}, next to its name ${module.keeps}`]),
+  ...forbiddenInSource(source.replaceAll(module.use, module.instead)),
 ];
 
 // Minified code renames variables but not globals or property names; anything that only names a
@@ -54,11 +87,13 @@ export const forbiddenInDiskStateModule = (source: string): string[] => [
 const BUNDLE_RULE =
   /\b(localStorage|sessionStorage|indexedDB)\b|\bstorage\s*(\?\.|\.)\s*(local|sync|managed)\b/g;
 
-/** Each use of a forbidden store in built code; the built disk module's one use passes */
+/** Each use of a forbidden store in built code; each built disk module's one use passes */
 export const forbiddenInBundle = (code: string): string[] => {
   const uses = [...code.matchAll(BUNDLE_RULE)].map((match) => match[0]);
-  const allowed = namesDiskStateOnce(code) ? uses.indexOf("storage?.local") : -1;
-  return uses.filter((_use, index) => index !== allowed);
+  const allowed = DISK_MODULES.filter((module) => namesItOnce(module, code)).map((module) =>
+    uses.indexOf(module.found),
+  );
+  return uses.filter((_use, index) => !allowed.includes(index));
 };
 
 /** The files under a folder, recursively, that a predicate selects */
@@ -75,21 +110,23 @@ export const usesIn = (files: string[], rules: (text: string) => string[], base 
     rules(readFileSync(file, "utf8")).map((name) => `${file.slice(base.length)}: ${name}`),
   );
 
-/** The same over source files under `base` (src/ with its slash): the disk module by its own rules */
+/** The same over source files under `base` (src/ with its slash): disk modules by their own rules */
 export const sourceUsesIn = (files: string[], base: string): string[] =>
   files.flatMap((file) => {
-    const name = file.slice(base.length);
-    const rules = name === DISK_STATE_MODULE ? forbiddenInDiskStateModule : forbiddenInSource;
+    const module = DISK_MODULES.find(({ file: name }) => name === file.slice(base.length));
+    const rules = module
+      ? (text: string) => forbiddenInDiskModule(module, text)
+      : forbiddenInSource;
     return usesIn([file], rules, base);
   });
 
-/** The same over the files of one build: the disk module's use may be in one of them only */
-export const forbiddenInBuild = (files: string[], base: string): string[] => {
-  const withUse = files.filter((file) => readFileSync(file, "utf8").match(DISK_STATE_USE));
-  return [
-    ...usesIn(files, forbiddenInBundle, base),
-    ...withUse
+/** The same over the files of one build: each disk module's use may be in one of them only */
+export const forbiddenInBuild = (files: string[], base: string): string[] => [
+  ...usesIn(files, forbiddenInBundle, base),
+  ...DISK_MODULES.flatMap((module) =>
+    files
+      .filter((file) => usesOf(module, readFileSync(file, "utf8")) > 0)
       .slice(1)
-      .map((file) => `${file.slice(base.length)}: a second chrome?.storage?.local`),
-  ];
-};
+      .map((file) => `${file.slice(base.length)}: a second ${module.use}`),
+  ),
+];

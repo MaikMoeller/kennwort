@@ -1,20 +1,23 @@
 /**
  * Connecting the extension (K-402): the company's server, the account ID and the Secret Key from
- * the recovery kit, and the passphrase. The extension keeps the first three in its session area
- * until the browser closes (account/records.ts); the passphrase only for this one unlock.
+ * the recovery kit, and the passphrase. The extension remembers the first three on this device
+ * (account/records.ts); the passphrase only for this one unlock. With `known` the same screen takes
+ * the new Secret Key of an account it knows (#269), which stays as it is until that worked.
  */
 import { Button, Icon, Input, m, verbatim } from "@kennwort/ui";
 import { Link2 } from "@kennwort/ui/icons";
-import { createSignal } from "solid-js";
+import { createSignal, Show } from "solid-js";
 import type { ConnectInput, PopupOutcome } from "../account/popup-account.ts";
 import { errorText } from "./error-text.ts";
 import { ErrorNote } from "./shell.tsx";
 
 export const ConnectScreen = (props: {
+  known?: { server: string; accountId: string };
+  onBack?: () => void;
   onConnect: (input: ConnectInput) => Promise<PopupOutcome>;
 }) => {
-  const [server, setServer] = createSignal("");
-  const [accountId, setAccountId] = createSignal("");
+  const [server, setServer] = createSignal(() => props.known?.server ?? "");
+  const [accountId, setAccountId] = createSignal(() => props.known?.accountId ?? "");
   const [secretKey, setSecretKey] = createSignal("");
   const [passphrase, setPassphrase] = createSignal("");
   const [error, setError] = createSignal<string>();
@@ -38,9 +41,11 @@ export const ConnectScreen = (props: {
           <Icon icon={Link2} size={18} />
         </span>
         <h1 id="connect-title" class="text-[17px] font-semibold">
-          {m.popup_connect_title()}
+          {props.known ? m.popup_new_key() : m.popup_connect_title()}
         </h1>
-        <p class="text-xs text-muted-foreground">{m.popup_connect_text()}</p>
+        <p class="text-xs text-muted-foreground">
+          {props.known ? m.popup_new_key_text() : m.popup_connect_text()}
+        </p>
       </div>
       <ErrorNote text={error()} />
       <form class="grid gap-3" onSubmit={submit}>
@@ -48,12 +53,14 @@ export const ConnectScreen = (props: {
           label={m.popup_server()}
           type="url"
           autocomplete="url"
+          value={server()}
           required
           onInput={(event) => setServer(event.currentTarget.value)}
         />
         <Input
           label={m.unlock_account()}
           autocomplete="username"
+          value={accountId()}
           {...verbatim}
           required
           onInput={(event) => setAccountId(event.currentTarget.value)}
@@ -75,6 +82,11 @@ export const ConnectScreen = (props: {
         <Button type="submit" variant="primary" class="mt-1 w-full" disabled={busy()}>
           {busy() ? m.working() : m.popup_connect_submit()}
         </Button>
+        <Show when={props.onBack}>
+          <Button class="w-full" onClick={() => props.onBack?.()}>
+            {m.detail_back()}
+          </Button>
+        </Show>
       </form>
     </main>
   );

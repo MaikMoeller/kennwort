@@ -1,29 +1,41 @@
 /**
  * The popup while Kennwort is locked (DESIGN.md, Extension-Popup): lock, title, the passphrase as
- * the one primary action, and another account. Unlocking with a passkey (PRF) is not built in any
+ * the one primary action, and another account. The Secret Key kept here may be an old one (renewed on
+ * another device, new after a recovery), which looks like a wrong passphrase: that message comes
+ * with the way to enter the new one (#269). Unlocking with a passkey (PRF) is not built in any
  * client yet; the button comes with it instead of a button that does nothing.
  */
 import { Button, Icon, Input, m } from "@kennwort/ui";
 import { Lock } from "@kennwort/ui/icons";
-import { createSignal } from "solid-js";
-import type { PopupOutcome } from "../account/popup-account.ts";
+import { createSignal, Show } from "solid-js";
+import type { PopupError, PopupOutcome } from "../account/popup-account.ts";
 import { errorText } from "./error-text.ts";
 import { ErrorNote } from "./shell.tsx";
 
 export const LockedScreen = (props: {
   server: string;
   onUnlock: (passphrase: string) => Promise<PopupOutcome>;
-  onOther: () => void;
+  onOther: () => Promise<PopupOutcome>;
+  /** To enter the Secret Key again, with server and account ID as known */
+  onNewKey: () => void;
 }) => {
   const [passphrase, setPassphrase] = createSignal("");
-  const [error, setError] = createSignal<string>();
+  const [error, setError] = createSignal<PopupError>();
   const [busy, setBusy] = createSignal(false);
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
     setBusy(true);
     const result = await props.onUnlock(passphrase());
     setBusy(false);
-    setError(result.ok ? undefined : errorText(result.error, "locked"));
+    setError(result.ok ? undefined : result.error);
+  };
+  const other = async () => {
+    const result = await props.onOther();
+    setError(result.ok ? undefined : result.error);
+  };
+  const message = () => {
+    const failed = error();
+    return failed && errorText(failed, "locked");
   };
   return (
     <main
@@ -41,7 +53,12 @@ export const LockedScreen = (props: {
           {m.popup_account_on({ server: new URL(props.server).host })}
         </p>
       </div>
-      <ErrorNote text={error()} />
+      <ErrorNote text={message()} />
+      <Show when={error() === "wrong-passphrase"}>
+        <Button class="w-full" onClick={() => props.onNewKey()}>
+          {m.popup_new_key()}
+        </Button>
+      </Show>
       <form class="grid w-full gap-3 text-left" onSubmit={submit}>
         <Input
           label={m.passphrase()}
@@ -57,7 +74,7 @@ export const LockedScreen = (props: {
       <Button
         variant="ghost"
         class="underline-offset-4 hover:underline"
-        onClick={() => props.onOther()}
+        onClick={() => void other()}
       >
         {m.unlock_other()}
       </Button>

@@ -45,7 +45,48 @@ export const launchExtension = async (
 };
 
 /**
- * What the extension keeps on the disk (chrome.storage.local): the account state sealed under AK
+ * What a page finds in the databases of its origin: name, store and key of every record, with the
+ * names of the values in it. For a page of the extension that is what is remembered over a restart
+ * (#269, apps/extension/src/device-disk.ts); serialised, so it closes over nothing
+ */
+export const databaseContents = async () => {
+  const done = <T>(request: IDBRequest<T>) =>
+    new Promise<T>((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+  const found: { path: string; value: Record<string, number[]> }[] = [];
+  for (const { name } of await indexedDB.databases()) {
+    const db = await done(indexedDB.open(name ?? ""));
+    for (const store of db.objectStoreNames) {
+      const records = db.transaction(store).objectStore(store);
+      const [keys, values] = await Promise.all([
+        done(records.getAllKeys()),
+        done(records.getAll()),
+      ]);
+      keys.forEach((key, index) => {
+        found.push({ path: `${name}/${store}/${key}`, value: values[index] });
+      });
+    }
+    db.close();
+  }
+  return found;
+};
+
+/** Server, account ID, Secret Key and device ID, and nothing else (#269) */
+export const expectOnlyDeviceRemembered = async (page: Page) => {
+  const found = await page.evaluate(databaseContents);
+  expect(found.map(({ path }) => path)).toEqual(["kennwort-remembered/device/kennwort-device"]);
+  const value = found[0]?.value ?? {};
+  expect(Object.keys(value).sort()).toEqual(["account", "device", "secret", "server"]);
+  expect([value.account, value.secret, value.device].map((bytes) => bytes?.length)).toEqual([
+    16, 16, 16,
+  ]);
+  return value;
+};
+
+/**
+ * What the extension keeps in chrome.storage.local: the account state sealed under AK
  * with its counter, and nothing else (#189, apps/extension/src/disk-state.ts)
  */
 export const expectOnlySealedStateOnDisk = (local: object) => {

@@ -5,9 +5,10 @@
  */
 
 import { pageHost } from "@kennwort/client/autofill/matches.ts";
+import { encodeBytes } from "@kennwort/core";
 import { createToasts } from "@kennwort/ui";
 import { createSignal, Match, onSettled, Show, Switch } from "solid-js";
-import type { PopupAccount } from "../account/popup-account.ts";
+import type { ConnectInput, PopupAccount } from "../account/popup-account.ts";
 import { ConnectScreen } from "./connect-screen.tsx";
 import { LockedScreen } from "./locked-screen.tsx";
 import type { SettingsDeps } from "./settings-panel.tsx";
@@ -23,6 +24,13 @@ export const Popup = (props: {
   const toasts = createToasts();
   const [host, setHost] = createSignal<string>();
   const [settingsOpen, setSettingsOpen] = createSignal(false);
+  // The locked screen gave way to the fields for a new Secret Key
+  const [newKey, setNewKey] = createSignal(false);
+  const connectAgain = async (input: ConnectInput) => {
+    const result = await props.account.connect(input);
+    if (result.ok) setNewKey(false);
+    return result;
+  };
   const open = () => props.account.phase() === "open";
   onSettled(() => {
     void props.account.restore();
@@ -53,11 +61,23 @@ export const Popup = (props: {
         </Match>
         <Match when={props.account.phase() === "locked" && props.account.device()}>
           {(device) => (
-            <LockedScreen
-              server={device().server}
-              onUnlock={props.account.unlock}
-              onOther={() => void props.account.forget()}
-            />
+            <Show
+              when={newKey()}
+              fallback={
+                <LockedScreen
+                  server={device().server}
+                  onUnlock={props.account.unlock}
+                  onOther={props.account.forget}
+                  onNewKey={() => setNewKey(true)}
+                />
+              }
+            >
+              <ConnectScreen
+                known={{ server: device().server, accountId: encodeBytes(device().accountId) }}
+                onConnect={connectAgain}
+                onBack={() => setNewKey(false)}
+              />
+            </Show>
           )}
         </Match>
         <Match when={props.account.phase() === "open"}>

@@ -1,9 +1,9 @@
 /**
  * What the person chose for this browser (#183). So far one choice: whether the one-time code of a
  * login goes to the clipboard after a fill, off unless they turn it on. It is no secret and no key,
- * but the one store of the extension that reaches the disk takes the sealed account state alone
- * (disk-state.ts, build/storage-rules.ts), so it lies in the session area and is gone when the
- * browser closes.
+ * but what the extension has on the disk takes only the sealed account state (disk-state.ts) and the
+ * device's account (device-disk.ts; build/storage-rules.ts), so it lies in the session area and is
+ * gone when the browser closes.
  */
 import type { SessionArea } from "./session-keys.ts";
 

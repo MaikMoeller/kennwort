@@ -1,10 +1,13 @@
 /** Web Locks as a browser has them for one origin, for tests: one holder of a name at a time */
 export const withWebLocks = async (run: () => Promise<void>) => {
-  let tail: Promise<unknown> = Promise.resolve();
+  const tails = new Map<string, Promise<unknown>>();
   const locks = {
-    request: (_name: string, task: () => Promise<unknown>) => {
-      const result = tail.then(task);
-      tail = result.catch(() => undefined);
+    request: (name: string, task: () => Promise<unknown>) => {
+      const result = (tails.get(name) ?? Promise.resolve()).then(task);
+      tails.set(
+        name,
+        result.catch(() => undefined),
+      );
       return result;
     },
   };

@@ -30,11 +30,14 @@ describe("connecting and unlocking", () => {
     expect(apiFor.mock.calls[0]?.[0]).toMatchObject({ server: SERVER });
   });
 
-  it("puts AK, token and device into the session area only, never the passphrase", async () => {
-    const { account, input, area, disk } = setup();
+  it("puts AK and token into the session area only, never the passphrase", async () => {
+    const { account, input, area, disk, deviceDisk } = setup();
     await account.connect(input);
     expect([...area.items.keys()].sort()).toEqual([DEVICE_ITEM, KEYS_ITEM]);
-    // On the disk: the account state only, sealed under AK (unlocked-store.ts, #189)
+    // The device as well on the disk, in a database of its own (device-disk.ts, #269)
+    expect([...deviceDisk.items.keys()]).toEqual([DEVICE_ITEM]);
+    expect(stored(deviceDisk)).not.toContain(PASSPHRASE);
+    // In the local area: the account state only, sealed under AK (unlocked-store.ts, #189)
     expect([...disk.items.keys()]).toEqual([STATE_ITEM]);
     expect(Object.keys(disk.items.get(STATE_ITEM) as object).sort()).toEqual(["counter", "sealed"]);
     expect(stored(area)).not.toContain(PASSPHRASE);

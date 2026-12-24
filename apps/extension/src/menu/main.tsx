@@ -4,6 +4,7 @@ import { render } from "@solidjs/web";
 import { browserAlarms } from "../account/auto-lock.ts";
 import { createPopupAccount } from "../account/popup-account.ts";
 import { serverApiFor } from "../account/server-api.ts";
+import { browserDeviceDisk } from "../device-disk.ts";
 import { browserDiskState } from "../disk-state.ts";
 import type { MenuAnswer, MenuRequest } from "../fill/messages.ts";
 import { browserSessionArea, KEYS_ITEM } from "../session-keys.ts";
@@ -24,6 +25,7 @@ if (root && runtime) {
   const account = createPopupAccount({
     area,
     disk: browserDiskState(),
+    deviceDisk: browserDeviceDisk(),
     alarms: browserAlarms(),
     apiFor: serverApiFor((input, init) => fetch(input, init), navigator.userAgent),
     movesLock: false,

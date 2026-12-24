@@ -5,6 +5,7 @@ import { browserAlarms } from "../account/auto-lock.ts";
 import { createPopupAccount } from "../account/popup-account.ts";
 import { serverApiFor } from "../account/server-api.ts";
 import { warningOf } from "../alert/messages.ts";
+import { browserDeviceDisk } from "../device-disk.ts";
 import { browserDiskState } from "../disk-state.ts";
 import { tracksVisibility } from "../menu/visibility.ts";
 import { ceremonyOf, type PasskeyAnswer } from "../passkey/messages.ts";
@@ -49,6 +50,7 @@ const start = async (element: HTMLElement, worker: Runtime) => {
     const account = createPopupAccount({
       area,
       disk: browserDiskState(),
+      deviceDisk: browserDeviceDisk(),
       alarms: browserAlarms(),
       apiFor: serverApiFor((input, init) => fetch(input, init), navigator.userAgent),
       movesLock: false,

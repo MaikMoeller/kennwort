@@ -26,6 +26,8 @@ const field = (root: HTMLElement, label: string) => {
   const id = [...root.querySelectorAll("label")].find((l) => l.textContent === label)?.htmlFor;
   return root.querySelector(`#${CSS.escape(id ?? "")}`) as HTMLInputElement;
 };
+const button = (root: HTMLElement, label: string) =>
+  [...root.querySelectorAll("button")].find((b) => b.textContent === label);
 const type = (input: HTMLInputElement, value: string) => {
   input.value = value;
   input.dispatchEvent(new Event("input", { bubbles: true }));
@@ -43,7 +45,8 @@ it.each(["de", "en"] as const)(
       <LockedScreen
         server="https://kennwort.weber-haustechnik.test"
         onUnlock={async () => ({ ok: true })}
-        onOther={() => {}}
+        onOther={async () => ({ ok: true })}
+        onNewKey={() => {}}
       />
     ));
     const text = texts[locale];
@@ -63,17 +66,29 @@ it("unlocks with the passphrase and says why it did not work", async () => {
       error: "wrong-passphrase",
     }),
   );
-  const onOther = vi.fn();
+  const onOther = vi.fn(async (): Promise<PopupOutcome> => ({ ok: false, error: "not-forgotten" }));
+  const onNewKey = vi.fn();
   const root = mount("de", () => (
-    <LockedScreen server="https://kennwort.test" onUnlock={onUnlock} onOther={onOther} />
+    <LockedScreen
+      server="https://kennwort.test"
+      onUnlock={onUnlock}
+      onOther={onOther}
+      onNewKey={onNewKey}
+    />
   ));
   type(field(root, texts.de.passphrase), "Pumpe Kessel Rohr Ventil");
   root.querySelector("form")?.requestSubmit();
   await settle();
   expect(onUnlock).toHaveBeenCalledWith("Pumpe Kessel Rohr Ventil");
   expect(root.querySelector("[role=alert]")?.textContent).toBe(texts.de.wrongPassphrase);
-  (root.querySelectorAll("button")[1] as HTMLButtonElement).click();
-  expect(onOther).toHaveBeenCalled();
+  // #269: the Secret Key kept here may be an old one, so the way to enter the new one is right there
+  button(root, texts.de.newKey)?.click();
+  expect(onNewKey).toHaveBeenCalledOnce();
+  button(root, texts.de.other)?.click();
+  await settle();
+  expect(onOther).toHaveBeenCalledOnce();
+  expect(root.querySelector("[role=alert]")?.textContent).toBe(texts.de.notForgotten);
+  expect(button(root, texts.de.newKey)).toBeUndefined();
 });
 
 it.each(["de", "en"] as const)(
@@ -126,3 +141,32 @@ it("keeps account ID and Secret Key from the browser's spell check", () => {
     expect(input.getAttribute("autocorrect")).toBe("off");
   }
 });
+
+// #269: the same screen for a new Secret Key of the account this device knows
+it.each(["de", "en"] as const)(
+  "asks a known account for the new Secret Key and the passphrase in %s",
+  async (locale) => {
+    const onConnect = vi.fn(async (): Promise<PopupOutcome> => ({ ok: true }));
+    const onBack = vi.fn();
+    const known = { server: "https://kennwort.test", accountId: "AAAAAAAAAAAAAAAAAAAAAA" };
+    const root = mount(locale, () => (
+      <ConnectScreen known={known} onConnect={onConnect} onBack={onBack} />
+    ));
+    const text = texts[locale];
+    expect(root.querySelector("h1")?.textContent).toBe(text.newKey);
+    expect(field(root, text.server).value).toBe(known.server);
+    expect(field(root, text.accountId).value).toBe(known.accountId);
+    expect(field(root, text.secretKey).value).toBe("");
+    type(field(root, text.secretKey), "K1-NEW");
+    type(field(root, text.passphrase), "Pumpe Kessel Rohr Ventil");
+    root.querySelector("form")?.requestSubmit();
+    await settle();
+    expect(onConnect).toHaveBeenCalledWith({
+      ...known,
+      secretKey: "K1-NEW",
+      passphrase: "Pumpe Kessel Rohr Ventil",
+    });
+    button(root, text.back)?.click();
+    expect(onBack).toHaveBeenCalledOnce();
+  },
+);
