@@ -5,13 +5,21 @@
  * else answers like one that does not exist. A notice of a new device is held against the device
  * it warns of (held.ts): that one sees it, but cannot mark it read or delete it.
  */
-import { encodeBytes, NotificationPrefs, PushSubscriptionWire } from "@kennwort/core";
+import {
+  DoneWire,
+  encodeBytes,
+  NotificationList,
+  NotificationPrefs,
+  PushKey,
+  PushSubscriptionWire,
+} from "@kennwort/core";
 import { and, asc, count, desc, eq, isNull, not, type SQL } from "drizzle-orm";
 import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 import type { Db } from "../db/database.ts";
 import { notificationPrefs, notifications, pushSubscriptions } from "../db/schema.ts";
 import type { TenantEnv } from "../tenancy/routes.ts";
+import { refuse, reply } from "../web/reply.ts";
 import { newDeviceHold, withinHold } from "./held.ts";
 import type { NotificationHub } from "./notify.ts";
 import { prefsOf } from "./notify.ts";
@@ -29,9 +37,6 @@ export type NotificationRouteDeps = {
   push?: PushDeps | undefined;
   keepAliveMs?: number;
 };
-
-const notFound = { error: "not-found" } as const;
-const held = { error: "held" } as const;
 
 const own = (accountId: string, id?: string) =>
   id === undefined
@@ -81,7 +86,7 @@ const listOf = (db: Db, session: TenantEnv["Variables"]["session"], at: number) 
 
 const listRoutes = ({ db, now }: NotificationRouteDeps) =>
   new Hono<TenantEnv>()
-    .get("/notifications", (c) => c.json(listOf(db, c.var.session, now())))
+    .get("/notifications", (c) => reply(c, NotificationList, listOf(db, c.var.session, now())))
     .post("/notifications/read", (c) => {
       const at = now();
       // All but the notices held against this session; those stay unread (held.ts)
@@ -95,38 +100,40 @@ const listRoutes = ({ db, now }: NotificationRouteDeps) =>
           ),
         )
         .run();
-      return c.json({ ok: true });
+      return reply(c, DoneWire, { ok: true });
     })
     .post("/notifications/:id/read", (c) => {
       const row = own(c.var.session.accountId, c.req.param("id"));
       const found = db.select().from(notifications).where(row).get();
-      if (!found) return c.json(notFound, 404);
-      if (newDeviceHold(db, c.var.session, now()).holds(found)) return c.json(held, 403);
+      if (!found) return refuse(c, "not-found", 404);
+      if (newDeviceHold(db, c.var.session, now()).holds(found)) return refuse(c, "held", 403);
       // Read once: marking it again keeps the first time
       db.update(notifications)
         .set({ readAt: now() })
         .where(and(row, isNull(notifications.readAt)))
         .run();
-      return c.json({ ok: true });
+      return reply(c, DoneWire, { ok: true });
     })
     .delete("/notifications/:id", (c) => {
       const row = own(c.var.session.accountId, c.req.param("id"));
       const found = db.select().from(notifications).where(row).get();
-      if (!found) return c.json(notFound, 404);
-      if (newDeviceHold(db, c.var.session, now()).holds(found)) return c.json(held, 403);
+      if (!found) return refuse(c, "not-found", 404);
+      if (newDeviceHold(db, c.var.session, now()).holds(found)) return refuse(c, "held", 403);
       db.delete(notifications).where(row).run();
-      return c.json({ ok: true });
+      return reply(c, DoneWire, { ok: true });
     })
-    .get("/notifications/preferences", (c) => c.json(prefsOf(db, c.var.session.accountId)))
+    .get("/notifications/preferences", (c) =>
+      reply(c, NotificationPrefs, prefsOf(db, c.var.session.accountId)),
+    )
     .put("/notifications/preferences", async (c) => {
       const parsed = NotificationPrefs.safeParse(await c.req.json().catch(() => undefined));
-      if (!parsed.success) return c.json({ error: "invalid" }, 400);
+      if (!parsed.success) return refuse(c, "invalid", 400);
       const prefs = JSON.stringify(parsed.data);
       db.insert(notificationPrefs)
         .values({ accountId: c.var.session.accountId, prefs })
         .onConflictDoUpdate({ target: notificationPrefs.accountId, set: { prefs } })
         .run();
-      return c.json(parsed.data);
+      return reply(c, NotificationPrefs, parsed.data);
     });
 
 /** "ready" once listening, then "notification" with no data for each new row, and pings */
@@ -167,15 +174,15 @@ const pushRoutes = ({ db, now, push }: NotificationRouteDeps) =>
   new Hono<TenantEnv>()
     .get("/push/key", async (c) =>
       push
-        ? c.json({ publicKey: encodeBytes((await push.vapid()).publicKey) })
-        : c.json(notFound, 404),
+        ? reply(c, PushKey, { publicKey: encodeBytes((await push.vapid()).publicKey) })
+        : refuse(c, "not-found", 404),
     )
     .put("/push/subscription", async (c) => {
-      if (!push) return c.json(notFound, 404);
+      if (!push) return refuse(c, "not-found", 404);
       const parsed = PushSubscriptionWire.safeParse(await c.req.json().catch(() => undefined));
       const sessionId = c.var.session.sessionId;
       if (!parsed.success || !push.allowHost(parsed.data.endpoint) || !sessionId)
-        return c.json({ error: "invalid" }, 400);
+        return refuse(c, "invalid", 400);
       const { endpoint } = parsed.data;
       const accountId = c.var.session.accountId;
       const mine = db
@@ -186,17 +193,17 @@ const pushRoutes = ({ db, now, push }: NotificationRouteDeps) =>
         )
         .get();
       if (!mine && subscriptionCount(db, accountId) >= MAX_SUBSCRIPTIONS)
-        return c.json({ error: "too-many" }, 409);
+        return refuse(c, "too-many", 409);
       // The same browser signed in to another account takes its address along: one account per device
       db.insert(pushSubscriptions)
         .values({ endpoint, accountId, sessionId, createdAt: now() })
         .onConflictDoUpdate({ target: pushSubscriptions.endpoint, set: { accountId, sessionId } })
         .run();
-      return c.json({ ok: true });
+      return reply(c, DoneWire, { ok: true });
     })
     .delete("/push/subscription", async (c) => {
       const parsed = PushSubscriptionWire.safeParse(await c.req.json().catch(() => undefined));
-      if (!parsed.success) return c.json({ error: "invalid" }, 400);
+      if (!parsed.success) return refuse(c, "invalid", 400);
       db.delete(pushSubscriptions)
         .where(
           and(
@@ -205,7 +212,7 @@ const pushRoutes = ({ db, now, push }: NotificationRouteDeps) =>
           ),
         )
         .run();
-      return c.json({ ok: true });
+      return reply(c, DoneWire, { ok: true });
     });
 
 export const notificationRoutes = (deps: NotificationRouteDeps) =>

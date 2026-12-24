@@ -7,20 +7,25 @@
  * leaves the log as its proof to who was a member (issue #177).
  */
 import {
-  bytes,
   encodeBytes,
   entryHash,
   GENESIS_HASH,
+  LogAppend,
   type LogEntry,
   LogEntryWire,
   type NotificationKind,
   nameCommitment,
+  SeqWire,
+  StaleLogWire,
   toWire,
+  VaultKeysWire,
+  VaultListWire,
+  VaultLogWire,
 } from "@kennwort/core";
 import { and, asc, eq, isNotNull } from "drizzle-orm";
 import type { Context } from "hono";
 import { Hono } from "hono";
-import { z } from "zod";
+import type { z } from "zod";
 import type { Db } from "../db/database.ts";
 import {
   entryRecords,
@@ -32,27 +37,10 @@ import {
 } from "../db/schema.ts";
 import { type Notify, noNotify } from "../notifications/notify.ts";
 import type { TenantEnv } from "../tenancy/routes.ts";
+import { refuse, reply } from "../web/reply.ts";
 import { chainRefusal, isCurrent, membersAtDeletion, membersOf } from "./vault-chain.ts";
 
-/** Version, X-Wing ciphertext and the box around the 32-byte vault key (F-02) */
-const WRAPPED_KEY_LENGTH = 1 + 1120 + 1 + 24 + 32 + 16;
-
-/** A sealed name (F-01): version, nonce, 1 to 100 characters of up to 4 bytes, tag */
-const SEALED_NAME = { min: 1 + 24 + 1 + 16, max: 1 + 24 + 400 + 16 };
-
-const Append = z.object({
-  entry: LogEntryWire,
-  /** A rename's new name, sealed with the vault key of the entry's epoch (P-05) */
-  name: bytes()
-    .refine((b) => b.length >= SEALED_NAME.min && b.length <= SEALED_NAME.max)
-    .optional(),
-  wrappedKey: bytes(WRAPPED_KEY_LENGTH).optional(),
-  /** A rotation's new vault key, wrapped by the manager's client to each member (P-11) */
-  wrappedKeys: z
-    .array(z.object({ accountId: bytes(16), wrapped: bytes(WRAPPED_KEY_LENGTH) }))
-    .optional(),
-});
-type WrappedKeys = NonNullable<z.infer<typeof Append>["wrappedKeys"]>;
+type WrappedKeys = NonNullable<z.infer<typeof LogAppend>["wrappedKeys"]>;
 
 type Deps = { db: Db; now: () => number; notify?: Notify };
 type Row = typeof vaultLog.$inferSelect;
@@ -129,7 +117,7 @@ const refusal = (
   return wrappedKeys && !keysFitMembers([...entries, entry], wrappedKeys) ? "invalid" : undefined;
 };
 
-type Appended = z.infer<typeof Append>;
+type Appended = z.infer<typeof LogAppend>;
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
 /** A body that fits its entry: a key with an add, keys with a rotation, a name with a rename */
@@ -233,9 +221,9 @@ const announce = (
 
 const append = (s: Store, deps: Deps) => async (c: Context<TenantEnv>) => {
   const vaultId = c.req.param("vaultId") ?? "";
-  if (!s.vaultOf(c.var.session.companyId, vaultId)) return c.json({ error: "not-found" }, 404);
-  const body = Append.safeParse(await c.req.json().catch(() => undefined));
-  if (!body.success || !wellFormed(vaultId, body.data)) return c.json({ error: "invalid" }, 400);
+  if (!s.vaultOf(c.var.session.companyId, vaultId)) return refuse(c, "not-found", 404);
+  const body = LogAppend.safeParse(await c.req.json().catch(() => undefined));
+  if (!body.success || !wellFormed(vaultId, body.data)) return refuse(c, "invalid", 400);
   const { entry, wrappedKeys } = body.data;
   const stored = s.db.transaction((tx) => {
     const rows = s.rowsOf(vaultId, tx);
@@ -248,11 +236,12 @@ const append = (s: Store, deps: Deps) => async (c: Context<TenantEnv>) => {
     storeEntry(tx, deps.now(), vaultId, body.data);
     return { refused: undefined, seq: entry.seq, heard };
   });
-  if (stored.refused === "stale") return c.json({ error: "stale", seq: stored.seq }, 409);
-  if (stored.refused === "forbidden") return c.json({ error: "forbidden" }, 403);
-  if (stored.refused) return c.json({ error: "invalid" }, 400);
+  if (stored.refused === "stale")
+    return reply(c, StaleLogWire, { error: "stale", seq: stored.seq }, 409);
+  if (stored.refused === "forbidden") return refuse(c, "forbidden", 403);
+  if (stored.refused) return refuse(c, "invalid", 400);
   announce(c, deps, entry, vaultId, stored.heard);
-  return c.json({ seq: stored.seq }, 201);
+  return reply(c, SeqWire, { seq: stored.seq }, 201);
 };
 
 const NEWS: Partial<Record<LogEntry["action"], NotificationKind>> = {
@@ -307,18 +296,18 @@ export const logRoutes = (deps: Deps) => {
           nameEpoch: vault?.nameEpoch ?? null,
         };
       });
-      return c.json({ vaults: [...named, ...deletedFor(s, c)] });
+      return reply(c, VaultListWire, { vaults: [...named, ...deletedFor(s, c)] });
     })
     .get("/vaults/:vaultId/log", (c) => {
       const vaultId = c.req.param("vaultId");
-      if (!s.readsLog(c, vaultId)) return c.json({ error: "not-found" }, 404);
-      return c.json({ entries: s.entriesOf(s.rowsOf(vaultId)).map(toWire) });
+      if (!s.readsLog(c, vaultId)) return refuse(c, "not-found", 404);
+      return reply(c, VaultLogWire, { entries: s.entriesOf(s.rowsOf(vaultId)).map(toWire) });
     })
     .get("/vaults/:vaultId/keys", (c) => {
       const vaultId = c.req.param("vaultId");
-      if (!s.isMemberNow(c, vaultId)) return c.json({ error: "not-found" }, 404);
+      if (!s.isMemberNow(c, vaultId)) return refuse(c, "not-found", 404);
       const rows = keysOf(s, vaultId, c.var.session.accountId);
-      return c.json({
+      return reply(c, VaultKeysWire, {
         keys: rows.map((row) => ({ epoch: row.epoch, wrapped: encodeBytes(row.wrapped) })),
       });
     })

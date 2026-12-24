@@ -4,6 +4,7 @@
  * typed by them, so a body that lacks a field or has a wrong one does not compile.
  */
 import { z } from "zod";
+import { PolicyWire } from "../membership/policy.ts";
 import { bytes, encodeBytes } from "../sync/bytes.ts";
 import { CertificateWire, WRAPPED_VAULT_KEY_LENGTH } from "../sync/wire.ts";
 
@@ -27,7 +28,9 @@ export const SetupRequest = z.object({
   code: z.string().max(256),
   companyId: checkedText(16),
   ...enrolment,
-  rootPublicKey: checkedText(32),
+  rootPublicKey: bytes(32),
+  /** The first policy, in which the root signed the company's name (#178); absent from older apps */
+  policy: PolicyWire.optional(),
 });
 
 /** POST /auth/invitations/:id/accept */

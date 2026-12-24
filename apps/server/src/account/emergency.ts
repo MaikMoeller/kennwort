@@ -8,13 +8,19 @@
  * server's word: the residual risk P-14 names.
  */
 import {
+  DoneWire,
   EmergencyGrant,
+  EmergencyListWire,
+  EmergencyPackages,
+  EmergencyRequestedWire,
+  EmergencyVaultsWire,
   encodeBytes,
   GrantUpload,
   grantToWire,
   isSignedGrant,
   isSignedStatement,
   packagesToWire,
+  ReleaseWire,
   Statement,
   statementToWire,
 } from "@kennwort/core";
@@ -27,6 +33,7 @@ import { accountKeys } from "../db/schema.ts";
 import { type Notify, noNotify } from "../notifications/notify.ts";
 import { currentEpoch, currentMembers } from "../sync/vault-chain.ts";
 import type { TenantEnv } from "../tenancy/routes.ts";
+import { refuse, reply, storedJson } from "../web/reply.ts";
 import {
   emergencyStore,
   type GrantRow,
@@ -54,7 +61,6 @@ const tell = (
     actor: c.var.session.accountId,
   });
 
-const notFound = { error: "not-found" } as const;
 /** A request signed this far from the server's clock is not taken: the wait would start wrong */
 const SKEW_SECONDS = 300;
 
@@ -98,7 +104,7 @@ const vaultsFit = (db: Db, c: Env, upload: Upload, seconds: number) => {
 /** Why the server does not store this grant; undefined when it does */
 const grantRefusal = (deps: Deps, c: Env, upload: Upload, grantee: string) => {
   const { grant } = upload;
-  if (!colleague(c, grantee)) return [notFound, 404] as const;
+  if (!colleague(c, grantee)) return [{ error: "not-found" }, 404] as const;
   if (!namesParties(c, grant, grantee)) return [{ error: "invalid" }, 400] as const;
   const mine = keysOf(deps.db, c.var.session.accountId);
   const theirs = keysOf(deps.db, grantee);
@@ -116,12 +122,12 @@ const grantRefusal = (deps: Deps, c: Env, upload: Upload, grantee: string) => {
 const putGrant = (deps: Deps) => async (c: Env) => {
   const grantee = c.req.param("grantee") ?? "";
   const upload = await parsed(c, GrantUpload);
-  if (!upload) return c.json({ error: "invalid" }, 400);
+  if (!upload) return refuse(c, "invalid", 400);
   const refused = grantRefusal(deps, c, upload, grantee);
-  if (refused) return c.json(refused[0], refused[1]);
+  if (refused) return refuse(c, refused[0].error, refused[1]);
   const store = emergencyStore(deps.db, c.var.session.companyId);
   const old = store.row(c.var.session.accountId, grantee);
-  if (old && old.time >= upload.grant.time) return c.json({ error: "stale" }, 409);
+  if (old && old.time >= upload.grant.time) return refuse(c, "stale", 409);
   // A new grant ends a running request: requests, objections and approvals name the grant they are
   // about, so none of them answers this one (F-09)
   store.put({
@@ -140,7 +146,7 @@ const putGrant = (deps: Deps) => async (c: Env) => {
   audit(deps, c, "emergency-granted", grantee);
   // A grant made anew after a key rotation is no news to the grantee
   if (!old) tell(deps, c, "emergency-granted", grantee);
-  return c.json({ stored: true });
+  return reply(c, DoneWire, { stored: true });
 };
 
 const audit = (
@@ -183,27 +189,27 @@ const revoke = (deps: Deps) => async (c: Env) => {
   const grantee = c.req.param("grantee") ?? "";
   const store = emergencyStore(deps.db, c.var.session.companyId);
   const row = store.row(c.var.session.accountId, grantee);
-  if (!row) return c.json(notFound, 404);
+  if (!row) return refuse(c, "not-found", 404);
   const statement = await signedStatement(deps, c, row, "emergency-revocation", row.grantor);
-  if (!statement || statement.at !== row.time) return c.json({ error: "invalid" }, 400);
+  if (!statement || statement.at !== row.time) return refuse(c, "invalid", 400);
   store.revoke(row.grantor, grantee, JSON.stringify(statementToWire(statement)), deps.now());
   audit(deps, c, "emergency-revoked", grantee);
-  return c.json({ revoked: true });
+  return reply(c, DoneWire, { revoked: true });
 };
 
 const request = (deps: Deps) => async (c: Env) => {
   const grantor = c.req.param("grantor") ?? "";
   const store = emergencyStore(deps.db, c.var.session.companyId);
   const row = store.row(grantor, c.var.session.accountId);
-  if (!row) return c.json(notFound, 404);
+  if (!row) return refuse(c, "not-found", 404);
   const state = releaseState(row, deps.now());
-  if (state === "waiting" || state === "released") return c.json({ error: "pending" }, 409);
+  if (state === "waiting" || state === "released") return refuse(c, "pending", 409);
   const statement = await signedStatement(deps, c, row, "emergency-request", row.grantee);
   const seconds = Math.floor(deps.now() / 1000);
   // A new request is later than the one before: an objection to that one stays with it
   const before = row.request === null ? -1 : Statement.parse(JSON.parse(row.request)).at;
   if (!statement || Math.abs(statement.at - seconds) > SKEW_SECONDS || statement.at <= before)
-    return c.json({ error: "invalid" }, 400);
+    return refuse(c, "invalid", 400);
   store.update(grantor, row.grantee, {
     request: JSON.stringify(statementToWire(statement)),
     requestedAt: deps.now(),
@@ -215,7 +221,7 @@ const request = (deps: Deps) => async (c: Env) => {
   // The grantor must learn of it within the waiting time to object (P-14)
   tell(deps, c, "emergency-requested", grantor);
   const until = releaseAt({ ...row, requestedAt: deps.now() }) ?? 0;
-  return c.json({ releaseAt: Math.floor(until / 1000) }, 201);
+  return reply(c, EmergencyRequestedWire, { releaseAt: Math.floor(until / 1000) }, 201);
 };
 
 /** The grantor objects to the running request or approves it early, naming its time */
@@ -224,11 +230,11 @@ const answer =
     const grantee = c.req.param("grantee") ?? "";
     const store = emergencyStore(deps.db, c.var.session.companyId);
     const row = store.row(c.var.session.accountId, grantee);
-    if (!row) return c.json(notFound, 404);
-    if (releaseState(row, deps.now()) !== "waiting") return c.json({ error: "not-waiting" }, 409);
+    if (!row) return refuse(c, "not-found", 404);
+    if (releaseState(row, deps.now()) !== "waiting") return refuse(c, "not-waiting", 409);
     const statement = await signedStatement(deps, c, row, kind, row.grantor);
     const requested = Statement.parse(JSON.parse(row.request ?? ""));
-    if (!statement || statement.at !== requested.at) return c.json({ error: "invalid" }, 400);
+    if (!statement || statement.at !== requested.at) return refuse(c, "invalid", 400);
     const text = JSON.stringify(statementToWire(statement));
     if (kind === "emergency-objection") {
       store.update(row.grantor, grantee, { objection: text });
@@ -238,7 +244,7 @@ const answer =
       audit(deps, c, "emergency-released", grantee);
     }
     tell(deps, c, "emergency-answered", grantee);
-    return c.json({ stored: true });
+    return reply(c, DoneWire, { stored: true });
   };
 
 const RELEASE_STATUS = { none: 404, waiting: 403, objected: 409 } as const;
@@ -257,7 +263,7 @@ const released = (deps: Deps, c: Env) => {
 
 const release = (deps: Deps) => (c: Env) => {
   const found = released(deps, c);
-  if (!found.row) return c.json({ error: found.refused }, RELEASE_STATUS[found.refused]);
+  if (!found.row) return refuse(c, found.refused, RELEASE_STATUS[found.refused]);
   const { row } = found;
   if (row.releasedAt === null) {
     emergencyStore(deps.db, c.var.session.companyId).update(row.grantor, row.grantee, {
@@ -267,19 +273,21 @@ const release = (deps: Deps) => (c: Env) => {
   }
   const grant = EmergencyGrant.parse(JSON.parse(row.grant));
   const keyBlock = grant.scope === "full" ? keysOf(deps.db, row.grantor)?.keyBlock : undefined;
-  return c.json({
-    packages: withoutDeleted(c.var.scope, JSON.parse(row.packages)),
-    request: JSON.parse(row.request ?? "null"),
-    approval: row.approval === null ? null : JSON.parse(row.approval),
+  return reply(c, ReleaseWire, {
+    packages: withoutDeleted(c.var.scope, storedJson(EmergencyPackages, row.packages)),
+    request: storedJson(Statement, row.request ?? "null"),
+    approval: row.approval === null ? null : storedJson(Statement, row.approval),
     keyBlock: keyBlock ? encodeBytes(new Uint8Array(keyBlock)) : null,
   });
 };
 
 const vaults = (deps: Deps) => (c: Env) => {
   const found = released(deps, c);
-  if (!found.row) return c.json({ error: found.refused }, RELEASE_STATUS[found.refused]);
+  if (!found.row) return refuse(c, found.refused, RELEASE_STATUS[found.refused]);
   const grant = EmergencyGrant.parse(JSON.parse(found.row.grant));
-  return c.json({ vaults: emergencyVaults(deps, c.var.scope, grant, found.row.grantor) });
+  return reply(c, EmergencyVaultsWire, {
+    vaults: emergencyVaults(deps, c.var.scope, grant, found.row.grantor),
+  });
 };
 
 export const emergencyRoutes = (deps: Deps) =>
@@ -287,7 +295,7 @@ export const emergencyRoutes = (deps: Deps) =>
     .get("/emergency", (c) => {
       const me = c.var.session.accountId;
       const store = emergencyStore(deps.db, c.var.session.companyId);
-      return c.json({
+      return reply(c, EmergencyListWire, {
         given: store.given(me).map(listed),
         received: store.received(me).map(listed),
         revocations: store.revocations(me),

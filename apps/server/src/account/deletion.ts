@@ -8,11 +8,21 @@
  * a rotation, which the managers' clients sign; where the device could, it signed its own removal
  * first. A vault nobody else is in goes with it; the last account of a company takes the company.
  */
-import { bytes, companyFate, DELETION_PURPOSE, deletionPlan, encodeBytes } from "@kennwort/core";
+import {
+  bytes,
+  ChallengeAnswer,
+  ChallengeWire,
+  companyFate,
+  DELETION_PURPOSE,
+  DeletedWire,
+  DeletionPlanWire,
+  DeletionRefusedWire,
+  deletionPlan,
+  encodeBytes,
+} from "@kennwort/core";
 import { verify } from "@kennwort/crypto";
 import { and, eq, gt } from "drizzle-orm";
 import { type Context, Hono } from "hono";
-import { z } from "zod";
 import type { ClientAddress, ClientEnv } from "../auth/client-address.ts";
 import {
   clearFailures,
@@ -27,11 +37,11 @@ import { accounts, loginChallenges, loginKeys, vaults } from "../db/schema.ts";
 import type { Notify } from "../notifications/notify.ts";
 import { membersOf, storedEntries } from "../sync/vault-chain.ts";
 import type { TenantEnv } from "../tenancy/routes.ts";
+import { refuse, reply } from "../web/reply.ts";
 import { eraseAccount, eraseCompany, eraseVault } from "./erase.ts";
 import { privacyRoutes } from "./privacy-export.ts";
 
 const CHALLENGE_MS = 2 * 60 * 1000;
-const Confirmation = z.object({ challengeId: z.string().min(1).max(64), signature: bytes(65) });
 
 export type DeletionDeps = {
   db: Db;
@@ -114,12 +124,12 @@ const erase = (db: Db, companyId: string, accountId: string, plan: Plan, at: num
 const deleteAccount = (deps: DeletionDeps) => async (c: Context<TenantEnv>) => {
   const { db, now, security = noSecurityEvents } = deps;
   const { session, scope } = c.var;
-  const parsed = Confirmation.safeParse(await c.req.json().catch(() => undefined));
-  if (!parsed.success) return c.json({ error: "invalid" }, 400);
+  const parsed = ChallengeAnswer.safeParse(await c.req.json().catch(() => undefined));
+  if (!parsed.success) return refuse(c, "invalid", 400);
   const at = now();
   const { accountId, companyId } = session;
   const challenge = takeChallenge(db, parsed.data.challengeId, accountId, at);
-  if (!challenge) return c.json({ error: "unknown-challenge" }, 401);
+  if (!challenge) return refuse(c, "unknown-challenge", 401);
   // Counted like a failed sign-in, for this device or session only (#180); every session Better
   // Auth makes has an ID, the account stands in only for an Authenticate that names none
   const origin =
@@ -127,18 +137,24 @@ const deleteAccount = (deps: DeletionDeps) => async (c: Context<TenantEnv>) => {
   const attempt = { accountId, address: deps.address(c.req.raw, c.env as ClientEnv) };
   if (isLocked(db, accountId, origin, at)) {
     security.signInWhileLocked(attempt);
-    return c.json({ error: "locked" }, 423);
+    return refuse(c, "locked", 423);
   }
   if (!confirmed(db, accountId, challenge.challenge, parsed.data.signature)) {
     const locked = failedSignIn(deps, accountId, origin, at);
     security.signInFailed({ ...attempt, way: challenge.way, at, locked });
-    return c.json({ error: "denied" }, 401);
+    return refuse(c, "denied", 401);
   }
   clearFailures(db, accountId, origin);
   const plan = planFor(db, companyId, accountId, at);
   const refused = refusal(plan);
-  if (refused) return c.json({ error: refused, vaults: plan.vaults["sole-manager"] }, 409);
-  if (!plan.company) return c.json({ error: "not-found" }, 404);
+  if (refused)
+    return reply(
+      c,
+      DeletionRefusedWire,
+      { error: refused, vaults: plan.vaults["sole-manager"] },
+      409,
+    );
+  if (!plan.company) return refuse(c, "not-found", 404);
   erase(db, companyId, accountId, plan, at);
   // Who deleted whom: the account itself, by ID only; the chain goes with an erased company
   if (plan.company !== "erase")
@@ -149,7 +165,7 @@ const deleteAccount = (deps: DeletionDeps) => async (c: Context<TenantEnv>) => {
       subject: accountId,
       signature: new Uint8Array(),
     });
-  return c.json({ deleted: true, company: plan.company === "erase" });
+  return reply(c, DeletedWire, { deleted: true, company: plan.company === "erase" });
 };
 
 export const deletionRoutes = (deps: DeletionDeps) =>
@@ -158,20 +174,20 @@ export const deletionRoutes = (deps: DeletionDeps) =>
     .get("/account/deletion", (c) => {
       const { accountId, companyId } = c.var.session;
       const plan = planFor(deps.db, companyId, accountId, deps.now());
-      return c.json({ ...plan, refused: refusal(plan) ?? null });
+      return reply(c, DeletionPlanWire, { ...plan, refused: refusal(plan) ?? null });
     })
     // A challenge only this session's account answers, and only for a deletion
     .post("/account/deletion/challenge", (c) => {
       const { accountId } = c.var.session;
       const key = deps.db.select().from(loginKeys).where(eq(loginKeys.accountId, accountId)).get();
-      if (!key) return c.json({ error: "no-keys" }, 409);
+      if (!key) return refuse(c, "no-keys", 409);
       const id = encodeBytes(deps.random(16));
       const challenge = encodeBytes(deps.random(32));
       deps.db
         .insert(loginChallenges)
         .values({ id, accountId, way: "delete", challenge, expiresAt: deps.now() + CHALLENGE_MS })
         .run();
-      return c.json({ challengeId: id, challenge, accountSalt: key.accountSalt });
+      return reply(c, ChallengeWire, { challengeId: id, challenge, accountSalt: key.accountSalt });
     })
     .delete("/account", deleteAccount(deps))
     // What the server keeps about the account, for the person to download (Art. 15 and 20 GDPR)

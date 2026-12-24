@@ -14,8 +14,8 @@ import {
   unlockWithPassphrase,
 } from "@kennwort/core";
 import { passphraseKeysWith } from "@kennwort/crypto";
-import { sql } from "drizzle-orm";
-import { companies } from "../db/schema.ts";
+import { eq, sql } from "drizzle-orm";
+import { companies, loginKeys } from "../db/schema.ts";
 import { invitationBody, signInSetup } from "../testing/sign-in-setup.ts";
 
 const quick = (p: string, salt: Uint8Array, key: Uint8Array, account: Uint8Array) =>
@@ -110,6 +110,21 @@ describe("setting up the company", () => {
     const second = await setUp(setup);
     expect(second.response.status).toBe(201);
     expect(setup.db.select().from(companies).all()).toHaveLength(2);
+  });
+
+  it("answers no keys without the salt that opens them", async () => {
+    const setup = await signInSetup({ setupCode: CODE, empty: true });
+    const { company, response } = await setUp(setup);
+    const { token } = (await response.json()) as { token: string };
+    const body = { ...keysOf(company.owner.upload), certificate: toWire(company.certificate) };
+    await setup.request("/api/account/keys", { method: "PUT", token, body });
+    expect((await setup.request("/api/account/keys", { token })).status).toBe(200);
+    setup.db
+      .delete(loginKeys)
+      .where(eq(loginKeys.accountId, encodeBytes(company.owner.accountId)))
+      .run();
+    const answer = await setup.request("/api/account/keys", { token });
+    expect([answer.status, await answer.json()]).toEqual([404, { error: "not-found" }]);
   });
 
   it("refuses a wrong code, and any setup on a server without a code", async () => {

@@ -85,8 +85,15 @@ export type AuditEvent = z.infer<typeof AuditEvent>;
 /** The export for auditors, as GET /api/audit returns it; parsed before verifyAudit */
 export const AuditExport = z.object({ companyId: z.string(), events: z.array(AuditEvent) });
 export type AuditExport = z.infer<typeof AuditExport>;
-/** GET /api/audit, page by page: where the next page starts, null after the last (#181) */
-export const AuditPageWire = AuditExport.extend({ next: z.number().int().positive().nullable() });
+const place = z.number().int().positive().nullable();
+/**
+ * GET /api/audit, page by page: where the next page starts (#181), or for a page read backwards
+ * the end of the one before it (#184); null where no more follows
+ */
+export const AuditPageWire = z.union([
+  AuditExport.extend({ next: place }),
+  AuditExport.extend({ previous: place }),
+]);
 
 /** POST /api/audit: an action the client signs itself (P-20) */
 export const ClientEventRequest = z.object({

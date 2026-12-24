@@ -1,6 +1,7 @@
 // Notifications (K-602, docs/sicherheitsdesign.md P-24): rows per account written from events the
 // server handles anyway, which kinds go out as push, the devices' push addresses and the VAPID key.
 // IDs only: a vault's or an entry's name never reaches the server, the client finds it locally.
+import type { NotificationKind } from "@kennwort/core";
 import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import { accounts, companies } from "./schema.ts";
 
@@ -14,7 +15,7 @@ export const notifications = sqliteTable(
     accountId: text("account_id")
       .notNull()
       .references(() => accounts.id),
-    kind: text("kind").notNull(),
+    kind: text("kind").$type<NotificationKind>().notNull(),
     /** What it is about, by ID: a vault, an entry, an invitation, a link or an account */
     subject: text("subject"),
     /** Who caused it, by account ID */

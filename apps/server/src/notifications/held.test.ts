@@ -171,7 +171,7 @@ describe("the notice of a new device and the device it warns of (#196)", () => {
           id: `newer-${index}`,
           companyId: encodeBytes(owner.company.companyId),
           accountId: encodeBytes(owner.owner.accountId),
-          kind: "update-available",
+          kind: "update-available" as const,
           subject: null,
           actor: null,
           createdAt: owner.setup.clock.now() + index,

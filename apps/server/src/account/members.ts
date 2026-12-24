@@ -5,17 +5,19 @@
  * and the MAC go only to the invitation's creator, whose client alone can open the secret.
  */
 import {
-  bytes,
   type Certificate,
   CertificateWire,
+  DoneWire,
   encodeBytes,
-  RECOVERY_GRANT_LENGTH,
-  ROOT_GRANT_LENGTH,
+  MembersWire,
+  RoleChange,
+  RoleChangedWire,
+  RootGrantWire,
   toWire,
 } from "@kennwort/core";
 import { and, eq, inArray, isNull, or } from "drizzle-orm";
 import { type Context, Hono } from "hono";
-import { z } from "zod";
+import type { z } from "zod";
 import type { Db } from "../db/database.ts";
 import {
   accountKeys,
@@ -32,6 +34,7 @@ import {
   vaultRequests,
 } from "../db/schema.ts";
 import type { TenantEnv } from "../tenancy/routes.ts";
+import { refuse, reply, storedJson } from "../web/reply.ts";
 import { nameMember, storedName } from "./member-name.ts";
 import { supersededOf } from "./rekey.ts";
 
@@ -86,7 +89,7 @@ const membersOf = (db: Db, companyId: string, me: string) => {
       name: invited.get(row.id)?.label ?? linked.get(row.id) ?? null,
       xwingPublicKey: key ? encodeBytes(key.xwingPublicKey) : null,
       edPublicKey: key ? encodeBytes(key.edPublicKey) : null,
-      certificate: key?.certificate ? JSON.parse(key.certificate) : null,
+      certificate: key?.certificate ? storedJson(CertificateWire, key.certificate) : null,
       invitation: pending(me, key, invited.get(row.id)),
       // Whom to ask for the confirmation, told to the invited account only (#179)
       invitedBy: row.id === me ? (invited.get(row.id)?.createdBy ?? null) : null,
@@ -105,13 +108,6 @@ const laterThanEarlier = (db: Db, accountId: string, issuedAt: number) =>
     const parsed = CertificateWire.safeParse(earlier);
     return parsed.success && parsed.data.issuedAt < issuedAt;
   });
-
-const RoleChange = z.object({
-  certificate: CertificateWire,
-  rootGrant: bytes(ROOT_GRANT_LENGTH).optional(),
-  /** The company recovery key for a new owner, while the company has one (K-307 part c) */
-  recoveryGrant: bytes(RECOVERY_GRANT_LENGTH).optional(),
-});
 
 type Keys = typeof accountKeys.$inferSelect;
 type Member = typeof accounts.$inferSelect;
@@ -215,7 +211,7 @@ const removeMember = (db: Db, now: () => number) => (c: Context<TenantEnv>) => {
   const { scope, session } = c.var;
   const member = scope.account(c.req.param("id") ?? "");
   const refused = removal(scope.account(session.accountId), member);
-  if (refused) return c.json({ error: refused }, REMOVAL_STATUS[refused]);
+  if (refused) return refuse(c, refused, REMOVAL_STATUS[refused]);
   const left = member as Member;
   leave(db, left, now());
   scope.audit({
@@ -225,27 +221,28 @@ const removeMember = (db: Db, now: () => number) => (c: Context<TenantEnv>) => {
     subject: left.id,
     signature: new Uint8Array(),
   });
-  return c.json({ left: true });
+  return reply(c, DoneWire, { left: true });
 };
 
 export const memberRoutes = ({ db, now }: { db: Db; now: () => number }) =>
   new Hono<TenantEnv>()
     .get("/members", (c) =>
-      c.json({ members: membersOf(db, c.var.session.companyId, c.var.session.accountId) }),
+      reply(c, MembersWire, {
+        members: membersOf(db, c.var.session.companyId, c.var.session.accountId),
+      }),
     )
     // An admin's client certifies a member's bundle once it checked the MAC (P-08 step 4)
     .put("/members/:id/certificate", async (c) => {
       const { scope, session } = c.var;
       const me = scope.account(session.accountId);
-      if (!me || (me.role !== "owner" && me.role !== "admin"))
-        return c.json({ error: "forbidden" }, 403);
+      if (!me || (me.role !== "owner" && me.role !== "admin")) return refuse(c, "forbidden", 403);
       const member = scope.account(c.req.param("id"));
-      if (!member) return c.json({ error: "not-found" }, 404);
+      if (!member) return refuse(c, "not-found", 404);
       const parsed = CertificateWire.safeParse(await c.req.json().catch(() => undefined));
-      if (!parsed.success) return c.json({ error: "invalid" }, 400);
+      if (!parsed.success) return refuse(c, "invalid", 400);
       const certificate = parsed.data;
       const keys = db.select().from(accountKeys).where(eq(accountKeys.accountId, member.id)).get();
-      if (!keys) return c.json({ error: "no-keys" }, 409);
+      if (!keys) return refuse(c, "no-keys", 409);
       // Only for this member, this company, its uploaded keys and the role it has, and after a
       // renewal of its keys (P-12) issued later than every certificate it had
       if (
@@ -253,7 +250,7 @@ export const memberRoutes = ({ db, now }: { db: Db; now: () => number }) =>
         certificate.role !== member.role ||
         !laterThanEarlier(db, member.id, certificate.issuedAt)
       )
-        return c.json({ error: "invalid" }, 400);
+        return refuse(c, "invalid", 400);
       const stored = db
         .update(accountKeys)
         .set({
@@ -264,7 +261,7 @@ export const memberRoutes = ({ db, now }: { db: Db; now: () => number }) =>
         .where(and(eq(accountKeys.accountId, member.id), isNull(accountKeys.certificate)))
         .returning()
         .get();
-      if (!stored) return c.json({ error: "certified" }, 409);
+      if (!stored) return refuse(c, "certified", 409);
       scope.audit({
         time: now(),
         actor: me.id,
@@ -272,21 +269,21 @@ export const memberRoutes = ({ db, now }: { db: Db; now: () => number }) =>
         subject: member.id,
         signature: new Uint8Array(),
       });
-      return c.json({ certified: true });
+      return reply(c, DoneWire, { certified: true });
     })
     // An owner gives another account a new role (K-304 part 3): a new certificate by the root, and
     // for owners and admins the root key wrapped to them. Never one's own role, so one owner stays
     .put("/members/:id/role", async (c) => {
       const { scope, session } = c.var;
       const me = scope.account(session.accountId);
-      if (me?.role !== "owner") return c.json({ error: "forbidden" }, 403);
+      if (me?.role !== "owner") return refuse(c, "forbidden", 403);
       const member = scope.account(c.req.param("id"));
-      if (!member) return c.json({ error: "not-found" }, 404);
-      if (member.id === me.id) return c.json({ error: "own-role" }, 409);
+      if (!member) return refuse(c, "not-found", 404);
+      if (member.id === me.id) return refuse(c, "own-role", 409);
       const parsed = RoleChange.safeParse(await c.req.json().catch(() => undefined));
-      if (!parsed.success) return c.json({ error: "invalid" }, 400);
+      if (!parsed.success) return refuse(c, "invalid", 400);
       const keys = db.select().from(accountKeys).where(eq(accountKeys.accountId, member.id)).get();
-      if (!keys?.certificate) return c.json({ error: "not-certified" }, 409);
+      if (!keys?.certificate) return refuse(c, "not-certified", 409);
       const { certificate, rootGrant, recoveryGrant } = parsed.data;
       // The root key goes with an owner's or admin's role and with no other; the recovery key, while
       // the company has one, with an owner's and no other (K-307 part c)
@@ -298,9 +295,8 @@ export const memberRoutes = ({ db, now }: { db: Db; now: () => number }) =>
         (certificate.role === "member") !== (rootGrant === undefined) ||
         (certificate.role === "owner" && recoveryKept) !== (recoveryGrant !== undefined)
       )
-        return c.json({ error: "invalid" }, 400);
-      if (!storeRole(db, now(), me.id, member, parsed.data))
-        return c.json({ error: "forbidden" }, 403);
+        return refuse(c, "invalid", 400);
+      if (!storeRole(db, now(), me.id, member, parsed.data)) return refuse(c, "forbidden", 403);
       scope.audit({
         time: now(),
         actor: me.id,
@@ -308,7 +304,7 @@ export const memberRoutes = ({ db, now }: { db: Db; now: () => number }) =>
         subject: member.id,
         signature: new Uint8Array(),
       });
-      return c.json({ role: certificate.role });
+      return reply(c, RoleChangedWire, { role: certificate.role });
     })
     .put("/members/:id/name", nameMember(db, now))
     .delete("/members/:id", removeMember(db, now))
@@ -319,6 +315,6 @@ export const memberRoutes = ({ db, now }: { db: Db; now: () => number }) =>
         .where(eq(rootGrants.accountId, c.var.session.accountId))
         .get();
       return grant
-        ? c.json({ rootGrant: encodeBytes(grant.wrapped) })
-        : c.json({ error: "not-found" }, 404);
+        ? reply(c, RootGrantWire, { rootGrant: encodeBytes(grant.wrapped) })
+        : refuse(c, "not-found", 404);
     });

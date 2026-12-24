@@ -4,12 +4,14 @@
  */
 
 import type { AuditEvent, AuditFields } from "@kennwort/core";
+import { RootChangeWire } from "@kennwort/core";
 import { and, asc, eq } from "drizzle-orm";
 import { auditCount, auditHas, auditPage, auditPageBefore, recordAudit } from "../audit/store.ts";
 import type { Db } from "../db/database.ts";
 import { accounts, companies, rootChanges } from "../db/schema.ts";
 import { syncScope } from "../sync/scope.ts";
 import { shareScope } from "../sync/share-scope.ts";
+import { storedJson } from "../web/reply.ts";
 
 export const companyScope = (db: Db, companyId: string) => ({
   ...syncScope(db, companyId),
@@ -33,7 +35,7 @@ export const companyScope = (db: Db, companyId: string) => ({
       .where(eq(rootChanges.companyId, companyId))
       .orderBy(asc(rootChanges.id))
       .all()
-      .map((row) => JSON.parse(row.change) as unknown),
+      .map((row) => storedJson(RootChangeWire, row.change)),
   accounts: () => db.select().from(accounts).where(eq(accounts.companyId, companyId)).all(),
   account: (accountId: string) =>
     db

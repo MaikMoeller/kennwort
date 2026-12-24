@@ -120,6 +120,19 @@ describe("a person without an account", () => {
     expect((await s.enrol(ticket ?? "")).status).toBe(410);
   });
 
+  it("answers a ticket for a company without a root key as not found, not with an empty key", async () => {
+    const s = await oidcWeber();
+    await s.openEnrolment();
+    const { ticket } = await s.login(SANDRA);
+    s.w.o.setup.db
+      .update(companies)
+      .set({ rootPublicKey: null })
+      .where(eq(companies.id, s.companyId))
+      .run();
+    const answer = await s.request("/auth/oidc/ticket", { body: { ticket } });
+    expect([answer.status, await answer.json()]).toEqual([404, { error: "not-found" }]);
+  });
+
   it("lets only owners and admins open enrolment", async () => {
     const s = await oidcWeber();
     expect((await s.openEnrolment(true, s.w.annaToken)).status).toBe(403);

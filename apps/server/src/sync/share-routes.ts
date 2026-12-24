@@ -4,18 +4,27 @@
  * their shares and fetches the newest record of exactly the shared entries, nothing else of the
  * vault. Signature, binding and the entry key are the recipient's client to check (openShared).
  */
-import { encodeBytes, isTombstone, recordToWire, Share, shareToWire } from "@kennwort/core";
+import {
+  DoneWire,
+  EntryRecord,
+  encodeBytes,
+  isTombstone,
+  recordToWire,
+  Share,
+  SharesWire,
+  shareToWire,
+} from "@kennwort/core";
 import type { Context } from "hono";
 import { Hono } from "hono";
 import type { Db } from "../db/database.ts";
 import { type Notify, noNotify } from "../notifications/notify.ts";
 import type { TenantEnv } from "../tenancy/routes.ts";
+import { refuse, reply } from "../web/reply.ts";
 import { roleIn } from "./routes.ts";
 
 type Deps = { db: Db; now: () => number; notify?: Notify };
 type Env = Context<TenantEnv>;
 
-const notFound = { error: "not-found" } as const;
 const mayShare = (role: string | undefined) => role === "edit" || role === "manage";
 
 /** Why the server does not store this share for the entry in the path; undefined when it does */
@@ -30,7 +39,7 @@ const refusal = (c: Env, share: Share, vaultId: string, entryId: string) => {
     return [{ error: "invalid" }, 400] as const;
   const newest = c.var.scope.versions(vaultId, entryId)?.at(-1);
   // Nothing to share: no such entry, or one deleted for good (P-09)
-  if (!newest || isTombstone(newest)) return [notFound, 404] as const;
+  if (!newest || isTombstone(newest)) return [{ error: "not-found" }, 404] as const;
   return undefined;
 };
 
@@ -40,13 +49,13 @@ export const shareRoutes = ({ db, now, notify = noNotify }: Deps) => {
     .put("/vaults/:vaultId/entries/:entryId/shares", async (c) => {
       const { vaultId, entryId } = c.req.param();
       const role = roleIn(db, c, vaultId, now());
-      if (!role) return c.json(notFound, 404);
+      if (!role) return refuse(c, "not-found", 404);
       // Only who may change the entry hands out its key; a reader could not revoke it later
-      if (!mayShare(role)) return c.json({ error: "forbidden" }, 403);
+      if (!mayShare(role)) return refuse(c, "forbidden", 403);
       const parsed = Share.safeParse(await c.req.json().catch(() => undefined));
-      if (!parsed.success) return c.json({ error: "invalid" }, 400);
+      if (!parsed.success) return refuse(c, "invalid", 400);
       const refused = refusal(c, parsed.data, vaultId, entryId);
-      if (refused) return c.json(refused[0], refused[1]);
+      if (refused) return refuse(c, refused[0].error, refused[1]);
       const recipient = encodeBytes(parsed.data.recipient);
       // A share made anew (a new key after a rotation) is no news to its recipient (K-602)
       const known = c.var.scope
@@ -61,23 +70,25 @@ export const shareRoutes = ({ db, now, notify = noNotify }: Deps) => {
           subject: entryId,
           actor: c.var.session.accountId,
         });
-      return c.json({ stored: true });
+      return reply(c, DoneWire, { stored: true });
     })
     .get("/vaults/:vaultId/entries/:entryId/shares", (c) => {
       const { vaultId, entryId } = c.req.param();
-      if (!roleIn(db, c, vaultId, now())) return c.json(notFound, 404);
-      return c.json({ shares: c.var.scope.shares(vaultId, entryId).map(shareToWire) });
+      if (!roleIn(db, c, vaultId, now())) return refuse(c, "not-found", 404);
+      return reply(c, SharesWire, {
+        shares: c.var.scope.shares(vaultId, entryId).map(shareToWire),
+      });
     })
     .delete("/vaults/:vaultId/entries/:entryId/shares/:recipient", (c) => {
       const { vaultId, entryId, recipient } = c.req.param();
       const role = roleIn(db, c, vaultId, now());
-      if (!role) return c.json(notFound, 404);
-      if (!mayShare(role)) return c.json({ error: "forbidden" }, 403);
+      if (!role) return refuse(c, "not-found", 404);
+      if (!mayShare(role)) return refuse(c, "forbidden", 403);
       c.var.scope.unshare(vaultId, entryId, recipient);
-      return c.json({ ok: true });
+      return reply(c, DoneWire, { ok: true });
     })
     .get("/shared", (c) =>
-      c.json({
+      reply(c, SharesWire, {
         shares: c.var.scope.sharedWith(c.var.session.accountId, seconds()).map(shareToWire),
       }),
     )
@@ -85,8 +96,8 @@ export const shareRoutes = ({ db, now, notify = noNotify }: Deps) => {
       const { vaultId, entryId } = c.req.param();
       // Without a valid share the entry does not exist for this account: the same answer either way
       if (!c.var.scope.isSharedWith(c.var.session.accountId, vaultId, entryId, seconds()))
-        return c.json(notFound, 404);
+        return refuse(c, "not-found", 404);
       const record = c.var.scope.versions(vaultId, entryId)?.at(-1);
-      return record ? c.json(recordToWire(record)) : c.json(notFound, 404);
+      return record ? reply(c, EntryRecord, recordToWire(record)) : refuse(c, "not-found", 404);
     });
 };
