@@ -124,9 +124,15 @@ test.describe("the phone", { tag: "@phone" }, () => {
       expect(box.width).toBeGreaterThanOrEqual(44);
       expect(box.height).toBeGreaterThanOrEqual(44);
       // A column narrower than the name would let it reach into its neighbors
-      const name = await boxOf(tab.locator("span"));
+      const label = tab.locator("span");
+      const name = await boxOf(label);
       expect(name.x).toBeGreaterThanOrEqual(box.x);
       expect(name.x + name.width).toBeLessThanOrEqual(box.x + box.width);
+      // Cut off with an ellipsis, the name would be wider than its own box
+      expect(
+        await label.evaluate((el) => el.scrollWidth <= el.clientWidth),
+        (await label.textContent()) ?? "",
+      ).toBe(true);
     }
     await expectNoSidewaysScroll(page);
   });
