@@ -274,11 +274,11 @@ const newestOf = (certificates: readonly Certificate[]) =>
  */
 const namesOf = (
   root: Uint8Array,
-  view: Pick<MemberView, "status" | "certificate" | "previous">,
+  view: Pick<MemberView, "status" | "certificate"> & { previous: readonly Certificate[] },
   listed: string | null,
 ): Pick<MemberView, "name" | "unconfirmedName"> => {
   if (view.status === "invalid") return { name: null, unconfirmedName: null };
-  const certificate = view.certificate ?? newestOf(view.previous ?? []);
+  const certificate = view.certificate ?? newestOf(view.previous);
   const claimed = certificate?.name ?? listed;
   return certificate?.name !== undefined && isCertified(root, certificate)
     ? { name: certificate.name, unconfirmedName: null }

@@ -1,40 +1,21 @@
 // kennwort/log/v2 (P-06): the entries of a vault's rename and deletion against vectors computed
 // with libsodium and node:crypto (packages/crypto/vectors/generate-log-v2.ts)
-import { readFileSync } from "node:fs";
 import { verify } from "@kennwort/crypto";
+import vectors from "@kennwort/crypto/vectors/log-v2.json" with { type: "json" };
 import { describe, expect, it } from "vitest";
 import { entryBytes, entryHash, type LogFields, signEntry } from "./log-entry.ts";
 import { nameCommitment } from "./vault-life.ts";
 
-type Vector = {
-  name: string;
-  action: "rename" | "delete";
-  seed: string;
-  publicKey: string;
-  vaultId: string;
-  signerId: string;
-  seq: number;
-  prevHash: string;
-  epoch: number;
-  time: number;
-  sealedName: string;
-  nameCommitment: string;
-  entry: string;
-  signature: string;
-  hash: string;
-};
-const file = new URL("../../../crypto/vectors/log-v2.json", import.meta.url);
-const vectors = (JSON.parse(readFileSync(file, "utf8")) as { entries: Vector[] }).entries;
 const fromHex = (text: string) => Uint8Array.from(Buffer.from(text, "hex"));
 const hex = (bytes: Uint8Array) => Buffer.from(bytes).toString("hex");
 
-describe.each(vectors)("log v2 vector: $name", (vector) => {
+describe.each(vectors.entries)("log v2 vector: $name", (vector) => {
   const fields: LogFields = {
     vaultId: fromHex(vector.vaultId),
     seq: vector.seq,
     prevHash: fromHex(vector.prevHash),
     epoch: vector.epoch,
-    action: vector.action,
+    action: vector.action as LogFields["action"],
     accountId: fromHex(vector.signerId),
     fingerprint: new Uint8Array(),
     role: "",

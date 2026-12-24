@@ -1,4 +1,4 @@
-import { ed25519KeyPair, open, xwingKeyPair } from "@kennwort/crypto";
+import { ed25519KeyPair, open, seal, xwingKeyPair } from "@kennwort/crypto";
 import { describe, expect, it } from "vitest";
 import { encodeBytes } from "../sync/bytes.ts";
 import { isCertified } from "./certificate.ts";
@@ -68,6 +68,12 @@ describe("newInvitation", () => {
     expect(a.id).not.toEqual(b.id);
     expect(a.secret).not.toEqual(b.secret);
   });
+
+  it("seals nothing under an account key the lock overwrote", () => {
+    expect(() => newInvitation(new Uint8Array(32), jonas.accountId)).toThrow(
+      new RangeError("account key is overwritten"),
+    );
+  });
 });
 
 describe("certifyInvited", () => {
@@ -126,6 +132,20 @@ describe("certifyInvited", () => {
     expect(certifyInvited(jonas, moved)).toEqual({ ok: false, error: "not-mine" });
     const admin = { ...jonas, accountId: new Uint8Array(16).fill(0xa2) };
     expect(certifyInvited(admin, pending)).toEqual({ ok: false, error: "not-mine" });
+  });
+
+  it("opens nothing under an overwritten account key, where the server could have sealed it", () => {
+    const { invitation, pending } = invitedAnna();
+    const overwritten = new Uint8Array(32);
+    const sealedSecret = seal(overwritten, invitation.secret, {
+      purpose: "invite-secret",
+      context: [jonas.accountId, invitation.id],
+    });
+    const planted = { ...pending, invitation: { ...pending.invitation, sealedSecret } };
+    expect(certifyInvited({ ...jonas, accountKey: overwritten }, planted)).toEqual({
+      ok: false,
+      error: "not-mine",
+    });
   });
 
   it("certifies one account per invitation; the same one again, another never", () => {

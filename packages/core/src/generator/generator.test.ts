@@ -1,5 +1,5 @@
 import { digest, randomBytes } from "@kennwort/crypto";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { effLargeWords } from "./eff-large.ts";
 import {
   AMBIGUOUS,
@@ -111,6 +111,42 @@ describe("password", () => {
     // 7 capitals), then a, seven times A, then Fisher–Yates swaps with j = 0: the a moves last
     const given = randomBelow(numbers(...Array.from({ length: 17 }, () => 0)));
     expect(password({ length: 8, digits: false, symbols: false }, given)).toBe("AAAAAAAa");
+  });
+
+  describe("letters only, 8 long: 52^8 − 2 · 26^8 passwords", () => {
+    const letters = { length: 8, digits: false, symbols: false };
+    const all = 52n ** 8n - 2n * 26n ** 8n;
+    /** The draws as bigBelow asks for them, the top 14 bits and then 32; zeros after them */
+    const drawing = (...draws: bigint[]) => {
+      const queue = draws.flatMap((draw) => [Number(draw >> 32n), Number(draw & 0xffffffffn)]);
+      return () => queue.shift() ?? 0;
+    };
+    const lowerIn = (made: string) => [...made].filter((c) => LOWER.includes(c)).length;
+
+    it("draws again at the number of all passwords, and takes the last one below it", () => {
+      expect(lowerIn(password(letters, drawing(all - 1n)))).toBe(7);
+      expect(lowerIn(password(letters, drawing(all, all - 1n)))).toBe(7);
+    });
+
+    it("gives each split exactly as many draws as it has passwords", () => {
+      const oneLower = 8n * 26n ** 8n;
+      expect(lowerIn(password(letters, drawing(oneLower - 1n)))).toBe(1);
+      expect(lowerIn(password(letters, drawing(oneLower)))).toBe(2);
+    });
+  });
+
+  it("works out the splits of a length once: the panel makes a password on every change", () => {
+    const options = { ...allOn, length: 63 };
+    const from = vi.spyOn(Array, "from");
+    try {
+      password(options, below);
+      const first = from.mock.calls.length;
+      expect(first).toBeGreaterThan(63);
+      password(options, below);
+      expect(from.mock.calls.length - first).toBeLessThan(10);
+    } finally {
+      from.mockRestore();
+    }
   });
 
   it("is uniform over all passwords that hold every kind (review of K-306 part 3)", () => {

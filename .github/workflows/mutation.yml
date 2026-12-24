@@ -17,8 +17,12 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Four parts side by side; core's three `mutate` lists together are exactly the `mutate` of
-  # packages/core/stryker.config.json
+  # The parts run side by side; core's `mutate` lists together are exactly the `mutate` of
+  # packages/core/stryker.config.json, core-rest taking every folder no other part names. A mutant of
+  # a constant runs every test its part is given, so each part names the tests that use its code:
+  # leaving tests out can only miss a kill, never invent one. A mutant that runs out of time does
+  # count as killed: the limits in stryker.config.json leave room for the whole part on a busy
+  # runner, and the report names every such mutant
   mutation:
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -29,17 +33,34 @@ jobs:
           - part: crypto
             package: packages/crypto
             mutate: ""
-          - part: core-sync
-            package: packages/core
-            mutate: "src/sync/**/*.ts,!src/**/*.test.ts,!src/**/test/**"
           - part: core-import
             package: packages/core
             mutate: "src/import/**/*.ts,!src/**/*.test.ts,!src/**/test/**"
-            # Only the parsers' own tests use them (vitest.stryker.config.ts)
             tests: "src/import/**/*.test.ts"
+          - part: core-sync
+            package: packages/core
+            mutate: "src/sync/**/*.ts,!src/**/*.test.ts,!src/**/test/**"
+            tests: "src/{*,!(import)/**/*}.test.ts"
+          - part: core-account
+            package: packages/core
+            mutate: "src/account/**/*.ts,!src/**/*.test.ts,!src/**/test/**"
+            tests: "src/{*,!(import)/**/*}.test.ts"
+          - part: core-membership
+            package: packages/core
+            mutate: "src/membership/**/*.ts,!src/**/*.test.ts,!src/**/test/**"
+            tests: "src/{membership,adversary}/**/*.test.ts"
+          - part: core-export
+            package: packages/core
+            mutate: "src/export/**/*.ts,src/audit/**/*.ts,!src/**/*.test.ts,!src/**/test/**"
+            tests: "src/{export,audit}/**/*.test.ts"
+          - part: core-login
+            package: packages/core
+            mutate: "src/auth/**/*.ts,src/headers/**/*.ts,src/leaks/**/*.ts,src/links/**/*.ts,src/notifications/**/*.ts,src/totp/**/*.ts,src/webauthn/**/*.ts,!src/**/*.test.ts,!src/**/test/**"
+            tests: "src/{auth,headers,leaks,links,notifications,totp,webauthn}/**/*.test.ts"
           - part: core-rest
             package: packages/core
-            mutate: "src/**/*.ts,!src/sync/**,!src/import/**,!src/**/*.test.ts,!src/**/test/**"
+            mutate: "src/**/*.ts,!src/import/**,!src/sync/**,!src/account/**,!src/membership/**,!src/export/**,!src/audit/**,!src/auth/**,!src/headers/**,!src/leaks/**,!src/links/**,!src/notifications/**,!src/totp/**,!src/webauthn/**,!src/**/*.test.ts,!src/**/test/**"
+            tests: "src/{*,!(import|sync|account|membership|export|audit|auth|headers|leaks|links|notifications|totp|webauthn)/**/*}.test.ts"
     name: mutation (${{ matrix.part }})
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -53,3 +74,9 @@ jobs:
           STRYKER_TESTS: ${{ matrix.tests || 'src/**/*.test.ts' }}
         run: |
           if [ -n "$MUTATE" ]; then bunx stryker run --mutate "$MUTATE"; else bunx stryker run; fi
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutation-${{ matrix.part }}
+          path: ${{ matrix.package }}/reports/mutation/
+          retention-days: 14

@@ -55,12 +55,14 @@ jobs:
           target: google_apis
           disable-animations: true
           working-directory: apps/mobile/src-tauri/gen/android
-          # Install the app, choose Kennwort as the autofill service, then run the instrumented test
+          # Install the app, choose Kennwort as the autofill service, then run the instrumented test.
+          # -x: the Rust library is already in the app from the step above, and Gradle can only build
+          # it while `tauri android build` runs (it reads that command's cli-options-server.json)
           script: |
-            ./gradlew installUniversalDebug
+            ./gradlew installUniversalDebug -x rustBuildUniversalDebug
             adb shell settings put secure autofill_service app.kennwort/.autofill.KennwortAutofillService
             adb shell dumpsys autofill | grep -i kennwort
-            ./gradlew connectedUniversalDebugAndroidTest
+            ./gradlew connectedUniversalDebugAndroidTest -x rustBuildUniversalDebug
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
