@@ -18,6 +18,7 @@ export {
   certify,
   isCertified,
 } from "./certificate.ts";
+export { PolicySavedWire, RoleChange, RoleChangedWire } from "./change-wire.ts";
 export { earlierRoots, withEarlierCertificates } from "./earlier-roots.ts";
 export {
   checkGrant,
@@ -45,6 +46,7 @@ export {
   type EmergencyList,
   EmergencyListWire,
   EmergencyPackages,
+  EmergencyRequestedWire,
   type EmergencyVaults,
   EmergencyVaultsWire,
   GrantUpload,
@@ -95,6 +97,7 @@ export {
   sameMemberName,
 } from "./member-name.ts";
 export {
+  CompanyAnswerWire,
   CompanyWire,
   certifyEnrolled,
   certifyRenewed,

@@ -36,7 +36,7 @@ export type Policy = z.infer<typeof PolicyWire>;
 export type UnsignedPolicy = Omit<Policy, "signature">;
 
 /** The policy as JSON for the wire; PolicyWire reads it back */
-export const policyToWire = (p: Policy) => ({
+export const policyToWire = (p: Policy): z.input<typeof PolicyWire> => ({
   companyId: encodeBytes(p.companyId),
   version: p.version,
   lockAfterMinutes: p.lockAfterMinutes,

@@ -29,5 +29,8 @@ export const OidcStatusWire = z.object({
 });
 export type OidcStatus = z.infer<typeof OidcStatusWire>;
 
+/** PUT /api/oidc/enrolment, and its answer: whether people of the provider may enrol */
+export const EnrolmentWire = z.object({ open: z.boolean() });
+
 /** Where a signed-in account goes to link itself: the provider's authorization address */
 export const OidcLinkWire = z.object({ url: z.url({ protocol: /^https?$/ }) });

@@ -1,7 +1,9 @@
 import { ed25519KeyPair, rootFingerprint, xwingKeyPair } from "@kennwort/crypto";
 import { describe, expect, it } from "vitest";
+import { needsAllOf, refuses } from "../sync/test/wire-cases.ts";
 import { type Certificate, certify } from "./certificate.ts";
 import {
+  CompanyAnswerWire,
   CompanyWire,
   checkMembers,
   MembersWire,
@@ -72,6 +74,19 @@ describe("CompanyWire", () => {
     expect(CompanyWire.safeParse({ id: "weber", rootPublicKey: null, policy: {} }).success).toBe(
       false,
     );
+  });
+});
+
+describe("CompanyAnswerWire", () => {
+  it("says when the company was set up as well", () => {
+    const answer = { id: "weber", rootPublicKey: null, createdAt: 5 };
+    expect(CompanyAnswerWire.parse(answer)).toEqual({
+      ...answer,
+      policy: null,
+      recoveryPublicKey: null,
+    });
+    needsAllOf(CompanyAnswerWire, answer);
+    refuses(CompanyAnswerWire, answer, { createdAt: [1.5, "5"] });
   });
 });
 

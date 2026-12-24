@@ -4,16 +4,16 @@
  * record that does not parse is left out, and if the device knew it, pull reports it as missing.
  */
 import { z } from "zod";
+import { LimitWire } from "../server/wire.ts";
 import { bytes, encodeBytes } from "./bytes.ts";
 import type { SyncServer } from "./memory-server.ts";
-import { EntryRecord, parseJson, recordToWire } from "./record.ts";
+import { ConflictWire, EntryRecord, parseJson, recordToWire } from "./record.ts";
 import { parseSse } from "./sse.ts";
 
 export type Connection = { fetch: typeof fetch; baseUrl: string; token: string };
 
-const Conflict = z.object({ current: z.unknown() });
 /** A limit of the server that keeps this record out (#181) */
-const Limit = z.object({ error: z.literal("limit"), limit: z.enum(["versions", "storage"]) });
+const Limit = LimitWire.extend({ limit: LimitWire.shape.limit.extract(["versions", "storage"]) });
 const Change = z.object({ entryId: bytes(16), version: z.number().int().positive() });
 const ParsedChange = z.object({ ok: z.literal(true), value: Change });
 export type LiveEvent = { type: "ready" } | ({ type: "change" } & z.infer<typeof Change>);
@@ -56,9 +56,8 @@ export const httpServer = (connection: Connection, vaultId: Uint8Array): SyncSer
     const limit = Limit.safeParse(response.status === 403 ? body : undefined);
     if (limit.success) return { ok: false, refused: limit.data.limit };
     if (response.status !== 409) throw unexpected("push", response.status);
-    const conflict = Conflict.safeParse(body);
-    const current = EntryRecord.safeParse(conflict.success ? conflict.data.current : undefined);
-    return { ok: false, current: current.success ? current.data : undefined };
+    const conflict = ConflictWire.safeParse(body);
+    return { ok: false, current: conflict.data?.current ?? undefined };
   },
   versions: async (entryId) => {
     const url = `${vaultUrl(connection, vaultId)}/entries/${encodeBytes(entryId)}/versions`;

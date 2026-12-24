@@ -3,6 +3,7 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { encodeBytes } from "../sync/bytes.ts";
 import { anna, jonas } from "../sync/test/fixtures.ts";
+import { around, b, needsAllOf, raw, refuses } from "../sync/test/wire-cases.ts";
 import { toWire } from "../sync/wire.ts";
 import {
   AUDIT_GENESIS,
@@ -10,8 +11,10 @@ import {
   type AuditEvent,
   AuditExport,
   type AuditFields,
+  AuditPageWire,
   auditHash,
   CLIENT_ACTIONS,
+  ClientEventRequest,
   chainAudit,
   isClientAction,
   SERVER_ACTIONS,
@@ -286,6 +289,29 @@ describe("AuditExport", () => {
     expect(AuditExport.safeParse({ events: wire.events }).success).toBe(false);
     for (const action of [...SERVER_ACTIONS, ...CLIENT_ACTIONS])
       expect(AuditExport.safeParse(bad({ action })).success).toBe(true);
+  });
+});
+
+// What GET and POST /api/audit carry beyond the export (issue #169)
+describe("the audit log on the wire", () => {
+  it("comes in pages that name the next one, or none after the last", () => {
+    const page = { companyId: company, events: events.map((e) => toWire(e)), next: 1 };
+    expect(AuditPageWire.parse(page)).toEqual({ companyId: company, events, next: 1 });
+    expect(AuditPageWire.parse({ ...page, next: null }).next).toBeNull();
+    needsAllOf(AuditPageWire, page);
+    refuses(AuditPageWire, page, { next: [0, 1.5, "1"] });
+  });
+
+  it("takes an action a client signs, about 1 to 200 characters of canonical text", () => {
+    const body = { action: "export", subject: "s", signature: b(65, 1) };
+    expect(ClientEventRequest.parse(body)).toEqual({ ...body, signature: raw(65, 1) });
+    needsAllOf(ClientEventRequest, body);
+    refuses(ClientEventRequest, body, {
+      action: ["passphrase-changed", "deleted"],
+      subject: ["", "x".repeat(201), "e\u0301"],
+      signature: around(65),
+    });
+    expect(ClientEventRequest.safeParse({ ...body, subject: "x".repeat(200) }).success).toBe(true);
   });
 });
 

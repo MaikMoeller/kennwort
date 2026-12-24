@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { encodeBytes } from "../sync/bytes.ts";
-import { OidcLinkWire, OidcProviderWire, OidcStatusWire, OidcTicketWire } from "./oidc.ts";
+import {
+  EnrolmentWire,
+  OidcLinkWire,
+  OidcProviderWire,
+  OidcStatusWire,
+  OidcTicketWire,
+} from "./oidc.ts";
 
 const id = encodeBytes(new Uint8Array(16).fill(0x40));
 const root = encodeBytes(new Uint8Array(32).fill(1));
@@ -84,5 +90,13 @@ describe("OidcLinkWire", () => {
     expect(OidcLinkWire.safeParse({ url: "http://localhost:28091/authorize" }).success).toBe(true);
     for (const url of ["javascript:alert(1)", "xhttp://sso.test/a", "httpx://sso.test/a"])
       expect(OidcLinkWire.safeParse({ url }).success).toBe(false);
+  });
+});
+
+describe("EnrolmentWire", () => {
+  it("is open or not", () => {
+    expect(EnrolmentWire.parse({ open: true })).toEqual({ open: true });
+    for (const bad of [{}, { open: "yes" }])
+      expect(EnrolmentWire.safeParse(bad).success).toBe(false);
   });
 });

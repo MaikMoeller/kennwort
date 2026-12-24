@@ -35,6 +35,7 @@ export {
   type NewAccount,
   type NewCompany,
 } from "./account/create.ts";
+export * from "./account/deletion-wire.ts";
 export {
   EmergencySeen,
   isReplayed,
@@ -98,6 +99,7 @@ export {
   renewUnlockWithAccountKey,
   type UnlockUpload,
 } from "./account/renew.ts";
+export * from "./account/requests.ts";
 export { isRetiredBox, retiredBoxId } from "./account/retired-unlock.ts";
 export {
   LeakCheckChoice,
@@ -124,9 +126,11 @@ export {
   unlockWithRecoveryKey,
 } from "./account/unlock.ts";
 export {
+  AccountKeysWire,
   AnnouncedWire,
   type DeviceEntry,
   DevicesWire,
+  InvitationCreatedWire,
   InvitedWire,
   type OpenInvitation,
   OpenInvitationsWire,
@@ -135,6 +139,7 @@ export {
   PollWire,
   RootGrantWire,
   SessionWire,
+  SetupWire,
   StaleWire,
   StoredWire,
 } from "./account/wire.ts";
@@ -160,12 +165,14 @@ export {
   type AuditFields,
   type AuditHead,
   type AuditKey,
+  AuditPageWire,
   type AuditPartCheck,
   type AuditProblem,
   AuditText,
   auditHash,
   CLIENT_ACTIONS,
   type ClientAction,
+  ClientEventRequest,
   chainAudit,
   isCanonical,
   isClientAction,
@@ -183,6 +190,7 @@ export {
   isWhole,
 } from "./audit/stretch.ts";
 export {
+  EnrolmentWire,
   OidcLinkWire,
   OidcProviderWire,
   type OidcStatus,
@@ -199,11 +207,13 @@ export {
   loginKeyPair,
   type Post,
   recoveryLoginKeyPair,
+  type SignInBody,
   type SignInResult,
   signInWithLoginKey,
   signInWithPassphrase,
   signInWithRecoveryKey,
 } from "./auth/sign-in.ts";
+export * from "./auth/sign-in-wire.ts";
 export {
   dayOf,
   daysUntil,
@@ -266,6 +276,7 @@ export { isRangePrefix, parseRange } from "./leaks/range.ts";
 export * from "./links/index.ts";
 export * from "./membership/index.ts";
 export * from "./notifications/index.ts";
+export * from "./server/wire.ts";
 export {
   type Attachment,
   attachFile,
@@ -318,6 +329,7 @@ export { leaving, moveIn } from "./sync/move.ts";
 export {
   type AcceptError,
   type Author,
+  ConflictWire,
   type EntryKey,
   EntryRecord,
   entryKeyFor,
@@ -326,6 +338,7 @@ export {
   type Opened,
   openRecord,
   openRecordWithKey,
+  RecordsWire,
   recordOpener,
   recordToWire,
   sealRecord,
@@ -349,12 +362,19 @@ export { parseSse, type SseEvent } from "./sync/sse.ts";
 export { purge, restore, trash } from "./sync/trash.ts";
 export {
   CertificateWire,
+  LogAppend,
   LogEntryWire,
+  SeqWire,
+  StaleLogWire,
   toWire,
+  VaultIdWire,
   VaultKeysWire,
   VaultListWire,
   VaultLogWire,
   VaultRequestsWire,
+  type Wired,
+  type WiredField,
+  WRAPPED_VAULT_KEY_LENGTH,
 } from "./sync/wire.ts";
 export {
   base32Decode,

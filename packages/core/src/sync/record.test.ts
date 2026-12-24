@@ -4,8 +4,17 @@ import { idKey } from "../membership/verify-log.ts";
 import type { EntryContent } from "./content.ts";
 import { edit, emptyDevice, pull, sync } from "./device.ts";
 import { memoryServer } from "./memory-server.ts";
-import { entryKeyFor, openRecord, openRecordWithKey, recordToWire, sealRecord } from "./record.ts";
+import {
+  ConflictWire,
+  entryKeyFor,
+  openRecord,
+  openRecordWithKey,
+  RecordsWire,
+  recordToWire,
+  sealRecord,
+} from "./record.ts";
 import { anna, bank, contextFor, id, jonas, log, max, trust } from "./test/fixtures.ts";
+import { needsAllOf, refuses } from "./test/wire-cases.ts";
 
 const ctx = contextFor(jonas);
 const entryId = id(0xe1);
@@ -238,5 +247,23 @@ describe("many records in one pull (#276)", () => {
     expect(pulled.device.known.size).toBe(20);
     expect(new Set(pulled.refused.map((r) => r.error))).toEqual(new Set(["uncertified-author"]));
     expect(pulled.refused).toHaveLength(20);
+  });
+});
+
+// What the server answers with records (issue #169)
+describe("records in answers", () => {
+  const wire = recordToWire(record);
+
+  it("come as a list", () => {
+    expect(RecordsWire.parse([wire, wire])).toEqual([record, record]);
+    for (const bad of [wire, [{}]]) expect(RecordsWire.safeParse(bad).success).toBe(false);
+  });
+
+  it("come with a conflict: the version the server holds, or none", () => {
+    expect(ConflictWire.parse({ current: wire })).toEqual({ current: record });
+    const none = { error: "deleted", current: null };
+    expect(ConflictWire.parse(none)).toEqual(none);
+    needsAllOf(ConflictWire, none, ["error"]);
+    refuses(ConflictWire, none, { error: [1], current: [{}] });
   });
 });
