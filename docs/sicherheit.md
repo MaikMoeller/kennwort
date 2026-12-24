@@ -9,7 +9,7 @@ description: >-
 # Sicherheits-Übersicht
 
 Die Seite **Sicherheit** zeigt auf einen Blick, welche Passwörter du ändern solltest. Du findest sie
-unter **Einstellungen → Sicherheit**, am Desktop ab einer breiten Ansicht auch in der Seitenleiste.
+in der Seitenleiste, in schmalen Fenstern als Filter über der Liste der Einträge.
 Alles darauf rechnet dein Gerät aus den Einträgen aus, die es ohnehin entschlüsselt hat, über alle
 Tresore, die du lesen kannst. Einträge, die jemand mit dir geteilt hat, stehen nicht darin: Du
 kannst sie nur lesen, ändern muss sie jemand im Tresor, aus dem sie kommen.

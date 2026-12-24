@@ -65,7 +65,8 @@ Mitteilungen (Zähler als Badge), jeder Punkt mit seinem Namen als Tooltip; unte
 ab `lg`) mit Firma, „Alle Einträge“, „Favoriten“, „Zum Ändern“, „Mit mir geteilt“ (sobald jemand
 etwas geteilt hat), Tresoren (der persönliche zuerst, geteilte mit Users-Icon und Zahl der Personen), unten der
 Hinweis zur Verschlüsselung · Liste (340 px) mit Titel (bei einem geteilten Tresor daneben „Zugriff · N“, das zu ihm im Team
-führt), Suche (`/`) und Einträgen · Detail mit
+führt), Suche (`/`), unter `lg`, wo die Seitenleiste fehlt, die Filter-Chips und die Tresorauswahl
+des Handys (auch hier 44 px hoch), und Einträgen · Detail mit
 Kopfzeile in einer Reihe (Icon, Titel, darunter Art, Tresor und letzte Änderung; rechts Stern,
 „Bearbeiten“ als einzige Hauptaktion und „⋯“ mit Teilen, Einmal-Link, Etikett und, nur für wer
 bearbeiten darf, zuletzt „Verschieben …“ und „Löschen …“, nur dieses in `--danger`, als Menü auf der Popover-API), Feldkarte (höchstens `max-w-2xl`, Zeilen mindestens 56 px hoch, Kopieren und Aufdecken
@@ -149,7 +150,7 @@ Zwischen 600 px und 1020 px rutscht der Verlauf unter die Mitglieder; unter 600 
 Liste und Detail nacheinander, mit Zurück-Knopf und einem Bottom Sheet für „Personen hinzufügen“.
 
 **Im Fluss bleiben**: Sicherheit behält die Seitenleiste, der Punkt dort ist
-markiert, und in der Rail bleibt „Einträge“ aktiv; „Sicherheit“ ist am Handy ein Filter-Chip neben
+markiert, und in der Rail bleibt „Einträge“ aktiv; „Sicherheit“ ist unter `lg` ein Filter-Chip neben
 „Zum Ändern“. Die Seiten unter den Einstellungen (Import, Export, Notfallzugriff,
 Einmal-Links, Firmen, Datenschutz, Passphrase ändern, Schlüssel erneuern) markieren „Einstellungen“ in Rail und Tab-Leiste
 und haben oben den Link „← Einstellungen“.
@@ -172,7 +173,8 @@ daneben dem Schloss zum Sperren (44 px), großer Titel, Suchfeld,
 Filter-Chips („Alle“, „Favoriten“, „Zum Ändern · 3“, „Mit mir geteilt“ wie in der Seitenleiste) und
 daneben die Auswahl „Alle Tresore“ für einen einzelnen Tresor,
 Liste mit 40-px-Icons, jede Zeile mit dem Namen ihres Tresors (bei einem mit mir geteilten Eintrag „Geteilt von …“) vor dem Benutzernamen; Eintrag mit Zurück-Link, großem Icon, Feldkarte; unten Tab-Leiste mit 5 Tabs
-(Einträge, Generator, „Links“ für die Einmal-Links, Team, Einstellungen) und Safe-Area-Abstand.
+(Einträge, Generator, „Links“ für die Einmal-Links, Team, Einstellungen; gleich breit, außer ein
+Name braucht mehr, abgeschnitten wird keiner) und Safe-Area-Abstand.
 Berührungsziele mindestens 44 px. Der Hinweis „Offline – nur lesen“ schwebt hier nicht: Er ist ein
 Band über der Tab-Leiste und nimmt sich seinen Platz; eine Tabelle,
 deren Spalten nicht passen (Monatsbericht), wird je Zeile eine Karte mit beschrifteten Werten; in

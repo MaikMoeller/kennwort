@@ -13,9 +13,10 @@ Ein Eintrag ist etwas, das die Firma geheim halten will, etwa der Online-Banking
 WLAN-Passwort oder die Firmenkarte. Er liegt in genau einem Tresor; wer dort Mitglied ist, sieht
 ihn.
 
-Die Liste zeigt die Einträge aller Tresore oder eines einzelnen: Am Desktop wählst du ihn in der
-Seitenleiste, am Handy mit der Auswahl **Alle Tresore** neben den Filtern; dort nennt auch jede Zeile
-ihren Tresor, bei einem mit dir geteilten Eintrag, wer ihn geteilt hat.
+Die Liste zeigt die Einträge aller Tresore oder eines einzelnen: In einem breiten Fenster wählst du
+ihn in der Seitenleiste, am Handy und am Tablet hochkant mit der Auswahl **Alle Tresore** neben den
+Filtern über der Liste. Am Handy nennt auch jede Zeile ihren Tresor, bei einem mit dir geteilten
+Eintrag, wer ihn geteilt hat.
 
 ## Arten von Einträgen
 
@@ -189,8 +190,9 @@ verschoben wurden; ein zweiter Versuch schickt nur die übrigen.
 
 ## Favoriten und Tags
 
-Der Stern im Eintrag macht ihn zum **Favoriten**; in der Seitenleiste (am Handy als Filter über
-der Liste) zeigt **Favoriten** nur diese Einträge. Der Favorit gehört zum Eintrag, nicht zu dir:
+Der Stern im Eintrag macht ihn zum **Favoriten**; in der Seitenleiste (in schmalen Fenstern als
+Filter über der Liste) zeigt **Favoriten** nur diese Einträge. Der Favorit gehört zum Eintrag,
+nicht zu dir:
 Wer im Tresor Mitglied ist, sieht dieselben Favoriten, und markieren kann nur, wer dort bearbeiten
 oder verwalten darf. Für die anderen ist der Stern ausgegraut. Eigene Favoriten für jede Person
 sind noch nicht gebaut.
@@ -216,7 +218,7 @@ Pfeiltaste nach unten öffnet aus dem Suchfeld den ersten Treffer.
 **Zum Ändern** sammelt Einträge, deren Passwort schwach ist oder in mehr als einem Eintrag steht,
 den du sehen kannst, Einträge, deren geheime Felder jemand lesen konnte, der den Tresor
 verlassen hat, und Einträge, die in höchstens 30 Tagen [ablaufen](#ablaufdatum) oder abgelaufen
-sind; die Seitenleiste zeigt, wie viele es sind, am Handy der Filter „Zum Ändern · N“
+sind; die Seitenleiste zeigt, wie viele es sind, in schmalen Fenstern der Filter „Zum Ändern · N“
 (ohne Zahl, solange es keine gibt). In
 der Liste tragen sie den Hinweis „ändern“, und im Eintrag steht, warum: „Das Passwort ist schwach
 …“, „Dasselbe Passwort steht in N Einträgen.“ mit Links zu den anderen Einträgen, „Anna hatte Zugriff bis 20.11.2026. Ändere:
@@ -276,8 +278,8 @@ nicht so bleiben soll.
 
 ### Mit mir geteilt
 
-Was andere mit dir geteilt haben, steht in der Seitenleiste unter **Mit mir geteilt**, am Handy
-als eigener Filter über der Liste. Diese Einträge erscheinen nicht unter „Alle Einträge“; im
+Was andere mit dir geteilt haben, steht in der Seitenleiste unter **Mit mir geteilt**, in schmalen
+Fenstern als eigener Filter über der Liste. Diese Einträge erscheinen nicht unter „Alle Einträge“; im
 Eintrag steht, wer ihn geteilt hat, und **Bearbeiten** und **Teilen** sind ausgegraut. Bevor
 Kennwort einen geteilten Eintrag zeigt, prüft dein Gerät, dass ihn jemand aus deiner Firma mit
 zertifiziertem Schlüssel an dich geteilt hat, dass der Schlüssel dazu passt und dass er nicht

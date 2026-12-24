@@ -1,8 +1,8 @@
 /**
- * The list of entries: title of the list, search ("/"), on the phone the filter chips with the
- * choice of a vault, and in every row there the entry's vault, which the desktop has in the sidebar
- * and the detail; choosing an entry opens it in the URL, so the phone shows it on its own screen
- * (DESIGN.md, Aufbau)
+ * The list of entries: title of the list, search ("/"), below lg, where there is no sidebar, the
+ * filter chips with the choice of a vault, and on the phone in every row the entry's vault, which
+ * wider screens have in the sidebar or the detail; choosing an entry opens it in the URL, so the
+ * phone shows it on its own screen (DESIGN.md, Aufbau)
  */
 
 import type { ShownEntry } from "@kennwort/client/entries/entries.ts";
@@ -94,7 +94,7 @@ export const listTitle = (filter: ListFilter, vaults: ShownVault[] = []) =>
           ? m.nav_shared()
           : (vaults.find((v) => v.idText === filter.id)?.name ?? vaultName(filter.id));
 
-/** The phone's filters; "Mit mir geteilt" only once something is shared with this account */
+/** The filters below lg; "Mit mir geteilt" only once something is shared with this account */
 const chips = (entries: readonly ShownEntry[], security: boolean) => [
   { href: "/entries", kind: "all", label: m.chip_all() },
   { href: "/favorites", kind: "favorites", label: m.nav_favorites() },
@@ -114,7 +114,7 @@ const chips = (entries: readonly ShownEntry[], security: boolean) => [
   ...(security ? [{ href: "/security", kind: "security", label: m.nav_security() }] : []),
 ];
 
-/** The phone's way to one vault: a native selection beside the chips, chosen by the URL like them */
+/** The way to one vault below lg: a native selection beside the chips, chosen by the URL like them */
 const VaultChoice = (props: {
   nav: Navigation;
   filter: ListFilter;
@@ -125,7 +125,8 @@ const VaultChoice = (props: {
     <select
       aria-label={m.list_vault()}
       // Chosen like a chip that is on, by the attribute and not by a second background class
-      class={cn(selectClass, "max-w-full data-[state=on]:bg-accent")}
+      // 44 px up to lg: a tablet is tapped too, where selectClass alone is 32 px from md
+      class={cn(selectClass, "max-w-full data-[state=on]:bg-accent md:max-lg:h-11")}
       data-state={chosen() ? "on" : "off"}
       value={chosen()}
       onChange={(event) => {
@@ -175,14 +176,14 @@ const rowOf = (entry: ShownEntry, nameOf: (vaultId: string) => string): ListItem
     : undefined,
 });
 
-/** The phone's filters: the chips and the choice of a vault */
+/** The chips and the choice of a vault, which the sidebar replaces from lg */
 const Filters = (props: {
   nav: Navigation;
   filter: ListFilter;
   chips: ReturnType<typeof chips>;
   vaults?: ShownVault[] | undefined;
 }) => (
-  <nav aria-label={m.list_filters()} class="flex flex-wrap gap-2 md:hidden">
+  <nav aria-label={m.list_filters()} class="flex flex-wrap gap-2 lg:hidden">
     <For each={props.chips}>
       {(chip) => (
         <Link
@@ -276,7 +277,7 @@ export const EntryList = (props: {
   onNew?: (() => void) | undefined;
   /** The editor has the screen on a phone (a new entry): the list steps aside */
   covered?: boolean | undefined;
-  /** Whether the security overview is there to link to, as a chip on the phone */
+  /** Whether the security overview is there to link to, as a chip below lg */
   security?: boolean | undefined;
   /** The trash of this list (issue 176): how many entries it holds and how to open it */
   trash?: { count: number; onOpen: () => void } | undefined;
