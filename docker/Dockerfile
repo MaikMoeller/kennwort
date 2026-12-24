@@ -12,7 +12,7 @@
 
 # Every image by digest (scripts/pins.ts, issue 198); Renovate raises tag and digest together.
 # The Bun version of package.json (packageManager): the compiled server differs between versions
-FROM oven/bun:1.4.5@sha256:3aa040e5445efa09d75bb428a64ba50db13e2b3ac9b6b0c7f145615f62b2ee18 AS build
+FROM oven/bun:1.5.0@sha256:01967713f1169462f5d7a800801b3371a1061262bb44b9425a9049cee5d8eed8 AS build
 # With --sbom a release gets a second SBOM for this stage, where the server and the web build are
 # made; the final image holds only their compiled results
 # (docs.docker.com/build/metadata/attestations/sbom, "Scan stages")
