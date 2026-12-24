@@ -352,7 +352,7 @@ export const createSession = (deps: SessionDeps) => {
       passphrase: string,
       accountIdText?: string,
     ): Promise<Outcome<NewKeys>> => {
-      const result = await recoverAccount(deps, device(), recoveryKey, passphrase, accountIdText);
+      const result = await recoverAccount(deps, recoveryKey, passphrase, accountIdText);
       if (!result.ok) return result;
       const { keys, opened: served } = result.value;
       remember(keys.accountId, keys.secretKey);

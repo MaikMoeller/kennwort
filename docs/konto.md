@@ -324,7 +324,9 @@ safe.
 
 On your known device the Secret Key stays the same, so your other devices continue to unlock with
 the new passphrase. On an unfamiliar device you get a new Secret Key; your
-other devices then need it together with the new passphrase.
+other devices then need it together with the new passphrase. The same applies on a known
+device if you have [renewed all keys](#schlussel-erneuern) elsewhere in the meantime and it does not
+know for sure whether it already has the new Secret Key: the old one is on the sheet that was in the wrong hands.
 
 ## Renew keys { #schlussel-erneuern }
 

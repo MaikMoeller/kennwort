@@ -2099,6 +2099,22 @@ user keys protects (below, K-307 part e).
 A device that knows the account keeps its Secret Key, so that the other devices continue to
 work; a foreign device does not know it and generates a new one, which the new kit shows.
 
+If another device has renewed the keys in the meantime (below), the remembered Secret Key is the one from the
+stolen kit and must not count again. The device checks this without trusting the server
+(`knowsCurrentKey` in `apps/web/src/session/recover.ts`): whether AK was renewed is told by the account
+state sealed under it, because since the renewal it holds a `personalVault` that is not derived from this AK
+(`isRenewedAccount`). Then the device keeps its Secret Key only if the account state of its offline copy
+([P-22](#p-22-offline-kopie)) opens under this AK too: it renewed the keys itself or was connected anew
+afterwards and knows the new Secret Key. Otherwise, also without a copy, it makes a new one. The other devices
+then need the new kit or a new pairing; with the old Secret Key it would be the same, only the
+stolen one would count again as well.
+
+*Limits:* With the Recovery Key from before the renewal, a server that replays all ciphertexts of that time
+can show the old account to any device, even one that knows of the renewal: recovery does not
+compare AK with the offline copy. If a device already put the old
+Secret Key back into use before this check existed, it no longer detects that; renewing the keys once
+more helps against it.
+
 The QR code contains only a link to the server's unlock page with account ID and Secret Key in the
 fragment (`/unlock#account=…&secret=…`), which the browser does not send to the server; the app reads
 it on opening and removes it at once from the address and the history entry, whether or not it is
