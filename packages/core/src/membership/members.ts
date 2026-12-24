@@ -321,8 +321,9 @@ export const newerCertificates = (
 ): Certificate[] =>
   views.flatMap((v) => {
     const known = seen[encodeBytes(v.accountId)] ?? 0;
-    const listed = [...(v.previous ?? []), ...(v.certificate ? [v.certificate] : [])];
-    const newest = newestOf(listed.filter((c) => c.issuedAt > known && isCertified(root, c)));
+    const isNewer = (c: Certificate | undefined): c is Certificate =>
+      c !== undefined && c.issuedAt > known && isCertified(root, c);
+    const newest = newestOf([v.certificate, v.previous].flat().filter(isNewer));
     return newest ? [newest] : [];
   });
 
