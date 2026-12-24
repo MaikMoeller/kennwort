@@ -52,10 +52,11 @@ End-to-end encrypted, with post-quantum protection, open source and with no cost
 
 ## Tour { #rundgang }
 
-On a computer, the web app shows the list and the entry side by side, with the sidebar for vaults (your
-personal one first, then the shared ones with the number of people in each); on the phone, one screen
-at a time with the tab bar at the bottom. The navigation has five items: Entries, Generator, Team
-(members and vaults on a page of their own), Settings and Notifications; on a computer, **Lock**
+On a computer, the web app shows the list and the entry side by side. Choose a vault in the sidebar
+(your personal one first, then the shared ones with the number of people in each) or, in narrower windows,
+above the list. On a phone you see one screen at a time with the tab bar at the bottom.
+The five navigation items are Entries, Generator, One-time links, Team (members and vaults on a page
+of their own) and Settings. The bell opens notifications. On a computer, **Lock**
 (Ctrl+L) and your account are at the bottom edge, on the phone the lock is at the top right ([Phone and app](handy.md)). The
 extension opens a popup with the matches for the page and places a menu under login fields. The
 quickest way to see it is in the <a href="/demo/">demo</a>.

@@ -9,7 +9,7 @@ description: >-
 # Security overview { #sicherheits-ubersicht }
 
 The **Security** page shows at a glance which passwords you should change. You find it
-under **Settings → Security**, on the desktop also in the sidebar once the window is wide enough.
+in the sidebar or, in narrower windows, as a filter above the entry list.
 Your device works out everything on it from the entries it has decrypted anyway, across all
 vaults you can read. Entries that someone has shared with you are not included: you
 can only read them; someone in the vault they come from has to change them.

@@ -3,6 +3,8 @@ import { expect, type Page } from "@playwright/test";
 
 export type Login = {
   title: string;
+  /** The vault's name; the first one offered otherwise */
+  vault?: string;
   username?: string;
   password?: string;
   website?: string;
@@ -14,7 +16,7 @@ let counter = 0;
 /** A title no other test of the worker uses: the worker's account keeps its entries */
 export const unique = (title: string) => `${title} ${Date.now().toString(36)}${counter++}`;
 
-/** Creates a login in the first vault offered and returns its ID; the app then shows it */
+/** Creates a login and returns its ID; the app then shows it */
 export const addEntry = async (page: Page, login: Login) => {
   await page
     .getByRole("button", { name: "Neu", exact: true })
@@ -22,6 +24,7 @@ export const addEntry = async (page: Page, login: Login) => {
     .first()
     .click();
   const dialog = page.getByRole("form", { name: "Neuer Eintrag" });
+  if (login.vault) await dialog.getByLabel("Tresor").selectOption({ label: login.vault });
   await dialog.getByLabel("Titel").fill(login.title);
   await dialog.getByLabel("Benutzername").fill(login.username ?? "");
   await dialog.getByLabel("Passwort", { exact: true }).fill(login.password ?? "");

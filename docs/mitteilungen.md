@@ -14,7 +14,7 @@ one-time links was opened.
 
 ## In the app { #in-der-app }
 
-The **bell** is in the bar on the left on a computer, and the fifth tab at the bottom on the phone. The number on
+The **bell** is in the bar on the left on a computer, and next to the lock at the top right on a phone. The number on
 it says how many notifications you have not read yet. New ones arrive at once as long as the app
 is open.
 

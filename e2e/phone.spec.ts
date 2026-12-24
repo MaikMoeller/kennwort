@@ -1,6 +1,6 @@
 /**
- * The phone (#191): the list narrows to a vault and every row names its vault; locking is one tap
- * away on every page; members, the offline notice and the monthly report show everything at 360
+ * The phone (#191): the list narrows to a vault and every row names its vault; every tab shows its
+ * whole name (#250); locking is one tap away on every page; members, the offline notice and the monthly report show everything at 360
  * and 390 px; the keyboard hint of the editor shows only where there is a keyboard.
  */
 import { expect, type Locator, type Page } from "@playwright/test";
@@ -110,6 +110,48 @@ test.describe("the phone", { tag: "@phone" }, () => {
         await expectNoSidewaysScroll(page);
       }
     }
+  });
+
+  test("shows every tab's name whole at 360 px", async ({ page, open }) => {
+    await page.setViewportSize({ width: 360, height: 780 });
+    await open("/entries");
+    const tabs = page.getByRole("navigation", { name: "Hauptnavigation" }).getByRole("link");
+    await expect(tabs).toHaveText(["Einträge", "Generator", "Links", "Team", "Einstellungen"]);
+    await page.evaluate(() => document.fonts.ready);
+    for (const tab of await tabs.all()) {
+      const box = await boxOf(tab);
+      expectInWidth(box, 360);
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      // A column narrower than the name would let it reach into its neighbors
+      const label = tab.locator("span");
+      const name = await boxOf(label);
+      expect(name.x).toBeGreaterThanOrEqual(box.x);
+      expect(name.x + name.width).toBeLessThanOrEqual(box.x + box.width);
+      // Cut off with an ellipsis, the name would be wider than its own box
+      expect(
+        await label.evaluate((el) => el.scrollWidth <= el.clientWidth),
+        (await label.textContent()) ?? "",
+      ).toBe(true);
+    }
+    await expectNoSidewaysScroll(page);
+  });
+
+  test("keeps the tabs equally wide, unless a name needs more", async ({ page, open }) => {
+    await page.setViewportSize({ width: 412, height: 839 });
+    await open("/entries");
+    const tabs = page.getByRole("navigation", { name: "Hauptnavigation" }).getByRole("link");
+    await expect(tabs).toHaveCount(5);
+    await page.evaluate(() => document.fonts.ready);
+    const widths = async () =>
+      Promise.all((await tabs.all()).map(async (tab) => Math.round((await boxOf(tab)).width)));
+    // At 412 px every name fits into a fifth, 82.4 px
+    expect(await widths()).toEqual([82, 82, 82, 82, 82]);
+    // At 360 px „Einstellungen“ may need more than a fifth: the other four share the rest alike
+    await page.setViewportSize({ width: 360, height: 780 });
+    const [first = 0, second, third, fourth, settings = 0] = await widths();
+    expect([second, third, fourth]).toEqual([first, first, first]);
+    expect(settings).toBeGreaterThanOrEqual(first);
   });
 
   test("locks with one tap from every page, the target at least 44 px", async ({ page, open }) => {

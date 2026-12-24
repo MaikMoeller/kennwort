@@ -122,7 +122,7 @@ export const SecurityPage = (props: { deps: SecurityDeps }) => {
       <Link
         nav={props.deps.nav}
         href="/entries"
-        class="mb-2 inline-flex min-h-11 items-center gap-1.5 text-[13px] text-muted-foreground hover:text-foreground md:hidden"
+        class="mb-2 inline-flex min-h-11 items-center gap-1.5 text-[13px] text-muted-foreground hover:text-foreground lg:hidden"
       >
         <Icon icon={ArrowLeft} />
         {m.nav_entries()}

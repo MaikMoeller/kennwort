@@ -13,8 +13,8 @@ An entry is something the company wants to keep secret, such as the online banki
 Wi-Fi password or the company card. It lives in exactly one vault; whoever is a member there sees
 it.
 
-The list shows the entries of all vaults or of a single one: on the desktop you choose it in the
-sidebar, on the phone with the selection **All vaults** next to the filters; there each row also names
+The list shows the entries of all vaults or of a single one: in wide windows, choose a vault in the
+sidebar. In narrower windows, use **All vaults** next to the filters above the list. On a phone, each row also names
 its vault or, for an entry shared with you, who shared it.
 
 ## Kinds of entries { #arten-von-eintragen }
@@ -189,8 +189,8 @@ moved; a second attempt sends only the remaining ones.
 
 ## Favorites and tags { #favoriten-und-tags }
 
-The star in the entry makes it a **favorite**; in the sidebar (on the phone as a filter above
-the list), **Favorites** shows only these entries. The favorite belongs to the entry, not to you:
+The star in the entry makes it a **favorite**; choose **Favorites** in the sidebar or, in narrower windows,
+above the list to see only these entries. The favorite belongs to the entry, not to you:
 whoever is a member of the vault sees the same favorites, and only someone who may edit
 or manage there can mark them. For the others, the star is grayed out. Personal favorites for each person
 are not built yet.
@@ -216,7 +216,7 @@ down arrow key opens the first match from the search field.
 **To change** collects entries whose password is weak or is in more than one entry
 that you can see, entries whose secret fields could be read by someone who has left the
 vault, and entries that [expire](#ablaufdatum) in at most 30 days or have
-expired; the sidebar shows how many there are, on the phone the filter “To change · N”
+expired. The sidebar shows the count. In narrower windows, look for the filter “To change · N”
 (without a number as long as there are none). In
 the list they carry the badge “change”, and the entry says why: “The password is weak
 …”, “The same password is used in N entries.” with links to the other entries, “Anna had access until Nov 20, 2026. Change:
@@ -276,8 +276,8 @@ that should not stay so.
 
 ### Shared with me { #mit-mir-geteilt }
 
-What others have shared with you is in the sidebar under **Shared with me**, on the phone
-as a separate filter above the list. These entries do not appear under “All entries”; the
+What others have shared with you is in the sidebar under **Shared with me** or, in narrower windows,
+under the same filter above the list. These entries do not appear under “All entries”; the
 entry says who shared it, and **Edit** and **Share** are grayed out. Before
 Kennwort shows a shared entry, your device checks that someone from your company with a
 certified key shared it with you, that the key fits it and that it is not
