@@ -29,7 +29,7 @@ export const ConnectScreen = (props: {
       passphrase: passphrase(),
     });
     setBusy(false);
-    setError(result.ok ? undefined : errorText(result.error));
+    setError(result.ok ? undefined : errorText(result.error, "connect"));
   };
   return (
     <main aria-labelledby="connect-title" class="flex flex-1 flex-col gap-4 overflow-y-auto p-5">

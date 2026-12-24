@@ -103,7 +103,7 @@ describe("the kit after an invitation", () => {
     const { element } = await accepted();
     expect(kitCompany(element)).toBeUndefined();
     const pdf = await savedPdf(element);
-    expect(pdf).toContain("(Secret Key)");
+    expect(pdf).toContain("(Ger\\344teschl\\374ssel \\(Secret Key\\))");
     expect(pdf).not.toContain("(Firma)");
     expect(pdf).not.toContain("Eigene Firma");
   });

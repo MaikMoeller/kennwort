@@ -73,7 +73,7 @@ Kurz je Bereich; die Details stehen auf der verlinkten Seite der [Dokumentation]
 
 | Bereich | Was Kennwort kann |
 |---|---|
-| 🔑 [Konto und Entsperren](https://kennwort.app/konto.html) | Firma mit Einrichtungs-Code anlegen, Mitglieder per Einladungslink einladen und bestätigen, offene Einladungen zurücknehmen, Rollen (Inhaber, Admin, Mitarbeiter), signierte Firmen-Richtlinien; entsperren mit Passphrase und Secret Key oder mit Passkey, Passphrase in den Einstellungen ändern; Recovery-Kit als PDF, Firmen-Recovery über einen Inhaber, Notfallzugriff mit Wartezeit, alle Schlüssel erneuern, wenn das Kit in fremde Hände geraten ist; neues Gerät per QR-Code und Gerätecode, Geräteliste, automatisches Sperren, ohne Verbindung lesen |
+| 🔑 [Konto und Entsperren](https://kennwort.app/konto.html) | Firma mit Einrichtungs-Code anlegen, Mitglieder per Einladungslink einladen und bestätigen, offene Einladungen zurücknehmen, Rollen (Inhaber, Admin, Mitarbeiter), signierte Firmen-Richtlinien; entsperren mit Passphrase und Geräteschlüssel (Secret Key) oder mit Passkey, Passphrase in den Einstellungen ändern; Notfall-Blatt (Recovery Kit) zum Drucken und als PDF, Wiederherstellung durch die Firma über einen Inhaber, Notfallzugriff mit Wartezeit, alle Schlüssel erneuern, wenn das Blatt in fremde Hände geraten ist; neues Gerät per QR-Code und Gerätecode, Geräteliste, automatisches Sperren, ohne Verbindung lesen |
 | 🔐 [Tresore](https://kennwort.app/tresore.html) · [Einträge](https://kennwort.app/eintraege.html) | Logins, Notizen, WLAN, Karten, SSH- und API-Schlüssel, TOTP, Passkeys; Generator für Passwörter und Passphrasen; frühere Passwörter, Ablaufdatum mit Erinnerung, Favoriten, Tags und Suche über alles; Papierkorb mit Wiederherstellen, Verschieben zwischen Tresoren; Live-Sync zwischen allen Geräten |
 | 👥 [Team](https://kennwort.app/team.html) | Rollen, Zugriff anfragen, Zugriff auf Zeit, Tresore umbenennen und löschen, einzelnen Eintrag teilen, aus Tresor oder Firma entfernen mit Schlüsselwechsel, „Zum Ändern“ für alles, was die Person lesen konnte, und ein neuer Firmenschlüssel, wenn ein Inhaber oder Admin geht |
 | 🛠️ [Handwerk und IT-Dienstleister](https://kennwort.app/handwerk.html) | QR-Etiketten für Geräte und Anlagen (der Code führt nur zum Eintrag, nie zu einem Passwort), mehrere Firmen in einem Konto, strikt getrennt; Übergabe eines Tresors an die Firma des Kunden, neu verschlüsselt auf dem Gerät |
@@ -119,8 +119,9 @@ prüft alles, was der Server schickt. Die Studie der ETH Zürich zu Passwortmana
   zusammen. Wer heute Daten stiehlt, um sie mit einem künftigen Quantenrechner zu öffnen, hat nichts davon.
 - 🔒 **XChaCha20-Poly1305 mit AAD**: Jeder Geheimtext ist an Tresor, Eintrag und Version gebunden; alle Felder eines
   Eintrags liegen in einem Geheimtext. Der Server kann nichts vertauschen, verschieben oder umbiegen.
-- 🧂 **Argon2id plus Secret Key**: 128 zufällige Bit, die nie auf den Server gehen, wie 1Passwords Secret Key. Eine
-  gestohlene Datenbank lässt sich auch bei schwacher Passphrase nicht raten; die Parameter kann der Server nicht senken.
+- 🧂 **Argon2id plus Geräteschlüssel**: 128 zufällige Bit, die nie auf den Server gehen, wie 1Passwords
+  Secret Key. Eine gestohlene Datenbank lässt sich auch bei schwacher Passphrase nicht raten; die
+  Parameter kann der Server nicht senken.
 - ✍️ **Signierte Mitgliedschaften**: Wer in einem Tresor ist, steht in einer Hash-Kette mit Ed25519-Unterschriften;
   öffentliche Schlüssel kommen nur aus Zertifikaten der Firma. Der Server kann niemanden und keinen Schlüssel unterschieben.
 - ⏪ **Kein Zurückspielen**: Ältere Stände von Einträgen, Logs und der Web-App selbst lehnt das Gerät ab.
@@ -143,7 +144,7 @@ quantensicher. Alles im Detail, mit dem Vergleich zu Bitwarden, 1Password und Pa
 | | Was es ist | Wo Kennwort anders ist |
 |---|---|---|
 | [Bitwarden](https://bitwarden.com/) | verbreiteter Open-Source-Passwortmanager, extern geprüft | für kleine Teams einfacher, Post-Quanten-Schutz beim Teilen, gegen einen bösartigen Server gebaut; dafür noch ohne Audit |
-| [1Password](https://1password.com/) | Passwortmanager als Cloud-Dienst mit Secret Key | Open Source und selbst gehostet; den Secret Key gibt es bei beiden |
+| [1Password](https://1password.com/) | Passwortmanager als Cloud-Dienst mit Secret Key | Open Source und selbst gehostet; den Secret Key gibt es bei beiden, hier heißt er Geräteschlüssel |
 | [Passbolt](https://www.passbolt.com/) | Team-Passwortmanager mit Extension, PHP und OpenPGP | ein Container mit Bun und SQLite, wenige moderne Verfahren statt OpenPGP, alles ohne Pro-Version |
 | [Team Password Manager](https://teampasswordmanager.com/) | Team-Passwortmanager zum Selbsthosten | Open Source, Ende-zu-Ende-verschlüsselt, mit Extension und App |
 
@@ -162,7 +163,7 @@ ein NAS und eine Domain, die auf ihn zeigt, denn Passkeys und die Extension brau
   [Mit Podman Quadlet](https://kennwort.app/installation.html#mit-podman-quadlet).
 
 Danach öffnest du **https://deine-domain**, legst mit dem Einrichtungs-Code deine Firma an und druckst das
-Recovery-Kit aus.
+Notfall-Blatt aus.
 
 Das Image `ghcr.io/speicherstadt/kennwort` (auch auf Docker Hub als `tristanteu/kennwort`; amd64, arm64) läuft ohne root und ohne Shell, schreibt nur in sein
 Volume und trägt dieselbe signierte Web-App wie das Release. Mehr: [Installation](https://kennwort.app/installation.html),
@@ -172,8 +173,9 @@ Volume und trägt dieselbe signierte Web-App wie das Release. Mehr: [Installatio
 > [!IMPORTANT]
 > Backups macht der Server selbst, während er läuft (in festen Abständen mit `KENNWORT_BACKUP_DIR` oder mit
 > `kennwort-server backup`); Einträge und Tresore stehen darin nur
-> verschlüsselt, die Schlüssel dazu nie im Klartext. Ohne Passphrase und Secret Key, das Recovery-Kit oder die Firmen-Recovery kann niemand ein Konto
-> öffnen, auch der Betreiber nicht. Bewahrt die Recovery-Kits gut auf.
+> verschlüsselt, die Schlüssel dazu nie im Klartext. Ohne Passphrase und Geräteschlüssel, das Notfall-Blatt
+> oder die Wiederherstellung durch die Firma kann niemand ein Konto öffnen, auch der Betreiber nicht. Bewahrt
+> die Notfall-Blätter gut auf.
 
 ## FAQ
 
@@ -187,7 +189,7 @@ Nichts pro Benutzer. Kennwort ist Open Source (AGPL-3.0); du bezahlst nur den Se
 <summary><b>Was passiert, wenn der Server gehackt wird?</b></summary>
 
 Einträge und Tresore speichert der Server nur verschlüsselt; die Namen von Firma und Mitgliedern kann er lesen. Jede Mitgliedschaft ist unterschrieben und
-jeder Geheimtext an seinen Eintrag gebunden; dein Gerät prüft beides. So kann auch ein gehackter Server weder
+jeder verschlüsselte Inhalt an seinen Eintrag gebunden; dein Gerät prüft beides. So kann auch ein gehackter Server weder
 deine Einträge lesen noch jemandem Zugriff geben. Was er trotzdem kann (etwa einen neuen Eintrag verschweigen), steht unter
 [Grenzen](https://kennwort.app/kryptografie.html#grenzen).
 </details>
@@ -195,8 +197,9 @@ deine Einträge lesen noch jemandem Zugriff geben. Was er trotzdem kann (etwa ei
 <details>
 <summary><b>Ich habe meine Passphrase vergessen.</b></summary>
 
-Mit dem Recovery-Kit setzt du eine neue. Hat deine Firma die Firmen-Recovery eingeschaltet, hilft auch ein Inhaber.
-Sonst kann sie niemand zurücksetzen, auch der Betreiber nicht ([Konto und Entsperren](https://kennwort.app/konto.html)).
+Mit dem Notfall-Blatt setzt du eine neue. Hat deine Firma die Wiederherstellung durch die Firma
+eingeschaltet, hilft auch ein Inhaber. Sonst kann sie niemand zurücksetzen, auch der Betreiber nicht
+([Konto und Entsperren](https://kennwort.app/konto.html)).
 </details>
 
 <details>

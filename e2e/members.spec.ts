@@ -20,7 +20,7 @@ const acceptInvitation = async (device: Page, link: string, passphrase: string) 
   await device.getByLabel("Passphrase", { exact: true }).fill(passphrase);
   await device.getByLabel("Passphrase wiederholen").fill(passphrase);
   await device.getByRole("button", { name: "Konto anlegen" }).click();
-  await expect(heading(device, "Dein Recovery-Kit")).toBeVisible({ timeout: 20_000 });
+  await expect(heading(device, "Dein Notfall-Blatt")).toBeVisible({ timeout: 20_000 });
   await device.getByRole("checkbox").check();
   await device.getByRole("button", { name: "Weiter" }).click();
   await expect(heading(device, "Alle Einträge")).toBeVisible();
@@ -55,7 +55,7 @@ test.describe("members", { tag: "@phone" }, () => {
     await anna.getByLabel("Passphrase", { exact: true }).fill("Anna Heizung Bad Fliese");
     await anna.getByLabel("Passphrase wiederholen").fill("Anna Heizung Bad Fliese");
     await anna.getByRole("button", { name: "Konto anlegen" }).click();
-    await expect(heading(anna, "Dein Recovery-Kit")).toBeVisible({ timeout: 20_000 });
+    await expect(heading(anna, "Dein Notfall-Blatt")).toBeVisible({ timeout: 20_000 });
     await anna.getByRole("checkbox").check();
     await anna.getByRole("button", { name: "Weiter" }).click();
     await expect(heading(anna, "Alle Einträge")).toBeVisible();

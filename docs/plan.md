@@ -13,6 +13,10 @@ die Speicherstadt-Suite, kennt aber keine andere App: Anmeldung über OpenID Con
 Pro-Version. Was im Einzelnen gebaut wird und in welcher Reihenfolge, steht in der
 [Bauliste](https://github.com/Speicherstadt/kennwort/blob/main/BAULISTE.md).
 
+Der Plan nennt die Schlüssel mit ihren Protokollnamen (Recovery-Kit, Secret Key, Recovery Key, Account Key,
+Firmen-Recovery); wie sie in der Oberfläche heißen, steht unter
+[Namen in der Oberfläche](sicherheitsdesign.md#namen-in-der-oberflache).
+
 ## Ziel und Positionierung
 
 Kennwort (kennwort.app) wird der Passwortmanager der Speicherstadt-Suite: für Betriebe mit 3 bis 50

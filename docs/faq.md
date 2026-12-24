@@ -21,7 +21,7 @@ IT-Dienstleister tut es für dich ([Installation](installation.md)).
 
 Einträge und Tresore speichert der Server nur verschlüsselt; die Namen von Firma und Mitgliedern
 kann er lesen ([Datenschutz](datenschutz.md)). Jede Mitgliedschaft ist
-unterschrieben und jeder Geheimtext an seinen Eintrag gebunden; dein Gerät prüft beides. So kann
+unterschrieben und jeder verschlüsselte Inhalt an seinen Eintrag gebunden; dein Gerät prüft beides. So kann
 auch ein gehackter Server weder deine Einträge lesen noch jemandem Zugriff geben. Alle 27 Angriffe der
 ETH-Studie zu Passwortmanagern mit bösartigem Server laufen als Tests
 ([Sicherheitsdesign](sicherheitsdesign.md)).
@@ -29,15 +29,15 @@ ETH-Studie zu Passwortmanagern mit bösartigem Server laufen als Tests
 ## Welche Verschlüsselung nutzt Kennwort?
 
 XChaCha20-Poly1305 für die Daten, X-Wing (X25519 und ML-KEM-768) gegen künftige Quantenrechner,
-Ed25519 für Unterschriften und Argon2id mit einem Secret Key für die Passphrase, alles aus den
+Ed25519 für Unterschriften und Argon2id mit einem Geräteschlüssel (Secret Key) für die Passphrase, alles aus den
 `@noble`-Bibliotheken. Was das bringt und wo die Grenzen liegen, steht unter
 [Kryptografie](kryptografie.md).
 
 ## Ich habe meine Passphrase vergessen.
 
-Mit dem Recovery-Kit setzt du eine neue ([Passphrase vergessen](konto.md#passphrase-vergessen)).
-Hat deine Firma die Firmen-Recovery eingeschaltet, hilft auch ein Inhaber
-([Firmen-Recovery](konto.md#firmen-recovery)). Sonst kann sie niemand zurücksetzen, auch der
+Mit dem Notfall-Blatt (Recovery Kit) setzt du eine neue ([Passphrase vergessen](konto.md#passphrase-vergessen)).
+Hat deine Firma die Wiederherstellung durch die Firma eingeschaltet, hilft auch ein Inhaber
+([Wiederherstellung durch die Firma](konto.md#firmen-recovery)). Sonst kann sie niemand zurücksetzen, auch der
 Betreiber nicht.
 
 ## Kann ich von Bitwarden, LastPass oder 1Password umziehen?

@@ -129,8 +129,8 @@ Datei), `damaged-backup` (beschädigt), `not-kennwort` (keine Datenbank von Kenn
 Geprüft wird der Aufbau der Datei mit SQLites `integrity_check` (Seiten, Indexe, Verweise) und das
 Schema, also ob `restore` sie annähme. Ein einzelnes verfälschtes Byte im Inhalt eines Eintrags
 erkennt das nicht sicher. Gegen Fehler beim Übertragen hilft eine Prüfsumme: `sha256sum` vor und
-nach dem Kopieren vergleichen oder `restic check --read-data`. Verfälschten Geheimtext lehnt
-spätestens das Gerät ab, das ihn entschlüsseln will.
+nach dem Kopieren vergleichen oder `restic check --read-data`. Verfälschte verschlüsselte
+Inhalte lehnt spätestens das Gerät ab, das sie entschlüsseln will.
 
 ## Was ein Backup enthält
 
@@ -138,10 +138,10 @@ Das Backup ist so verschlüsselt wie die Datenbank selbst; der Server hat nie me
 
 | Steht im Backup | Steht nicht im Backup |
 | --- | --- |
-| Einträge, Tresorschlüssel und Kontozustand als Chiffretext (XChaCha20-Poly1305, gebunden an Eintrag, Tresor und Version) | ein Klartext-Eintrag, ein Passwort, ein Tresorname |
-| öffentliche Schlüssel, Zertifikate mit den Namen der Mitglieder, die Richtlinie mit dem Firmennamen und die signierten Mitglieder-Protokolle | Account Key, Secret Key, Passphrase, Recovery-Kit, ein privater Schlüssel eines Kontos oder der Firma |
+| Einträge, Tresorschlüssel und Kontozustand, verschlüsselt (XChaCha20-Poly1305, gebunden an Eintrag, Tresor und Version) | ein Klartext-Eintrag, ein Passwort, ein Tresorname |
+| öffentliche Schlüssel, Zertifikate mit den Namen der Mitglieder, die Richtlinie mit dem Firmennamen und die signierten Mitglieder-Protokolle | Account Key, Geräteschlüssel (Secret Key), Passphrase, Notfall-Blatt (Recovery Kit), ein privater Schlüssel eines Kontos oder der Firma |
 | die Anmeldedaten des Servers: Prüfwerte für die Anmeldung mit Passphrase, Passkey-Zugangsdaten (öffentlich), laufende Sitzungen (höchstens 7 Tage gültig) | der Einrichtungs-Code und das Sitzungsgeheimnis (`KENNWORT_AUTH_SECRET`); die stehen in den Einstellungen, nicht in der Datenbank |
-| Mitteilungen, Protokoll der Firma, Einmal-Links als Chiffretext, der VAPID-Schlüssel für Web-Push, die Zuordnung zum Anmeldedienst | – |
+| Mitteilungen, Protokoll der Firma, Einmal-Links (deren Inhalt verschlüsselt), der VAPID-Schlüssel für Web-Push, die Zuordnung zum Anmeldedienst | – |
 
 Wer ein Backup stiehlt, kann also nichts entschlüsseln ([Bedrohungsmodell](plan.md#bedrohungsmodell),
 „Datenbank gestohlen“). Er liest aber die Namen von Firma und Mitgliedern und kann versuchen,
@@ -191,7 +191,7 @@ Damit möglichst wenig verloren geht, nimm immer das jüngste Backup, und mach e
 Hat jemand nach dem Backup seine [Passphrase geändert](konto.md#passphrase-andern), kennt der
 Server wieder nur die alte: Die neue lehnt er ab, und die alte nehmen die Geräte nicht mehr, die
 von der Änderung wissen. Die Person entsperrt mit ihrem Passkey oder über **Passphrase vergessen?**
-mit dem Recovery-Kit und wählt dabei eine neue Passphrase.
+mit dem Notfall-Blatt und wählt dabei eine neue Passphrase.
 
 ## Die Wiederherstellung proben
 
@@ -201,7 +201,7 @@ Rechner und ohne den echten Server anzufassen:
 1. Ein ausgelagertes Backup holen und prüfen: `kennwort-server verify <datei>`.
 2. In ein leeres Verzeichnis zurückspielen und einen Server darauf starten, mit dem echten
    `KENNWORT_AUTH_SECRET` und nur lokal erreichbar. Mit einer anderen Adresse gelingt die Anmeldung
-   mit Passphrase und Secret Key, nicht mit Passkey:
+   mit Passphrase und Geräteschlüssel, nicht mit Passkey:
 
     ```sh
     docker run --rm -v "$PWD/probe:/data" -v "$PWD/kennwort-20261211T030100Z.db:/restore.db:ro" \

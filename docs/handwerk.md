@@ -49,7 +49,7 @@ entsperrst:
 Benennt sich eine weitere Firma um, behält sie in deinem Umschalter den Namen, den du ihr gegeben
 hast.
 
-Du brauchst dafür keine neue Passphrase und kein neues Recovery-Kit: Dein Konto merkt sich den Weg
+Du brauchst dafür keine neue Passphrase und kein neues Notfall-Blatt (Recovery Kit): Dein Konto merkt sich den Weg
 in jede Firma verschlüsselt und öffnet sie für dich. Jede Firma bleibt trotzdem für sich: eigene
 Schlüssel, eigene Tresore, eigene Mitglieder. Die Kollegen in der einen Firma sehen nicht, in
 welchen anderen Firmen du bist, und keine Firma kommt an die Daten einer anderen. Mit

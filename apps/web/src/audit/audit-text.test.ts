@@ -41,7 +41,7 @@ describe("the target of an event", () => {
 
   it("names the policy's version and the way of a lock", () => {
     expect(target("policy-changed", "3")).toBe("Fassung 3");
-    expect(target("sign-in-locked", "recovery")).toBe("mit dem Recovery Key");
+    expect(target("sign-in-locked", "recovery")).toBe("mit dem Wiederherstellungsschlüssel");
   });
 
   it("is the shortened subject where it is only an ID, or not what the action promises", () => {

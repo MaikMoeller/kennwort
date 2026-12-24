@@ -10,7 +10,7 @@ description: >-
 
 Hat deine Firma schon einen Anmeldedienst – Keycloak, Authentik, Entra ID oder in der
 Speicherstadt-Suite Kontext –, kann Kennwort ihn nutzen. Das ist ein Zusatz: Kennwort hat weiter
-eigene Konten mit Passphrase, Secret Key und Passkey.
+eigene Konten mit Passphrase, Geräteschlüssel (Secret Key) und Passkey.
 
 ## Was der Anmeldedienst darf – und was nicht
 
@@ -18,10 +18,10 @@ Kennwort verschlüsselt Ende-zu-Ende. Daran ändert der Anmeldedienst nichts:
 
 - Er bestätigt nur, **wer** sich anmeldet.
 - Er bekommt nie einen Schlüssel und gibt nie einen heraus. Entsperrt wird immer mit deiner
-  Passphrase und deinem Secret Key, die der Anmeldedienst nie sieht.
+  Passphrase und deinem Geräteschlüssel, die der Anmeldedienst nie sieht.
 - Meldest du dich über ihn an, obwohl du schon ein Konto hast, gibt er dir **keine Sitzung**: Du
   landest beim Entsperren und meldest dich wie immer an. Auch ein gekaperter Anmeldedienst kommt so
-  weder an Geheimtexte noch an Admin-Rechte in Kennwort.
+  weder an deine verschlüsselten Einträge noch an Admin-Rechte in Kennwort.
 - Eine neue Person bekommt über ihn nur ein Konto **ohne Tresor**. Erst wenn eine Inhaberin oder
   ein Admin den Code ihrer Schlüssel mit ihr verglichen hat, ist sie bestätigt.
 
@@ -39,7 +39,7 @@ Entferne die Person unter **Team → Mitglieder** aus der Firma.
 1. Eine Inhaberin oder ein Admin schaltet unter **Einstellungen → Anmeldedienst** „Neue Personen
    über … aufnehmen“ ein und gibt den **Link zum Beitreten** weiter.
 2. Die neue Person öffnet den Link, meldet sich beim Anmeldedienst an, legt ihre Passphrase fest
-   und sichert ihr Recovery-Kit – wie bei einer Einladung.
+   und sichert ihr Notfall-Blatt (Recovery Kit) – wie bei einer Einladung.
 3. Danach zeigt Kennwort ihr zwei Codes: **Dein Code** und den **Code der Firma**. Sie findet beide
    später unter **Mitglieder → Dein Code**.
 4. In der Mitgliederliste steht sie mit „Code vergleichen“. Die Inhaberin oder der Admin öffnet das,

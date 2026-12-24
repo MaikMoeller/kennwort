@@ -8,6 +8,7 @@ export { Checkbox, type CheckboxProps, Switch } from "./components/checkbox.tsx"
 export { Combobox, type ComboboxProps, matching } from "./components/combobox.tsx";
 export { CountDot } from "./components/count-dot.tsx";
 export { Dialog, DialogFooter, type DialogProps, dialogClass } from "./components/dialog.tsx";
+export { Disclosure, type DisclosureProps } from "./components/disclosure.tsx";
 export { Icon, type IconProps } from "./components/icon.tsx";
 export {
   Input,

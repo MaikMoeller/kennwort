@@ -37,10 +37,10 @@ oder löschen kann sie bis dahin nur ein Gerät, das dein Konto schon vorher kan
 | „Jonas hat den Firmenschlüssel gewechselt.“ | der Inhaber den Firmenschlüssel wechselt – bestätige den Wechsel |
 | „Anna bittet um Notfallzugriff.“ | jemand, dem du Notfallzugriff gegeben hast, ihn anfragt – widersprich in der Wartezeit, wenn du das nicht willst |
 | „Jonas hat auf deine Bitte um Notfallzugriff geantwortet.“ / „… hat dir Notfallzugriff gegeben.“ | du Vertrauensperson bist |
-| „Jonas hat dein Konto auf einem neuen Gerät wiederhergestellt.“ | ein Inhaber dein Konto über die Firmen-Recovery wiederherstellt |
+| „Jonas hat dein Konto auf einem neuen Gerät wiederhergestellt.“ | ein Inhaber dein Konto wiederherstellt ([Wiederherstellung durch die Firma](konto.md#firmen-recovery)) |
 | „Einer deiner Einmal-Links wurde abgerufen.“ | jemand einen deiner Einmal-Links öffnet |
 | „Ein neues Gerät hat sich bei deinem Konto angemeldet. …“ | sich ein Gerät anmeldet, das dein Konto noch nicht kannte – warst das nicht du, melde es in der [Geräteliste](konto.md#gerate) ab und [erneuere deine Schlüssel](konto.md#schlussel-erneuern) |
-| „Mehrere Anmeldungen an deinem Konto … sind fehlgeschlagen.“ | sich jemand fünfmal in 15 Minuten vergeblich mit Passphrase oder Recovery Key an deinem Konto anmelden wollte – warst du das nicht, sieh unter **Einstellungen** nach, ob du alle Geräte kennst; dein Konto bleibt für dich offen |
+| „Mehrere Anmeldungen an deinem Konto … sind fehlgeschlagen.“ | sich jemand fünfmal in 15 Minuten vergeblich mit Passphrase oder Wiederherstellungsschlüssel (Recovery Key) an deinem Konto anmelden wollte – warst du das nicht, sieh unter **Einstellungen** nach, ob du alle Geräte kennst; dein Konto bleibt für dich offen |
 | „Sandra hat sich über den Anmeldedienst angemeldet und wartet auf den Code-Vergleich.“ | du Inhaber oder Admin bist und jemand über den [Anmeldedienst](anmeldedienst.md) beigetreten ist |
 | „Eine neuere Version von Kennwort ist erschienen. …“ | du Inhaber oder Admin bist und ein neues Release erschienen ist; einmal je Release, abschaltbar für den ganzen Server ([Updates](updates.md)) |
 | „Das automatische Backup eures Servers ist gescheitert. …“ / „Das letzte Backup eures Servers ist zu alt. …“ | du Inhaber oder Admin bist und der Server sein Backup nicht schreiben konnte oder das letzte älter als die Frist ist; einmal je Störung ([Backups](backup.md#die-mitteilung)) |

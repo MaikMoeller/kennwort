@@ -7,7 +7,7 @@ description: >-
 
 # Datenschutz
 
-Kennwort ist Ende-zu-Ende-verschlüsselt: Der Server speichert Geheimtexte, öffentliche Schlüssel und
+Kennwort ist Ende-zu-Ende-verschlüsselt: Der Server speichert verschlüsselte Einträge und Tresore, öffentliche Schlüssel und
 das, was er braucht, um Anfragen zu beantworten. Was verschlüsselt ist, kann er nicht lesen. Diese
 Seite sagt genau, was das ist, wie du es herunterlädst und wie du dein Konto löschst. In der App
 findest du dasselbe unter **Einstellungen → Datenschutz**.
@@ -50,7 +50,7 @@ Teil von „Daten herunterladen“; frag dafür den Betreiber.
 
 ## Was der Server nie sieht
 
-- deine Passphrase, deinen Secret Key und deinen Recovery Key
+- deine Passphrase, deinen Geräteschlüssel (Secret Key) und deinen Wiederherstellungsschlüssel (Recovery Key)
 - Passwörter, Benutzernamen, Adressen, Notizen und alle anderen Inhalte deiner Einträge
 - die Namen von Tresoren und Einträgen
 

@@ -57,7 +57,7 @@ Bis zum ersten Release ist die Web-App der Weg am Handy.
 ### Mit dem Server verbinden
 
 Beim ersten Start fragt die App nach der Adresse deines Kennwort-Servers, wie die
-[Extension](extension.md): Sie steht in deinem Recovery-Kit, etwa
+[Extension](extension.md): Sie steht auf deinem Notfall-Blatt (Recovery Kit), etwa
 `https://kennwort.weber-haustechnik.de`. Nur HTTPS geht; die App merkt sich nur den Server selbst
 (Schema, Host und Port), nicht den Pfad. Danach meldest du dich an wie in der Web-App.
 
@@ -81,8 +81,8 @@ iPhone fehlt die Verbindung noch ganz, sie kommt mit dem Bau auf dem Mac.
 
 ### Backup und neues Handy
 
-Die App liegt nicht im Backup von Android. Auf dem Handy stehen dein Secret Key und die
-Offline-Kopie deiner Tresore, und der Secret Key soll nur auf deinen Geräten und im Recovery-Kit
+Die App liegt nicht im Backup von Android. Auf dem Handy stehen dein Geräteschlüssel (Secret Key) und die
+Offline-Kopie deiner Tresore, und der Geräteschlüssel soll nur auf deinen Geräten und auf dem Notfall-Blatt
 liegen. Darum nimmt die App alle ihre Daten vom Cloud-Backup (etwa in Google Drive) und vom Umzug
 von einem Handy auf ein anderes aus. Nach dem Umzug oder dem Zurücksetzen ist die App leer; ob
 Android sie selbst wieder installiert, hängt vom Gerät ab.
@@ -93,8 +93,8 @@ Ein neues Handy richtest du so ein:
    ([Mit dem Server verbinden](#mit-dem-server-verbinden)).
 2. **Mit einem anderen Gerät verbinden** wählen und den QR-Code mit einem Gerät scannen, auf dem
    Kennwort entsperrt ist ([Neues Gerät verbinden](konto.md#neues-gerat-verbinden)). Hast du kein
-   entsperrtes Gerät mehr, gibst du Konto-ID und Secret Key aus dem
-   [Recovery-Kit](konto.md#das-recovery-kit) und deine Passphrase ein.
+   entsperrtes Gerät mehr, gibst du Konto-ID und Geräteschlüssel vom
+   [Notfall-Blatt](konto.md#das-recovery-kit) und deine Passphrase ein.
 
 Deine Einträge liegen verschlüsselt auf dem Server und sind danach wieder da; verloren geht durch
 den Umzug nichts. Das alte Handy meldest du unter [Geräte](konto.md#gerate) ab.

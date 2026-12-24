@@ -123,7 +123,7 @@ an ein Konto, wenn eine Änderung beim Dienst nicht geklappt hat.
 
 Ein Eintrag behält je Feld die letzten zehn Werte; ein älterer fällt bei der nächsten Änderung
 weg. Leerst du ein geheimes Feld, kommt sein Wert ebenfalls dazu; entfernst du ein eigenes Feld
-ganz, nimmt es seine früheren Werte mit. Die früheren Werte liegen im selben Geheimtext wie der
+ganz, nimmt es seine früheren Werte mit. Die früheren Werte liegen in denselben verschlüsselten Daten wie der
 Eintrag: Wer den Eintrag lesen darf, sieht auch sie, der Server keinen davon. Den Schlüssel eines
 Einmalcodes zeigt Kennwort auch hier nie.
 
@@ -327,7 +327,7 @@ weiter, wie es ihn kannte; taucht ein endgültig gelöschter wieder auf, zeigt e
 im Einzelnen geschützt ist, steht im
 [Sicherheitsdesign](sicherheitsdesign.md#p-09-eintrage-speichern-und-lesen).
 
-Der Server bekommt nur Geheimtexte: Er sieht, dass es einen Eintrag gibt, wie groß er ist, wann
+Der Server bekommt Einträge nur verschlüsselt: Er sieht, dass es einen Eintrag gibt, wie groß er ist, wann
 er sich geändert hat und dass er endgültig gelöscht wurde, aber weder Titel noch Benutzername,
 Passwort oder Website, und auch nicht, ob er im Papierkorb liegt. Einträge und
 ihre Änderungen gibt er nur an Mitglieder des Tresors und einen geteilten Eintrag an die Person,

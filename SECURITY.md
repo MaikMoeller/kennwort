@@ -23,9 +23,9 @@ Kennwort ist dafür gebaut, auch einem bösartigen Server standzuhalten. Besonde
 
 - alles, womit der Server oder ein Angreifer im Netz Klartext, Schlüssel oder Passphrasen erfährt;
 - Wege, jemandem ohne gültige Signatur eines Verwalters Zugriff auf einen Tresor zu verschaffen;
-- vertauschte, alte oder unterschobene Geheimtexte und Schlüssel, die der Client nicht erkennt;
+- vertauschte, alte oder unterschobene verschlüsselte Daten und Schlüssel, die der Client nicht erkennt;
 - Ausfüllen durch die Extension auf einer fremden Seite, in einem fremden Frame oder ohne Klick;
-- Lücken in Anmeldung, Rechten, Recovery und Notfallzugriff.
+- Lücken in Anmeldung, Rechten, Wiederherstellung und Notfallzugriff.
 
 Probleme in Bun, Caddy, den `@noble`-Bibliotheken oder anderen eingebundenen Programmen gehören zu diesen
 Projekten; macht erst die Art, wie Kennwort sie einsetzt, sie ausnutzbar, bitte hier melden.

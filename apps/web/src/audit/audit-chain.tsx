@@ -3,8 +3,8 @@
  * once every event down to the first is loaded and holds (DESIGN.md: green means checked).
  */
 import { isWhole } from "@kennwort/core";
-import { Button, Icon, m, panelClass, panelTitleClass } from "@kennwort/ui";
-import { ChevronRight, ShieldCheck, ShieldExclamationPoint } from "@kennwort/ui/icons";
+import { Button, Disclosure, Icon, m, panelClass, panelTitleClass } from "@kennwort/ui";
+import { ShieldCheck, ShieldExclamationPoint } from "@kennwort/ui/icons";
 import { Show } from "solid-js";
 import { AcceptState } from "./audit-accept.tsx";
 import type { AuditLog } from "./audit-log.ts";
@@ -95,17 +95,16 @@ const Checked = (props: { log: AuditLog; heading: () => HTMLElement | undefined 
 };
 
 const Limits = () => (
-  <details class="group text-xs text-muted-foreground">
-    <summary class="flex min-h-11 cursor-pointer list-none items-center gap-1.5 font-medium text-foreground md:min-h-0 [&::-webkit-details-marker]:hidden">
-      <Icon icon={ChevronRight} class="group-open:rotate-90" />
-      {m.audit_limits_title()}
-    </summary>
+  <Disclosure
+    class="text-xs text-muted-foreground"
+    summary={<span class="font-medium text-foreground">{m.audit_limits_title()}</span>}
+  >
     <ul class="mt-1.5 grid list-disc gap-1.5 pl-4">
       <li>{m.audit_limits_tail()}</li>
       <li>{m.audit_limits_server()}</li>
       <li>{m.audit_limits_time()}</li>
     </ul>
-  </details>
+  </Disclosure>
 );
 
 export const ChainStatus = (props: { log: AuditLog }) => {

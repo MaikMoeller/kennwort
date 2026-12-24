@@ -1,0 +1,55 @@
+/*
+ * The recovery kit on paper (#192): one A4 page, black on white whatever the theme. The page has no
+ * margin of its own, the sheet brings it: a browser then has no room to print the address and the
+ * title of the page above and below.
+ */
+@page kennwort-kit {
+  size: A4;
+  margin: 0;
+}
+
+@media print {
+  :root:has(.kennwort-kit),
+  :root:has(.kennwort-kit) body {
+    background: #fff;
+    color-scheme: light;
+  }
+}
+
+.kennwort-kit {
+  page: kennwort-kit;
+  box-sizing: border-box;
+  display: grid;
+  align-content: start;
+  gap: 5mm;
+  width: 210mm;
+  /* A hair less than the page: rounding never pushes an empty second page out */
+  height: 296mm;
+  padding: 18mm 20mm;
+  overflow: hidden;
+  background: #fff;
+  color: #000;
+  font-size: 10pt;
+  line-height: 1.4;
+}
+.kennwort-kit h1 {
+  font-size: 22pt;
+  font-weight: 700;
+}
+.kennwort-kit dl {
+  display: grid;
+  gap: 4mm;
+}
+.kennwort-kit dt {
+  font-weight: 700;
+}
+.kennwort-kit-value {
+  font-family: var(--font-mono), monospace;
+  /* Small enough that the longest key, the Recovery Key, stays on one line */
+  font-size: 11pt;
+  overflow-wrap: anywhere;
+}
+.kennwort-kit svg {
+  width: 50mm;
+  height: 50mm;
+}

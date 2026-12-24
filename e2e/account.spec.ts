@@ -56,14 +56,14 @@ test.describe("an account", { tag: "@phone" }, () => {
     await page.getByLabel("Passphrase wiederholen").fill(PASSPHRASE);
     await page.getByRole("button", { name: "Firma anlegen" }).click();
 
-    await expect(heading(page, "Dein Recovery-Kit")).toBeVisible({ timeout: 20_000 });
+    await expect(heading(page, "Dein Notfall-Blatt")).toBeVisible({ timeout: 20_000 });
     await expect(page.getByTestId("secret-key")).toHaveText(/^K1-/);
     await expect(page.getByTestId("kit-company")).toHaveText("Fliesen Krüger");
     await expect(page.getByTestId("account-id")).toHaveText(/^[\w-]{22}$/);
     await axe(page);
     const next = page.getByRole("button", { name: "Weiter" });
     await expect(next).toBeDisabled();
-    await page.getByLabel("Ich habe das Recovery-Kit sicher aufbewahrt.").check();
+    await page.getByLabel("Ich habe das Notfall-Blatt sicher aufbewahrt.").check();
     await next.click();
     await expect(heading(page, "Alle Einträge")).toBeVisible();
 
@@ -75,14 +75,71 @@ test.describe("an account", { tag: "@phone" }, () => {
     const where = (await page.getByRole("heading", { level: 1 }).textContent()) ?? "";
     await lock.first().click();
     await expect(heading(page, "Kennwort ist gesperrt")).toBeVisible();
-    await expect(page.getByLabel("Secret Key")).toHaveCount(0);
+    await expect(page.getByLabel("Geräteschlüssel (Secret Key)")).toHaveCount(0);
     await axe(page);
     await page.getByLabel("Passphrase").fill("Pumpe Kessel Rohr Falsch");
     await page.getByRole("button", { name: "Entsperren" }).click();
-    await expect(page.getByRole("alert")).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole("alert")).toHaveText(
+      "Die Passphrase stimmt nicht, oder deine Schlüssel wurden auf einem anderen Gerät erneuert.",
+      { timeout: 20_000 },
+    );
     await page.getByLabel("Passphrase").fill(PASSPHRASE);
     await page.getByRole("button", { name: "Entsperren" }).click();
     await expect(heading(page, where)).toBeVisible({ timeout: 20_000 });
+  });
+
+  // #192: whatever the theme, the paper holds the kit alone, on one page
+  test("„Drucken“ prints the kit and nothing else, on one page", async ({ page }) => {
+    const refused: string[] = [];
+    page.on("console", (message) => {
+      if (message.type() === "error") refused.push(message.text());
+    });
+    await page.addInitScript(() => {
+      window.print = () => document.documentElement.setAttribute("data-printed", "");
+    });
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.goto("/setup");
+    await page.getByLabel("Einrichtungs-Code").fill(SETUP_CODE);
+    await page.getByLabel("Firmenname").fill(NAMES.company);
+    await page.getByLabel("Dein Name").fill(NAMES.owner);
+    await page.getByLabel("Passphrase", { exact: true }).fill(PASSPHRASE);
+    await page.getByLabel("Passphrase wiederholen").fill(PASSPHRASE);
+    await page.getByRole("button", { name: "Firma anlegen" }).click();
+    await expect(heading(page, "Dein Notfall-Blatt")).toBeVisible({ timeout: 20_000 });
+    const sheet = page.locator(".kennwort-kit");
+    await expect(sheet).toBeHidden();
+    const values = await Promise.all(
+      ["account-id", "secret-key", "recovery-key"].map((id) => page.getByTestId(id).textContent()),
+    );
+    await page.getByRole("button", { name: "Drucken" }).click();
+    await expect(page.locator("html[data-printed]")).toBeAttached();
+
+    await page.emulateMedia({ media: "print", colorScheme: "dark" });
+    await expect(sheet).toBeVisible();
+    for (const value of [...values, NAMES.company, new URL(page.url()).origin])
+      await expect(sheet).toContainText(value ?? "");
+    await expect(sheet).toHaveCSS("color", "rgb(0, 0, 0)");
+    await expect(page.locator("body")).toHaveCSS("background-color", "rgb(255, 255, 255)");
+    // What is on the paper besides the sheet: nothing of the app
+    await expect(page.locator("#root")).toBeHidden();
+    const cut = await sheet.evaluate((el) => el.scrollHeight - el.clientHeight);
+    expect(cut).toBeLessThanOrEqual(0);
+    const pdf = (await page.pdf({ preferCSSPageSize: true })).toString("latin1");
+    expect(pdf.match(/\/Type \/Page\b/g)).toHaveLength(1);
+
+    // The browser puts title and address on paper or in the file name it suggests: no key in either
+    const named = (await page.title()) + page.url();
+    for (const value of values) expect(named).not.toContain(value);
+
+    // Once the kit is gone, the app itself prints again, and nothing of the kit is left in it
+    await page.emulateMedia({ media: "screen" });
+    await page.getByLabel("Ich habe das Notfall-Blatt sicher aufbewahrt.").check();
+    await page.getByRole("button", { name: "Weiter" }).click();
+    await expect(heading(page, "Alle Einträge")).toBeVisible();
+    await expect(sheet).toHaveCount(0);
+    await page.emulateMedia({ media: "print" });
+    await expect(heading(page, "Alle Einträge")).toBeVisible();
+    expect(refused).toEqual([]);
   });
 
   test("the kit saves as a PDF with every key, and its link fills in a new device", async ({
@@ -96,7 +153,7 @@ test.describe("an account", { tag: "@phone" }, () => {
     await page.getByLabel("Passphrase", { exact: true }).fill(PASSPHRASE);
     await page.getByLabel("Passphrase wiederholen").fill(PASSPHRASE);
     await page.getByRole("button", { name: "Firma anlegen" }).click();
-    await expect(heading(page, "Dein Recovery-Kit")).toBeVisible({ timeout: 20_000 });
+    await expect(heading(page, "Dein Notfall-Blatt")).toBeVisible({ timeout: 20_000 });
     const accountId = (await page.getByTestId("account-id").textContent()) ?? "";
     const secretKey = (await page.getByTestId("secret-key").textContent()) ?? "";
     const recoveryKey = (await page.getByTestId("recovery-key").textContent()) ?? "";
@@ -104,7 +161,7 @@ test.describe("an account", { tag: "@phone" }, () => {
     const saving = page.waitForEvent("download");
     await page.getByRole("button", { name: "Als PDF speichern" }).click();
     const download = await saving;
-    expect(download.suggestedFilename()).toBe("kennwort-recovery-kit.pdf");
+    expect(download.suggestedFilename()).toBe("kennwort-notfall-blatt.pdf");
     const pdf = (await readFile((await download.path()) ?? "")).toString("latin1");
     expect(pdf.startsWith("%PDF-1.4")).toBe(true);
     for (const value of [accountId, secretKey, recoveryKey, new URL(page.url()).origin])
@@ -115,7 +172,7 @@ test.describe("an account", { tag: "@phone" }, () => {
     const other = await newDevice(browser);
     await other.goto(`/unlock#${new URLSearchParams({ account: accountId, secret: secretKey })}`);
     await expect(other.getByLabel("Konto-ID")).toHaveValue(accountId);
-    await expect(other.getByLabel("Secret Key")).toHaveValue(secretKey);
+    await expect(other.getByLabel("Geräteschlüssel (Secret Key)")).toHaveValue(secretKey);
     await axe(other);
     await other.getByLabel("Passphrase").fill(PASSPHRASE);
     await other.getByRole("button", { name: "Entsperren" }).click();
@@ -139,11 +196,11 @@ test.describe("an account", { tag: "@phone" }, () => {
     await expect(heading(page, "Passphrase vergessen")).toBeVisible();
     await expect(page.getByLabel("Konto-ID")).toHaveValue(accountId);
     await axe(page);
-    await page.getByLabel("Recovery Key").fill(owner.recoveryKey);
+    await page.getByLabel("Wiederherstellungsschlüssel (Recovery Key)").fill(owner.recoveryKey);
     await page.getByLabel("Passphrase", { exact: true }).fill("Rohr Zange Ventil Kessel");
     await page.getByLabel("Passphrase wiederholen").fill("Rohr Zange Ventil Kessel");
     await page.getByRole("button", { name: "Neue Passphrase festlegen" }).click();
-    await expect(heading(page, "Dein Recovery-Kit")).toBeVisible({ timeout: 20_000 });
+    await expect(heading(page, "Dein Notfall-Blatt")).toBeVisible({ timeout: 20_000 });
     // Same device, same Secret Key; a new Recovery Key
     await expect(page.getByTestId("secret-key")).toHaveText(owner.secretKey);
     const renewed = (await page.getByTestId("recovery-key").textContent()) ?? "";
@@ -157,7 +214,7 @@ test.describe("an account", { tag: "@phone" }, () => {
     await other.goto("/entries");
     await other.getByRole("button", { name: "Anderes Konto" }).click();
     await other.getByLabel("Konto-ID").fill(accountId);
-    await other.getByLabel("Secret Key").fill(owner.secretKey);
+    await other.getByLabel("Geräteschlüssel (Secret Key)").fill(owner.secretKey);
     await other.getByLabel("Passphrase").fill(PASSPHRASE);
     await other.getByRole("button", { name: "Entsperren" }).click();
     await expect(other.getByRole("alert")).toBeVisible({ timeout: 20_000 });
@@ -167,13 +224,16 @@ test.describe("an account", { tag: "@phone" }, () => {
     const third = await newDevice(browser);
     await third.goto("/recover");
     await third.getByLabel("Konto-ID").fill(accountId);
-    await third.getByLabel("Recovery Key").fill(owner.recoveryKey);
+    await third.getByLabel("Wiederherstellungsschlüssel (Recovery Key)").fill(owner.recoveryKey);
     await third.getByLabel("Passphrase", { exact: true }).fill("Noch eine neue Passphrase");
     await third.getByLabel("Passphrase wiederholen").fill("Noch eine neue Passphrase");
     await third.getByRole("button", { name: "Neue Passphrase festlegen" }).click();
-    await expect(third.getByRole("alert")).toHaveText("Konto-ID oder Recovery Key stimmt nicht.", {
-      timeout: 20_000,
-    });
+    await expect(third.getByRole("alert")).toHaveText(
+      "Konto-ID oder Wiederherstellungsschlüssel stimmt nicht.",
+      {
+        timeout: 20_000,
+      },
+    );
   });
 
   test("a wrong setup code is refused", async ({ page }) => {
@@ -203,7 +263,7 @@ test.describe("an account", { tag: "@phone" }, () => {
     await other.goto("/entries");
     await other.getByRole("button", { name: "Anderes Konto" }).click();
     await other.getByLabel("Konto-ID").fill(accountId);
-    await other.getByLabel("Secret Key").fill(secretKey);
+    await other.getByLabel("Geräteschlüssel (Secret Key)").fill(secretKey);
     await other.getByLabel("Passphrase").fill(PASSPHRASE);
     await other.getByRole("button", { name: "Entsperren" }).click();
     await expect(heading(other, "Alle Einträge")).toBeVisible({ timeout: 20_000 });
@@ -226,7 +286,7 @@ test.describe("an account", { tag: "@phone" }, () => {
     await member.getByLabel("Passphrase", { exact: true }).fill("Anna Heizung Bad Fliese");
     await member.getByLabel("Passphrase wiederholen").fill("Anna Heizung Bad Fliese");
     await member.getByRole("button", { name: "Konto anlegen" }).click();
-    await expect(heading(member, "Dein Recovery-Kit")).toBeVisible({ timeout: 20_000 });
+    await expect(heading(member, "Dein Notfall-Blatt")).toBeVisible({ timeout: 20_000 });
     await member.getByRole("checkbox").check();
     await member.getByRole("button", { name: "Weiter" }).click();
     await expect(heading(member, "Alle Einträge")).toBeVisible();
@@ -264,7 +324,7 @@ test.describe("an account", { tag: "@phone" }, () => {
     await member.getByLabel("Passphrase", { exact: true }).fill("Anna Heizung Bad Fliese");
     await member.getByLabel("Passphrase wiederholen").fill("Anna Heizung Bad Fliese");
     await member.getByRole("button", { name: "Konto anlegen" }).click();
-    await expect(heading(member, "Dein Recovery-Kit")).toBeVisible({ timeout: 20_000 });
+    await expect(heading(member, "Dein Notfall-Blatt")).toBeVisible({ timeout: 20_000 });
   });
 
   test("the app locks itself after ten minutes without use", async ({ page }) => {

@@ -37,8 +37,9 @@ Ende-zu-Ende-verschlüsselt, mit Post-Quanten-Schutz, Open Source und ohne Koste
 - **Tresore fürs Team**: Logins, Notizen, WLAN, Karten, SSH- und API-Schlüssel, Einmal-Codes und
   Passkeys in [Tresoren](tresore.md) mit Rollen und Zugriff auf Zeit.
 - **Entsperren mit Passkey oder Passphrase**: in der Web-App mit einem Passkey (WebAuthn PRF) oder
-  mit Passphrase und Secret Key, die das Gerät nie verlassen ([Kryptografie](kryptografie.md)); dazu
-  Recovery-Kit, Firmen-Recovery und Notfallzugriff ([Konto und Entsperren](konto.md)).
+  mit Passphrase und Geräteschlüssel (Secret Key), die das Gerät nie verlassen ([Kryptografie](kryptografie.md)); dazu
+  Notfall-Blatt (Recovery Kit), Wiederherstellung durch die Firma und Notfallzugriff
+  ([Konto und Entsperren](konto.md)).
 - **Browser-Extension**: Treffer nur für den exakten Host, Ausfüllen erst nach deinem Klick,
   Speichern neuer Logins, Phishing-Warnung und Passkeys ([Browser-Extension](extension.md)).
 - **Für Handwerk und IT-Dienstleister**: QR-Etiketten für Geräte, Übergabe an den Kunden, mehrere
@@ -110,7 +111,7 @@ Kennwort ist gegen einen Server gebaut, der selbst angegriffen wird:
   XChaCha20-Poly1305, X25519 und ML-KEM-768 gegen künftige Quantencomputer, Ed25519 und Argon2id.
   Passphrase und Schlüssel verlassen das Gerät nie. Was der Server lesen kann, etwa die Namen von Firma und Mitgliedern, steht
   unter [Datenschutz](datenschutz.md).
-- **Niemand bekommt heimlich Zugriff.** Jede Mitgliedschaft ist unterschrieben, jeder Geheimtext an
+- **Niemand bekommt heimlich Zugriff.** Jede Mitgliedschaft ist unterschrieben, jeder verschlüsselte Inhalt an
   Eintrag, Tresor und Version gebunden; dein Gerät prüft beides. Alle 27 Angriffe der ETH-Studie zu
   Passwortmanagern mit bösartigem Server laufen als Tests.
 - **Updates nur signiert.** Die installierte Web-App nimmt nur vom Kennwort-Projekt signierte

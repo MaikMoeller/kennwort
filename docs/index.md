@@ -185,8 +185,8 @@ anderes ausliefert.
 <div markdown>
 **Passkey oder Passphrase**
 
-Entsperren mit Passkey (WebAuthn PRF) oder Passphrase und Secret Key; dazu Recovery-Kit und
-Notfallzugriff ([Konto](konto.md)).
+Entsperren mit Passkey (WebAuthn PRF) oder Passphrase und Geräteschlüssel (Secret Key); dazu Notfall-Blatt
+(Recovery Kit) und Notfallzugriff ([Konto](konto.md)).
 </div>
 <div markdown>
 **Umzug auf dem Gerät**

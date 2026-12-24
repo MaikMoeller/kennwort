@@ -68,9 +68,7 @@ describe("RenewPage", () => {
   it("names a wrong passphrase and sends nothing", async () => {
     const { root, submit, uploads, renewed } = await page();
     await submit("Vertippt");
-    expect(root.querySelector('[role="alert"]')?.textContent).toBe(
-      "Passphrase oder Secret Key stimmt nicht.",
-    );
+    expect(root.querySelector('[role="alert"]')?.textContent).toBe("Die Passphrase stimmt nicht.");
     expect(uploads).toEqual([]);
     expect(renewed()).toBe(0);
   });

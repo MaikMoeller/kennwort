@@ -27,7 +27,7 @@ gebautes Programm für das System, auf dem sie gebaut wurde.
 
 | Befehl | Was er tut |
 | --- | --- |
-| `kennwort login` | Verbindet diesen Rechner mit deinem Konto: Server, Konto-ID, Secret Key und Passphrase. Erst wenn Anmelden, Entsperren und die Prüfung klappen, merkt sich der Rechner das Konto |
+| `kennwort login` | Verbindet diesen Rechner mit deinem Konto: Server, Konto-ID, Geräteschlüssel (Secret Key) und Passphrase. Erst wenn Anmelden, Entsperren und die Prüfung klappen, merkt sich der Rechner das Konto |
 | `kennwort search <Suche>` | Sucht nach Titel, Benutzername und Adresse und gibt je Treffer Titel, Benutzername, Adresse, Tresor und ID aus, durch Tabs getrennt |
 | `kennwort get <Eintrag>` | Gibt ein Feld eines Eintrags aus, erst nachdem du am Terminal mit `j` bestätigt hast (oder mit `--yes`) |
 | `kennwort unlock` | Prüft Passphrase und Server und sagt, wie viele Tresore und Einträge es gibt; danach bleibt nichts entsperrt |
@@ -44,7 +44,7 @@ nennt `get` beide mit ihrer ID.
 | Option | Befehl | Bedeutung |
 | --- | --- | --- |
 | `--server <URL>` | `login` | Adresse des Servers, sonst fragt `login` danach. Nur `https://`, `http://` nur für `localhost` |
-| `--account <ID>` | `login` | Konto-ID aus dem Wiederherstellungs-Kit, sonst fragt `login` danach |
+| `--account <ID>` | `login` | Konto-ID vom Notfall-Blatt (Recovery Kit), sonst fragt `login` danach |
 | `--field <Feld>` | `get` | Welches Feld, über seine ID (`password`, `username`, `website`, `totp`, …) oder seinen Namen; ohne die Option das Passwort, sonst das erste geheime Feld |
 | `-y`, `--yes` | `get` | Ohne Rückfrage ausgeben, für Skripte |
 | `--passphrase-stdin` | `login`, `unlock`, `search`, `get` | Die Passphrase aus der ersten Zeile von stdin statt vom Terminal; ist stdin selbst das Terminal, fragt `kennwort` trotzdem ohne Echo |
@@ -66,7 +66,7 @@ Für ein Feld mit Einmal-Codes (TOTP) gibt `get` den Code von jetzt aus, nie den
 ```console
 $ kennwort login --server https://kennwort.weber-haustechnik.de
 Konto-ID: 3q2-7wAAAAAAAAAAAAAAAA
-Secret Key:
+Geräteschlüssel (Secret Key):
 Passphrase:
 Angemeldet bei https://kennwort.weber-haustechnik.de. Tresore: 2, Einträge: 41.
 
@@ -94,7 +94,7 @@ einem entsperrten Schlüssel, darum hat `lock` nichts zu tun. Warum, steht im
 [Projektplan](plan.md#entscheidungen) unter „CLI entsperrt je Befehl“.
 
 **Auf der Festplatte** liegt nur, was auch die Web-App auf dem Gerät hält: Server, Konto-ID,
-Secret Key und eine zufällige Geräte-ID in `$XDG_CONFIG_HOME/kennwort/device.json` (sonst
+Geräteschlüssel und eine zufällige Geräte-ID in `$XDG_CONFIG_HOME/kennwort/device.json` (sonst
 `~/.config/kennwort/device.json`), wie die Web-App sie im lokalen Speicher des Browsers hält, und
 daneben in `state.json` der Kontozustand, den der Rechner zuletzt gesehen hat, unter dem
 Kontoschlüssel verschlüsselt wie in der Offline-Kopie der Web-App. Ihn führt jeder Befehl mit dem
@@ -108,7 +108,7 @@ Passphrase entsperrt nichts davon das Konto. `logout` löscht beide Dateien.
 folgt keiner Weiterleitung: Leitet der Server auf einen anderen Host um, bricht der Befehl ab, statt
 die Anfrage dorthin zu wiederholen. Das gilt genauso für die Browser-Erweiterung.
 
-**Passphrase und Secret Key** kommen vom Terminal, ohne dass das Terminal sie anzeigt, nie aus
+**Passphrase und Geräteschlüssel** kommen vom Terminal, ohne dass das Terminal sie anzeigt, nie aus
 einem Argument (das jeder auf dem Rechner in der Prozessliste sieht und das in der Shell-Historie
 landet) und nie aus einer Umgebungsvariablen. Für Skripte liest `--passphrase-stdin` die Passphrase
 aus stdin, etwa aus einem Geheimnis-Speicher:

@@ -2,7 +2,7 @@
 title: Kryptografie
 description: >-
   Wie Kennwort verschlüsselt, in Klartext erklärt: Post-Quanten-Schutz mit X-Wing,
-  XChaCha20-Poly1305, Argon2id mit Secret Key, signierte Mitgliedschaften, ein Vergleich mit
+  XChaCha20-Poly1305, Argon2id mit Geräteschlüssel, signierte Mitgliedschaften, ein Vergleich mit
   Bitwarden, 1Password und Passbolt und die Grenzen.
 ---
 
@@ -42,7 +42,7 @@ Nur standardisierte Verfahren, nichts selbst erfunden:
 | Einträge und Schlüssel verschlüsseln | XChaCha20-Poly1305 (256-Bit-Schlüssel, 192-Bit-Nonce) | RFC 8439, draft-irtf-cfrg-xchacha |
 | Schlüssel an Personen verpacken | X-Wing: X25519 und ML-KEM-768 zusammen | draft-connolly-cfrg-xwing-kem, FIPS 203 |
 | Unterschreiben | Ed25519, streng nach RFC 8032 geprüft | RFC 8032 |
-| Aus der Passphrase ableiten | Argon2id (64 MiB, 3 Durchläufe), dazu der Secret Key | RFC 9106 |
+| Aus der Passphrase ableiten | Argon2id (64 MiB, 3 Durchläufe), dazu der Geräteschlüssel (Secret Key) | RFC 9106 |
 | Schlüssel ableiten | HKDF-SHA-512 | RFC 5869 |
 | Hashes | SHA-512, SHA-512/256 | FIPS 180-4 |
 | Passkeys für Websites | ECDSA P-256 (ES256), deterministisch nach RFC 6979 | FIPS 186-5, WebAuthn Level 3 |
@@ -83,11 +83,11 @@ Alle Felder eines Eintrags, auch Titel und Adresse, liegen in **einem** Geheimte
 Feld, das der Server einzeln lesen oder gegen ein anderes tauschen könnte, und keine Adresse im
 Klartext, die er auf seine eigene Domain umbiegen könnte (E-11, E-14).
 
-### Argon2id und der Secret Key
+### Argon2id und der Geräteschlüssel { #argon2id-und-der-secret-key }
 
 Aus deiner Passphrase leitet Kennwort mit **Argon2id** einen Schlüssel ab und mischt dann den
-**Secret Key** dazu: 128 zufällige Bit, die nur auf deinen Geräten und im Recovery-Kit stehen, nie
-auf dem Server ([F-05](sicherheitsdesign.md#f-05-ableitung-aus-der-passphrase-v1)). Wer die
+**Geräteschlüssel** dazu, einer je Konto, auf allen deinen Geräten derselbe: 128 zufällige Bit, die nur auf deinen Geräten und auf dem Notfall-Blatt (Recovery
+Kit) stehen, nie auf dem Server ([F-05](sicherheitsdesign.md#f-05-ableitung-aus-der-passphrase-v1)). Wer die
 Datenbank stiehlt, muss deshalb nicht nur die Passphrase raten, sondern auch 128 Bit Zufall, also
 praktisch unmöglich viel. Das Verfahren folgt der Idee, die 1Password als „Two-Secret Key
 Derivation“ eingeführt hat.
@@ -96,7 +96,7 @@ Die Parameter von Argon2id gehören fest zur Formatversion und stehen nicht in d
 Server kann sie also nicht heimlich senken, um das Raten leichter zu machen (E-18), anders als in
 der ETH-Studie bei Produkten, die sich die Iterationszahl vom Server sagen ließen.
 
-Beim Anmelden bekommt der Server weder Passphrase noch Secret Key noch einen Schlüssel daraus, nur
+Beim Anmelden bekommt der Server weder Passphrase noch Geräteschlüssel noch einen Schlüssel daraus, nur
 eine Signatur mit einem eigenen Anmeldeschlüssel (E-24).
 
 ### Unterschriebene Mitgliedschaften
@@ -150,7 +150,7 @@ In der Web-App kann ein Passkey statt der Passphrase entsperren. Dafür nutzt Ke
 **PRF-Erweiterung** von WebAuthn Level 3: Der Passkey liefert für ein zufälliges Salt einen geheimen
 Wert, aus dem dein Gerät den Schlüssel ableitet, unter dem dein Kontoschlüssel liegt
 ([P-03](sicherheitsdesign.md#p-03-entsperren)). Der Server bekommt nur den so verschlüsselten
-Kontoschlüssel und die ID des Passkeys, nie den PRF-Wert. Passphrase und Secret Key funktionieren
+Kontoschlüssel und die ID des Passkeys, nie den PRF-Wert. Passphrase und Geräteschlüssel funktionieren
 daneben weiter ([Konto und Entsperren](konto.md)).
 
 ### Wenige, geprüfte Bausteine und strenge Tests
@@ -188,7 +188,7 @@ Kryptografie.
   [White Paper](https://bitwarden.com/help/bitwarden-security-white-paper/)). Gleichwertig: Ende-zu-Ende,
   Open Source, selbst zu hosten. Die ETH-Studie fand bei Bitwarden die meisten Angriffe eines
   bösartigen Servers.
-- **1Password** hat den Secret Key erfunden; hier ist Kennwort gleichauf, nicht besser
+- **1Password** hat den Secret Key erfunden, der hier Geräteschlüssel heißt; hier ist Kennwort gleichauf, nicht besser
   ([Security Design](https://agilebits.github.io/security-design/1Password_Security_Design.pdf)).
   1Password schützt seit 2026 die Verbindung hybrid mit ML-KEM
   ([Blog](https://1password.com/blog/post-quantum-cryptography)) und bietet ML-DSA-Passkeys an

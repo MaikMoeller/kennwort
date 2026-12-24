@@ -77,9 +77,10 @@ die des Inline-Menüs und die der Leiste, in der das Speichern und die Phishing-
 ## Verbinden und entsperren
 
 Beim ersten Öffnen fragt das Popup nach dem **Server** deiner Firma (die Adresse der Web-App), deiner
-**Konto-ID** und deinem **Secret Key** – alle drei stehen auf deinem Recovery-Kit – und nach deiner
+**Konto-ID** und deinem **Geräteschlüssel (Secret Key)** – alle drei stehen auf deinem Notfall-Blatt
+(Recovery Kit) – und nach deiner
 **Passphrase**. Entsperrt wird genau wie in der Web-App: Die Extension meldet sich mit dem
-Anmelde-Schlüssel aus Passphrase und Secret Key an, lädt die Geheimtexte und öffnet sie auf dem Gerät
+Anmelde-Schlüssel aus Passphrase und Geräteschlüssel an, lädt die verschlüsselten Daten und öffnet sie auf dem Gerät
 (siehe [Sicherheitsdesign](sicherheitsdesign.md#p-03-entsperren)). Die Passphrase verlässt das
 Gerät nie und wird nirgends abgelegt.
 
@@ -88,8 +89,8 @@ beantwortet Anfragen der Extension mit CORS-Kopfzeilen, nur für deren Herkunft
 (`chrome-extension://…`, `moz-extension://…`), nur für `/api` und die Anmeldung mit dem
 Anmelde-Schlüssel und ohne Cookies: Jede Anfrage trägt ihr Sitzungs-Token selbst.
 
-Server, Konto-ID und Secret Key merkt sich die Extension, bis du den Browser schließt; danach fragt
-sie wieder danach. Die Web-App merkt sich Konto-ID und Secret Key im `localStorage`, die Extension
+Server, Konto-ID und Geräteschlüssel merkt sich die Extension, bis du den Browser schließt; danach fragt
+sie wieder danach. Die Web-App merkt sich Konto-ID und Geräteschlüssel im `localStorage`, die Extension
 schreibt beide nicht auf die Festplatte (unten). Mit **Anderes Konto** vergisst sie alle drei sofort.
 Entsperren mit Passkey gibt es bisher nur in der Web-App ([Konto und Entsperren](konto.md)); in der Extension ist die Passphrase der Weg.
 
@@ -373,7 +374,7 @@ sobald der Browser schließt, und für Skripte auf Websites nicht erreichbar. Do
 | Eintrag | Inhalt | Weg |
 | --- | --- | --- |
 | `kennwort-keys` | Account Key und Sitzungs-Token | beim Sperren, nach der Sperrzeit und beim Schließen des Browsers |
-| `kennwort-device` | Server, Konto-ID, Secret Key und die Geräte-ID für die Geräteliste | bei „Anderes Konto“ und beim Schließen des Browsers |
+| `kennwort-device` | Server, Konto-ID, Geräteschlüssel und die Geräte-ID für die Geräteliste | bei „Anderes Konto“ und beim Schließen des Browsers |
 | `kennwort-settings` | deine Einstellung „Einmalcode nach dem Ausfüllen kopieren“; kein Geheimnis | beim Schließen des Browsers |
 | `kennwort-alert` | für die Phishing-Warnung je Passwort ein Hash von vier Byte und Hashes seiner Hosts, unter einem Salt je Entsperren; kein Passwort und kein Host im Klartext | beim Sperren, nach der Sperrzeit und beim Schließen des Browsers |
 
@@ -405,7 +406,7 @@ die Extension gegenüber einem Server, der dazu passend einen älteren Kontozust
 neues Gerät. Genauer steht das im
 [Sicherheitsdesign](sicherheitsdesign.md#p-03-entsperren).
 
-Konto-ID und Secret Key liegen nicht auf der Festplatte: Nach einem Neustart des Browsers tippst du
+Konto-ID und Geräteschlüssel liegen nicht auf der Festplatte: Nach einem Neustart des Browsers tippst du
 sie weiter neu ein. Ob die Extension sie wie die Web-App auf dem Gerät behalten soll, ist noch nicht
 entschieden.
 

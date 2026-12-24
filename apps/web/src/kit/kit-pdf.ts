@@ -12,8 +12,11 @@ export type KitTexts = {
   company: string;
   server: string;
   account: string;
+  accountFor: string;
   secretKey: string;
+  secretKeyFor: string;
   recoveryKey: string;
+  recoveryKeyFor: string;
   created: string;
   qr: string;
   keep: string;
@@ -29,6 +32,19 @@ export type KitContent = {
   created: string;
   texts: KitTexts;
 };
+
+/** One line of the kit: its name, what it is for where that needs saying, and the value */
+export type KitField = { label: string; purpose?: string; value: string };
+
+/** What the kit lists, in the same order in the PDF and on the printed sheet (kit-sheet.tsx) */
+export const kitFields = ({ texts, ...kit }: KitContent): KitField[] => [
+  ...(kit.company === undefined ? [] : [{ label: texts.company, value: kit.company }]),
+  { label: texts.server, value: kit.server },
+  { label: texts.account, purpose: texts.accountFor, value: kit.accountId },
+  { label: texts.secretKey, purpose: texts.secretKeyFor, value: kit.secretKey },
+  { label: texts.recoveryKey, purpose: texts.recoveryKeyFor, value: kit.recoveryKey },
+  { label: texts.created, value: kit.created },
+];
 
 const MARGIN = 56;
 const QR_SIZE = 150;
@@ -71,24 +87,32 @@ export const chunk = (value: string, width: number) =>
         value.slice(index * width, (index + 1) * width),
       );
 
-/** A label and its value, the value on as many lines as it needs; returns the marks and the next top */
-const field = (label: string, value: string, top: number): { marks: Mark[]; next: number } => {
-  const lines = chunk(value, VALUE_CHARS);
+const PURPOSE_SIZE = 9;
+
+/**
+ * A label, what it is for and its value, each on as many lines as it needs; returns the marks and
+ * the next top
+ */
+const field = (shown: KitField, top: number): { marks: Mark[]; next: number } => {
+  const lines = chunk(shown.value, VALUE_CHARS);
+  const purpose = shown.purpose ? paragraph(shown.purpose, top - 13, PURPOSE_SIZE) : [];
+  const valueTop = (purpose.at(-1)?.y ?? top) - 17;
   return {
     marks: [
-      { kind: "text", x: MARGIN, y: top, size: 9, font: "sans-bold", text: label },
+      { kind: "text", x: MARGIN, y: top, size: 9, font: "sans-bold", text: shown.label },
+      ...purpose,
       ...lines.map(
         (line, index): Mark => ({
           kind: "text",
           x: MARGIN,
-          y: top - 17 - index * 15,
+          y: valueTop - index * 15,
           size: VALUE_SIZE,
           font: "mono",
           text: line,
         }),
       ),
     ],
-    next: top - 46 - (lines.length - 1) * 15,
+    next: valueTop - (lines.length - 1) * 15 - 27,
   };
 };
 
@@ -125,30 +149,22 @@ export const runs = (row: readonly boolean[]) => {
 export const kitMarks = (kit: KitContent): Mark[] => {
   const { texts } = kit;
   const top = A4.height - MARGIN;
-  const intro = paragraph(texts.intro, top - 40, 10);
-  const fieldsTop = (intro.at(-1)?.y ?? top) - 40;
-  const fields: Mark[] = [];
-  let next = fieldsTop;
-  for (const [label, value] of [
-    ...(kit.company === undefined ? [] : [[texts.company, kit.company] as const]),
-    [texts.server, kit.server],
-    [texts.account, kit.accountId],
-    [texts.secretKey, kit.secretKey],
-    [texts.recoveryKey, kit.recoveryKey],
-    [texts.created, kit.created],
-  ] as const) {
-    const placed = field(label, value, next);
-    fields.push(...placed.marks);
-    next = placed.next;
-  }
-  const qrTop = next - 10;
+  const intro = paragraph(texts.intro, top - 34, 10);
+  const fields = kitFields(kit).reduce(
+    (placed, shown) => {
+      const { marks, next } = field(shown, placed.next);
+      return { marks: [...placed.marks, ...marks], next };
+    },
+    { marks: [] as Mark[], next: (intro.at(-1)?.y ?? top) - 32 },
+  );
+  const qrTop = fields.next - 4;
   return [
     { kind: "text", x: MARGIN, y: top, size: 22, font: "sans-bold", text: texts.title },
     ...intro,
-    ...fields,
+    ...fields.marks,
     ...qrMarks(deviceLink(kit.server, kit.accountId, kit.secretKey), MARGIN, qrTop, QR_SIZE),
-    ...paragraph(texts.qr, qrTop - QR_SIZE - 18, 9),
-    ...paragraph(texts.keep, MARGIN + 40, 9),
+    ...paragraph(texts.qr, qrTop - QR_SIZE - 16, 9),
+    ...paragraph(texts.keep, MARGIN + 24, 9),
   ];
 };
 

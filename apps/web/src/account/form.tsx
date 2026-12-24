@@ -10,6 +10,8 @@ import { type PassphraseWeakness, passphraseWeakness } from "./passphrase-rule.t
 export const errorText = (
   error:
     | SessionError
+    | "unlock-known"
+    | "unlock-new"
     | "passphrase-mismatch"
     | PassphraseWeakness
     | "passphrase-missing"
@@ -21,6 +23,8 @@ export const errorText = (
     "invalid-invitation": m.error_invalid_invitation(),
     "too-many-requests": m.error_too_many(),
     "wrong-passphrase": m.error_wrong_passphrase(),
+    "unlock-known": m.error_unlock_known(),
+    "unlock-new": m.error_unlock_new(),
     "wrong-recovery-key": m.error_wrong_recovery_key(),
     "rolled-back": m.error_rolled_back(),
     unreachable: m.error_unreachable(),

@@ -17,6 +17,21 @@ und Tresore nur verschlüsselt und signiert, dazu öffentliche Schlüssel und di
 lesbaren Namen von Firma und Mitgliedern ([P-15](#p-15-was-der-server-sieht)). Alles, was über Zugriff entscheidet, prüft der Client
 selbst.
 
+### Namen in der Oberfläche
+
+Dieses Dokument und der Code benutzen die Protokollnamen. Oberfläche und Anleitung nennen dieselben
+Dinge so ([Konto und Entsperren](konto.md#das-recovery-kit)):
+
+| Hier | In der Oberfläche |
+| --- | --- |
+| Recovery-Kit | Notfall-Blatt |
+| Secret Key | Geräteschlüssel: einer je Konto, auf allen Geräten derselbe |
+| Recovery Key | Wiederherstellungsschlüssel |
+| Firmen-Recovery, Recovery-Schlüssel der Firma | Wiederherstellung durch die Firma und der Schlüssel dafür |
+| Firmen-Wurzelschlüssel | Firmenschlüssel |
+| Account Key (AK) | nur umschrieben: die Schlüssel deines Kontos |
+| Geheimtext, Chiffretext | verschlüsselte Daten |
+
 ## Bedrohungsmodell
 
 ### Wer angreift
@@ -157,7 +172,7 @@ nicht existiert.
 | E-27 | `apps/server/src/adversary/oidc-attacks.test.ts` | nur Konto ohne Zertifikat, kein Tresor |
 
 Keiner der 27 fällt weg: Funktionen, die Kennwort anders baut als die untersuchten Produkte (keine
-Geräteschlüssel, kein SSO-Schlüsseldienst, keine Iterationszahl vom Server), haben einen Test, der
+Schlüssel je Gerät, kein SSO-Schlüsseldienst, keine Iterationszahl vom Server), haben einen Test, der
 zeigt, dass der Angriff ins Leere geht. Die Studie nummeriert ihre Angriffe nach Hersteller; die
 Zuordnung zu diesem Katalog folgt den veröffentlichten Zusammenfassungen, weil das Papier in der
 Umgebung des Loops nicht abrufbar war.
@@ -2061,8 +2076,8 @@ Restrisiken:
 
 ### P-12 Recovery-Kit
 
-Ein Recovery Key (256 Bit) verschlüsselt AK (F-01, Weg `recovery`). Das Kit ist ein PDF zum
-Ausdrucken mit Firmenname (F-07 v2, ohne ihn „Eigene Firma“; die Zeile fehlt, solange das Gerät die Richtlinie nicht geprüft hat), Server-Adresse, Konto, Secret Key und Recovery Key und QR-Code. Der Recovery Key
+Ein Recovery Key (256 Bit) verschlüsselt AK (F-01, Weg `recovery`). Das Kit ist ein Blatt,
+gedruckt oder als PDF, mit Firmenname (F-07 v2, ohne ihn „Eigene Firma“; die Zeile fehlt, solange das Gerät die Richtlinie nicht geprüft hat), Server-Adresse, Konto, Secret Key und Recovery Key und QR-Code. Der Recovery Key
 steht als `R1-` und 52 Zeichen Crockford-Base32 in Fünfergruppen mit einem Prüfzeichen (mod 37) da,
 das jeden einzelnen Tippfehler erkennt. Es wird auf dem Gerät erzeugt und nie hochgeladen. Wer das Kit nutzt,
 legt danach einen neuen Recovery Key an.
@@ -2092,6 +2107,13 @@ wird oder nicht, auch wenn der Link in einem Tab aufgeht, der schon auf `/unlock
 Recovery Key steht nie im QR-Code: Ein Foto des Codes allein öffnet kein Konto, es braucht weiter die
 Passphrase. Das PDF schreibt die Web-App selbst (`apps/web/src/kit/`), ohne PDF-Bibliothek; den
 QR-Code erzeugt `uqr`.
+
+**Drucken** druckt denselben Inhalt über den Druckdialog des Browsers (`kit-sheet.tsx`): ein eigenes
+Element neben der App, das nur im Druck sichtbar ist und dann als Einziges, solange das Kit auf dem
+Bildschirm steht. Seine Druckseite hat keinen Rand, damit der Browser weder Adresse noch Titel dazudruckt.
+Secret Key und Recovery Key stehen nie im Titel, in der Adresse oder im Dateinamen. Was der
+Druckertreiber oder ein Drucker im Netz zwischenspeichert, liegt außerhalb von Kennwort. In der
+Mobile-App fehlt der Knopf: `wry` bringt den WebViews von Android und iOS keinen Druckdialog mit.
 
 #### Schlüssel erneuern nach einem Kit in fremden Händen (K-307 Teil e)
 

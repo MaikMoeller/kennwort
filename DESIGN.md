@@ -113,8 +113,14 @@ verwerfen?“ mit „Weiter bearbeiten“ (Fokus) und „Verwerfen“ in `--dang
 
 **Firma anlegen**: Einrichtungs-Code, Firmenname, Dein Name, Passphrase zweimal; jedes Feld außer
 „Passphrase wiederholen“ mit einem Satz Hilfe. Fehler nennen das erste leere oder ungültige Feld von
-oben. Das Recovery-Kit danach (Seite und PDF) nennt zuerst die Firma; nach einer Einladung oder über den
+oben. Das Notfall-Blatt danach (Seite, Druck und PDF) nennt zuerst die Firma; nach einer Einladung oder über den
 Anmeldedienst erst, wenn ihre Richtlinie geprüft ist, bis dahin fehlt die Zeile.
+
+**Notfall-Blatt**: Konto-ID, Geräteschlüssel und Wiederherstellungsschlüssel, jeder mit einem Satz in
+`--muted-foreground` dazu, wofür man ihn braucht, zwischen Name und Wert. Darunter nebeneinander
+„Drucken“ und „Als PDF speichern“ (umrandet), die Bestätigung als Checkbox und „Weiter“ als Hauptaktion.
+Gedruckt wird nur das Blatt (`.kennwort-print`, `print.css`), schwarz auf weiß, eine Seite A4 ohne Rand des
+Browsers, damit er weder Adresse noch Titel dazudruckt. In der Mobile-App fehlt „Drucken“: Ihr WebView kann es nicht.
 
 **Erster Start** (in der Liste): Solange der Inhaber keinen Eintrag sieht, steht bei ihm statt
 „Keine Einträge“ „Erste Schritte“: Titel, ein Satz, darunter eine Karte aus drei Zeilen wie in
@@ -143,7 +149,8 @@ weiter). Rail und Tab-Leiste markieren „Team“ auf beiden.
 gibt): je Zeile Name, „Eingeladen am … · gültig bis …“, „Link kopieren“ nur auf dem Gerät, das den
 Link noch hat, und „Zurücknehmen“. „Inhaber“ in der Rollen-Auswahl fragt mit einem Dialog nach
 (`sm`, nicht destruktiv: Hauptknopf „Zum Inhaber machen“); bis zur Antwort zeigt die Auswahl die
-bisherige Rolle.
+bisherige Rolle. „Firmenschlüssel“ (Vergleichscode, „Neuen Firmenschlüssel anlegen“) ist das letzte Panel
+der rechten Spalte und eingeklappt (`Disclosure`): Man braucht es selten, und nie beim Einladen.
 
 **Team → Tresore**: zweispaltig ohne Dialog für Mitglieder (links 264 px Liste der geteilten Tresore
 mit Zähler für offene Anfragen, „Neuer Tresor“ als Modal und darunter „Nur für dich“; rechts das
@@ -209,7 +216,7 @@ Einstellungen ersetzen die Liste, ihr Knopf ist dann gedrückt; die Einstellunge
 Titel und einer Zeile Erklärung, darunter das Tastenkürzel als `kbd`. Gesperrt: Schloss, „Kennwort ist gesperrt“, der Server darunter in Geist Mono, die
 Passphrase mit dem Hauptknopf „Entsperren“, Link „Anderes Konto“; „Mit Passkey entsperren“ wird der
 Hauptknopf, sobald es Entsperren per Passkey gibt. Noch nicht verbunden: „Mit Kennwort verbinden“
-mit Server, Konto-ID, Secret Key und Passphrase.
+mit Server, Konto-ID, Geräteschlüssel (Secret Key) und Passphrase.
 
 **Inline-Menü**: schwebt unter dem Feld (über ihm, wenn unten kein Platz ist), 320 px breit, Radius
 12 px mit Schatten; Kopf mit Logo und Host in Geist Mono, Treffer mit Titel und Benutzername, mit
@@ -261,6 +268,7 @@ Eigene Komponenten in `packages/ui`, ohne Bibliothek, auf nativen Elementen:
 | Switch | `<input type="checkbox" role="switch">` | 32 × 18 px, Daumen rutscht nach rechts; für Einstellungen, die sofort gelten. In Einstellungslisten als Zeile: links Name (fett) und ein Satz in `--muted-foreground`, rechts der Switch |
 | Dialog | `<dialog>` mit `showModal()` | Eine Hülle für alle Dialoge: Hintergrund `black/50` mit Unschärfe; Karte mittig, `rounded-lg`, Schatten, Breiten `sm` (384 px, Bestätigungen), `md` (512 px, Standard), `lg` (672 px, Teilen, Etikett, Tresor-Mitglieder); Kopf mit Titel (16 px halbfett), Beschreibung und ×; dann Inhalt und Fußzeile (`footer` oder `DialogFooter` in einem Formular) mit den Knöpfen rechts, Abbrechen vor der Hauptaktion. `variant="destructive"` zeigt ein Warnzeichen in `--danger` neben dem Titel, die Hauptaktion ist dann `danger`. Am Handy ein Bottom Sheet: volle Breite, unten, oben gerundet, `overscroll-contain` + Safe-Area, Knöpfe 44 px untereinander mit der Hauptaktion oben. Fokusfalle und Esc vom Browser |
 | Menü, Popover, Tooltip | Popover-API, CSS Anchor Positioning | Tastatur selbst: Pfeile, Home/End, Esc; `aria-expanded` am Auslöser |
+| Disclosure | `<details>` mit `<summary>` | selten Gebrauchtes, eingeklappt: Chevron, der sich beim Öffnen dreht, die ganze Zeile klickbar, am Handy 44 px hoch; Tastatur und Zustand vom Browser |
 | Combobox | `<input>` + Popover | Rolle `combobox`, `aria-activedescendant`, Auswahl auf `click` |
 | Toast | eigener Bereich mit `aria-live="polite"` | verschwindet nicht, solange Fokus darin ist; Fehler-Toasts mit `role="alert"` |
 | Badge | `<span>` mit `badgeVariants` | wie shadcn: `rounded-md`, `px-2.5 py-0.5`, 12 px halbfett; `default`, `secondary`, `outline`, `destructive`, dazu `warning` („ändern“: dezent umrandet mit einem Punkt in `--warning`, keine gefüllte Pille; in den letzten 7 Tagen vor dem Ablauf eines Eintrags und danach `destructive`) und `success` („Bestätigt“). Jedes Etikett, jede Rolle, jeder Status und jeder Zähler (in der Seitenleiste `outline`) nutzt sie; der Zähler an „Zum Ändern“ fehlt, solange er 0 wäre |
@@ -278,6 +286,24 @@ Komponenten über `data-*`-Attribute statt durch Überschreiben von Klassen.
   gesperrt“.
 - Sicherheitsbegriffe nur, wo sie helfen, und dann erklärt: „Ende-zu-Ende-verschlüsselt“ ja,
   „AAD“ nie in der Oberfläche.
+- Ein Wort je Sache, nach dieser Liste; `scripts/terms.test.ts` liest sie und scheitert, wenn ein
+  abgelöster Begriff in `messages/de.json` steht. Der englische Name darf nur in Klammern direkt
+  hinter dem Begriff stehen: beim ersten Vorkommen je Bildschirm oder Doku-Seite, weil ältere
+  Blätter und andere Passwortmanager ihn nutzen. Englische Texte sagen „Recovery Kit“, „Secret Key“
+  und „Recovery Key“.
+
+| Begriff | In Klammern | Abgelöst | Was es ist |
+| --- | --- | --- | --- |
+| Notfall-Blatt | Recovery Kit | Recovery-Kit, Wiederherstellungs-Kit, Kit | das Blatt mit Firma, Server, Konto-ID und den beiden Schlüsseln |
+| Geräteschlüssel | Secret Key | Secret Key | meldet mit der Passphrase ein neues Gerät an. Einer je Konto, auf allen Geräten derselbe: Wo er erklärt wird, steht das dabei, nie „der Schlüssel dieses Geräts“ |
+| Wiederherstellungsschlüssel | Recovery Key | Recovery Key | öffnet das eigene Konto ohne Passphrase; nur dieser heißt so |
+| Wiederherstellung durch die Firma | – | Firmen-Recovery, Recovery | ein Inhaber stellt einen Zugang wieder her; ihr Schlüssel ist „der Schlüssel für die Wiederherstellung“ |
+| Firmenschlüssel | – | Wurzelschlüssel, Root | bestätigt Mitglieder und Regeln der Firma |
+| Schlüssel deines Kontos | – | Account Key | was Passphrase, Passkey und Wiederherstellungsschlüssel öffnen |
+| verschlüsselt | – | Chiffretext, Geheimtext | als Eigenschaft sagen: „verschlüsselte Daten“; Namen von Firma und Mitgliedern gehören nicht dazu |
+| Prüfsumme | – | SHA-1, Hash | was beim Datenleck-Abgleich in Teilen hinausgeht |
+
+- Eine Fehlermeldung nennt nur Felder, die auf dem Bildschirm stehen.
 - Jeder Text in `messages/de.json` und `messages/en.json`, Datum und Zahlen über `Intl`.
 
 ## Testdaten

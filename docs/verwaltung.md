@@ -25,8 +25,8 @@ niemandem heimlich Zugriff geben.
 
 Unter **Team → Mitglieder → Firmen-Richtlinien** legt ein Inhaber fest, was für alle gilt:
 die Zeit bis zum automatischen Sperren ([Automatisch sperren](konto.md#automatisch-sperren)) und
-die Firmen-Recovery ([Firmen-Recovery](konto.md#firmen-recovery)). Die Richtlinien sind mit dem
-Firmenschlüssel unterschrieben; der Server kann sie nicht ändern.
+die Wiederherstellung durch die Firma ([Wiederherstellung durch die Firma](konto.md#firmen-recovery)). Die
+Richtlinien sind mit dem Firmenschlüssel unterschrieben; der Server kann sie nicht ändern.
 
 ## Tresore
 
@@ -156,7 +156,7 @@ Einstellbar je Server, als Umgebungsvariable ([Installation](installation.md#ein
 | Versionen je Eintrag | `KENNWORT_LIMIT_VERSIONS` | 1 000 |
 | Speicher für Einträge je Firma, in MiB | `KENNWORT_LIMIT_STORAGE_MB` | 1 024 |
 
-Jede Grenze ist eine ganze Zahl ab 1. Der Speicher zählt die Chiffretexte und Unterschriften aller
+Jede Grenze ist eine ganze Zahl ab 1. Der Speicher zählt die verschlüsselten Daten und Unterschriften aller
 Versionen aller Einträge der Firma. Der persönliche Tresor jedes Mitglieds zählt zu den Tresoren.
 
 Ist eine Grenze erreicht, lehnt der Server ab, und die App sagt, welche es ist: beim Speichern
@@ -244,7 +244,7 @@ Der Server schreibt für jeden Angriffsversuch auf eine Anmeldung eine eigene Lo
 
 | `event` | Wann |
 | --- | --- |
-| `sign-in-failed` | eine Anmeldung mit falscher Passphrase oder falschem Recovery Key, auch die falsche Passphrase beim Löschen des Kontos |
+| `sign-in-failed` | eine Anmeldung mit falscher Passphrase oder falschem Wiederherstellungsschlüssel (Recovery Key), auch die falsche Passphrase beim Löschen des Kontos |
 | `sign-in-locked` | der Fehlversuch, der diese Herkunft an diesem Konto sperrt (fünf in 15 Minuten); dazu ein Eintrag im Protokoll, höchstens einer je Konto in 15 Minuten |
 | `sign-in-while-locked` | ein weiterer Versuch aus einer gesperrten Herkunft |
 | `rate-limited` | eine Adresse hat das Limit einer Anmelde-Route erreicht (Antwort 429), mit `path` |

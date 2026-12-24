@@ -34,7 +34,7 @@ Hier stehen alle Personen der Firma mit ihrer Rolle (Inhaber, Admin, Mitarbeiter
 - **Rolle ändern**: nur Inhaber. Siehe [Rollen](konto.md#rollen).
 - **Entfernen**: Wer die Firma verlässt, verliert den Zugriff auf alle Tresore; Kennwort wechselt
   die Schlüssel. Siehe [Austritt aus der Firma](konto.md#austritt-aus-der-firma).
-- **Firmen-Richtlinien**: die Zeit bis zum automatischen Sperren und die Firmen-Recovery. Siehe
+- **Firmen-Richtlinien**: die Zeit bis zum automatischen Sperren und die Wiederherstellung durch die Firma. Siehe
   [Verwaltung](verwaltung.md#firmen-richtlinien).
 
 ## Tresore

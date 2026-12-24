@@ -134,7 +134,7 @@ export const personJoins = async (
   await device.getByLabel("Passphrase", { exact: true }).fill(passphrase);
   await device.getByLabel("Passphrase wiederholen").fill(passphrase);
   await device.getByRole("button", { name: "Konto anlegen" }).click();
-  await expect(heading(device, "Dein Recovery-Kit")).toBeVisible({ timeout: 20_000 });
+  await expect(heading(device, "Dein Notfall-Blatt")).toBeVisible({ timeout: 20_000 });
   await onKit(device);
   await device.getByRole("checkbox").check();
   await device.getByRole("button", { name: "Weiter" }).click();

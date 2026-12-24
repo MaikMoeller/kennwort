@@ -61,7 +61,7 @@ describe("PrivacyPage", () => {
     const lists = [...root.querySelectorAll("ul")].map((ul) => ul.getAttribute("aria-label"));
     expect(lists).toEqual(["Was der Server speichert", "Was der Server nie sieht"]);
     expect(root.textContent).toContain(
-      "Deine Passphrase, deinen Secret Key und deinen Recovery Key",
+      "Deine Passphrase, deinen Geräteschlüssel (Secret Key) und deinen Wiederherstellungsschlüssel (Recovery Key)",
     );
   });
 

@@ -41,7 +41,7 @@ const sandraEnrols = async (browser: Browser, link: string, sub: string) => {
   await sandra.getByLabel("Passphrase", { exact: true }).fill("Sandra Lager Regal Palette");
   await sandra.getByLabel("Passphrase wiederholen").fill("Sandra Lager Regal Palette");
   await sandra.getByRole("button", { name: "Konto anlegen" }).click();
-  await expect(heading(sandra, "Dein Recovery-Kit")).toBeVisible({ timeout: 20_000 });
+  await expect(heading(sandra, "Dein Notfall-Blatt")).toBeVisible({ timeout: 20_000 });
   await sandra.getByRole("checkbox").check();
   await sandra.getByRole("button", { name: "Weiter" }).click();
   await expect(heading(sandra, "Warten auf Bestätigung")).toBeVisible();

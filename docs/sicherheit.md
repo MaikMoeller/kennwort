@@ -60,7 +60,7 @@ einschalten, und der Server kann es auch nicht.
 
 So funktioniert sie (k-Anonymität):
 
-1. Dein Gerät bildet von jedem Passwort den SHA-1-Hash, 40 Hex-Zeichen.
+1. Dein Gerät bildet von jedem Passwort eine Prüfsumme, den SHA-1-Hash aus 40 Hex-Zeichen.
 2. Nur die **ersten fünf Zeichen** gehen an deinen Kennwort-Server, der sie an den Dienst Pwned
    Passwords von Have I Been Pwned weitergibt.
 3. Der Dienst antwortet mit allen bekannten Hashes, die so anfangen, meist 800 bis 1000 Stück, dazu

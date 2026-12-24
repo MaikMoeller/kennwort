@@ -20,7 +20,7 @@ const openMembers = async (page: Page) => {
   await page.getByRole("link", { name: "Einstellungen" }).filter({ visible: true }).first().click();
   await openTeam(page, "Mitglieder");
   await expect(heading(page, "Mitglieder")).toBeVisible();
-  return page.getByRole("region", { name: "Firmen-Recovery" });
+  return page.getByRole("region", { name: "Wiederherstellung durch die Firma" });
 };
 
 test.describe("company recovery", { tag: "@phone" }, () => {
@@ -31,9 +31,9 @@ test.describe("company recovery", { tag: "@phone" }, () => {
     test.setTimeout(120_000);
     await setUpCompany(page);
     const recovery = await openMembers(page);
-    await expect(recovery).toContainText("Firmen-Recovery ist aus");
-    await recovery.getByRole("button", { name: "Firmen-Recovery einschalten" }).click();
-    await expect(recovery).toContainText("Firmen-Recovery ist an", { timeout: 20_000 });
+    await expect(recovery).toContainText("Ausgeschaltet: Wer Passphrase");
+    await recovery.getByRole("button", { name: "Wiederherstellung einschalten" }).click();
+    await expect(recovery).toContainText("Eingeschaltet: Ein Inhaber", { timeout: 20_000 });
     await expect(recovery.getByText("Dein Zugang ist hinterlegt.")).toBeVisible();
     await axe(page);
 
@@ -91,7 +91,7 @@ test.describe("company recovery", { tag: "@phone" }, () => {
     await device.getByLabel("Passphrase", { exact: true }).fill(NEW_PASSPHRASE);
     await device.getByLabel("Passphrase wiederholen").fill(NEW_PASSPHRASE);
     await device.getByRole("button", { name: "Neue Passphrase festlegen" }).click();
-    await expect(heading(device, "Dein Recovery-Kit")).toBeVisible({ timeout: 20_000 });
+    await expect(heading(device, "Dein Notfall-Blatt")).toBeVisible({ timeout: 20_000 });
     await device.getByRole("checkbox").check();
     await device.getByRole("button", { name: "Weiter" }).click();
     await expect(heading(device, "Alle Einträge")).toBeVisible();
@@ -108,21 +108,21 @@ test.describe("company recovery", { tag: "@phone" }, () => {
   }) => {
     await setUpCompany(page);
     const recovery = await openMembers(page);
-    await recovery.getByRole("button", { name: "Firmen-Recovery einschalten" }).click();
-    await expect(recovery).toContainText("Firmen-Recovery ist an", { timeout: 20_000 });
+    await recovery.getByRole("button", { name: "Wiederherstellung einschalten" }).click();
+    await expect(recovery).toContainText("Eingeschaltet: Ein Inhaber", { timeout: 20_000 });
     const anna = await annaJoins(page, browser);
     // A new key (an owner left): Anna deposits anew to it once her client sees the policy
     await openMembers(page);
-    await recovery.getByRole("button", { name: "Neuen Recovery-Schlüssel anlegen" }).click();
+    await recovery.getByRole("button", { name: "Neuen Schlüssel dafür anlegen" }).click();
     await expect(recovery.getByText("Gespeichert.", { exact: false })).toBeVisible({
       timeout: 20_000,
     });
     const renewed = await openMembers(anna);
     await expect(renewed.getByText("Dein Zugang ist hinterlegt.")).toBeVisible({ timeout: 20_000 });
-    await recovery.getByRole("button", { name: "Firmen-Recovery ausschalten" }).click();
-    await expect(recovery).toContainText("Firmen-Recovery ist aus", { timeout: 20_000 });
+    await recovery.getByRole("button", { name: "Wiederherstellung ausschalten" }).click();
+    await expect(recovery).toContainText("Ausgeschaltet: Wer Passphrase", { timeout: 20_000 });
     const hers = await openMembers(anna);
-    await expect(hers).toContainText("Firmen-Recovery ist aus", { timeout: 20_000 });
+    await expect(hers).toContainText("Ausgeschaltet: Wer Passphrase", { timeout: 20_000 });
     await expect(hers.getByText("Dein Zugang ist hinterlegt.")).toHaveCount(0);
   });
 });

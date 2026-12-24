@@ -150,7 +150,9 @@ const popupScreens = async (company: Company) => {
       const popup = await openPopup(context);
       await popup.getByLabel("Server", { exact: true }).fill(SERVER);
       await popup.getByLabel("Konto-ID", { exact: true }).fill(company.accountId);
-      await popup.getByLabel("Secret Key", { exact: true }).fill(company.secretKey);
+      await popup
+        .getByLabel("Geräteschlüssel (Secret Key)", { exact: true })
+        .fill(company.secretKey);
       await popup.getByLabel("Passphrase", { exact: true }).fill(PASSPHRASE);
       await popup.getByRole("button", { name: "Verbinden und entsperren" }).click();
       await expect(popup.getByRole("listitem").first()).toBeVisible({ timeout: 30_000 });
