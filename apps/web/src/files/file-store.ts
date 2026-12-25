@@ -17,6 +17,7 @@ export const createFileStore = (deps: FileDeps, toasts: Toasts) => {
     ...uploads,
     cancelDownload: downloads.cancel,
     removeFile: deps.removeFile,
+    tickOffFile: deps.tickOffFile,
     canSave: deps.save !== undefined,
     close: () => {
       removeEventListener("beforeunload", unload);

@@ -4315,10 +4315,6 @@ Implemented in `packages/core/src/membership/account-deletion.ts` (mutation test
 
 ### P-29 Attachments { #p-29-anhange }
 
-!!! note "Moving, ticking off and earlier files are missing"
-    Attaching, opening and deleting files works in the web app and the Android app (#195). What is marked “to be built”
-    below is not there yet.
-
 Everything about a file that the server must not see is a **field of the entry** ([F-16](#f-16-anhang-v1)): name, type,
 size, key and digest. So it is encrypted, signed, versioned and merged like every field
 ([P-09](#p-09-eintrage-speichern-und-lesen)). The server gets the chunks, which nobody opens without the entry.
@@ -4363,7 +4359,7 @@ subtitle. Tests hold this for the sync, the web app's editor and the extension's
   file is not. The person who left knew the file's key and could have kept the file itself; new
   encryption would take nothing from them, just as a password is not changed by it. The file is
   marked “To change” like a password; the mark goes when the file is replaced or removed. A file
-  that cannot be replaced, such as a contract, must be possible to tick off by hand (to be built). Files attached
+  that cannot be replaced, such as a contract, can be ticked off by hand: that takes this one field out of every mark (`packages/core/src/sync/tick-off.ts`), and never a password. Files attached
   after the change are under keys they never learn. The limit: If they kept the key but not the file, a
   malicious server or a stolen database can still give them the chunks later, as it can the entry's old
   versions. They cannot change the file unnoticed (digest).
@@ -4373,16 +4369,35 @@ subtitle. Tests hold this for the sync, the web app's editor and the extension's
   earlier version, the chunks of a removed one open nothing.
 - **Moving and copying** to another vault: The AAD binds the chunks to vault and entry, so the client has to open the
   file and seal it anew for the target, with a new ID and key: first the chunks, then the entry
-  there, then the tombstone here (to be built; until then an entry with files stays where it is and the app says so). The same goes for a handover ([P-27](#p-27-mehrere-firmen-ubergabe-an-den-kunden-und-qr-etiketten))
-  and for an export (P-19): the handover leaves the files out and says so, the encrypted export carries only the reference. Keeping the old place in the reference would be cheaper, but the
-  readers of the target would then need access to the old vault, and the old vault's former members would know the key.
+  there, then the tombstone here (`packages/client/src/entries/move-files.ts`, `apps/web/src/files/carry.ts`). Before the entry
+  arrives, the client pulls the old vault once more and stops if the entry has changed. Before the tombstone it pulls the target
+  and goes on only if the entry is there, out of the trash, with every field and file. The tombstone counts for the very version that
+  was moved: if someone writes the entry in between, their version stays, and the client takes the new entry back.
+  If the old entry already ended under a tombstone, the new one stays, with the files the client had by then: it may be the only one left
+  (P-09), and the dialog names it. Until the target confirms it, the client gives this last content up only when the person closes the dialog
+  or the app locks: a lost answer, a rotation that is due or the person's own “Cancel” leave it in memory, and the dialog offers to try
+  again. If someone deleted or changed what lay in the target, it arrives there as a new entry, without files. With more than ten
+  files the uploads need an entry that names them on the way, since an account may have only 20 open. That is a **placeholder** in the
+  target's trash, with the entry's type and title and the files' IDs, without any other field and without a file's name or key.
+  The client writes each version only onto its own last one: if someone else restores, changes or deletes the placeholder, the
+  move ends. If anything fails, the client cancels its uploads and deletes what it wrote to the target, but nothing someone else
+  had a hand in. What may be left there, for example without a connection, the dialog names with vault and entry; if the app is
+  closed or locked meanwhile, the placeholder goes with the trash after 30 days. Keeping the old place in the
+  reference would be cheaper, but the readers of the target would then need access to the old vault, and the old
+  vault's former members would know the key.
+- **Handover and export** take no files along: a handover ([P-27](#p-27-mehrere-firmen-ubergabe-an-den-kunden-und-qr-etiketten))
+  leaves them out and says so, Kennwort's own encrypted export (P-19) carries only the reference, and the export page says how
+  many files stay behind.
 - **Old clients that move an entry** take the reference along, not the file; the file still opens only under its old
   vault and entry. So that it is not lost, the server refuses a tombstone for an entry with files from a client that does not
   say it has dealt with them (an empty list beside the tombstone). The old client then reports that the entry is in both
   vaults (P-09), and nothing is gone.
 - **Earlier versions** of an entry keep their references. A removed file is therefore not deleted at once, but
   only 30 days after the version that dropped it; after that an earlier version names a file that is no longer there,
-  and the client says so (to be built). If a client from before attachments brings back such an earlier version within the
+  and the client says so when it is opened. For these 30 days the entry's history holds the removed file's name and reference
+  (`attachment-history.ts`), so its members can open it from the entry. Such an item names no field of the entry, so no
+  version claims it, and exports as text, search and earlier passwords leave it out; the next removal after 30 days drops it. Through a share it is not
+  shown, since the server gives out only what the newest version names. If a client from before attachments brings back such an earlier version within the
   30 days, the file stays, and moving the entry with that client does not delete it either.
 - **Deleting for good** (tombstone) also deletes the entry's chunks, those of removed files and open uploads included, and no upload
   begins for the entry any more. As with entries, nothing enforces this

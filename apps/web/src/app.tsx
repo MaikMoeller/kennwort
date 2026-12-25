@@ -128,7 +128,7 @@ const OpenedFrame = (props: {
   });
   const files = createFiles(props, { entries, shared: sharing.stored, offline });
   const labels = createLabels();
-  const actions = createEntryActions(entries, store, vaultName, props.nav);
+  const actions = createEntryActions(entries, store, vaultName, props.nav, files.carrier);
   // The links of the invitations made since unlocking: gone with this frame at the lock (P-08)
   const invitationLinks = createInvitationLinks();
   return (
@@ -156,7 +156,7 @@ const OpenedFrame = (props: {
         trash={online(actions.trash)}
         onMoveEntry={online(actions.moveOne())}
         bulk={online(actions.bulk())}
-        files={files}
+        files={files.view}
         companies={props.switcher}
         companiesPage={() => (
           <CompaniesPage session={props.session} api={props.api} switcher={props.switcher} />

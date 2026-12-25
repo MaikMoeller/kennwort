@@ -69,7 +69,7 @@ describe("an attached file as the app shows it", () => {
 
   it("says why a reference opens nothing", () => {
     const field = attached("Vertrag.pdf");
-    const of = (value: string) => filesOf({ fields: [{ ...field, value }] });
+    const of = (value: string) => filesOf(router({ fields: [{ ...field, value }] }).content);
     const named = { fieldId: field.id, name: "Vertrag.pdf" };
     expect(of('{"version":2}')).toEqual([{ ...named, unreadable: "newer" }]);
     expect(of("kaputt")).toEqual([{ ...named, unreadable: "damaged" }]);

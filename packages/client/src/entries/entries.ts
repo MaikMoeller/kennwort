@@ -10,7 +10,13 @@ import {
   isAttachment,
   type VaultRole,
 } from "@kennwort/core";
-import { fileLabel, filesOf, type ShownFile } from "./entry-files.ts";
+import {
+  fileLabel,
+  filesOf,
+  type RemovedFile,
+  removedFilesOf,
+  type ShownFile,
+} from "./entry-files.ts";
 import { type EntryType, labelOf } from "./entry-types.ts";
 
 /** A field as the detail shows it: its label in the app's language, its value and kind */
@@ -40,6 +46,8 @@ export type ShownEntry = {
   fields: ShownField[];
   /** The attached files (P-29), which are none of the fields: their values hold the files' keys */
   files?: ShownFile[];
+  /** Files taken out of the entry that the server still has; none in an entry shared with us */
+  removedFiles?: RemovedFile[];
   username: string;
   password: string;
   website: string;
@@ -146,6 +154,7 @@ export const shown = (entry: StoredEntry): ShownEntry => ({
   subtitle: subtitleOf(shownFields(entry.content)),
   fields: shownFields(entry.content),
   files: filesOf(entry.content),
+  removedFiles: removedFilesOf(entry.content),
   ...loginOf(entry.content),
   vault: entry.vaultIdText,
   favorite: entry.content.favorite,

@@ -14,6 +14,7 @@ export type FileDeps = {
   contentOf: (entry: ShownEntry) => EntryContent | undefined;
   addFile: (vaultIdText: string, entryIdText: string, file: Field) => Promise<Saved>;
   removeFile: (vaultIdText: string, entryIdText: string, fieldId: string) => Promise<Saved>;
+  tickOffFile: (vaultIdText: string, entryIdText: string, fieldId: string) => Promise<Saved>;
   work: FileWork;
   /** Hands the opened file to the browser as a download; none in the mobile app */
   save?: ((bytes: Uint8Array, name: string) => void) | undefined;

@@ -45,7 +45,10 @@ const router = async (page: Page) => {
   await addEntry(page, { title: "Router Lager", username: "admin", password: "Kupfer-17!" });
 };
 const row = (page: Page, name: string) =>
-  filesCard(page).getByRole("listitem").filter({ hasText: name });
+  filesCard(page)
+    .getByRole("list", { name: "Dateien", exact: true })
+    .getByRole("listitem")
+    .filter({ hasText: name });
 
 test.describe("files of an entry", { tag: "@phone" }, () => {
   test("Jonas attaches files, looks at them, downloads and deletes one", async ({ page }) => {
@@ -91,6 +94,9 @@ test.describe("files of an entry", { tag: "@phone" }, () => {
     await expect(question).toContainText("„Portliste.csv“");
     await question.getByRole("button", { name: "Löschen", exact: true }).click();
     await expect(row(page, "Portliste.csv")).toHaveCount(0);
+    await expect(filesCard(page).getByRole("list", { name: "Frühere Dateien" })).toContainText(
+      "Portliste.csv",
+    );
     await expect(row(page, "Portliste lang.csv")).toBeVisible();
     expect(seen).toEqual([]);
   });

@@ -41,7 +41,8 @@ export type Exposure = { account: string; at: number; epochs: readonly number[] 
  * A change; base is the version it started from, absent for a new entry. rekey seals it under a
  * new entry key, whatever key a pull brings meanwhile: revoking a share (P-10). exposedTo marks the
  * secrets of the version it replaces "to change" if that version lay in an epoch the person who
- * left could read (P-11). gone writes a tombstone instead of content (P-09)
+ * left could read (P-11). gone writes a tombstone instead of content (P-09). exact writes onto the
+ * version in base and no other: once the entry moved on, or came to be, the change is dropped, not merged
  */
 export type Pending = {
   entryId: Uint8Array;
@@ -49,6 +50,7 @@ export type Pending = {
   content: EntryContent;
   rekey?: true;
   gone?: true;
+  exact?: true;
   exposedTo?: Exposure;
 };
 export type Device = { known: ReadonlyMap<string, Known>; queue: readonly Pending[] };
@@ -301,9 +303,11 @@ const refusedAbove = (refused: readonly Refused[], entryId: Uint8Array) =>
 /**
  * Whether a change has nothing left to write. A tombstone: the device does not know the entry,
  * someone else deleted it meanwhile, or took it back out of the trash it was deleted from. Anything
- * else: the entry is gone, and a late change does not bring it back (P-09).
+ * else: the entry is gone, and a late change does not bring it back (P-09). An exact change: the
+ * entry is no longer at the version it was made for.
  */
 const isSettled = (op: Pending, current: Known | undefined) => {
+  if (op.exact && current?.version !== op.base?.version) return true;
   if (!op.gone) return current?.gone === true;
   if (!current) return true;
   const newer = current.version > (op.base?.version ?? 0);

@@ -1,4 +1,5 @@
 /** What the app says of a file (#195): how large it is, how far it is, and why it did not work */
+import type { RemovedFile } from "@kennwort/client/entries/entry-files.ts";
 import { getLocale, limitText, m } from "@kennwort/ui";
 import type { Download, DownloadError } from "./downloads.ts";
 import type { Upload, UploadError } from "./uploads.ts";
@@ -10,6 +11,12 @@ export const sizeText = (size: number) => {
   const kib = Math.max(1, Math.round(size / 1024));
   return kib < 1024 ? format(kib, "KiB") : format(size / 1024 / 1024, "MiB");
 };
+
+const day = (seconds: number) =>
+  new Intl.DateTimeFormat(getLocale(), { dateStyle: "medium" }).format(seconds * 1000);
+/** When a file was taken out of its entry, and until when the server keeps it */
+export const removedText = (file: RemovedFile): string =>
+  m.file_removed_at({ date: day(file.removedAt), until: day(file.until) });
 
 const UPLOAD_ERRORS: Partial<Record<UploadError, () => string>> = {
   "too-large": m.file_error_too_large,

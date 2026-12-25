@@ -145,9 +145,10 @@ export const createEntries = (serverFor: ServerFor, session: Session, copy?: Ent
     pullVault: store.pullVault,
     /** The vaults and entries as this device knows them, for the exit report */
     seen: store.seen,
-    /** Names an uploaded file in its entry, and takes one out (#195, P-29) */
+    /** Names an uploaded file in its entry, takes one out, and ticks one off (#195, P-29) */
     addFile: store.addFile,
     removeFile: store.removeFile,
+    tickOffFile: store.tickOffFile,
     /** Every entry with its decrypted content, for the export (K-504) and its files */
     stored: store.entries,
     editor,

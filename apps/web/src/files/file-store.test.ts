@@ -30,6 +30,7 @@ const filesIn = (o: Office, more: Partial<FileDeps> = {}) => {
       contentOf: (entry) => o.store.entries().find((e) => e.idText === entry.id)?.content,
       addFile: o.store.addFile,
       removeFile: o.store.removeFile,
+      tickOffFile: o.store.tickOffFile,
       work: inThread,
       save: (bytes, name) => saved.push({ name, text: new TextDecoder().decode(bytes), bytes }),
       decode: async () => ({ close: () => {} }) as ImageBitmap,

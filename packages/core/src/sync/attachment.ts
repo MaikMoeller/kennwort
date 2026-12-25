@@ -116,9 +116,10 @@ export const attachmentIds = (content: Pick<EntryContent, "fields">): Uint8Array
 /**
  * The content without its files, for an entry written anew elsewhere (import, handover): each file
  * is sealed for its entry (F-16), so the reference would open nothing there, and the server
- * takes no version that names a file it does not have
+ * takes no version that names a file it does not have. Nor with those taken out of it before
  */
 export const withoutAttachments = (content: EntryContent): EntryContent => ({
   ...content,
   fields: content.fields.filter((field) => !isAttachment(field)),
+  history: content.history.filter((item) => !isAttachment({ id: item.fieldId })),
 });

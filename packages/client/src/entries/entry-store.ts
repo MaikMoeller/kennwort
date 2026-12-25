@@ -377,7 +377,7 @@ export const createEntryStore = (serverFor: ServerFor, session: Session, copy?: 
     ...entryRotation({ current, states, pullNow, syncDevice }),
     ...entryResave({ current, pullNow, syncDevice, serverNow }),
     ...entryLive({ states: () => all, current, pullNow }),
-    ...entryMove({ syncEntries, current, update }),
+    ...entryMove({ syncEntries, current, update, pullNow }),
     entries,
     incomplete,
     refused,

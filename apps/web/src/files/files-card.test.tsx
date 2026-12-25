@@ -1,4 +1,5 @@
 import { type ShownEntry, shown } from "@kennwort/client/entries/entries.ts";
+import type { EntryContent } from "@kennwort/core";
 import { createToasts, setLocale } from "@kennwort/ui";
 import { render } from "@solidjs/web";
 import { createSignal, flush } from "solid-js";
@@ -32,13 +33,25 @@ const field = (id: string, name: string, value = reference(2048)) => ({
   value,
   kind: "secret" as const,
 });
-const entry = (fields: ReturnType<typeof field>[], role: "read" | "edit" = "edit"): ShownEntry =>
+const entry = (
+  fields: ReturnType<typeof field>[],
+  role: "read" | "edit" = "edit",
+  more: Partial<EntryContent> = {},
+): ShownEntry =>
   shown({
     idText: "e1",
     vaultIdText: "v1",
     role,
     version: 1,
-    content: { type: "login", title: "Router", fields, tags: [], favorite: false, history: [] },
+    content: {
+      type: "login",
+      title: "Router",
+      fields,
+      tags: [],
+      favorite: false,
+      history: [],
+      ...more,
+    },
   });
 
 const card = (of: ShownEntry, more: Partial<FileStore> = {}, offline = false) => {
@@ -53,6 +66,7 @@ const card = (of: ShownEntry, more: Partial<FileStore> = {}, offline = false) =>
     save: vi.fn(),
     view: vi.fn(),
     removeFile: vi.fn(async () => ({ ok: true as const, value: "e1" })),
+    tickOffFile: vi.fn(async () => ({ ok: true as const, value: "e1" })),
     closeShown: () => void setOnScreen(undefined),
   };
   const store = {
@@ -146,6 +160,54 @@ describe("the files of an entry", () => {
     c.setUploads([upload({ entry: "e2" })]);
     flush();
     expect(c.root.textContent).not.toContain("Plan.png");
+  });
+});
+
+describe("files that were deleted or are to change", () => {
+  it("lists the files taken out of the entry apart, as long as they can be opened", () => {
+    const now = Math.floor(Date.now() / 1000);
+    // Another file than the one it has: what counts is the ID in the reference
+    const { name, value, id } = field(
+      "a",
+      "Alt.txt",
+      reference(2048).replace("A".repeat(22), `${"B".repeat(21)}A`),
+    );
+    const item = {
+      fieldId: id,
+      value: JSON.stringify({ name, reference: value }),
+      replacedAt: now,
+    };
+    const removed = entry([field("b", "Neu.txt")], "edit", { history: [item] });
+    const c = card(removed);
+    const earlier = c.root.querySelector('ul[aria-label="Frühere Dateien"]');
+    expect(earlier?.textContent).toContain("Alt.txt");
+    expect(earlier?.textContent).toContain("gelöscht am");
+    expect(c.root.querySelector('ul[aria-label="Dateien"]')?.textContent).not.toContain("Alt.txt");
+    expect(c.root.innerHTML).not.toContain("AAAA");
+    expect(c.button("Alt.txt löschen")).toBeNull();
+    c.button("Alt.txt herunterladen")?.click();
+    expect(c.calls.save.mock.calls[0]?.[1]).toMatchObject({ fieldId: "attachment:a" });
+    mounted.dispose();
+    // Through a share the server gives only the files the entry names now
+    const shared = card({ ...removed, sharedBy: "Jonas" });
+    expect(shared.root.textContent).not.toContain("Alt.txt");
+  });
+
+  it("offers to tick off a file someone who left could read, only to who may edit", async () => {
+    const toChange = [{ account: "MMMM", at: 5, fields: ["attachment:a", "password"] }];
+    const files = [field("a", "Vertrag.pdf"), field("b", "Plan.png")];
+    const c = card(entry(files, "edit", { toChange }));
+    const label = (name: string) => `${name} abhaken: bleibt, wie sie ist`;
+    expect(c.button(label("Plan.png"))).toBeNull();
+    c.button(label("Vertrag.pdf"))?.click();
+    expect(c.calls.tickOffFile).toHaveBeenCalledWith("v1", "e1", "attachment:a");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    flush();
+    expect(c.toasts.toasts().map((t) => t.text)).toEqual(["Vertrag.pdf ist abgehakt."]);
+    mounted.dispose();
+    const reader = card(entry(files, "read", { toChange }));
+    expect(reader.root.textContent).toContain("zum Ändern");
+    expect(reader.button(label("Vertrag.pdf"))).toBeNull();
   });
 });
 

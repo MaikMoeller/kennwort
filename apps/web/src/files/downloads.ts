@@ -4,7 +4,7 @@
  * handed to the browser as a download, or shown (preview.ts); the plaintext is overwritten after.
  */
 import type { ShownEntry } from "@kennwort/client/entries/entries.ts";
-import { referenceOf, type ShownFile } from "@kennwort/client/entries/entry-files.ts";
+import { fileField, referenceOf, type ShownFile } from "@kennwort/client/entries/entry-files.ts";
 import { downloadAttachment } from "@kennwort/core";
 import { createSignal } from "solid-js";
 import { createItems, type FileDeps, placeOf } from "./file-deps.ts";
@@ -41,7 +41,8 @@ const load = async (
   signal: AbortSignal,
   patch: (change: Partial<Download>) => void,
 ): Promise<Got> => {
-  const field = deps.contentOf(entry)?.fields.find((one) => one.id === fieldId);
+  const content = deps.contentOf(entry);
+  const field = content && fileField(content, fieldId);
   if (!field) return { ok: false, error: "missing" };
   const reference = referenceOf(field);
   if (!reference.ok) return reference;

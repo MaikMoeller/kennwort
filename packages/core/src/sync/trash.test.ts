@@ -25,7 +25,7 @@ import {
   vaultId,
   withField,
 } from "./test/fixtures.ts";
-import { purge, restore, trash } from "./trash.ts";
+import { purge, purgeVersion, restore, trash } from "./trash.ts";
 
 const e1 = id(0xe1);
 const T = 1_800_000_150;
@@ -363,6 +363,35 @@ describe("the tombstone (P-09)", () => {
     );
     expect(knownOf(resaved.device)).toMatchObject({ version: 5, gone: true });
     expect(server.pull().map((r) => [r.version, isTombstone(r)])).toEqual([[5, true]]);
+  });
+});
+
+describe("deleting one version for good", () => {
+  it("ends the entry at this version, in place of a change that waits", async () => {
+    const { server, laptop } = await saved();
+    const other = edit(edit(laptop, id(0xe2), bank), e1, { ...bank, title: "wartet" });
+    const queued = purgeVersion(other, e1, 1);
+    expect(queued.queue.map((op) => [op.entryId[0], op.gone, op.exact])).toEqual([
+      [0xe2, undefined, undefined],
+      [0xe1, true, true],
+    ]);
+    const done = await sync(queued, server, contextFor(anna));
+    expect(knownOf(done.device)).toMatchObject({ version: 2, gone: true });
+  });
+
+  it("deletes nothing the device knows in another version, or not at all", async () => {
+    const { laptop } = await saved();
+    expect(purgeVersion(laptop, e1, 2)).toBe(laptop);
+    expect(purgeVersion(laptop, id(0xe2), 1)).toBe(laptop);
+  });
+
+  it("leaves what someone wrote meanwhile, and keeps nothing waiting", async () => {
+    const { server, phone, laptop } = await saved();
+    await sync(edit(phone, e1, { ...bank, title: "neu" }), server, contextFor(jonas));
+    const done = await sync(purgeVersion(laptop, e1, 1), server, contextFor(anna));
+    expect(done.device.queue).toEqual([]);
+    expect(knownOf(done.device)).toMatchObject({ version: 2, content: { title: "neu" } });
+    expect(await server.pull()).toHaveLength(1);
   });
 });
 

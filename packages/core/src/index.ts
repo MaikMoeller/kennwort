@@ -277,6 +277,11 @@ export {
   withoutAttachments,
 } from "./sync/attachment.ts";
 export {
+  REMOVED_ATTACHMENT_SECONDS,
+  removeAttachment,
+  removedAttachments,
+} from "./sync/attachment-history.ts";
+export {
   cancelAttachment,
   downloadAttachment,
   type TransferOptions,
@@ -331,7 +336,7 @@ export {
   type PushResult,
   type SyncServer,
 } from "./sync/memory-server.ts";
-export { leaving, moveIn } from "./sync/move.ts";
+export { leaving, moveIn, moveOn } from "./sync/move.ts";
 export {
   type AcceptError,
   type Author,
@@ -363,7 +368,8 @@ export {
   WRAPPED_ENTRY_KEY_LENGTH,
 } from "./sync/share.ts";
 export { parseSse, type SseEvent } from "./sync/sse.ts";
-export { purge, restore, trash } from "./sync/trash.ts";
+export { tickOff } from "./sync/tick-off.ts";
+export { purge, purgeVersion, restore, trash } from "./sync/trash.ts";
 export {
   CertificateWire,
   LogEntryWire,

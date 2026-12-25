@@ -1,4 +1,13 @@
-import { attachFile, type Connection, isAttachment, uploadAttachment } from "@kennwort/core";
+import { fileField, removedFilesOf } from "@kennwort/client/entries/entry-files.ts";
+import {
+  attachFile,
+  type Connection,
+  downloadAttachment,
+  isAttachment,
+  readAttachment,
+  uploadAttachment,
+} from "@kennwort/core";
+import { openAttachment } from "@kennwort/crypto";
 import { flush } from "solid-js";
 import { describe, expect, it } from "vitest";
 import { contentOf, inputOf } from "../entries/entry-input.ts";
@@ -41,6 +50,29 @@ describe("files in an entry", () => {
     expect(filesNow(await o.open(), o.entryId)).toEqual(["Vertrag.pdf", "Netzplan.png"]);
     expect((await o.store.removeFile(o.buero, o.entryId, contract.id)).ok).toBe(true);
     expect(filesNow(await o.open(), o.entryId)).toEqual(["Netzplan.png"]);
+  });
+
+  it("still opens a file taken out of the entry, for as long as the server has it", async () => {
+    const o = await office();
+    const contract = await upload(o, "Vertrag.pdf");
+    await o.store.addFile(o.buero, o.entryId, contract);
+    await o.store.removeFile(o.buero, o.entryId, contract.id);
+    // Changing the entry in the editor afterwards does not lose it either
+    const base = now(o.store, o.entryId)?.content;
+    if (!base) throw new Error("no entry");
+    await o.store.saveNow(o.buero, contentOf(inputOf(base), base), o.entryId);
+    const content = now(await o.open(), o.entryId)?.content;
+    if (!content) throw new Error("no entry");
+    expect(removedFilesOf(content).map((f) => f.name)).toEqual(["Vertrag.pdf"]);
+    const field = fileField(content, contract.id);
+    const read = field && readAttachment(field);
+    if (!read?.ok) throw new Error("not readable");
+    const place = { vaultId: fromB64(o.buero), entryId: fromB64(o.entryId) };
+    const connection: Connection = { fetch: o.fetch, baseUrl: "", token: "t" };
+    const chunks = await downloadAttachment(connection, place, read.value);
+    const opened = openAttachment(read.value, place, chunks ?? []);
+    expect(opened.ok && new TextDecoder().decode(opened.value)).toBe("Vertrag.pdf");
+    expect(fileField(content, "password")).toBeUndefined();
   });
 
   it("does not save an entry that would name a file the server lacks, now or later", async () => {

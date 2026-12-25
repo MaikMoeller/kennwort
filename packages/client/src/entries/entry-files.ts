@@ -14,7 +14,12 @@ import {
   idKey,
   isAttachment,
   MAX_ATTACHMENT_SIZE,
+  marksOf,
+  REMOVED_ATTACHMENT_SECONDS,
   readAttachment,
+  removeAttachment,
+  removedAttachments,
+  tickOff,
 } from "@kennwort/core";
 import { m } from "@kennwort/ui/messages";
 import { queuedAsBefore } from "./entry-import.ts";
@@ -32,7 +37,11 @@ export type ShownFile = {
   size?: number;
   /** Why the reference opens nothing: written by a later version of the app, or damaged */
   unreadable?: "newer" | "damaged";
+  /** Someone who left could read it (P-11), and nobody replaced it or ticked it off since */
+  toChange?: true;
 };
+/** A file taken out of the entry, and until when (Unix seconds) the server still has it */
+export type RemovedFile = ShownFile & { removedAt: number; until: number };
 
 export const fileLabel = (field: Pick<Field, "name">) => safeFileName(field.name, m.file_unnamed());
 
@@ -58,8 +67,27 @@ const shownFile = (field: Field): ShownFile => {
 };
 
 /** The files of an entry, in the order they were attached */
-export const filesOf = (content: Pick<EntryContent, "fields">): ShownFile[] =>
-  content.fields.filter(isAttachment).map(shownFile);
+export const filesOf = (content: EntryContent): ShownFile[] => {
+  const marked = new Set(marksOf(content).flatMap((mark) => mark.fields));
+  return content.fields
+    .filter(isAttachment)
+    .map((field) => ({ ...shownFile(field), ...(marked.has(field.id) && { toChange: true }) }));
+};
+
+const seconds = () => Math.floor(Date.now() / 1000);
+
+/** The files taken out of the entry that can still be opened, the last one first */
+export const removedFilesOf = (content: EntryContent, now = seconds()): RemovedFile[] =>
+  removedAttachments(content, now).map(({ field, removedAt }) => ({
+    ...shownFile(field),
+    removedAt,
+    until: removedAt + REMOVED_ATTACHMENT_SECONDS,
+  }));
+
+/** The field of a file the entry has, or had until lately: with what opens it */
+export const fileField = (content: EntryContent, fieldId: string): Field | undefined =>
+  content.fields.find((field) => field.id === fieldId && isAttachment(field)) ??
+  removedAttachments(content, seconds()).find(({ field }) => field.id === fieldId)?.field;
 
 type Saved = { ok: true; value: string } | { ok: false; error: SaveError };
 
@@ -76,22 +104,20 @@ export const entryFiles = (
   update: (vaultIdText: string, change: (state: VaultState) => VaultState) => void,
 ) => {
   /**
-   * Changes the entry's fields as the device has them at that moment, saved now or not at all: what
-   * the server did not take leaves the queue, since the person was told it was not done
+   * Changes the entry as the device has it at that moment, saved now or not at all: what the server
+   * did not take leaves the queue, since the person was told it was not done
    */
   const change = async (
     vaultIdText: string,
     entryIdText: string,
-    fields: (now: readonly Field[]) => Field[],
+    make: (device: Device, entryId: Uint8Array, now: EntryContent) => Device,
   ): Promise<Saved> => {
     const entryId = bytes(16).safeParse(entryIdText);
     if (!entryId.success) return { ok: false, error: "not-saved" };
     const before = current(vaultIdText)?.device.queue ?? [];
     const saved = await syncChange(vaultIdText, entryId.data, (device) => {
       const content = contentNow(device, entryId.data);
-      return content
-        ? edit(device, entryId.data, { ...content, fields: fields(content.fields) })
-        : device;
+      return content ? make(device, entryId.data, content) : device;
     });
     if (!saved.ok) {
       update(vaultIdText, (state) => queuedAsBefore(state, before, [entryId.data]));
@@ -106,11 +132,19 @@ export const entryFiles = (
   return {
     /** Names an uploaded file in its entry; once more, after an answer that got lost, adds nothing */
     addFile: (vaultIdText: string, entryIdText: string, file: Field) =>
-      change(vaultIdText, entryIdText, (now) => [...now.filter((f) => f.id !== file.id), file]),
-    /** Takes a file out of its entry; the server deletes it 30 days later (P-29) */
-    removeFile: (vaultIdText: string, entryIdText: string, fieldId: string) =>
-      change(vaultIdText, entryIdText, (now) =>
-        now.filter((f) => f.id !== fieldId || !isAttachment(f)),
+      change(vaultIdText, entryIdText, (device, id, now) =>
+        edit(device, id, { ...now, fields: [...now.fields.filter((f) => f.id !== file.id), file] }),
       ),
+    /**
+     * Takes a file out of its entry, whose history keeps it as long as the server does: another 30
+     * days (P-29)
+     */
+    removeFile: (vaultIdText: string, entryIdText: string, fieldId: string) =>
+      change(vaultIdText, entryIdText, (device, id, now) =>
+        edit(device, id, removeAttachment(now, fieldId, seconds())),
+      ),
+    /** The file may stay as it is although someone who left could read it (P-11) */
+    tickOffFile: (vaultIdText: string, entryIdText: string, fieldId: string) =>
+      change(vaultIdText, entryIdText, (device, id) => tickOff(device, id, fieldId)),
   };
 };
