@@ -1,7 +1,6 @@
-import type { AccountApi as Api } from "@kennwort/client/session/api.ts";
 import { passphraseKeysWith } from "@kennwort/crypto";
 import { describe, expect, it } from "vitest";
-import { createSession } from "./session.ts";
+import { type SessionApi as Api, createSession } from "./session.ts";
 
 // Review of K-303: /setup and /invite stay reachable while an account is unlocked (app.tsx). Opening
 // a second account replaces the first without locking it, so the first account key is never
@@ -14,6 +13,7 @@ const api: Api = {
   setup: async () => ({ ok: true, value: "token-1" }),
   accept: async () => ({ ok: true, value: "token-2" }),
   uploadKeys: async () => true,
+  members: async () => undefined,
   keys: async () => undefined,
   signIn: async () => ({ ok: false, error: "denied" }),
   signInWithRecovery: async () => ({ ok: false, error: "denied" }),

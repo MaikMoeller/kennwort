@@ -4,30 +4,42 @@
  */
 import type { PassphraseDone } from "@kennwort/client/account/passphrase.ts";
 import type { AccountApi } from "@kennwort/client/session/api.ts";
+import type { MembersApi } from "@kennwort/client/session/members-api.ts";
 import type { Opened, UpdateState } from "@kennwort/client/session/open-account.ts";
-import { encodeBytes, mergeStates } from "@kennwort/core";
+import { type AccountState, encodeBytes, mergeStates } from "@kennwort/core";
 import { type AccountCopy, keepAccount, keepFromServer } from "./offline-unlock.ts";
 
+/** Whether the state names a newer certificate of some account than this device knew */
+const hasNewerCertificate = (state: AccountState, known: AccountState | undefined) =>
+  Object.entries(state.certificates).some(([id, at]) => at > (known?.certificates[id] ?? 0));
+
 /**
- * The state written back, and the offline copy after it. A state that names a box of AK this
- * device did not know as replaced means the passphrase changed on another device while this one
- * was open (issue #185): the copy still holds that box, which the state kept beside it now
- * refuses, so no passphrase would open the copy. The account's ciphertexts are fetched and kept
- * anew; from then on the copy opens with the new passphrase only.
+ * The state written back, and the offline copy after what another device of the account did while
+ * this one was open:
+ *
+ * - A state that names a box of AK this device did not know as replaced means the passphrase changed
+ *   there (issue #185): the copy still holds that box, which the state kept beside it now refuses, so
+ *   no passphrase would open the copy. The account's ciphertexts are fetched and kept anew; from then
+ *   on the copy opens with the new passphrase only.
+ * - A state that names a newer certificate than this device knew (P-07, #247): the member list in the
+ *   copy still holds the earlier one, which the state now refuses, so no vault with that member would
+ *   open offline. The list is fetched anew; the copy keeps it on its way (copy-fetch.ts).
  */
-export const followingPassphrase =
+export const followingOtherDevices =
   (
-    api: Pick<AccountApi, "keys">,
+    api: Pick<AccountApi, "keys"> & Pick<MembersApi, "members">,
     copy: AccountCopy | undefined,
     opened: () => Opened | undefined,
     updateState: UpdateState,
   ): UpdateState =>
   async (stateApi, change, options) => {
-    const known = opened()?.state.retiredUnlock.length ?? 0;
+    const known = opened()?.state;
     const saved = await updateState(stateApi, change, options);
     const latest = opened();
-    if (saved.ok && latest && saved.value.retiredUnlock.length > known)
+    if (!saved.ok || !latest || !copy) return saved;
+    if (saved.value.retiredUnlock.length > (known?.retiredUnlock.length ?? 0))
       await keepFromServer(api, copy, latest);
+    if (hasNewerCertificate(saved.value, known)) await api.members(latest.token);
     return saved;
   };
 

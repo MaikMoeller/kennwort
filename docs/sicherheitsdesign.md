@@ -1104,7 +1104,7 @@ change” also checks against, plus a few German ones), everywhere a passphrase 
    others keep their session; at the next unlock, the server rejects the old
    login key, and they ask for the new passphrase. A device that stayed open
    learns of the change with the next account state it writes, and fetches the ciphertexts
-   for its offline copy anew (`followingPassphrase` in `apps/web/src/session/state-changes.ts`):
+   for its offline copy anew (`followingOtherDevices` in `apps/web/src/session/state-changes.ts`):
    otherwise the retired wrapped AK would sit there next to an account state that rejects it.
 5. **Without an answer:** If the server's answer to the replacement does not arrive, the changing device asks
    what it holds: the new wrapped AK means changed, a different one means not. If it does not answer that
@@ -3882,6 +3882,12 @@ fetched vault is being checked for the screen any more, but not for a vault that
 and runs in portions like the fetch itself; before writing, the client looks whether another tab
 has kept something meanwhile, and if so starts from that.
 
+**Another device saw a newer certificate** ([P-07](#p-07-firmen-wurzelschlussel-und-zertifikate)): An open
+device learns of it with the next account state it writes, and fetches the member list for its copy anew
+(`followingOtherDevices` in `apps/web/src/session/state-changes.ts`). Otherwise the copy would still hold
+the earlier certificate, which the account state refuses, and without the server every vault whose log
+names that member would stay shut.
+
 **Keys renewed** ([P-12](#p-12-recovery-kit)): The device that renews deletes the copy and
 creates `keys` and `state` anew under the new keys; what the old keys opened is
 no longer on it after that.
@@ -3900,6 +3906,8 @@ Residual risk:
   since, or an access that a manager has revoked since, is still readable in the old version on this device until the
   next sync. In any case, only with a
   key change does revoking protect against what someone already had (P-11).
+- If the connection drops before the member list has been fetched for a newer certificate (above), the vaults
+  whose log names that member stay shut until the server answers again.
 - If this device is signed out from another one, this deletes the copy only when this device itself
   is signed out; it stays encrypted.
 - If the passphrase was changed on another device, the login key from the

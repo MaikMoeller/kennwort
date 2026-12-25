@@ -5,6 +5,7 @@
  */
 import type { Renewed } from "@kennwort/client/account/renewal.ts";
 import type { AccountApi } from "@kennwort/client/session/api.ts";
+import type { MembersApi } from "@kennwort/client/session/members-api.ts";
 import { type Opened, stateUpdater } from "@kennwort/client/session/open-account.ts";
 import {
   LOCK_AFTER_MS,
@@ -45,7 +46,7 @@ import {
 } from "./offline-unlock.ts";
 import { createPasskeyUnlock, type PasskeyPlatform } from "./passkey.ts";
 import { recoverAccount } from "./recover.ts";
-import { followingPassphrase, stateChanges } from "./state-changes.ts";
+import { followingOtherDevices, stateChanges } from "./state-changes.ts";
 
 export { signInError } from "@kennwort/client/session/unlock.ts";
 // Shared with the extension (packages/client); named here as well for the app's own modules
@@ -55,8 +56,11 @@ export { LOCK_AFTER_MS };
 /** What the recovery kit shows: the account ID is needed to unlock on a device that does not know it */
 export type NewKeys = { accountId: Uint8Array; secretKey: Uint8Array; recoveryKey: Uint8Array };
 
+/** The account's own calls, and the member list for the offline copy (state-changes.ts) */
+export type SessionApi = AccountApi & Pick<MembersApi, "members">;
+
 export type SessionDeps = {
-  api: AccountApi;
+  api: SessionApi;
   storage: Pick<Storage, "getItem" | "setItem" | "removeItem"> | undefined;
   lockAfterMs?: number;
   schedule?: (run: () => void, ms: number) => unknown;
@@ -224,7 +228,7 @@ const unlockWith =
 const accountsInMemory = (deps: SessionDeps, device: () => DeviceAccount | undefined) => {
   let reset = () => {};
   const lock = createLock(deps, () => reset());
-  const updateState = followingPassphrase(
+  const updateState = followingOtherDevices(
     deps.api,
     deps.copy,
     lock.opened,

@@ -18,7 +18,7 @@ import {
   ownerRow,
   type Row,
 } from "../members/members.test-kit.ts";
-import { followingPassphrase } from "../session/state-changes.ts";
+import { followingOtherDevices } from "../session/state-changes.ts";
 import { stateServer } from "../session/state-server.test-kit.ts";
 import { vaultServer } from "../vaults/vaults.test-kit.ts";
 import { memoryKeyValue } from "./key-value.ts";
@@ -101,7 +101,7 @@ const weber = async () => {
     // As session.ts wires it
     const account: OpenAccount = {
       opened,
-      updateState: followingPassphrase(api, copy, opened, update),
+      updateState: followingOtherDevices(api, copy, opened, update),
     };
     return { api, account };
   };
