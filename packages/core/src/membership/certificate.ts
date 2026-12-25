@@ -13,6 +13,7 @@
  * two never sign the same bytes: v1 signs four fields, v2 one that starts with its own label.
  */
 import { bundleFingerprint, encode, sign, verify } from "@kennwort/crypto";
+import { encodeBytes } from "../sync/bytes.ts";
 import { isMemberName } from "./member-name.ts";
 
 export type CompanyRole = "owner" | "admin" | "member";
@@ -56,6 +57,38 @@ export const certify = (rootSecretKey: Uint8Array, unsigned: Unsigned): Certific
 export const isCertified = (rootPublicKey: Uint8Array, certificate: Certificate): boolean =>
   named(certificate) &&
   verify(rootPublicKey, certificate.signature, "certificate", ...fields(certificate));
+
+/** Everything isCertified reads, as one text: two that differ in a byte never give the same */
+const checked = (rootPublicKey: Uint8Array, c: Certificate) =>
+  JSON.stringify([
+    ...[rootPublicKey, c.signature, c.accountId, c.xwingPublicKey, c.edPublicKey, c.companyId].map(
+      encodeBytes,
+    ),
+    c.role,
+    c.issuedAt,
+    c.name,
+  ]);
+
+const answers = new WeakMap<object, Map<string, boolean>>();
+
+/**
+ * isCertified, with each signature checked once per load: every entry of every log asks for the
+ * same few certificates (issue #339). `load` is the object one load works with, its Trust; the
+ * answers go with it, and another load checks again. They are kept by everything the check reads,
+ * never by object or account: a certificate changed in any byte, or another root, is checked anew.
+ */
+export const isCertifiedIn = (
+  load: object,
+  rootPublicKey: Uint8Array,
+  certificate: Certificate,
+): boolean => {
+  const known = answers.get(load) ?? new Map<string, boolean>();
+  answers.set(load, known);
+  const key = checked(rootPublicKey, certificate);
+  const answer = known.get(key) ?? isCertified(rootPublicKey, certificate);
+  known.set(key, answer);
+  return answer;
+};
 
 export const certificateFingerprint = (certificate: Certificate) =>
   bundleFingerprint(certificate.xwingPublicKey, certificate.edPublicKey);

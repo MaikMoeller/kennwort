@@ -3,12 +3,13 @@
  * origin for the app and its server, and the app's security headers on every file, set here
  * instead of in each reverse proxy (docs/sicherheitsdesign.md, P-16). Every path that is no file
  * and looks like a page gets index.html, the way the app's router expects; the service worker
- * takes over from there.
+ * takes over from there. Text goes out compressed (compressed.ts).
  */
 import { realpathSync, statSync } from "node:fs";
 import { extname, resolve, sep } from "node:path";
 import { appHeaders } from "@kennwort/core/headers";
 import type { Context } from "hono";
+import { createSender, isKnown } from "./compressed.ts";
 
 /** Explicit types: with nosniff the browser takes them as they are */
 const TYPES: Record<string, string> = {
@@ -68,18 +69,48 @@ const fileFor = (root: string, path: string) => {
 /** A page of the app: its last segment has no file extension (/entries, /s/<id>) */
 const isPage = (path: string) => !(path.split("/").at(-1) ?? "").includes(".");
 
-const answer = (file: string, cache: string, secure: boolean) =>
-  new Response(Bun.file(file), {
+type Cached = { cache: string; secure: boolean };
+
+/**
+ * The file as the request asks for it. A part of a file (Range, which Bun cuts out of a file by
+ * itself) is always one of the plain bytes, and only while If-Range still names them; otherwise
+ * the whole file is sent from memory, which Bun leaves whole.
+ */
+const answer = async (
+  c: Context,
+  send: ReturnType<typeof createSender>,
+  file: string,
+  { cache, secure }: Cached,
+) => {
+  const part = c.req.header("range") !== undefined;
+  const { etag, vary, packed } = await send(file, part ? "" : c.req.header("accept-encoding"));
+  const headers = {
+    ...appHeaders({ secure }),
+    "cache-control": cache,
+    etag,
+    ...(vary ? { vary: "Accept-Encoding" } : {}),
+  };
+  if (isKnown(c.req.header("if-none-match"), etag))
+    return new Response(null, { status: 304, headers });
+  const ifRange = c.req.header("if-range");
+  const moved = part && ifRange !== undefined && ifRange !== etag;
+  const body = packed ?? (moved ? await Bun.file(file).bytes() : Bun.file(file));
+  const length = body instanceof Uint8Array ? body.length : body.size;
+  return new Response(body, {
     headers: {
-      ...appHeaders({ secure }),
+      ...headers,
       "content-type": TYPES[extname(file)] ?? "application/octet-stream",
-      "cache-control": cache,
+      ...(packed ? { "content-encoding": "gzip" } : {}),
+      // Hono drops the body of a HEAD, and its length with it
+      ...(c.req.method === "HEAD" ? { "content-length": String(length) } : {}),
     },
   });
+};
 
 /** The handler for GET and HEAD of everything the server's own routes do not answer */
 export const webFiles = (webRoot: string, secure: boolean) => {
   const root = realRoot(resolve(webRoot));
+  const send = createSender();
   return (c: Context) => {
     const raw = new URL(c.req.url).pathname;
     const path = decoded(raw);
@@ -87,9 +118,9 @@ export const webFiles = (webRoot: string, secure: boolean) => {
     const file = fileFor(root, path);
     if (file) {
       const immutable = file.startsWith(`${root}${sep}assets${sep}`);
-      return answer(file, immutable ? IMMUTABLE : "no-cache", secure);
+      return answer(c, send, file, { cache: immutable ? IMMUTABLE : "no-cache", secure });
     }
     const index = isPage(path) ? fileFor(root, "/index.html") : undefined;
-    return index ? answer(index, "no-cache", secure) : c.notFound();
+    return index ? answer(c, send, index, { cache: "no-cache", secure }) : c.notFound();
   };
 };

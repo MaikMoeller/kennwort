@@ -2822,6 +2822,8 @@ recognized for sure.
 - **Extension**: plaintext interface in the extension, reproducible build per browser. Planned, not built yet:
   the extension checks the web app.
 - **Dependencies**: few runtime packages on a list with reasons (K-102), pinned exactly, no install scripts.
+- **Compression**: the server sends the web app's text files with gzip. Answers under `/api` and `/auth` stay
+  uncompressed: the length of a compressed answer can give away a secret in it (BREACH).
 
 #### Signed releases of the PWA { #signierte-releases-der-pwa }
 

@@ -5,7 +5,7 @@
  */
 import { constantTimeEqual, verify } from "@kennwort/crypto";
 import { err, ok, type Result } from "../result.ts";
-import { type Certificate, certificateFingerprint, isCertified } from "./certificate.ts";
+import { type Certificate, certificateFingerprint, isCertifiedIn } from "./certificate.ts";
 import {
   entryBytes,
   entryHash,
@@ -98,7 +98,7 @@ export const certificateOf = (trust: Trust, accountId: Uint8Array) => {
   const certificate = trust.certificates.get(idKey(accountId));
   return certificate &&
     constantTimeEqual(certificate.accountId, accountId) &&
-    isCertified(trust.rootPublicKey, certificate)
+    isCertifiedIn(trust, trust.rootPublicKey, certificate)
     ? certificate
     : undefined;
 };
@@ -112,12 +112,12 @@ const sameBundle = (certificate: Certificate, fingerprint: Uint8Array) =>
  * left kept the old root and could certify anything afterwards (P-07); undefined under any other key
  */
 const countsUntil = (trust: Trust, certificate: Certificate) =>
-  isCertified(trust.rootPublicKey, certificate)
+  isCertifiedIn(trust, trust.rootPublicKey, certificate)
     ? Number.POSITIVE_INFINITY
     : trust.retired?.find(
         (root) =>
           certificate.issuedAt < root.until + CLOCK_SKEW_SECONDS &&
-          isCertified(root.publicKey, certificate),
+          isCertifiedIn(trust, root.publicKey, certificate),
       )?.until;
 
 /**
