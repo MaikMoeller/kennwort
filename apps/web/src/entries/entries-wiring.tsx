@@ -5,7 +5,12 @@
  * entry. A star in the detail marks an entry as a favorite.
  */
 
-import { type LoginInput, type ShownEntry, shown } from "@kennwort/client/entries/entries.ts";
+import {
+  type LoginInput,
+  type ShownEntry,
+  type StoredEntry,
+  shown,
+} from "@kennwort/client/entries/entries.ts";
 import {
   createEntryStore,
   type EntryCopy,
@@ -52,6 +57,27 @@ const trashOf = (store: ReturnType<typeof createEntryStore>) => ({
   purgeEntry: store.purgeEntry,
 });
 
+/** The vault whose entries are on screen, if it is one vault's */
+const openedVault = (nav: Navigation) => {
+  const route = nav.route();
+  return route.page === "entries" && route.filter.kind === "vault" ? route.filter.id : undefined;
+};
+
+/** Saves what the editor holds, now or not at all: the form keeps it, nothing waits on the device */
+const saveInput = (
+  store: ReturnType<typeof createEntryStore>,
+  what: Editing,
+  before: StoredEntry | undefined,
+  input: EntryInput,
+  vaultIdText: string | undefined,
+) => {
+  // Deleted or taken away while it was being changed: nothing to write to
+  if (what.kind === "change" && !before)
+    return Promise.resolve({ ok: false, error: "gone" } as const);
+  const content = contentOf(input, before?.content, Math.floor(Date.now() / 1000));
+  return store.saveNow(vaultIdText ?? before?.vaultIdText ?? "", content, before?.idText);
+};
+
 export const createEntries = (serverFor: ServerFor, session: Session, copy?: EntryCopy) => {
   const store = createEntryStore(serverFor, session, copy);
   const [editing, setEditing] = createSignal<Editing>();
@@ -87,13 +113,9 @@ export const createEntries = (serverFor: ServerFor, session: Session, copy?: Ent
               title={what.kind === "new" ? m.entry_new_title() : m.entry_change_title()}
               initial={what.initial}
               vaults={what.kind === "new" ? writableVaults(props.vaults) : undefined}
-              onSave={(input, vaultIdText) => {
-                const before = stored();
-                const content = contentOf(input, before?.content, Math.floor(Date.now() / 1000));
-                const vault = vaultIdText ?? before?.vaultIdText ?? "";
-                // Now or not at all: the form keeps what was typed, nothing waits on the device
-                return store.saveNow(vault, content, before?.idText);
-              }}
+              opened={openedVault(props.nav)}
+              loading={props.vaults.shown().state === "loading"}
+              onSave={(input, vaultIdText) => saveInput(store, what, stored(), input, vaultIdText)}
               onClose={close}
             />
           );

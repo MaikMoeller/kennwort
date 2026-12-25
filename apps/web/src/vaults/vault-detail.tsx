@@ -17,6 +17,7 @@ import {
   Vault as VaultIcon,
 } from "@kennwort/ui/icons";
 import { For, Show } from "solid-js";
+import type { Navigation } from "../navigation.ts";
 import { dateText } from "./day.ts";
 import type { ExitError } from "./exit.ts";
 import {
@@ -29,6 +30,7 @@ import {
 } from "./vault-access.ts";
 import { VaultAddBar } from "./vault-add-bar.tsx";
 import { roleDesc, roleIcon, VaultAside } from "./vault-aside.tsx";
+import { VaultEntriesLink } from "./vault-entries-link.tsx";
 import { VaultMemberMenu } from "./vault-member-menu.tsx";
 import {
   hasExpired,
@@ -125,7 +127,13 @@ const MemberRow = (props: {
   );
 };
 
-export const PersonalVaultDetail = (props: { name: string; onBack: () => void }) => (
+export const PersonalVaultDetail = (props: {
+  nav: Navigation;
+  vaultId: string;
+  name: string;
+  entryCount: number;
+  onBack: () => void;
+}) => (
   <div class="flex flex-col gap-5 px-7 py-5.5 @max-[600px]:px-4 @max-[600px]:py-2">
     <div class="flex items-start gap-3.5 @max-[600px]:flex-wrap @max-[600px]:gap-2.5">
       <button
@@ -148,6 +156,12 @@ export const PersonalVaultDetail = (props: { name: string; onBack: () => void })
             <Icon icon={Lock} size={12} />
             {m.vault_access_personal_label()}
           </span>
+          <VaultEntriesLink
+            nav={props.nav}
+            vaultId={props.vaultId}
+            vaultName={props.name}
+            count={props.entryCount}
+          />
         </div>
       </div>
     </div>
@@ -180,7 +194,12 @@ const VaultMenu = (props: {
   </div>
 );
 
+const peopleText = (count: number) =>
+  count === 1 ? m.vault_access_people_one() : m.vault_access_people_many({ count: String(count) });
+
 export const VaultDetail = (props: {
+  nav: Navigation;
+  listed: boolean;
   vault: Vault;
   people: MemberView[];
   me: Uint8Array;
@@ -231,16 +250,13 @@ export const VaultDetail = (props: {
               {vaultName()}
             </h2>
             <div class="flex flex-wrap items-center gap-1.5">
-              <Badge variant="secondary">
-                {members().length === 1
-                  ? m.vault_access_people_one()
-                  : m.vault_access_people_many({ count: String(members().length) })}
-              </Badge>
-              <Badge variant="secondary">
-                {props.entryCount === 1
-                  ? m.vault_access_entries_one()
-                  : m.vault_access_entries_many({ count: String(props.entryCount) })}
-              </Badge>
+              <Badge variant="secondary">{peopleText(members().length)}</Badge>
+              <VaultEntriesLink
+                nav={props.nav}
+                vaultId={props.vault.idText}
+                vaultName={vaultName()}
+                count={props.entryCount}
+              />
               <Badge variant="success">
                 <Icon icon={ShieldCheck} size={13} />
                 {m.vault_access_log_verified()}
@@ -278,6 +294,7 @@ export const VaultDetail = (props: {
 
         <Show when={canManage()}>
           <VaultAddBar
+            listed={props.listed}
             vault={props.vault}
             people={props.people}
             entryCount={props.entryCount}

@@ -5,6 +5,7 @@
  */
 import type { Notification, NotificationKind } from "@kennwort/core";
 import { m } from "@kennwort/ui";
+import { routePath } from "../routes.ts";
 
 export type Names = {
   person: (accountId: string) => string | undefined;
@@ -53,7 +54,9 @@ const texts: Record<NotificationKind, (name: string, vault: string, known?: stri
 /** The page where the person checks and acts; a vault's own page where it has one */
 const hrefOf = (note: Notification): string => {
   switch (note.kind) {
+    // The vault's people, where the request waits (#274)
     case "access-requested":
+      return routePath({ page: "vaults", ...(note.subject ? { vault: note.subject } : {}) });
     case "vault-deleted":
       return "/vaults";
     case "vault-renamed":

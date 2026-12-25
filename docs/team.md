@@ -42,9 +42,10 @@ This lists all people in the company with their role (Owner, Admin, Employee).
 On the left, the tab shows the company's shared vaults with the number of their members (and a
 counter for open requests) as well as your personal vault, and on the right the members of the
 selected vault, sorted by role. In the sidebar the vaults appear as “Name · number”.
-If you open a shared vault in the entries, the **Access** button leads straight there: you
+If you open a vault in the entries, the **Access** button next to the search leads straight to
+it here, and the button with the number of entries leads back. Whoever manages the vault can
 add people with a role – several at once or for a limited time, too –, answer open
-access requests, change roles and take people out again. After that, Kennwort changes the
+access requests, change roles and take people out again. After someone is taken out, Kennwort changes the
 vault key and marks what the person could read as “To change”. More under
 [Vaults](tresore.md).
 

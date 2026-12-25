@@ -68,8 +68,10 @@ Whoever manages the vault can do the following right there:
   [When someone leaves](#wenn-jemand-geht)).
 
 To the right of the members, **History** shows the signed changes from the vault's
-log, together with a short overview of the roles. If a shared vault is open in the entries,
-**Access** above the list shows how many people see it and leads to it in the team.
+log, together with a short overview of the roles. If a vault is open in the entries, **Access**
+next to the search shows how many people see it and leads to exactly this vault in the team; for your
+personal vault it says there that only you see it. At the top of the vault, the button with the number of
+entries leads to its entries. The back button of the browser returns to where you were.
 
 After a set expiry date, no device opens the vault for the person any more, and the server
 no longer gives them the log and the key; the list then says **expired**. A
@@ -109,13 +111,15 @@ create or change anything there. Reading continues to work, even without a conne
 
 ## Request access { #zugriff-anfragen }
 
-If someone sends you the link to a vault you are not a member of, Kennwort shows **No
+If someone sends you the link to a vault you are not a member of, or to its members, Kennwort shows **No
 access** and nothing of the vault. With **Request access** your request goes to its
 managers: a counter appears next to the vault in the list, and above the members are the open
 **Requests** to **Grant** (initially with the role **Read**; the role can then be changed with
 **⋯**) or **Decline**. The server never gives you access itself; only a manager's device
 wraps the vault key to your confirmed keys. Granting therefore only works
 if your keys are already confirmed.
+
+A link to a vault that was deleted says so and leads to all vaults.
 
 ## What your device checks { #was-dein-gerat-pruft }
 

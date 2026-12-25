@@ -81,6 +81,19 @@ describe("navigation", () => {
     expect(nav.route()).toEqual({ page: "vaults" });
   });
 
+  // #274: back on a page, the focus returns to the link it was left by
+  it("knows after going back which link the page was left by, and tells it once", async () => {
+    const nav = openAt("/vaults/buero");
+    nav.leaveBy("access");
+    nav.go("/vaults/buero/access");
+    flush();
+    expect(nav.returnedTo("access")).toBe(false);
+    await back();
+    expect(nav.returnedTo("entries")).toBe(false);
+    expect(nav.returnedTo("access")).toBe(true);
+    expect(nav.returnedTo("access")).toBe(false);
+  });
+
   it("redirects /groups to /vaults", () => {
     const nav = openAt("/groups");
     expect(window.location.pathname).toBe("/vaults");

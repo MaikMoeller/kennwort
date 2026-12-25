@@ -19,7 +19,7 @@ it says how many notifications you have not read yet. New ones arrive at once as
 is open.
 
 **Notifications** lists each one with its date. A tap on the text leads to where you can do
-something – to the member list, to the vaults, to emergency access – and counts the notification as
+something – to the member list, to the vault someone asks access to, to emergency access – and counts the notification as
 read. **Mark read** and **Mark all read** do that without leaving the page; the trash can
 deletes a notification. Kennwort keeps the latest 200 for each account. The notification about a
 new device stays as it is on that device for seven days: until then, only a device that your account

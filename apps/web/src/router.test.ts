@@ -23,6 +23,7 @@ describe("routes", () => {
       ["/settings", { page: "settings" }],
       ["/members", { page: "members" }],
       ["/vaults", { page: "vaults" }],
+      ["/vaults/b%C3%BCro/access", { page: "vaults", vault: "büro" }],
       ["/import", { page: "import" }],
       ["/renew", { page: "renew" }],
       ["/passphrase", { page: "passphrase" }],

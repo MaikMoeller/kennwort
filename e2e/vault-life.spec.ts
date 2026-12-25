@@ -21,6 +21,9 @@ const toast = (page: Page) => page.getByRole("region", { name: "Tresore" }).getB
 const backToList = async (page: Page) => {
   const back = page.getByRole("button", { name: "Zurück zu den Tresoren" });
   if (await back.isVisible()) await back.click();
+  // A deleted vault's page has the way there in its place
+  const all = page.getByRole("main").getByRole("link", { name: "Alle Tresore" });
+  if (await all.isVisible()) await all.click();
 };
 
 test.describe("renaming and deleting a vault (issue #177)", { tag: "@phone" }, () => {

@@ -18,8 +18,9 @@ import { For, Show } from "solid-js";
 import { toChangeCount } from "../filter.ts";
 import type { Navigation } from "../navigation.ts";
 import type { ListFilter } from "../routes.ts";
-import { listedVaults, type ShownVault } from "./entry-list.tsx";
+import { listedVaults } from "./entry-list.tsx";
 import { Link } from "./link.tsx";
+import type { ShownVault } from "./vault-access.tsx";
 
 const sameFilter = (a: ListFilter, b: ListFilter) =>
   a.kind === b.kind && (a.kind !== "vault" || (b.kind === "vault" && a.id === b.id));

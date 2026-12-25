@@ -1,12 +1,14 @@
-/** A labelled select of the entry dialog: vault, type, a field's kind (K-306) */
+/** A labelled select of the entry editor: the vault and type of a new entry, a field's kind */
 import { selectClass } from "@kennwort/ui";
-import { createUniqueId, For } from "solid-js";
+import { createUniqueId, For, Show } from "solid-js";
 
 export const Choice = (props: {
   label: string;
   value: string;
   options: { value: string; label: string }[];
   onChange: (value: string) => void;
+  /** What stands there while nothing is chosen; the form asks for a choice then */
+  unset?: string | undefined;
 }) => {
   // Labelled by ID, not by wrapping: a wrapped select adds its chosen option to its name
   const id = createUniqueId();
@@ -19,9 +21,18 @@ export const Choice = (props: {
         id={id}
         class={selectClass}
         value={props.value}
+        required={props.unset !== undefined}
         onChange={(event) => props.onChange(event.currentTarget.value)}
       >
-        <For each={props.options}>{(o) => <option value={o.value}>{o.label}</option>}</For>
+        <Show when={props.value === "" && props.unset}>
+          <option value="" disabled>
+            {props.unset}
+          </option>
+        </Show>
+        {/* By value: options made anew would leave the browser showing the first one */}
+        <For each={props.options} keyed={(o) => o.value}>
+          {(o) => <option value={o().value}>{o().label}</option>}
+        </For>
       </select>
     </div>
   );

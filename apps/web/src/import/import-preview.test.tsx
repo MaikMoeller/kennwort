@@ -2,7 +2,7 @@ import type { ImportWrite } from "@kennwort/client/entries/entry-import.ts";
 import type { EntryContent, ImportedEntry } from "@kennwort/core";
 import { setLocale } from "@kennwort/ui";
 import { render } from "@solidjs/web";
-import { flush } from "solid-js";
+import { createSignal, flush } from "solid-js";
 import { afterEach, describe, expect, it } from "vitest";
 import { PreviewStep } from "./import-preview.tsx";
 import type { Comparable } from "./preview.ts";
@@ -128,4 +128,40 @@ describe("the preview of codes", () => {
     expect(root.textContent).toContain("1 Eintrag gibt es schon und wird übersprungen.");
     expect(root.querySelectorAll('input[type="radio"]')).toHaveLength(0);
   });
+});
+
+it("never imports into another vault by itself when the one shown goes away (#274)", () => {
+  setLocale("de", { reload: false });
+  const office = { idText: "buero", name: "Büro" };
+  const [vaults, setVaults] = createSignal([office, { idText: "lohn", name: "Lohn" }]);
+  const imported: string[] = [];
+  const root = document.createElement("div");
+  document.body.append(root);
+  dispose = render(
+    () => (
+      <PreviewStep
+        entries={[code("DATEV", "jonas")]}
+        unsupported={0}
+        passkeysLeftOut={0}
+        vaults={vaults()}
+        existing={() => []}
+        canWrite={true}
+        onImport={(vault) => imported.push(vault)}
+        onBack={() => {}}
+      />
+    ),
+    root,
+  );
+  flush();
+  const start = () =>
+    [...root.querySelectorAll("button")].find((b) => b.textContent?.includes("importieren"));
+  setVaults([{ idText: "lohn", name: "Lohn" }]);
+  flush();
+  expect(root.textContent).toContain("nicht mehr schreiben");
+  start()?.click();
+  expect(imported).toEqual([]);
+  setVaults([office]);
+  flush();
+  start()?.click();
+  expect(imported).toEqual(["buero"]);
 });

@@ -8,7 +8,6 @@
 import type { ShownEntry } from "@kennwort/client/entries/entries.ts";
 import {
   Button,
-  buttonClass,
   cn,
   Icon,
   type ListItem,
@@ -18,7 +17,7 @@ import {
   type Toasts,
   toggleVariants,
 } from "@kennwort/ui";
-import { Plus, Trash2, Users } from "@kennwort/ui/icons";
+import { Plus, Trash2 } from "@kennwort/ui/icons";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { shownEntries, toChangeCount } from "../filter.ts";
 import type { Waiting } from "../members/own-status.ts";
@@ -29,13 +28,7 @@ import { createRows } from "./entry-rows.tsx";
 import { type Bulk, SelectList, SelectToggle, selectable } from "./entry-select.tsx";
 import { FirstSteps, WaitingNotice } from "./first-start.tsx";
 import { Link } from "./link.tsx";
-
-/** A vault the app loaded (K-305) */
-export type ShownVault = { idText: string; name: string | undefined };
-
-/** How many people a vault has, where the app loaded its log; one (personal) where not */
-export const membersOf = (vault: ShownVault) =>
-  (vault as { log?: { members?: ReadonlyMap<string, unknown> } }).log?.members?.size ?? 1;
+import { membersOf, type ShownVault, VaultAccess } from "./vault-access.tsx";
 
 /** A loaded vault as sidebar and phone name it; `members` counts its people where the app loaded its log */
 type ListedVault = { id: string; name: string; members: number };
@@ -51,32 +44,6 @@ export const listedVaults = (loaded: ShownVault[] | undefined): ListedVault[] =>
     members: membersOf(v),
   }));
   return [...all.filter((v) => v.members <= 1), ...all.filter((v) => v.members > 1)];
-};
-
-/** A shared vault's „Zugriff“: who sees it, on its tab of the team page */
-const VaultAccess = (props: {
-  nav: Navigation;
-  filter: ListFilter;
-  vaults?: ShownVault[] | undefined;
-}) => {
-  const vault = () => {
-    const f = props.filter;
-    return f.kind === "vault" ? props.vaults?.find((v) => v.idText === f.id) : undefined;
-  };
-  return (
-    <Show when={vault() && membersOf(vault() as ShownVault) > 1 ? vault() : undefined}>
-      {(shared) => (
-        <Link
-          nav={props.nav}
-          href="/vaults"
-          label={m.vault_access_of({ name: shared().name ?? m.vaults_unnamed() })}
-          class={cn(buttonClass({ size: "sm" }), "h-11 md:h-7")}
-        >
-          <Icon icon={Users} /> {m.vault_access()} · {membersOf(shared())}
-        </Link>
-      )}
-    </Show>
-  );
 };
 
 export const listTitle = (filter: ListFilter, vaults: ShownVault[] = []) =>
@@ -240,6 +207,36 @@ const TrashLink = (props: { trash?: { count: number; onOpen: () => void } | unde
   </Show>
 );
 
+/** The search and, for an open vault, the way to its people beside it (#274) */
+const SearchRow = (props: {
+  nav: Navigation;
+  filter: ListFilter;
+  vaults?: ShownVault[] | undefined;
+  search: string;
+  onSearch: (text: string) => void;
+  /** The first hit: Enter or ArrowDown opens it (issue 199) */
+  first: ShownEntry | undefined;
+}) => (
+  <div class="flex gap-2">
+    <div class="min-w-0 flex-1">
+      <SearchInput
+        label={m.list_search()}
+        placeholder={m.list_search_placeholder()}
+        shortcut="/"
+        value={props.search}
+        onInput={(event) => props.onSearch(event.currentTarget.value)}
+        onKeyDown={(event) => {
+          const first = props.first;
+          if ((event.key !== "Enter" && event.key !== "ArrowDown") || !first) return;
+          event.preventDefault();
+          props.nav.go(routePath({ page: "entries", filter: props.filter, entry: first.id }));
+        }}
+      />
+    </div>
+    <VaultAccess nav={props.nav} filter={props.filter} vaults={props.vaults} />
+  </div>
+);
+
 export const EntryList = (props: {
   nav: Navigation;
   filter: ListFilter;
@@ -291,7 +288,6 @@ export const EntryList = (props: {
           >
             {listTitle(props.filter, props.vaults)}
           </h1>
-          <VaultAccess nav={props.nav} filter={props.filter} vaults={props.vaults} />
           <Show when={props.bulk}>
             <SelectToggle
               on={selecting()}
@@ -307,19 +303,13 @@ export const EntryList = (props: {
             )}
           </Show>
         </div>
-        <SearchInput
-          label={m.list_search()}
-          placeholder={m.list_search_placeholder()}
-          shortcut="/"
-          value={search()}
-          onInput={(event) => setSearch(event.currentTarget.value)}
-          onKeyDown={(event) => {
-            // Enter or ArrowDown from the search opens the first hit (issue 199)
-            const first = shown()[0];
-            if ((event.key !== "Enter" && event.key !== "ArrowDown") || !first) return;
-            event.preventDefault();
-            props.nav.go(routePath({ page: "entries", filter: props.filter, entry: first.id }));
-          }}
+        <SearchRow
+          nav={props.nav}
+          filter={props.filter}
+          vaults={props.vaults}
+          search={search()}
+          onSearch={setSearch}
+          first={shown()[0]}
         />
         <Filters
           nav={props.nav}

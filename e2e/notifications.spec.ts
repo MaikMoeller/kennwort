@@ -41,6 +41,8 @@ test.describe("notifications", { tag: "@phone" }, () => {
     // Anna asks for access to Büro; Jonas's device names the vault and Anna itself
     await openVaults(page);
     const link = await createVault(page, "Büro");
+    // Another one, so that Büro is not on screen only because it is the only one
+    await createVault(page, "Archiv");
     await anna.goto(link);
     await unlock(anna, "Anna Heizung Bad Fliese");
     await anna.getByRole("button", { name: "Zugriff anfragen" }).click();
@@ -50,9 +52,11 @@ test.describe("notifications", { tag: "@phone" }, () => {
     await bell(page).click();
     const request = list.getByRole("listitem").first();
     await expect(request).toContainText("Anna bittet um Zugriff auf Büro.");
-    // Following it opens the vaults, where the request waits, and counts as read
+    // Following it opens that vault, where the request waits, and counts as read
     await request.getByRole("link").click();
-    await expect(heading(page, "Tresore")).toBeVisible();
+    await expect(page).toHaveURL(`${link}/access`);
+    await expect(page.getByRole("heading", { level: 2, name: "Büro" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Anfragen" })).toContainText("Anna");
     await expect(bell(page)).toHaveAccessibleName("Mitteilungen");
 
     // Deleting leaves only the older one; the push switch says what this browser offers

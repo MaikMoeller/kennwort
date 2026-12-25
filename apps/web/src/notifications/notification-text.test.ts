@@ -26,7 +26,7 @@ describe("notificationText", () => {
   it("names the person and the vault this device knows", () => {
     expect(notificationText(note({}), names)).toEqual({
       text: "Anna bittet um Zugriff auf Büro.",
-      href: "/vaults",
+      href: "/vaults/buero/access",
     });
     expect(notificationText(note({ kind: "vault-added", actor: "jonas" }), names)).toEqual({
       text: "Jonas hat dich in Büro aufgenommen.",
@@ -114,7 +114,7 @@ describe("notificationText", () => {
       NOTIFICATION_KINDS.map((kind) => [kind, notificationText(note({ kind }), names).href]),
     );
     expect(hrefs).toEqual({
-      "access-requested": "/vaults",
+      "access-requested": "/vaults/buero/access",
       "vault-added": "/vaults/buero",
       "vault-renamed": "/vaults/buero",
       "vault-deleted": "/vaults",
@@ -135,9 +135,9 @@ describe("notificationText", () => {
       "new-device": "/settings#settings-devices",
       "sign-in-failed": "/settings",
     });
-    expect(notificationText(note({ kind: "vault-added", subject: null }), names).href).toBe(
-      "/vaults",
-    );
+    for (const kind of ["vault-added", "access-requested"] as const)
+      expect(notificationText(note({ kind, subject: null }), names).href).toBe("/vaults");
+    expect(notificationText(note({ subject: "a/b" }), names).href).toBe("/vaults/a%2Fb/access");
     expect(notificationText(note({ kind: "vault-added", subject: "a/b" }), names).href).toBe(
       "/vaults/a%2Fb",
     );

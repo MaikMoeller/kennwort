@@ -5,7 +5,7 @@
 import { type ShownEntry, subtitleOf } from "@kennwort/client/entries/entries.ts";
 import { m } from "@kennwort/ui";
 import data from "./demo.json";
-import type { ShownVault } from "./frame/entry-list.tsx";
+import type { ShownVault } from "./frame/vault-access.tsx";
 
 export const vaults: ShownVault[] = data.vaults.map(({ id, name }) => ({
   idText: id,

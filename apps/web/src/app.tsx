@@ -157,7 +157,7 @@ const OpenedFrame = (props: {
         )}
         linksPage={links.page}
         securityPage={security.page}
-        noAccess={noAccessFor(props, store)}
+        noAccess={noAccessFor(props, store, entries.editing)}
         notifications={notifications}
         vaultsPage={vaultsPage(props, { store, exits, entries: allEntries }, handover)}
         importPage={importPage(props.nav, store, allEntries, () => online(entries.saveImport))}

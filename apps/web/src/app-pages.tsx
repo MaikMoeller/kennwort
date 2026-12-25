@@ -6,7 +6,7 @@
 import type { ShownEntry } from "@kennwort/client/entries/entries.ts";
 import type { Vault, VaultDeps } from "@kennwort/client/vaults/vaults.ts";
 import { encodeBytes } from "@kennwort/core";
-import type { Toasts } from "@kennwort/ui";
+import { m, pageClass, type Toasts } from "@kennwort/ui";
 import { onSettled, Show } from "solid-js";
 import { PasskeySection } from "./account/passkey-section.tsx";
 import { openTarget } from "./deep-link.ts";
@@ -21,6 +21,7 @@ import { OidcSection } from "./oidc/oidc-section.tsx";
 import { AuditSection, EmergencyPage, ImportPage, MembersPage, VaultsPage } from "./parts/parts.ts";
 import type { Session } from "./session/session.ts";
 import { NoAccess } from "./vaults/no-access.tsx";
+import { VaultClosed } from "./vaults/vault-closed.tsx";
 import { requestAccess, vaultIdOf } from "./vaults/vault-members.ts";
 import type { VaultStore } from "./vaults/vault-store.ts";
 
@@ -96,7 +97,10 @@ export const membersPage =
     />
   );
 
-/** The vaults; handing one over shows only where it is possible */
+/**
+ * The vaults; handing one over shows only where it is possible. The address of a vault this account
+ * cannot open says so, like the address of its entries; one that was deleted, the page itself (#274)
+ */
 export const vaultsPage =
   (
     props: Pick<VaultsProps, "nav" | "api" | "session">,
@@ -104,15 +108,28 @@ export const vaultsPage =
     handover: { possible: () => boolean; open: NonNullable<VaultsProps["onHandOver"]> },
   ) =>
   () => (
-    <VaultsPage
-      nav={props.nav}
-      store={stores.store}
-      api={props.api}
-      session={props.session}
-      exits={stores.exits}
-      entries={stores.entries}
-      onHandOver={handover.possible() ? handover.open : undefined}
-    />
+    <Show
+      when={(() => {
+        const route = props.nav.route();
+        const vault = route.page === "vaults" ? route.vault : undefined;
+        return vault !== undefined && isForeign(stores.store, vault)
+          ? foreignVault(props, vault)
+          : undefined;
+      })()}
+      fallback={
+        <VaultsPage
+          nav={props.nav}
+          store={stores.store}
+          api={props.api}
+          session={props.session}
+          exits={stores.exits}
+          entries={stores.entries}
+          onHandOver={handover.possible() ? handover.open : undefined}
+        />
+      }
+    >
+      {(noAccess) => <>{noAccess()}</>}
+    </Show>
   );
 
 /** Konto → Notfallzugriff (K-307 part d) with the vaults it may grant and the frame's toasts */
@@ -122,19 +139,51 @@ export const emergencyPage =
     <EmergencyPage api={props.api} session={props.session} vaults={vaults} toasts={toasts} />
   );
 
-/** What shows for a vault link this account cannot open: a way to ask for access (K-305) */
+/** Whether a vault is not this account's, by the vaults as loaded; none while they still load */
+const isForeign = (store: VaultStore, vaultId: string) => {
+  const shown = store.shown();
+  // A vault refused for any reason but a time run out is this account's: no "no access" then
+  return (
+    shown.state === "ready" &&
+    !shown.vaults.some((v) => v.idText === vaultId) &&
+    !shown.deleted.some((d) => d.idText === vaultId) &&
+    !shown.refused.some((r) => r.idText === vaultId && r.error !== "expired")
+  );
+};
+
+/** No access to a vault, with the way to ask for it unless the address names no vault at all */
+const foreignVault = (props: { api: VaultDeps; session: Session }, vaultId: string) => {
+  const id = vaultIdOf(vaultId);
+  return (
+    <NoAccess onRequest={id ? () => requestAccess(props.api, props.session, id) : undefined} />
+  );
+};
+
+/**
+ * What shows instead of the entries for a vault link this account cannot open: a way to ask for
+ * access (K-305), or that the vault was deleted (#274). Not while the editor is open: what was typed
+ * there stays until the user saves it elsewhere or throws it away
+ */
 export const noAccessFor =
-  (props: { api: VaultDeps; session: Session }, store: VaultStore) => (vaultId: string) => {
+  (
+    props: { nav: Navigation; api: VaultDeps; session: Session },
+    store: VaultStore,
+    editing: () => boolean,
+  ) =>
+  (vaultId: string) => {
+    if (editing()) return undefined;
+    if (isForeign(store, vaultId)) return foreignVault(props, vaultId);
     const shown = store.shown();
-    // A vault refused for any reason but a time run out is this account's: no "no access" then
-    const known =
-      shown.state !== "ready" ||
-      shown.vaults.some((v) => v.idText === vaultId) ||
-      shown.deleted.some((d) => d.idText === vaultId) ||
-      shown.refused.some((r) => r.idText === vaultId && r.error !== "expired");
-    const id = vaultIdOf(vaultId);
-    if (known || !id) return undefined;
-    return <NoAccess onRequest={() => requestAccess(props.api, props.session, id)} />;
+    if (shown.state !== "ready" || !shown.deleted.some((d) => d.idText === vaultId))
+      return undefined;
+    return (
+      <section aria-labelledby="page-title" class={pageClass()}>
+        <h1 id="page-title" class="mb-4 text-[28px] font-semibold md:text-lg">
+          {m.vault_gone_title()}
+        </h1>
+        <VaultClosed nav={props.nav} why="gone" link />
+      </section>
+    );
   };
 
 /** A deep link of another app (K-604): replaced at once by the page it names, IDs only */

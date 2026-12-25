@@ -103,13 +103,19 @@ the title, custom fields and fields that both kinds have (such as the password) 
 you wrote in a field that the new kind does not have becomes a custom field. Kennwort
 encrypts the entry on your device and then shows it.
 
+The vault you have open is preselected. If you may not edit there, Kennwort asks you to choose one.
+The chosen vault never changes by itself: if it is deleted while you type, or you lose access,
+nothing is saved until you choose another one. If there is no other, Kennwort says so and keeps
+what you typed, so that you can copy it. The same goes for importing and moving entries.
+
 ## Changing an entry { #einen-eintrag-andern }
 
 In an entry, **Edit** opens the same form in place, with the current
 values. The bar with **Cancel** and **Save** stays at the bottom; Esc cancels,
 Ctrl+Enter (Cmd+Enter on a Mac) saves. If you changed something, Kennwort asks before you leave
 whether it should discard the changes. The kind of a
-saved entry stays. Every change
+saved entry stays. If the entry or its vault is deleted meanwhile, or you lose access, the form
+stays open with what you typed, and **Save** says that nothing was saved. Every change
 becomes a new version; earlier versions are kept on the server. If two devices
 changed the same entry at the same time, Kennwort merges both states without
 silently discarding either. In a vault in which you may only read, **Edit** is

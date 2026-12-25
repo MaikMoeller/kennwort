@@ -58,6 +58,8 @@ const pages: Page[] = [
   ...simplePages.map((page): Page => ({ path: `/${page}`, route: () => ({ page }) })),
   // Old links to /groups land on /vaults
   { path: "/groups", route: () => ({ page: "vaults" }) },
+  // Never an entry: an entry's ID has 22 characters, and a fixed part wins over a parameter
+  { path: "/vaults/$vault/access", route: (p) => ({ page: "vaults", vault: p.vault ?? "" }) },
   { path: "/vaults/$vault", route: (p) => entriesOf({ kind: "vault", id: p.vault ?? "" }) },
   {
     path: "/vaults/$vault/$entry",

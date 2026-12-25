@@ -118,7 +118,50 @@ const createAddBarState = (
   };
 };
 
+/** On a phone: the button and its sheet */
+const PhoneAdd = (props: {
+  /** The address names no vault: a phone shows the list instead of this */
+  listed: boolean | undefined;
+  vault: Vault;
+  people: MemberView[];
+  entryCount: number;
+  busy: boolean;
+  onAdd: (people: PickedPerson[], role: VaultRole, validUntil: number) => Promise<string[]>;
+}) => {
+  const [sheetOpen, setSheetOpen] = createSignal(false);
+  // Hidden with the vault, the open sheet would keep the whole page from taking a tap
+  createEffect(
+    () => props.listed,
+    (listed) => void (listed && setSheetOpen(false)),
+  );
+  return (
+    <>
+      <div class="hidden @max-[600px]:block">
+        <Button
+          variant="primary"
+          class="h-11 w-full text-[15px]"
+          disabled={props.busy}
+          onClick={() => setSheetOpen(true)}
+        >
+          <Icon icon={Plus} size={16} />
+          {m.vault_access_add_mobile()}
+        </Button>
+      </div>
+      <MobileAddSheet
+        open={sheetOpen()}
+        vault={props.vault}
+        people={props.people}
+        entryCount={props.entryCount}
+        busy={props.busy}
+        onClose={() => setSheetOpen(false)}
+        onAdd={(chosen, chosenRole) => props.onAdd(chosen, chosenRole, 0)}
+      />
+    </>
+  );
+};
+
 export const VaultAddBar = (props: {
+  listed?: boolean;
   vault: Vault;
   people: MemberView[];
   entryCount: number;
@@ -128,7 +171,6 @@ export const VaultAddBar = (props: {
   const listboxId = createUniqueId();
   let inputEl: HTMLInputElement | undefined;
   let containerEl: HTMLDivElement | undefined;
-  const [sheetOpen, setSheetOpen] = createSignal(false);
   const s = createAddBarState(
     () => props.vault,
     () => props.people,
@@ -217,25 +259,13 @@ export const VaultAddBar = (props: {
           onChange={s.setUntil}
         />
       </div>
-      <div class="hidden @max-[600px]:block">
-        <Button
-          variant="primary"
-          class="h-11 w-full text-[15px]"
-          disabled={props.busy}
-          onClick={() => setSheetOpen(true)}
-        >
-          <Icon icon={Plus} size={16} />
-          {m.vault_access_add_mobile()}
-        </Button>
-      </div>
-      <MobileAddSheet
-        open={sheetOpen()}
+      <PhoneAdd
+        listed={props.listed}
         vault={props.vault}
         people={props.people}
         entryCount={props.entryCount}
         busy={props.busy}
-        onClose={() => setSheetOpen(false)}
-        onAdd={(chosen, chosenRole) => props.onAdd(chosen, chosenRole, 0)}
+        onAdd={props.onAdd}
       />
     </>
   );
