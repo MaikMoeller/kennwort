@@ -105,7 +105,7 @@ describe("the gate", () => {
     expect(labels).toEqual([
       "Firma anlegen",
       "Mit einem anderen Gerät verbinden",
-      "Anderes Konto",
+      "Mit Notfall-Blatt anmelden",
       "Alles verloren? Über die Firma wiederherstellen",
     ]);
     button(root, "Mit einem anderen Gerät verbinden").click();
@@ -113,11 +113,11 @@ describe("the gate", () => {
     expect(window.location.pathname).toBe("/pair");
   });
 
-  it("asks a new device for account ID and Secret Key when it unlocks another account", () => {
+  it("asks a new device for account ID and Secret Key for the recovery kit", () => {
     const root = open("/entries", fakeSession({}).session);
-    button(root, "Anderes Konto").click();
+    button(root, "Mit Notfall-Blatt anmelden").click();
     flush();
-    expect(heading(root)).toBe("Kennwort ist gesperrt");
+    expect(heading(root)).toBe("Mit Notfall-Blatt anmelden");
     expect(root.textContent).toContain("Konto-ID");
     expect(root.textContent).toContain("Geräteschlüssel (Secret Key)");
   });
@@ -159,7 +159,7 @@ describe("the gate", () => {
     // Dropped from the address before anyone types: the Secret Key does not stay in the history
     expect(window.location.hash).toBe("");
     expect(window.location.pathname).toBe("/unlock");
-    expect(heading(root)).toBe("Kennwort ist gesperrt");
+    expect(heading(root)).toBe("Mit Notfall-Blatt anmelden");
     const values = [...root.querySelectorAll("input")].map((input) => input.value);
     expect(values).toEqual(["abc", "K1-XYZ", ""]);
   });

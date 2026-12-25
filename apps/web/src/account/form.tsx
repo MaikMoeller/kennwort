@@ -16,6 +16,10 @@ export const errorText = (
     | PassphraseWeakness
     | "passphrase-missing"
     | "code-missing"
+    | "account-missing"
+    | "secret-key-missing"
+    | "own-passphrase-missing"
+    | "recovery-key-missing"
     | NamesProblem,
 ): string =>
   ({
@@ -34,6 +38,10 @@ export const errorText = (
     "passphrase-common": m.error_passphrase_common(),
     "passphrase-missing": m.error_passphrase_missing(),
     "code-missing": m.error_code_missing(),
+    "account-missing": m.error_account_missing(),
+    "secret-key-missing": m.error_secret_key_missing(),
+    "own-passphrase-missing": m.error_own_passphrase_missing(),
+    "recovery-key-missing": m.error_recovery_key_missing(),
     "company-missing": m.error_company_missing(),
     "name-missing": m.error_name_missing(),
     "company-invalid": m.error_company_invalid(),

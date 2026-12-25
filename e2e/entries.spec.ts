@@ -46,11 +46,13 @@ test.describe("entries", { tag: "@phone" }, () => {
     await editor.getByLabel("Titel").fill("Sparkasse");
     await editor.getByLabel("Benutzername").fill("jonas@weber-haustechnik.de");
     await editor.getByLabel("Passwort", { exact: true }).fill("Rohr-Ventil-2026!");
-    await editor.getByLabel("Website").fill("https://sparkasse.de");
+    await editor.getByLabel("Website").fill("sparkasse.de");
     await axe(page);
     await editor.getByRole("button", { name: "Speichern" }).click();
     await expect(heading(page, "Sparkasse")).toBeVisible();
     await expect(page.getByText("Tresor Büro")).toBeVisible();
+    // Kept as typed, opened with https (#325)
+    await expect(page.locator('a[href="https://sparkasse.de/"]')).toBeVisible();
 
     await page.getByRole("button", { name: "Bearbeiten" }).click();
     const change = page.getByRole("form", { name: "Eintrag bearbeiten" });

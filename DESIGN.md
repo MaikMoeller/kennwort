@@ -151,6 +151,10 @@ verwerfen?“ mit „Weiter bearbeiten“ (Fokus) und „Verwerfen“ in `--dang
 oben. Das Notfall-Blatt danach (Seite, Druck und PDF) nennt zuerst die Firma; nach einer Einladung oder über den
 Anmeldedienst erst, wenn ihre Richtlinie geprüft ist, bis dahin fehlt die Zeile.
 
+**Entsperren**: Mit Maus steht der Cursor gleich im ersten leeren Feld (`createStartFocus`), am Handy nicht, sonst
+ginge die Tastatur auf. Ein Gerät ohne gemerktes Konto bietet „Mit Notfall-Blatt anmelden“ an, so heißt dann auch die
+Seite; „Anderes Konto“ steht nur dort, wo schon eins gemerkt ist. Ein leeres Feld nennt der Fehler beim Namen.
+
 **Notfall-Blatt**: Konto-ID, Geräteschlüssel und Wiederherstellungsschlüssel, jeder mit einem Satz in
 `--muted-foreground` dazu, wofür man ihn braucht, zwischen Name und Wert. Darunter nebeneinander
 „Drucken“ und „Als PDF speichern“ (umrandet), die Bestätigung als Checkbox und „Weiter“ als Hauptaktion.

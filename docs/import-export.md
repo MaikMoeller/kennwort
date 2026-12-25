@@ -41,8 +41,8 @@ Under **Settings → Import**:
    manager's folders become tags.
     - **Duplicate** is an entry that already exists in the chosen vault or already appears further
       up in the file: same type, same title and the same values in all fields, passwords and one-time codes
-      included. For title, username and address, upper and lower case and a `/` at the end do not matter; in
-      passwords every letter counts.
+      included. For title, username and address, upper and lower case, a missing `https://` and a `/` at the end do
+      not matter; in passwords every letter counts.
       Two cards with the same name but different numbers are both imported. A duplicate is skipped unless you tick “Import
       anyway”.
     - **Weak** is a password by the same rule as under “To change” (see

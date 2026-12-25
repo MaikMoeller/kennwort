@@ -201,8 +201,9 @@ of it does not open your account.
 ## Unlock { #entsperren }
 
 Your device remembers the account ID and Secret Key, never the passphrase. To unlock, the passphrase is
-therefore enough. On a new device, or for an account other than the remembered one, you choose **Another
-account** and enter the account ID, Secret Key and passphrase, or you scan the QR code on the recovery kit.
+therefore enough. On a new device you choose **Sign in with the recovery kit**, for an account other than the
+remembered one **Another account**. Then you enter the account ID, Secret Key and passphrase, or you scan the QR
+code on the recovery kit.
 
 A device remembers one account. If you open another one, it forgets the previous one: to get back into that
 account on this device, you need **its recovery kit**, because the passphrase alone is not enough any more. **Back to the

@@ -133,6 +133,7 @@ export const RecoverCompanyPage = (props: {
                   <p class="text-[13px] text-muted-foreground">{m.recovery_device_passphrase()}</p>
                   <form class="grid gap-4" onSubmit={(event) => submit(event, now())}>
                     <PassphraseFields
+                      fresh
                       onInput={(value, repeated) => setPassphrase({ value, repeated })}
                     />
                     <Button type="submit" variant="primary" disabled={busy()}>

@@ -35,6 +35,7 @@ export { copyPlain, copyText, resumeClearing } from "./lib/copy.ts";
 export { nextIndex, type Orientation } from "./lib/keys.ts";
 export { limitText } from "./lib/limit-text.ts";
 export { createSecondClock, groupedCode } from "./lib/one-time-code.ts";
+export { createStartFocus } from "./lib/start-focus.ts";
 export { type VariantProps, variants } from "./lib/variants.ts";
 export { m } from "./paraglide/messages.js";
 export type { Locale } from "./paraglide/runtime.js";

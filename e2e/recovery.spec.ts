@@ -87,9 +87,11 @@ test.describe("company recovery", { tag: "@phone" }, () => {
     await expect(page.getByText("Der Zugang ist wiederhergestellt.")).toBeVisible();
 
     // Anna's device checked her account; she chooses a new passphrase and gets a new kit
-    await expect(device.getByLabel("Passphrase", { exact: true })).toBeVisible({ timeout: 20_000 });
-    await device.getByLabel("Passphrase", { exact: true }).fill(NEW_PASSPHRASE);
-    await device.getByLabel("Passphrase wiederholen").fill(NEW_PASSPHRASE);
+    await expect(device.getByLabel("Neue Passphrase", { exact: true })).toBeVisible({
+      timeout: 20_000,
+    });
+    await device.getByLabel("Neue Passphrase", { exact: true }).fill(NEW_PASSPHRASE);
+    await device.getByLabel("Neue Passphrase wiederholen").fill(NEW_PASSPHRASE);
     await device.getByRole("button", { name: "Neue Passphrase festlegen" }).click();
     await expect(heading(device, "Dein Notfall-Blatt")).toBeVisible({ timeout: 20_000 });
     await device.getByRole("checkbox").check();

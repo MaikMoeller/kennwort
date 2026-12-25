@@ -79,6 +79,12 @@ describe("a refused unlock names only what the screen asks for (#192)", () => {
   const refused = async (session: Session) => {
     const nav = { go: vi.fn() } as unknown as Navigation;
     const root = mount(() => <UnlockPage nav={nav} session={session} />);
+    // Typed, but wrong: a field left empty has its own words (#325)
+    for (const input of root.querySelectorAll("input")) {
+      input.value = "falsch";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    flush();
     root.querySelector("form")?.dispatchEvent(new Event("submit", { cancelable: true }));
     await vi.waitFor(() => {
       flush();

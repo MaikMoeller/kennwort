@@ -13,7 +13,7 @@ import { namesProblem } from "./names-problem.ts";
 
 export const PassphraseFields = (props: {
   onInput: (passphrase: string, repeated: string) => void;
-  /** Beside the current passphrase (Passphrase ändern): the labels say which one is new */
+  /** A new one for an account that has or had one (changed or forgotten): the labels say so */
   fresh?: boolean;
 }) => {
   let passphrase = "";

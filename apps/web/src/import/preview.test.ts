@@ -289,3 +289,15 @@ describe("codes from an authenticator app", () => {
     ]);
   });
 });
+
+it("takes an address typed without https:// for the same, but not one with http://", () => {
+  const rows = previewRows(
+    [
+      login("Sparkasse", "jonas", "Rohr-Ventil-2026!", "sparkasse.example"),
+      login("Sparkasse", "jonas", "Rohr-Ventil-2026!", "https://Sparkasse.example/"),
+      login("Sparkasse", "jonas", "Rohr-Ventil-2026!", "http://sparkasse.example"),
+    ],
+    [],
+  );
+  expect(rows.map((r) => r.duplicate)).toEqual([false, true, false]);
+});

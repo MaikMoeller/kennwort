@@ -23,6 +23,8 @@ export const RecoverPage = (props: { nav: Navigation; session: Session }) => {
   const [keys, setKeys] = createSignal<NewKeys>();
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
+    if (accountId().trim() === "") return setError(errorText("account-missing"));
+    if (recoveryKey().trim() === "") return setError(errorText("recovery-key-missing"));
     const key = parseRecoveryKey(recoveryKey());
     if (!key.ok) return setError(errorText("wrong-recovery-key"));
     const problem = passphraseProblem(passphrase().value, passphrase().repeated);
@@ -53,7 +55,10 @@ export const RecoverPage = (props: { nav: Navigation; session: Session }) => {
               {...verbatim}
               onInput={(event) => setRecoveryKey(event.currentTarget.value)}
             />
-            <PassphraseFields onInput={(value, repeated) => setPassphrase({ value, repeated })} />
+            <PassphraseFields
+              fresh
+              onInput={(value, repeated) => setPassphrase({ value, repeated })}
+            />
             <Button type="submit" variant="primary" disabled={busy()}>
               {busy() ? m.working() : m.recover_submit()}
             </Button>

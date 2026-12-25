@@ -92,6 +92,14 @@ describe("a secret field in the entry form", () => {
     expect(user.root.querySelectorAll("button")).toHaveLength(0);
   });
 
+  it("takes an address without https, as typed (#325)", () => {
+    const f = shownField(field({ id: "website", name: "Website", kind: "url" }));
+    const input = f.input() as HTMLInputElement;
+    input.value = "sparkasse.de";
+    expect(input.checkValidity()).toBe(true);
+    expect([input.type, input.getAttribute("inputmode")]).toEqual(["text", "url"]);
+  });
+
   it("shows a generated password at once, with its length and kinds of characters", () => {
     const f = shownField(field({}));
     expect(f.root.querySelector("input[type=range]")).toBeNull();

@@ -150,8 +150,8 @@ test.describe("renewing the account's keys", { tag: "@phone" }, () => {
     await thief.goto("/recover");
     await thief.getByLabel("Konto-ID").fill(accountId);
     await thief.getByLabel("Wiederherstellungsschlüssel (Recovery Key)").fill(oldRecoveryKey);
-    await thief.getByLabel("Passphrase", { exact: true }).fill("Dieb Passphrase lang genug");
-    await thief.getByLabel("Passphrase wiederholen").fill("Dieb Passphrase lang genug");
+    await thief.getByLabel("Neue Passphrase", { exact: true }).fill("Dieb Passphrase lang genug");
+    await thief.getByLabel("Neue Passphrase wiederholen").fill("Dieb Passphrase lang genug");
     await thief.getByRole("button", { name: "Neue Passphrase festlegen" }).click();
     await expect(thief.getByRole("alert")).toHaveText(
       "Konto-ID oder Wiederherstellungsschlüssel stimmt nicht.",

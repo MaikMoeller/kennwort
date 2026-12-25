@@ -42,7 +42,10 @@ const expectNoSecretIn = async (page: Page, path: string, token: string) => {
 };
 
 test.describe("an account", { tag: "@phone" }, () => {
-  test("a first owner sets up the company, keeps the kit, locks and unlocks", async ({ page }) => {
+  test("a first owner sets up the company, keeps the kit, locks and unlocks", async ({
+    page,
+    isMobile,
+  }) => {
     await page.goto("/");
     await expect(heading(page, "Willkommen bei Kennwort")).toBeVisible();
     await axe(page);
@@ -77,7 +80,11 @@ test.describe("an account", { tag: "@phone" }, () => {
     await expect(heading(page, "Kennwort ist gesperrt")).toBeVisible();
     await expect(page.getByLabel("Geräteschlüssel (Secret Key)")).toHaveCount(0);
     await axe(page);
-    await page.getByLabel("Passphrase").fill("Pumpe Kessel Rohr Falsch");
+    // With a mouse one types right away; on a phone the keyboard stays closed (#325, #164)
+    const field = page.getByLabel("Passphrase");
+    if (isMobile) await expect(field).not.toBeFocused();
+    else await expect(field).toBeFocused();
+    await field.fill("Pumpe Kessel Rohr Falsch");
     await page.getByRole("button", { name: "Entsperren" }).click();
     await expect(page.getByRole("alert")).toHaveText(
       "Die Passphrase stimmt nicht, oder deine Schlüssel wurden auf einem anderen Gerät erneuert.",
@@ -197,8 +204,8 @@ test.describe("an account", { tag: "@phone" }, () => {
     await expect(page.getByLabel("Konto-ID")).toHaveValue(accountId);
     await axe(page);
     await page.getByLabel("Wiederherstellungsschlüssel (Recovery Key)").fill(owner.recoveryKey);
-    await page.getByLabel("Passphrase", { exact: true }).fill("Rohr Zange Ventil Kessel");
-    await page.getByLabel("Passphrase wiederholen").fill("Rohr Zange Ventil Kessel");
+    await page.getByLabel("Neue Passphrase", { exact: true }).fill("Rohr Zange Ventil Kessel");
+    await page.getByLabel("Neue Passphrase wiederholen").fill("Rohr Zange Ventil Kessel");
     await page.getByRole("button", { name: "Neue Passphrase festlegen" }).click();
     await expect(heading(page, "Dein Notfall-Blatt")).toBeVisible({ timeout: 20_000 });
     // Same device, same Secret Key; a new Recovery Key
@@ -212,7 +219,7 @@ test.describe("an account", { tag: "@phone" }, () => {
     // The old passphrase and the old Recovery Key no longer open anything
     const other = await newDevice(browser);
     await other.goto("/entries");
-    await other.getByRole("button", { name: "Anderes Konto" }).click();
+    await other.getByRole("button", { name: "Mit Notfall-Blatt anmelden" }).click();
     await other.getByLabel("Konto-ID").fill(accountId);
     await other.getByLabel("Geräteschlüssel (Secret Key)").fill(owner.secretKey);
     await other.getByLabel("Passphrase").fill(PASSPHRASE);
@@ -225,8 +232,8 @@ test.describe("an account", { tag: "@phone" }, () => {
     await third.goto("/recover");
     await third.getByLabel("Konto-ID").fill(accountId);
     await third.getByLabel("Wiederherstellungsschlüssel (Recovery Key)").fill(owner.recoveryKey);
-    await third.getByLabel("Passphrase", { exact: true }).fill("Noch eine neue Passphrase");
-    await third.getByLabel("Passphrase wiederholen").fill("Noch eine neue Passphrase");
+    await third.getByLabel("Neue Passphrase", { exact: true }).fill("Noch eine neue Passphrase");
+    await third.getByLabel("Neue Passphrase wiederholen").fill("Noch eine neue Passphrase");
     await third.getByRole("button", { name: "Neue Passphrase festlegen" }).click();
     await expect(third.getByRole("alert")).toHaveText(
       "Konto-ID oder Wiederherstellungsschlüssel stimmt nicht.",
@@ -261,7 +268,7 @@ test.describe("an account", { tag: "@phone" }, () => {
     ).secretKey;
     const other = await newDevice(browser);
     await other.goto("/entries");
-    await other.getByRole("button", { name: "Anderes Konto" }).click();
+    await other.getByRole("button", { name: "Mit Notfall-Blatt anmelden" }).click();
     await other.getByLabel("Konto-ID").fill(accountId);
     await other.getByLabel("Geräteschlüssel (Secret Key)").fill(secretKey);
     await other.getByLabel("Passphrase").fill(PASSPHRASE);

@@ -3,7 +3,7 @@
  * the account ID and the Secret Key, then remembers both. The welcome page is for a new device.
  */
 import { parseSecretKey } from "@kennwort/crypto";
-import { Button, Input, m, verbatim } from "@kennwort/ui";
+import { Button, createStartFocus, Input, m, verbatim } from "@kennwort/ui";
 import { createSignal, Show } from "solid-js";
 import type { BiometricViews } from "../mobile/biometric-views.tsx";
 import type { Navigation } from "../navigation.ts";
@@ -22,6 +22,58 @@ export const readDeviceLink = (hash: string): DeviceLink | undefined => {
   return accountId && secretKey ? { accountId, secretKey } : undefined;
 };
 
+type Typed = { accountId: string; secretKey: string; passphrase: string };
+
+/** The first field left empty, top to bottom: an empty one is missing, not wrong (#325) */
+const missing = (typed: Typed, known: boolean) => {
+  if (!known && typed.accountId.trim() === "") return "account-missing";
+  if (!known && typed.secretKey.trim() === "") return "secret-key-missing";
+  return typed.passphrase === "" ? "own-passphrase-missing" : undefined;
+};
+
+/** The fields; one form for each way in, so each starts with the cursor in its first empty field */
+const UnlockForm = (props: {
+  /** Also asks for what the recovery kit holds: account ID and Secret Key */
+  kit?: boolean;
+  typed: () => Typed;
+  onInput: (part: Partial<Typed>) => void;
+  busy: () => boolean;
+  onSubmit: (event: SubmitEvent) => void;
+}) => (
+  <form
+    ref={createStartFocus()}
+    class="grid gap-4"
+    onSubmit={(event: SubmitEvent) => props.onSubmit(event)}
+  >
+    <Show when={props.kit}>
+      <Input
+        label={m.unlock_account()}
+        value={props.typed().accountId}
+        autocomplete="username"
+        {...verbatim}
+        onInput={(event) => props.onInput({ accountId: event.currentTarget.value })}
+      />
+      <Input
+        label={m.unlock_secret_key()}
+        value={props.typed().secretKey}
+        autocomplete="off"
+        {...verbatim}
+        onInput={(event) => props.onInput({ secretKey: event.currentTarget.value })}
+      />
+    </Show>
+    <Input
+      label={m.passphrase()}
+      type="password"
+      value={props.typed().passphrase}
+      autocomplete="current-password"
+      onInput={(event) => props.onInput({ passphrase: event.currentTarget.value })}
+    />
+    <Button type="submit" variant="primary" disabled={props.busy()}>
+      {props.busy() ? m.working() : m.unlock_submit()}
+    </Button>
+  </form>
+);
+
 export const UnlockPage = (props: {
   nav: Navigation;
   session: Session;
@@ -32,9 +84,12 @@ export const UnlockPage = (props: {
   /** Fingerprint or face, only in the mobile app (#277) */
   biometric?: BiometricViews | undefined;
 }) => {
-  const [passphrase, setPassphrase] = createSignal("");
-  const [accountId, setAccountId] = createSignal(props.link?.accountId ?? "");
-  const [secretKey, setSecretKey] = createSignal(props.link?.secretKey ?? "");
+  const [typed, setTyped] = createSignal<Typed>({
+    accountId: props.link?.accountId ?? "",
+    secretKey: props.link?.secretKey ?? "",
+    passphrase: "",
+  });
+  const onInput = (part: Partial<Typed>) => setTyped((before) => ({ ...before, ...part }));
   const [error, setError] = createSignal<string>();
   const [busy, setBusy] = createSignal(false);
   // A link from the kit names an account, which may not be the one this device knows
@@ -42,7 +97,7 @@ export const UnlockPage = (props: {
   const [other, setOther] = createSignal(false);
   const choose = (another: boolean) => {
     setError(undefined);
-    setPassphrase("");
+    onInput({ passphrase: "" });
     setOther(another);
   };
   const known = () => !props.link && !other() && props.session.device() !== undefined;
@@ -53,18 +108,21 @@ export const UnlockPage = (props: {
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
     if (busy()) return;
-    const key = known() ? undefined : parseSecretKey(secretKey());
+    const empty = missing(typed(), known());
+    if (empty) return setError(errorText(empty));
+    const key = known() ? undefined : parseSecretKey(typed().secretKey);
     if (key && !key.ok) return setError(failure("wrong-passphrase"));
     setBusy(true);
     const result = await props.session.unlock(
-      passphrase(),
+      typed().passphrase,
       key?.value,
-      known() ? undefined : accountId().trim(),
+      known() ? undefined : typed().accountId.trim(),
     );
     setBusy(false);
     if (!result.ok) setError(failure(result.error));
     else props.onUnlocked?.();
   };
+  const form = { typed, onInput, busy, onSubmit: submit };
   /** The passkey this device set up (K-707); passphrase and Secret Key stay below */
   const withPasskey = async () => {
     setError(undefined);
@@ -75,7 +133,7 @@ export const UnlockPage = (props: {
     else props.onUnlocked?.();
   };
   return (
-    <Card title={m.unlock_title()} error={error()}>
+    <Card title={known() ? m.unlock_title() : m.unlock_with_kit()} error={error()}>
       <Show when={known() && props.session.biometric} keyed>
         {(biometric) => props.biometric?.lock(biometric, () => props.onUnlocked?.())}
       </Show>
@@ -89,34 +147,9 @@ export const UnlockPage = (props: {
           <span class="h-px flex-1 bg-border" />
         </div>
       </Show>
-      <form class="grid gap-4" onSubmit={submit}>
-        <Show when={!known()}>
-          <Input
-            label={m.unlock_account()}
-            value={accountId()}
-            autocomplete="username"
-            {...verbatim}
-            onInput={(event) => setAccountId(event.currentTarget.value)}
-          />
-          <Input
-            label={m.unlock_secret_key()}
-            value={secretKey()}
-            autocomplete="off"
-            {...verbatim}
-            onInput={(event) => setSecretKey(event.currentTarget.value)}
-          />
-        </Show>
-        <Input
-          label={m.passphrase()}
-          type="password"
-          value={passphrase()}
-          autocomplete="current-password"
-          onInput={(event) => setPassphrase(event.currentTarget.value)}
-        />
-        <Button type="submit" variant="primary" disabled={busy()}>
-          {busy() ? m.working() : m.unlock_submit()}
-        </Button>
-      </form>
+      <Show when={known()} fallback={<UnlockForm kit {...form} />}>
+        <UnlockForm {...form} />
+      </Show>
       <div class="-mx-2 flex flex-wrap justify-center gap-x-1 gap-y-2 border-t border-border pt-4">
         <Button variant="ghost" onClick={() => props.nav.go("/recover")}>
           {m.unlock_forgot()}
@@ -153,7 +186,7 @@ export const WelcomePage = (props: {
         {m.welcome_setup()}
       </Button>
       <Button onClick={() => props.nav.go("/pair")}>{m.welcome_pair()}</Button>
-      <Button onClick={() => props.onUnlock()}>{m.unlock_other()}</Button>
+      <Button onClick={() => props.onUnlock()}>{m.unlock_with_kit()}</Button>
       <OidcSignIn name={props.oidc} />
     </div>
     <div class="flex justify-center border-t border-border pt-4">

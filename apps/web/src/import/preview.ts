@@ -45,8 +45,13 @@ export type Comparable = VaultLogin & {
   files?: readonly { name: string }[];
 };
 
-/** An address as compared: no case, no slash at the end, no spaces around */
-const normalUrl = (url: string) => url.trim().toLocaleLowerCase().replace(/\/+$/, "");
+/** An address as compared: no case, no https://, no slash at the end, no spaces around */
+const normalUrl = (url: string) =>
+  url
+    .trim()
+    .toLocaleLowerCase()
+    .replace(/^https:\/\//, "")
+    .replace(/\/+$/, "");
 
 /** Text as compared where case says nothing */
 const folded = (text: string) => text.trim().toLocaleLowerCase();
