@@ -6,7 +6,7 @@ import type { Vault } from "@kennwort/client/vaults/vaults.ts";
 import type { Certificate, MemberView, VaultRole } from "@kennwort/core";
 import { Button, Checkbox, cn, Dialog, Icon, m } from "@kennwort/ui";
 import { Search } from "@kennwort/ui/icons";
-import { createSignal, For, Show } from "solid-js";
+import { createMemo, createSignal, For, Show } from "solid-js";
 import { type AddCandidate, addCandidates, initialsOf } from "./vault-access.ts";
 import { roleIcon, roleShort } from "./vault-aside.tsx";
 import { roleText } from "./vault-text.ts";
@@ -121,11 +121,15 @@ export const MobileAddSheet = (props: {
     setRole("read");
     props.onClose();
   };
-  const submit = async () => {
+  // As the list is now: who left meanwhile neither counts nor is added
+  const pickedNow = createMemo(() => {
     const all = addCandidates(props.vault, props.people, "", new Set());
-    const chosen = picked()
+    return picked()
       .map((k) => all.find((c) => c.key === k))
       .filter((c): c is AddCandidate & { certificate: Certificate } => Boolean(c?.certificate));
+  });
+  const submit = async () => {
+    const chosen = pickedNow();
     if (chosen.length === 0) return;
     const added = new Set(await props.onAdd(chosen, role()));
     if (added.size === chosen.length) {
@@ -147,16 +151,20 @@ export const MobileAddSheet = (props: {
       footer={
         <>
           <span class="text-center text-xs text-muted-foreground md:mr-auto md:text-left">
-            {picked().length > 0
-              ? m.vault_access_sheet_selected({ count: String(picked().length) })
+            {pickedNow().length > 0
+              ? m.vault_access_sheet_selected({ count: String(pickedNow().length) })
               : m.vault_access_sheet_none()}
           </span>
           <Button disabled={props.busy} onClick={resetAndClose}>
             {m.ui_cancel()}
           </Button>
-          <Button variant="primary" disabled={props.busy || picked().length === 0} onClick={submit}>
-            {picked().length > 1
-              ? m.vault_access_add_button_many({ count: String(picked().length) })
+          <Button
+            variant="primary"
+            disabled={props.busy || pickedNow().length === 0}
+            onClick={submit}
+          >
+            {pickedNow().length > 1
+              ? m.vault_access_add_button_many({ count: String(pickedNow().length) })
               : m.vault_access_add_button()}
           </Button>
         </>

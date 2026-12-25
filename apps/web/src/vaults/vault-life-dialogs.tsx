@@ -5,7 +5,7 @@
  */
 import { cleanName, confirmsName, type LifeError } from "@kennwort/client/vaults/vault-life.ts";
 import { Button, Dialog, DialogFooter, Input, m, verbatim } from "@kennwort/ui";
-import { createEffect, createSignal, Show } from "solid-js";
+import { createEffect, createSignal, Show, untrack } from "solid-js";
 
 const alertClass = "rounded-lg border border-danger px-3 py-2 text-[13px] text-danger";
 
@@ -27,9 +27,10 @@ export const RenameVaultDialog = (props: {
 }) => {
   const [name, setName] = createSignal("");
   createEffect(
-    () => (props.open ? props.name : undefined),
-    (current) => {
-      if (current !== undefined) setName(current);
+    () => props.open,
+    (open) => {
+      // Only as it opens: a reload, or a rename elsewhere, leaves what was typed
+      if (open) setName(untrack(() => props.name));
     },
   );
   const changed = () => {

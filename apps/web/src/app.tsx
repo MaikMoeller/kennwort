@@ -178,7 +178,7 @@ const OpenedFrame = (props: {
         notice={() => <OfflineNotice offline={offline()} syncedAt={props.copy?.syncedAt()} />}
       />
       <ShareDialog vaults={store} />
-      {links.dialog()}
+      {links.dialog(allEntries)}
       {handover.startDialog()}
       {handover.finishDialog()}
       {labels.dialog()}

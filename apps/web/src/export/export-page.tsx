@@ -203,8 +203,8 @@ const ExportForm = (props: {
           onChange={(event) => setScope(event.currentTarget.value)}
         >
           <option value={ALL}>{m.export_scope_all()}</option>
-          <For each={props.deps.vaults()}>
-            {(vault) => <option value={vault.idText}>{vault.name}</option>}
+          <For each={props.deps.vaults()} keyed={(vault) => vault.idText}>
+            {(vault) => <option value={vault().idText}>{vault().name}</option>}
           </For>
         </select>
       </div>
@@ -262,7 +262,10 @@ const ExportForm = (props: {
 export const ExportPage = (props: { deps: ExportPageDeps }) => {
   const [state, setState] = createSignal<State>({ state: "form" });
   const [format, setFormat] = createSignal<ExportFormat>("kennwort-json");
-  const [scope, setScope] = createSignal(ALL);
+  const [chosenScope, setScope] = createSignal(ALL);
+  // As the select shows it: a vault that is gone is no longer the choice, one that is back is again
+  const scope = () =>
+    props.deps.vaults().some((vault) => vault.idText === chosenScope()) ? chosenScope() : ALL;
   const [withFiles, setWithFiles] = createSignal(true);
   const choice = { format, setFormat, scope, setScope, withFiles, setWithFiles };
   const stop = { last: undefined as AbortController | undefined };

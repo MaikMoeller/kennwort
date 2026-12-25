@@ -206,21 +206,21 @@ export const PickedChips = (props: {
   picked: (AddCandidate & { certificate: Certificate })[];
   onUnpick: (key: string) => void;
 }) => (
-  <For each={props.picked}>
+  <For each={props.picked} keyed={(person) => person.key}>
     {(person) => (
       <span class="inline-flex items-center gap-1.5 rounded-full bg-accent py-0.5 pr-1 pl-0.5 text-[12.5px] font-medium">
         <span
           aria-hidden="true"
           class="grid size-[22px] place-items-center rounded-full bg-background text-[9px] font-semibold"
         >
-          {initialsOf(person.name)}
+          {initialsOf(person().name)}
         </span>
-        <span>{firstNameOf(person.name)}</span>
+        <span>{firstNameOf(person().name)}</span>
         <button
           type="button"
-          aria-label={m.vault_access_unpick({ name: person.name })}
+          aria-label={m.vault_access_unpick({ name: person().name })}
           class="grid size-[18px] cursor-pointer place-items-center rounded-full text-muted-foreground hover:bg-border hover:text-foreground"
-          onClick={() => props.onUnpick(person.key)}
+          onClick={() => props.onUnpick(person().key)}
         >
           <Icon icon={X} size={11} />
         </button>

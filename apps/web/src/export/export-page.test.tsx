@@ -84,6 +84,54 @@ describe("ExportPage", () => {
     expect(root.querySelector("form")).toBeNull();
   });
 
+  it("still shows the chosen vault when the vaults load anew", () => {
+    const loaded = () => [
+      { idText: "buero", name: "Büro", entries: [entry] },
+      { idText: "technik", name: "Technik", entries: [entry] },
+    ];
+    const [vaults, setVaults] = createSignal(loaded());
+    const root = show(deps({ vaults }).deps);
+    const select = () => root.querySelector("select");
+    const before = select();
+    if (!before) throw new Error("no select");
+    before.value = "technik";
+    before.dispatchEvent(new Event("change", { bubbles: true }));
+    flush();
+    setVaults(loaded());
+    flush();
+    expect(select()?.value).toBe("technik");
+    // Gone for a load and back: what is shown stays what is exported
+    setVaults(loaded().slice(0, 1));
+    flush();
+    expect(select()?.value).toBe("all");
+    setVaults(loaded());
+    flush();
+    expect(select()?.value).toBe("technik");
+  });
+
+  it("exports all vaults, as it shows, once the chosen one is gone", async () => {
+    const all = [
+      { idText: "buero", name: "Büro", entries: [entry] },
+      { idText: "technik", name: "Technik", entries: [entry] },
+    ];
+    const [vaults, setVaults] = createSignal(all);
+    const page = deps({ vaults });
+    const root = show(page.deps);
+    const select = root.querySelector("select");
+    if (!select) throw new Error("no select");
+    select.value = "technik";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    flush();
+    setVaults(all.slice(0, 1));
+    flush();
+    expect(select.value).toBe("all");
+    choose(root, "csv");
+    input(root, 'input[name="plain-text"]').checked = true;
+    await submit(root);
+    await until(() => page.saved.length > 0);
+    expect(new TextDecoder().decode(page.saved[0]?.bytes)).toContain("DATEV");
+  });
+
   it("says before and after the export how many attached files stay behind", async () => {
     const file = {
       id: "attachment:AAAA",

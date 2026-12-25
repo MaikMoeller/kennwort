@@ -28,7 +28,15 @@ const createAddBarState = (
   onAdd: (chosen: PickedPerson[], role: VaultRole, validUntil: number) => Promise<string[]>,
 ) => {
   const [query, setQuery] = createSignal("");
-  const [picked, setPicked] = createSignal<PickedPerson[]>([]);
+  const [pickedKeys, setPickedKeys] = createSignal<string[]>([]);
+  // Looked up as the list is now: with the certificate they have now, and nobody who left meanwhile
+  const picked = createMemo(() => {
+    const all = addCandidates(vault(), people(), "", new Set());
+    return pickedKeys().flatMap((key): PickedPerson[] => {
+      const person = all.find((candidate) => candidate.key === key);
+      return person?.certificate ? [{ ...person, certificate: person.certificate }] : [];
+    });
+  });
   const [role, setRole] = createSignal<VaultRole>("read");
   const [open, setOpen] = createSignal(false);
   const [highlight, setHighlight] = createSignal(0);
@@ -38,7 +46,7 @@ const createAddBarState = (
   const vaultId = createMemo(() => vault().idText);
   createEffect(vaultId, () => {
     setQuery("");
-    setPicked([]);
+    setPickedKeys([]);
     setRole("read");
     setOpen(false);
     setHighlight(0);
@@ -51,9 +59,8 @@ const createAddBarState = (
   const selectable = () => candidates().filter((c) => !c.unconfirmed);
 
   const pick = (candidate: AddCandidate, focus: () => void) => {
-    const certificate = candidate.certificate;
-    if (candidate.unconfirmed || !certificate) return;
-    setPicked((prev) => [...prev, { ...candidate, certificate }]);
+    if (candidate.unconfirmed || !candidate.certificate) return;
+    setPickedKeys((prev) => [...prev, candidate.key]);
     setQuery("");
     setHighlight(0);
     focus();
@@ -64,13 +71,13 @@ const createAddBarState = (
     if (chosen.length === 0) return;
     const added = new Set(await onAdd(chosen, role(), untilOn() ? endOfDay(until()) : 0));
     if (added.size === chosen.length) {
-      setPicked([]);
+      setPickedKeys([]);
       setQuery("");
       setOpen(false);
       setUntilOn(false);
       setUntil("");
     } else if (added.size > 0) {
-      setPicked((prev) => prev.filter((p) => !added.has(p.key)));
+      setPickedKeys((prev) => prev.filter((key) => !added.has(key)));
     }
   };
 
@@ -88,7 +95,8 @@ const createAddBarState = (
       else if (picked().length > 0) void submit();
       else if (open() && target) pick(target, focus);
     } else if (event.key === "Backspace" && !query() && picked().length > 0) {
-      setPicked((prev) => prev.slice(0, -1));
+      const last = picked().at(-1)?.key;
+      setPickedKeys((prev) => prev.filter((key) => key !== last));
     } else if (event.key === "Escape" && open()) {
       event.preventDefault();
       setOpen(false);
@@ -99,7 +107,7 @@ const createAddBarState = (
     query,
     setQuery,
     picked,
-    setPicked,
+    unpick: (key: string) => setPickedKeys((prev) => prev.filter((k) => k !== key)),
     role,
     setRole,
     open,
@@ -198,7 +206,7 @@ export const VaultAddBar = (props: {
             <PickedChips
               picked={s.picked()}
               onUnpick={(key) => {
-                s.setPicked((prev) => prev.filter((p) => p.key !== key));
+                s.unpick(key);
                 focusInput();
               }}
             />

@@ -9,7 +9,7 @@ import type { ShareApi } from "@kennwort/client/session/shares-api.ts";
 import type { Vault } from "@kennwort/client/vaults/vaults.ts";
 import { type Certificate, idKey, type MemberView, type Share, type Trust } from "@kennwort/core";
 import { Button, Dialog, Input, m, selectClass } from "@kennwort/ui";
-import { createSignal, For, onSettled, Show } from "solid-js";
+import { createEffect, createSignal, For, onSettled, Show, untrack } from "solid-js";
 import { personLabel } from "../members/person-name.ts";
 import type { Session } from "../session/session.ts";
 import { dateText, endOfDay, today } from "../vaults/day.ts";
@@ -18,6 +18,7 @@ import {
   type EntryKeys,
   loadShares,
   personName,
+  reloadShares,
   revokeShare,
   type ShareError,
   shareWith,
@@ -63,9 +64,11 @@ const ShareForm = (props: {
 }) => {
   const [chosen, setChosen] = createSignal("");
   const [until, setUntil] = createSignal("");
+  // Looked up as the list is now: whoever is gone from it is no longer the choice
+  const chosenPerson = () => props.people.find((p) => idKey(p.accountId) === chosen());
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
-    const person = props.people.find((p) => idKey(p.accountId) === chosen());
+    const person = chosenPerson();
     if (person) props.onShare(person.certificate, endOfDay(until()));
   };
   return (
@@ -73,15 +76,15 @@ const ShareForm = (props: {
       <select
         aria-label={m.vault_members_person()}
         class={selectClass}
-        value={chosen()}
+        value={chosenPerson() ? chosen() : ""}
         required
         onChange={(event) => setChosen(event.currentTarget.value)}
       >
         <option value="">{m.vault_members_choose()}</option>
-        <For each={props.people}>
+        <For each={props.people} keyed={(person) => idKey(person.accountId)}>
           {(person) => (
-            <option value={idKey(person.accountId)}>
-              {personLabel(person) ?? m.share_unnamed()}
+            <option value={idKey(person().accountId)}>
+              {personLabel(person()) ?? m.share_unnamed()}
             </option>
           )}
         </For>
@@ -94,7 +97,7 @@ const ShareForm = (props: {
         value={until()}
         onInput={(event) => setUntil(event.currentTarget.value)}
       />
-      <Button type="submit" variant="primary" disabled={props.busy || chosen() === ""}>
+      <Button type="submit" variant="primary" disabled={props.busy || !chosenPerson()}>
         {m.detail_share()}
       </Button>
     </form>
@@ -117,11 +120,22 @@ export const ShareDialog = (props: ShareDialogProps) => {
   const [busy, setBusy] = createSignal(false);
   const [error, setError] = createSignal<ShareError>();
   const { api, session, keys } = props;
-  const reload = async () => {
-    const loaded = await loadShares(api, session, keys, props.vault, props.entry.id, props.trust);
-    setShares(loaded ?? []);
+  /** Only the newest load shows: an older answer that arrives later is dropped */
+  const loads = { newest: 0 };
+  const reload = async (load = loadShares) => {
+    loads.newest += 1;
+    const mine = loads.newest;
+    const loaded = await load(api, session, keys, props.vault, props.entry.id, props.trust);
+    // Without an answer the list stays as it was
+    if (loaded && mine === loads.newest) setShares(loaded);
   };
   onSettled(() => void reload());
+  // The vaults loaded anew: someone may have shared the entry elsewhere, or taken a share back
+  createEffect(
+    () => props.vault,
+    () => untrack(() => void reload(reloadShares)),
+    { defer: true },
+  );
   const run = async (change: () => Promise<{ ok: true } | { ok: false; error: ShareError }>) => {
     setBusy(true);
     const done = await change();

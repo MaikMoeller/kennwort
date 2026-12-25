@@ -80,7 +80,7 @@ it("a one-time link leads to the server", () => {
     typeof createLinks
   >[1];
   const links = createLinks({} as Parameters<typeof createLinks>[0], session);
-  const root = mount(() => links.dialog());
+  const root = mount(() => links.dialog(() => [entry]));
   links.start(entry);
   flush();
   expect(root.textContent).toBe(SERVER);

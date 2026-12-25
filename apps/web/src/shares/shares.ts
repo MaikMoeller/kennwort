@@ -91,6 +91,23 @@ export const loadShares = async (
   return listed && genuineShares(listed, key.entryKey, place, vault.log, now);
 };
 
+/**
+ * The same after something may have changed elsewhere: the entry is pulled first, since a share made
+ * or renewed under a new entry key counts only with that key
+ */
+export const reloadShares: typeof loadShares = async (
+  api,
+  session,
+  keys,
+  vault,
+  entryIdText,
+  trust,
+) => {
+  const place = placeOf(vault, entryIdText);
+  if (place) await keys.refresh(vault.idText, place.entryId);
+  return loadShares(api, session, keys, vault, entryIdText, trust);
+};
+
 /** Shares the entry with a colleague, until the end of a day in Unix seconds (0: no end) */
 export const shareWith = async (
   api: ShareApi,

@@ -37,10 +37,11 @@ export const createSharing = (api: ShareApi & StateDeps, session: Session, keys:
         : undefined;
     };
     return (
-      <Show when={target()} keyed>
+      // Not keyed: every reload makes a new target, and the dialog must stay as it is
+      <Show when={target()}>
         {(t) => (
           <ShareDialog
-            {...t}
+            {...t()}
             api={api}
             session={session}
             keys={keys}

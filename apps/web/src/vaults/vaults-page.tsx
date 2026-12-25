@@ -9,7 +9,16 @@ import { personalVaultId, type Vault } from "@kennwort/client/vaults/vaults.ts";
 import { encodeBytes } from "@kennwort/core";
 import { cn, Icon, m } from "@kennwort/ui";
 import { Check } from "@kennwort/ui/icons";
-import { createEffect, createSignal, Match, onCleanup, onSettled, Show, Switch } from "solid-js";
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  Match,
+  onCleanup,
+  onSettled,
+  Show,
+  Switch,
+} from "solid-js";
 import type { Navigation } from "../navigation.ts";
 import { routePath } from "../routes.ts";
 import type { Session } from "../session/session.ts";
@@ -200,13 +209,14 @@ const VaultsReady = (
   const pick = createVaultPick(props);
   // The back button leaves a vault too, also with a dialog open, and a vault may go away under it:
   // what belongs to it must not act on the next one, nor come up again when it returns
-  createEffect(
+  // The memo is what makes it "another vault": an effect runs with every reload, also for equal values
+  const onScreen = createMemo(
     () => `${pick.askedId() ?? ""} ${pick.activeId() ?? ""} ${pick.active() !== undefined}`,
-    () => {
-      props.onClearJustAdded();
-      props.onCloseDialogs();
-    },
   );
+  createEffect(onScreen, () => {
+    props.onClearJustAdded();
+    props.onCloseDialogs();
+  });
 
   return (
     <>

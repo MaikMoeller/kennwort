@@ -5,7 +5,7 @@
 
 import type { Vault, VaultDeps } from "@kennwort/client/vaults/vaults.ts";
 import type { MemberView } from "@kennwort/core";
-import { createEffect, createSignal } from "solid-js";
+import { createEffect, createSignal, untrack } from "solid-js";
 import type { Session } from "../session/session.ts";
 import type { ExitError } from "./exit.ts";
 import { loadRequests, mayManage, type Request } from "./vault-members.ts";
@@ -46,7 +46,7 @@ export const createVaultRequestsState = (props: {
         .join(","),
     () => {
       setError(undefined);
-      void reloadRequests();
+      untrack(() => void reloadRequests());
     },
   );
 

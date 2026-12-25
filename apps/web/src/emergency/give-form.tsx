@@ -24,16 +24,20 @@ export const GiveForm = (props: {
   const [days, setDays] = createSignal<number>(DEFAULT_WAIT_DAYS);
   const toggle = (idText: string, on: boolean) =>
     setChosen((now) => (on ? [...now, idText] : now.filter((id) => id !== idText)));
-  const ready = () => person() !== "" && (scope() === "full" || chosen().length > 0);
+  // Looked up as the lists are now: who or what is gone from them is no longer the choice
+  const grantee = () => props.people.find((p) => encodeBytes(p.accountId) === person());
+  const vaults = () => props.vaults.filter((v) => chosen().includes(v.idText));
+  const ready = () => grantee() !== undefined && (scope() === "full" || vaults().length > 0);
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
-    const grantee = props.people.find((p) => encodeBytes(p.accountId) === person());
-    if (!grantee || !ready()) return;
+    const chosenPerson = grantee();
+    if (!chosenPerson || !ready()) return;
     const waitSeconds = days() * DAY_SECONDS;
-    const vaults = props.vaults.filter((v) => chosen().includes(v.idText));
     const terms: Terms =
-      scope() === "full" ? { scope: "full", waitSeconds } : { scope: "view", vaults, waitSeconds };
-    props.onGive({ granteeId: grantee.accountId, terms });
+      scope() === "full"
+        ? { scope: "full", waitSeconds }
+        : { scope: "view", vaults: vaults(), waitSeconds };
+    props.onGive({ granteeId: chosenPerson.accountId, terms });
   };
   return (
     <form class={panelClass} onSubmit={submit} aria-labelledby="emergency-give-title">
@@ -44,14 +48,14 @@ export const GiveForm = (props: {
         {m.emergency_person()}
         <select
           class={selectClass}
-          value={person()}
+          value={grantee() ? person() : ""}
           onChange={(event) => setPerson(event.currentTarget.value)}
         >
           <option value="">{m.emergency_choose()}</option>
-          <For each={props.people}>
+          <For each={props.people} keyed={(p) => encodeBytes(p.accountId)}>
             {(p) => (
-              <option value={encodeBytes(p.accountId)}>
-                {personLabel(p) ?? m.vault_members_unnamed()}
+              <option value={encodeBytes(p().accountId)}>
+                {personLabel(p()) ?? m.vault_members_unnamed()}
               </option>
             )}
           </For>

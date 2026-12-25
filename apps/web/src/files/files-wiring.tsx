@@ -16,8 +16,11 @@ import type { FileDeps } from "./file-deps.ts";
 import type { FileStore } from "./file-store.ts";
 import { type LockTold, lockTold } from "./lock-told.ts";
 
-/** How the entry's detail shows its files; nothing for an entry without any that takes none */
-export type FilesView = (entry: ShownEntry, toasts: Toasts) => JSX.Element;
+/**
+ * How the entry's detail shows its files; nothing for an entry without any that takes none. `entry`
+ * gives it as it is now: the card stays when a reload makes a new object for the same entry.
+ */
+export type FilesView = (entry: () => ShownEntry, toasts: Toasts) => JSX.Element;
 /** What the card makes its store from, and where the store stays while the app is open */
 export type FilesHost = {
   deps: Pick<FileDeps, "connection" | "contentOf" | "addFile" | "removeFile" | "tickOffFile">;
@@ -92,8 +95,10 @@ export const createFiles = (
     locked.abort();
   });
   const view: FilesView = (entry, toasts) => (
-    <Show when={mayAttach(entry) || (entry.files?.length ?? 0) + earlierFiles(entry).length > 0}>
-      <FilesCard entry={entry} host={host} offline={stores.offline()} toasts={toasts} />
+    <Show
+      when={mayAttach(entry()) || (entry().files?.length ?? 0) + earlierFiles(entry()).length > 0}
+    >
+      <FilesCard entry={entry()} host={host} offline={stores.offline()} toasts={toasts} />
     </Show>
   );
   const carrier = createCarrier(host.deps.connection, locked.signal);

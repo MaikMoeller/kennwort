@@ -49,12 +49,13 @@ export const vaultMembers = (vault: Vault, people: MemberView[], me: Uint8Array)
     me: key === idKey(me),
   }));
 
-/** Certified people of the company who are not in the vault yet */
+/** Certified people who are in the company now and not in the vault yet */
 export const candidates = (vault: Vault, people: MemberView[]) =>
   people.filter(
     (person): person is MemberView & { certificate: Certificate } =>
       person.status === "certified" &&
       person.certificate !== undefined &&
+      person.leftAt == null &&
       !vault.log.members.has(idKey(person.accountId)),
   );
 
