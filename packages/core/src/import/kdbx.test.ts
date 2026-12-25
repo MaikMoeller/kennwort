@@ -42,7 +42,7 @@ const WEBER = [
       ["note", "Notes", 'TAN per App\nKontakt: Filiale "Mitte" & Online', "note"],
     ],
     tags: ["Bank", "Büro"],
-    history: [["password", "Sp@rkasse-2025!", 1762157700000]],
+    history: [["password", "Sp@rkasse-2025!", 1762157700]],
   },
   {
     type: "login",

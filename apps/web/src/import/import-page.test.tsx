@@ -212,7 +212,21 @@ describe("ImportPage preview and import", () => {
         title: "portal.sanitaer-grosshandel.example",
         username: "jonas@weber-haustechnik.example",
         website: "https://portal.sanitaer-grosshandel.example/login",
-        fields: [],
+        fields: [
+          { id: "username", value: "jonas@weber-haustechnik.example", kind: "text" },
+          { id: "password", value: "Gr0ssh@ndel-2026", kind: "secret" },
+          {
+            id: "website",
+            value: "https://portal.sanitaer-grosshandel.example/login",
+            kind: "url",
+          },
+          {
+            id: "note",
+            value:
+              'Kundennummer 40711, Lieferadresse Lager\nAnsprechpartner: Herr "Kalle" Schröder',
+            kind: "note",
+          },
+        ],
       },
     ];
     const root = await show(deps({ existing: () => existing }).deps);

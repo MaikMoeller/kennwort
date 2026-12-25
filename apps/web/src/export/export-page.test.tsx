@@ -163,6 +163,17 @@ describe("ExportPage", () => {
     expect(root.textContent).toContain(left);
   });
 
+  it("says before and after which entries come along only in an older version (#323)", async () => {
+    const root = show(deps({ outdated: () => new Map([["technik", 1]]) }).deps);
+    const says = "1 Eintrag in „Technik“ steht nur in einer älteren Fassung in der Datei";
+    expect(root.textContent).toContain(says);
+    choose(root, "csv");
+    input(root, 'input[name="plain-text"]').click();
+    await submit(root);
+    expect(root.textContent).toContain("Export fertig");
+    expect(root.textContent).toContain(says);
+  });
+
   it("names the vaults that are not all here yet and exports none of them (#293)", async () => {
     const [unready, setUnready] = createSignal(["technik"]);
     const { deps: d, audited } = deps({ unready });

@@ -1935,9 +1935,14 @@ signature = F-03(author, "entry", vault ID, entry ID, version, epoch, SHA-512/25
   knows of no lost answer. The copy in the target may be the only one left, so the client never deletes it but
   names it to the person. Whoever could read the entry in the old vault still knows its content; moving
   into a smaller circle changes no password.
-- **Period in the trash**: 30 days after `trashedAt` no client shows the entry any more; the web app
+- **Period in the trash**: 30 days after `trashedAt` the web app
   (also as the phone app) of a member who may edit writes the tombstone as soon as it loads the
-  vaults the next time (`apps/web/src/app-stores.ts`,
+  vaults the next time, if the server too has had this very version for 30 days
+  (`GET /api/vaults/:id/ages`, by the server's clock). `trashedAt` comes from the device that deleted, and
+  the comparison from the one that writes; if one of them is off, the entry stays. What the server says here is not
+  signed and may only delay: a lying server keeps an entry longer, which it can do anyway, but
+  gets none deleted that is not due by the device's clock. Without an answer nothing is deleted. Until the tombstone the
+  trash shows the entry and it can be restored (`apps/web/src/app-stores.ts`,
   `packages/client/src/entries/entry-trash.ts`); extension and CLI do not write it. The server
   cannot: it does not see the mark and cannot sign.
 - **Keys**: EK and VKₑ are created only in the client. EK stays the same across the versions of an entry,
@@ -2703,7 +2708,11 @@ they sign every opening as an event `emergency-access` into the audit log.
 
 **After a key change** (P-11), after every load of the vaults the grantor's client renews
 every View grant that carries an older VKₑ, with the current keys and the same
-terms (`renewGrants`). Like every new grant this ends a running request: the
+terms (`renewGrants`). A vault falls out of the grant only if its log ends with a manager's signed
+deletion. If the client does not have one of the named vaults open for any other reason, it leaves the grant
+as it is and says so on the page (`waitsForVault`): a server that leaves out a vault for a moment would otherwise
+take it from the person for good. After the grantor was removed from a vault it looks the same to their
+client, because the server gives the log to members only; they then give the access anew. Like every new grant this ends a running request: the
 grantor is evidently there and can release a new request at once. Until then
 emergency access opens only what was written before the change. If the grantor or the person leaves the
 company, the server deletes grant and revocation, likewise if one of the two renews their
@@ -3712,6 +3721,7 @@ Over HTTP (all routes need a session and see only vaults of the account's own co
 | `POST /api/vaults` | create a vault; the client chooses the ID, an ID that is taken is taken (409) |
 | `GET /api/vaults/:id/records` | the newest version of every entry |
 | `GET /api/vaults/:id/entries/:entry/versions` | all versions of an entry |
+| `GET /api/vaults/:id/ages` | for every entry, how many seconds ago its newest version came, by the server's clock ([P-09](#p-09-eintrage-speichern-und-lesen)) |
 | `PUT /api/vaults/:id/records` | only as the next version; otherwise 409 with the current state; over a tombstone only a tombstone, otherwise 409 `deleted` |
 | `GET /api/vaults/:id/events` | SSE: `ready`, then for each new version `record` with entry and version |
 | `POST /api/vaults/:id/entries/:entry/attachments` | announce a file with ID and padded length ([P-29](#p-29-anhange)); the answer names the chunk that comes `next` |

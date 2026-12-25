@@ -12,10 +12,11 @@ import {
   type Received,
   requestAccess,
   revoke,
+  waitsForVault,
 } from "@kennwort/client/emergency/emergency.ts";
 import { type OpenedVault, openReleased } from "@kennwort/client/emergency/open.ts";
 import type { RecoveryApi } from "@kennwort/client/session/recovery-api.ts";
-import type { Vault } from "@kennwort/client/vaults/vaults.ts";
+import type { Loaded } from "@kennwort/client/vaults/vaults.ts";
 import { encodeBytes } from "@kennwort/core";
 import { introClass, m, pageClass, type Toasts } from "@kennwort/ui";
 import { useQuery, useQueryClient } from "@tanstack/solid-query";
@@ -35,7 +36,8 @@ const keyOf = (received: Received) => encodeBytes(received.grant.grantor);
 export const EmergencyPage = (props: {
   api: EmergencyPageApi;
   session: Session;
-  vaults: () => readonly Vault[] | undefined;
+  /** The vaults to grant, and those deleted since; undefined while they load */
+  loaded: () => Pick<Loaded, "vaults" | "deleted"> | undefined;
   /** The frame's toasts, for copying a field of an opened entry */
   toasts: Toasts;
 }) => {
@@ -110,6 +112,10 @@ export const EmergencyPage = (props: {
                 />
                 <GivenList
                   given={shown().given}
+                  behind={(g) => {
+                    const loaded = props.loaded();
+                    return loaded !== undefined && waitsForVault(g.grant, loaded);
+                  }}
                   now={seconds()}
                   busy={busy()}
                   onObject={(g) => run((a) => objectTo(props.api, a, g))}
@@ -119,7 +125,7 @@ export const EmergencyPage = (props: {
               </div>
               <GiveForm
                 people={colleagues()}
-                vaults={props.vaults() ?? []}
+                vaults={props.loaded()?.vaults ?? []}
                 busy={busy()}
                 onGive={give}
               />

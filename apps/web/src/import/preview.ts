@@ -1,12 +1,13 @@
 /**
  * The preview of an import (K-501), worked out on the device from the parsed file: one row per
  * entry with what may show (title, username, address – never a secret), marked as a duplicate when
- * the target vault or an earlier row of the file has the same title, username and address, and as
- * weak by the rule of „Zum Ändern“ (K-306). A code from an authenticator app comes with the logins
+ * the target vault or an earlier row of the file has the same type, title, username, address and
+ * values, and as weak by the rule of „Zum Ändern“ (K-306). A code from an authenticator app comes with the logins
  * of the vault it could go into (K-503 Teil 2); one that holds this code already makes it a
  * duplicate. Then what gets written: new entries, and codes for the field „Einmalcode“ of a login.
  */
 import { loginOf } from "@kennwort/client/entries/entries.ts";
+import { filesOf } from "@kennwort/client/entries/entry-files.ts";
 import { capHistory } from "@kennwort/client/entries/entry-history.ts";
 import type { ImportWrite } from "@kennwort/client/entries/entry-import.ts";
 import {
@@ -15,6 +16,7 @@ import {
   codeOf,
   type EntryContent,
   type ImportedEntry,
+  isAttachment,
   type VaultLogin,
 } from "@kennwort/core";
 import { hasWeakPassword } from "../entries/to-change.ts";
@@ -37,18 +39,43 @@ export type PreviewRow = {
 };
 
 /** What duplicates and codes are compared by, as an entry of the vault shows it */
-export type Comparable = VaultLogin & { username: string; website: string };
+export type Comparable = VaultLogin & {
+  username: string;
+  website: string;
+  files?: readonly { name: string }[];
+};
 
 /** An address as compared: no case, no slash at the end, no spaces around */
 const normalUrl = (url: string) => url.trim().toLocaleLowerCase().replace(/\/+$/, "");
 
-/** Title, username and address, compared without case and the spaces around them */
-const sameKey = (entry: Pick<Comparable, "title" | "username" | "website">) =>
-  JSON.stringify([
-    entry.title.trim().toLocaleLowerCase(),
-    entry.username.trim().toLocaleLowerCase(),
-    normalUrl(entry.website),
-  ]);
+/** Text as compared where case says nothing */
+const folded = (text: string) => text.trim().toLocaleLowerCase();
+
+/**
+ * Type, title and every value, in any order and by no name, since exports name fields differently.
+ * Title, username and addresses are compared without case and the spaces around them. A file counts
+ * by its name: two passwords or two cards of one name are not the same entry (issue #323)
+ */
+const sameKey = (entry: Omit<Comparable, "id" | "website">) => {
+  const values = entry.fields
+    .filter((field) => field.value.trim() !== "")
+    .map(({ value, kind }) => {
+      if (kind === "url") return normalUrl(value);
+      // A password may equal the username, and there case counts
+      return kind !== "secret" && value === entry.username ? folded(value) : value;
+    });
+  const files = (entry.files ?? []).map((file) => file.name);
+  return JSON.stringify([entry.type, folded(entry.title), values.sort(), files.sort()]);
+};
+
+/** An entry of the file as the vault's are compared: its attached files by name, not as fields */
+const comparable = (content: EntryContent, username: string) => ({
+  type: content.type,
+  title: content.title,
+  username,
+  fields: content.fields.filter((field) => !isAttachment(field)),
+  files: filesOf(content),
+});
 
 const codeTargets = (content: EntryContent, existing: readonly Comparable[]): CodeTarget[] =>
   codeCandidates(content, existing).flatMap(({ id, state }) => {
@@ -68,7 +95,7 @@ export const previewRows = (
   const inFile = new Set<string>();
   return entries.map(({ content, folders }, index) => {
     const login = loginOf(content);
-    const key = sameKey(login);
+    const key = sameKey(comparable(content, login.username));
     const targets = codeTargets(content, existing);
     const known = targets.length > 0 ? targets.some((t) => t.state === "same") : inVault.has(key);
     const duplicate = known || inFile.has(key);

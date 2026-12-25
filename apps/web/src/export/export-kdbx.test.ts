@@ -51,7 +51,14 @@ describe("the KDBX export with files", () => {
     const { opened, work, zeroed } = watched();
     const { outcome, order, file } = await exportKdbx(o, work);
     const name = "kennwort-export-2026-11-22.kdbx";
-    expect(outcome).toEqual({ ok: true, count: 1, files: 0, missing: [], name });
+    expect(outcome).toEqual({
+      ok: true,
+      count: 1,
+      files: 0,
+      missing: [],
+      left: { entries: [], outdated: [], vaults: 0 },
+      name,
+    });
     expect(order).toEqual(["audit kdbx/all/BwcHBwcHBwcHBwcHBwcHBw", `save ${name}`]);
     expect(opened).toHaveLength(2);
     expect(zeroed()).toBe(true);

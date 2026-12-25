@@ -84,7 +84,7 @@ export const createStores = (props: {
     void renewEmergency(props.api, props.session, loaded);
   });
   // The export (K-504) reads the vaults and their entries' content as loaded
-  const exporting = exportDeps(props.api, props.session, store, entries.stored, entries.unready);
+  const exporting = exportDeps(props.api, props.session, store, entries);
   const links = createLinks(props.api, props.session);
   /** What is known of the entries: whether the first load ended, and whether a vault stayed silent */
   const loads = { ended: entriesLoaded, incomplete: entries.incomplete };

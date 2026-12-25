@@ -191,8 +191,8 @@ export const createEntries = (serverFor: ServerFor, session: Session, copy?: Ent
     load: store.load,
     entries,
     incomplete: store.incomplete,
-    /** The vaults whose entries are not all here, which the export must not take for all (#293) */
-    unready: store.unready,
+    /** What is not here or not as new as on the server: an export waits for it or names it (#293) */
+    ...store.gaps,
     /** The entry keys, for sharing an entry and revoking a share (P-10) */
     keys: { keyOf: store.keyOf, refresh: store.refresh, rekey: store.rekey },
     /** After someone left: every entry written anew under the vault's new key (P-11) */

@@ -148,7 +148,13 @@ describe("runExport", () => {
       scope: { kind: "vault", vaultId: "technik" },
       passphrase: "",
     });
-    expect(outcome).toEqual({ ok: true, count: 1, files: 0, name: fileName("csv", NOW) });
+    expect(outcome).toEqual({
+      ok: true,
+      count: 1,
+      files: 0,
+      left: { entries: [], outdated: [], vaults: 0 },
+      name: fileName("csv", NOW),
+    });
     expect(order).toEqual([
       "audit csv/vault:technik/BwcHBwcHBwcHBwcHBwcHBw",
       `save ${fileName("csv", NOW)}`,

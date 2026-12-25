@@ -157,6 +157,19 @@ export const tombstoneEndsAnEntry = async (t: Target) => {
   expect(await call(t, "t-jonas", "GET", versions)).toEqual([200, [tombstoneBy(anna, 4)]]);
 };
 
+/** The second clock before the trash is emptied (P-09): members ask how old the newest versions are */
+export const membersAskAges = async (t: Target) => {
+  const { server } = await bueroWithTrash(t);
+  const [age, ...more] = (await server.ages?.()) ?? [];
+  expect(more).toEqual([]);
+  expect([age?.version, age && encodeBytes(age.entryId)]).toEqual([2, encodeBytes(e1)]);
+  expect(age?.seconds).toBeGreaterThanOrEqual(0);
+  expect(age?.seconds).toBeLessThan(60);
+  const path = `/api/vaults/${vault}/ages`;
+  expect((await call(t, "t-max", "GET", path))[0]).toBe(200);
+  expect(await call(t, "t-sandra", "GET", path)).toEqual([404, { error: "not-found" }]);
+};
+
 export const tombstoneEndsShares = async (t: Target) => {
   const { server, device, entryKey } = await bueroWithTrash(t);
   // A second entry with a share of its own: it keeps it

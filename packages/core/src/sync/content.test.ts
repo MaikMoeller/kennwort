@@ -120,6 +120,16 @@ describe("mergeContent", () => {
 });
 
 describe("EntryContent", () => {
+  it("reads the time of an earlier password an import wrote in milliseconds as seconds (#323)", () => {
+    const at = (replacedAt: number) =>
+      EntryContent.parse({ ...bank, history: [{ fieldId: "password", value: "alt", replacedAt }] })
+        .history[0]?.replacedAt;
+    expect(at(1_762_157_700_999)).toBe(1_762_157_700);
+    expect(at(1_762_157_700)).toBe(1_762_157_700);
+    expect(at(100_000_000_000)).toBe(100_000_000);
+    expect(at(99_999_999_999)).toBe(99_999_999_999);
+  });
+
   it("refuses an unknown type or field kind", () => {
     expect(EntryContent.safeParse({ ...bank, type: "bitcoin" }).success).toBe(false);
     expect(

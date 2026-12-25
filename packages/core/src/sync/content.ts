@@ -27,10 +27,24 @@ export const Field = z.object({
   kind: FieldKind,
 });
 
+/** Unix seconds past the year 5138, or milliseconds since 1973: no entry has the first */
+const MILLISECONDS_FROM = 100_000_000_000;
+
+/**
+ * Up to issue #323 an import wrote the time of an earlier password in milliseconds, and it counted
+ * as newer than every one replaced since: read as the seconds it means, and written so with the
+ * entry's next version
+ */
+const replacedAt = z
+  .number()
+  .int()
+  .nonnegative()
+  .transform((time) => (time >= MILLISECONDS_FROM ? Math.floor(time / 1000) : time));
+
 export const HistoryItem = z.object({
   fieldId: z.string().min(1),
   value: z.string(),
-  replacedAt: z.number().int().nonnegative(),
+  replacedAt,
 });
 
 export const EntryContent = z.object({

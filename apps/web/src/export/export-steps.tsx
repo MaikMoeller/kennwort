@@ -1,10 +1,10 @@
 /** What the export page (K-504, #195) shows around its form: hints, the way through the files, the end */
 import type { ExportFormat } from "@kennwort/core";
 import { Button, Checkbox, m, Progress, panelClass, panelTitleClass } from "@kennwort/ui";
-import { createUniqueId, Show } from "solid-js";
+import { createUniqueId, For, Show } from "solid-js";
 import { resealError, sizeText } from "../files/file-texts.ts";
 import { MissingFiles } from "../files/missing-files.tsx";
-import type { ExportOutcome } from "./export.ts";
+import type { ExportOutcome, LeftOut } from "./export.ts";
 import type { FileProgress, filesIn } from "./export-files.ts";
 
 const warningClass =
@@ -22,6 +22,20 @@ export const FilesLeft = (props: { count: number }) => (
     <p role="note" class={warningClass}>
       {m.export_files_left({ count: props.count })}
     </p>
+  </Show>
+);
+
+/** Said before the export and after it: what this device could not read is not in the file, or
+ * only as it was before (#323) */
+export const NotRead = (props: { left: LeftOut }) => (
+  <Show when={props.left.entries.length + props.left.outdated.length > 0 || props.left.vaults > 0}>
+    <div role="note" class={warningClass}>
+      <For each={props.left.entries}>{(vault) => <p>{m.export_left_entries(vault)}</p>}</For>
+      <For each={props.left.outdated}>{(vault) => <p>{m.export_left_outdated(vault)}</p>}</For>
+      <Show when={props.left.vaults > 0}>
+        <p>{m.export_left_vaults({ count: props.left.vaults })}</p>
+      </Show>
+    </div>
   </Show>
 );
 
@@ -117,6 +131,7 @@ export const DoneStep = (props: {
         reason: resealError(why),
       }))}
     />
+    <NotRead left={props.outcome.left} />
     <FilesLeft count={props.outcome.files} />
     <p role="note" class={warningClass}>
       {props.csv ? m.export_done_csv() : m.export_done_keep()}

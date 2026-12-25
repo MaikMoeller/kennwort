@@ -30,8 +30,8 @@ const EXPECTED = [
     favorite: true,
     folders: ["Büro"],
     history: [
-      ["password", "Winter2025!Heizung", 1764547200000],
-      ["password", "Herbst2025!Heizung", 1759276800000],
+      ["password", "Winter2025!Heizung", 1764547200],
+      ["password", "Herbst2025!Heizung", 1759276800],
     ],
   },
   {

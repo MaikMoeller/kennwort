@@ -34,6 +34,7 @@ import {
   type ExportDeps,
   type ExportOutcome,
   filesLeft,
+  leftOut,
   MIN_PASSPHRASE,
   runExport,
   vaultsIn,
@@ -46,6 +47,7 @@ import {
   DoneStep,
   FilesChoice,
   FilesLeft,
+  NotRead,
   tooManyText,
 } from "./export-steps.tsx";
 
@@ -249,6 +251,7 @@ const ExportForm = (props: {
           takes() && withFiles() ? files().left : filesLeft(scopeOf(scope()), props.deps.vaults())
         }
       />
+      <NotRead left={leftOut(scopeOf(scope()), props.deps)} />
       <p class="text-xs text-muted-foreground">{m.export_audit_hint()}</p>
       <Alert text={missing() ?? props.error} />
       <Waiting names={waiting()} />

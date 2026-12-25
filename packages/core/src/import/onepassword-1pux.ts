@@ -19,6 +19,7 @@ import type { EntryContent } from "../sync/content.ts";
 import {
   custom,
   type DraftField,
+  historyTime,
   imported,
   joinFilled,
   joinLines,
@@ -247,7 +248,7 @@ const entryOf =
       history: details.passwordHistory.map((old) => ({
         fieldId: "password",
         value: old.value,
-        replacedAt: old.time * 1000,
+        replacedAt: historyTime(old.time * 1000),
       })),
     };
     const fields = [...sectionFields(type, item), ...attached(item)];

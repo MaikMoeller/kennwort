@@ -40,8 +40,10 @@ Under **Settings → Import**:
    choose the vault (only vaults you may write in right now) and whether the other
    manager's folders become tags.
     - **Duplicate** is an entry that already exists in the chosen vault or already appears further
-      up in the file: same title, same username and same address, ignoring upper and lower
-      case and a `/` at the end. It is skipped unless you tick “Import
+      up in the file: same type, same title and the same values in all fields, passwords and one-time codes
+      included. For title, username and address, upper and lower case and a `/` at the end do not matter; in
+      passwords every letter counts.
+      Two cards with the same name but different numbers are both imported. A duplicate is skipped unless you tick “Import
       anyway”.
     - **Weak** is a password by the same rule as under “To change” (see
       [Entries](eintraege.md)).
@@ -71,7 +73,7 @@ with zeros.
 | 1Password | 1PUX (1Password 8) | all categories: logins, passwords, servers and databases as a login, cards, identities, Wi-Fi routers, API credentials, SSH keys, everything else as a note with its fields; sections as custom fields, one-time codes, several addresses, vaults as folders, tags, favorites, earlier passwords, archived entries, [attached files](#dateien-beim-import) and documents; checkboxes from sign-in forms stay out |
 | 1Password | CSV (1Password 8) | logins with one-time code, tags, favorites |
 | KeePass / KeePassXC / Passbolt | KDBX 4, the database itself, with master password and optionally a key file | everything as with the KeePass 2 XML (next row) |
-| KeePass / KeePassXC | KeePass 2 XML | groups as folders, protected fields as secret fields, one-time codes (KeePassXC and KeePass 2.47+), further addresses, tags, earlier passwords, the expiry date as [Expires on](eintraege.md#ablaufdatum) (the day in UTC); the trash stays out. For attached files take the KDBX: KeePassXC leaves them out of the XML of a KDBX 4 database |
+| KeePass / KeePassXC | KeePass 2 XML | groups as folders, protected fields as secret fields, one-time codes (KeePassXC and KeePass 2.47+; a second one of an entry becomes a field of its own), further addresses, tags, earlier passwords, the expiry date as [Expires on](eintraege.md#ablaufdatum) (the day in UTC); the trash stays out. For attached files take the KDBX: KeePassXC leaves them out of the XML of a KDBX 4 database |
 | KeePassXC | CSV | groups as folders, one-time codes; the trash stays out |
 | KeePass 2 | CSV | logins with notes |
 | Passbolt | CSV (KeePass layout) | folders, one-time codes |
@@ -400,7 +402,10 @@ opens, out of Kennwort – as a backup, for a move or for an auditor.
   and the server has to accept it; it accepts it only from owners and admins. Without an entry – for
   example offline – there is no export. So every export is in the audit log with who, what and when.
 - **Only what is complete**: As long as a chosen vault is not fully loaded, the page names it and the
-  export waits. If a vault does not load at all, export the others one by one.
+  export waits. If a vault does not load at all, export the others one by one. What your device loaded
+  but could not read, single entries or a whole vault, is missing from the file: the page says so
+  before the export and again after it, with the vault and the number of entries. It also says how many
+  entries are in the file only in an older version, because your device could not read the newest one.
 - **On the device only**: The file is made in the browser and goes straight to the download; Kennwort
   revokes the address of the file right after the click and overwrites the bytes with
   zeros. Nothing goes to the server except the audit event, neither an entry nor the passphrase.

@@ -1,4 +1,4 @@
-import type { Vault } from "@kennwort/client/vaults/vaults.ts";
+import type { Loaded, Vault } from "@kennwort/client/vaults/vaults.ts";
 import {
   type AccountState,
   certify,
@@ -97,14 +97,18 @@ const fakeApi = (listed: { given?: ListedGrant[]; received?: ListedGrant[] } = {
   return { api: api as unknown as EmergencyPageApi, saveGrant: api.saveGrant, sent };
 };
 
-const show = async (api: EmergencyPageApi, session: Session) => {
+const show = async (
+  api: EmergencyPageApi,
+  session: Session,
+  loaded: () => Pick<Loaded, "vaults" | "deleted"> = () => ({ vaults: [buero], deleted: [] }),
+) => {
   setLocale("de", { reload: false });
   const root = document.createElement("div");
   document.body.append(root);
   dispose = render(
     () =>
       withQueries(() => (
-        <EmergencyPage api={api} session={session} vaults={() => [buero]} toasts={createToasts()} />
+        <EmergencyPage api={api} session={session} loaded={loaded} toasts={createToasts()} />
       )),
     root,
   );
@@ -137,6 +141,24 @@ const listedOf = (g: EmergencyGrant, request: Statement | null = null): ListedGr
 });
 
 describe("EmergencyPage", () => {
+  it("says that a grant keeps old keys while a vault it names is not here (#323)", async () => {
+    const says = "Tresor, den dein Gerät gerade nicht öffnen kann";
+    const site = { ...ring, vaultId: new Uint8Array(16).fill(0xb7) };
+    const both = makeGrant(
+      { id: jonas.id, edSecretKey: jonas.ed.secretKey },
+      certificate(sandra),
+      { scope: "view", rings: [ring, site] },
+      { waitSeconds: 7 * 86_400, time: now() - 60 },
+    ).grant;
+    const { api } = fakeApi({ given: [listedOf(both)] });
+    const rotated = { ...buero, ring: { ...ring, epoch: 1 } };
+    const root = await show(api, sessionOf(jonas), () => ({ vaults: [rotated], deleted: [] }));
+    expect(root.textContent).toContain(says);
+    dispose();
+    const current = await show(api, sessionOf(jonas));
+    expect(current.textContent).not.toContain(says);
+  });
+
   it("lets Jonas give Sandra view access to Büro with a waiting time", async () => {
     const { api, saveGrant } = fakeApi();
     const root = await show(api, sessionOf(jonas));

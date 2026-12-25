@@ -789,6 +789,9 @@ const cases: Record<string, () => Promise<void>> = {
   "GET /api/vaults/:vaultId/records": async () => {
     expect((await asJonas(`/api/vaults/${muellerVault}/records`)).status).toBe(404);
   },
+  "GET /api/vaults/:vaultId/ages": async () => {
+    expect((await asJonas(`/api/vaults/${muellerVault}/ages`)).status).toBe(404);
+  },
   "GET /api/vaults/:vaultId/entries/:entryId/versions": async () => {
     expect((await asJonas(`/api/vaults/${muellerVault}/entries/x/versions`)).status).toBe(404);
   },

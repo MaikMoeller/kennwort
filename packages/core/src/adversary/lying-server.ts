@@ -3,7 +3,7 @@
  * an honest one and changes what it answers, the way a compromised server would in the ETH study.
  * The tests run each attack against the client's checks; K-701 adds the rest, K-207 reuses it.
  */
-import type { PushResult, SyncServer } from "../sync/memory-server.ts";
+import type { Age, PushResult, SyncServer } from "../sync/memory-server.ts";
 import type { EntryRecord } from "../sync/record.ts";
 
 export type Lie = {
@@ -13,6 +13,8 @@ export type Lie = {
   push?: (record: EntryRecord) => PushResult | undefined;
   /** Changes the versions of an entry a device asks for */
   versions?: (records: EntryRecord[]) => EntryRecord[];
+  /** Changes how old it says the entries are */
+  ages?: (ages: Age[]) => Age[];
 };
 
 export const lyingServer = (honest: SyncServer, lie: Lie): SyncServer => ({
@@ -21,6 +23,10 @@ export const lyingServer = (honest: SyncServer, lie: Lie): SyncServer => ({
     return lie.pull ? lie.pull(records) : records;
   },
   push: async (record) => lie.push?.(record) ?? honest.push(record),
+  ages: async () => {
+    const ages = (await honest.ages?.()) ?? [];
+    return lie.ages ? lie.ages(ages) : ages;
+  },
   versions: async (entryId) => {
     const records = (await honest.versions?.(entryId)) ?? [];
     return lie.versions ? lie.versions(records) : records;

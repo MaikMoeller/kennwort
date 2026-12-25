@@ -25,7 +25,14 @@ describe("the encrypted export with files", () => {
     const progress: unknown[] = [];
     const done = await exportOffice(o, {}, { onProgress: (p) => progress.push(p) });
     const name = "kennwort-export-2026-11-22.kennwort";
-    expect(done.outcome).toEqual({ ok: true, count: 1, files: 0, missing: [], name });
+    expect(done.outcome).toEqual({
+      ok: true,
+      count: 1,
+      files: 0,
+      missing: [],
+      left: { entries: [], outdated: [], vaults: 0 },
+      name,
+    });
     expect(done.order).toEqual(["audit kennwort-json/all/BwcHBwcHBwcHBwcHBwcHBw", `save ${name}`]);
     expect(progress).toEqual([
       { name: "Vertrag.txt", number: 1, of: 2, percent: 0 },

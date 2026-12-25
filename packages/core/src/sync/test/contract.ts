@@ -47,6 +47,7 @@ import {
   recipientReadsOnlyThisEntry,
 } from "./share-contract.ts";
 import {
+  membersAskAges,
   onlyEditorsDelete,
   sessionAloneDeletesNothing,
   tombstoneEndsAnEntry,
@@ -322,6 +323,8 @@ export const syncContract = (name: string, target: () => Promise<Target>) =>
       tombstoneEndsAnEntry(await target()));
     it("drops the shares of an entry at its tombstone and takes none for it again", async () =>
       tombstoneEndsShares(await target()));
+    it("tells members only how old the newest version of an entry is", async () =>
+      membersAskAges(await target()));
     wireContract(target);
     attachmentContract(target);
     attachmentEndContract(target);

@@ -4,7 +4,7 @@
  * cannot open.
  */
 import type { ShownEntry } from "@kennwort/client/entries/entries.ts";
-import type { Vault, VaultDeps } from "@kennwort/client/vaults/vaults.ts";
+import type { VaultDeps } from "@kennwort/client/vaults/vaults.ts";
 import { encodeBytes } from "@kennwort/core";
 import { m, pageClass, type Toasts } from "@kennwort/ui";
 import { onSettled, Show } from "solid-js";
@@ -169,10 +169,15 @@ export const vaultsPage =
 
 /** Konto → Notfallzugriff (K-307 part d) with the vaults it may grant and the frame's toasts */
 export const emergencyPage =
-  (props: { api: EmergencyPageApi; session: Session }, vaults: () => Vault[] | undefined) =>
-  (toasts: Toasts) => (
-    <EmergencyPage api={props.api} session={props.session} vaults={vaults} toasts={toasts} />
-  );
+  (props: { api: EmergencyPageApi; session: Session }, store: VaultStore) => (toasts: Toasts) => {
+    const loaded = () => {
+      const shown = store.shown();
+      return shown.state === "ready" ? shown : undefined;
+    };
+    return (
+      <EmergencyPage api={props.api} session={props.session} loaded={loaded} toasts={toasts} />
+    );
+  };
 
 /** Whether a vault is not this account's, by the vaults as loaded; none while they still load */
 const isForeign = (store: VaultStore, vaultId: string) => {

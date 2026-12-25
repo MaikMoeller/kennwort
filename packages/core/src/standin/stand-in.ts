@@ -39,6 +39,8 @@ type Vault = {
   /** Only who created the vault writes the genesis of its log, as on the server */
   createdBy: string;
   entries: Map<string, EntryRecord[]>;
+  /** When each entry's newest version came, by the stand-in's clock */
+  storedAt: Map<string, number>;
   listeners: Set<(change: Change) => void>;
   log: LogEntry[];
 };
@@ -85,6 +87,14 @@ const newest = (vault: Vault) =>
     .map((entryId) =>
       recordToWire((vault.entries.get(entryId) as EntryRecord[]).at(-1) as EntryRecord),
     );
+
+/** The age of every entry's newest version by this clock, in seconds */
+const agesIn = (vault: Vault, now: number) =>
+  [...vault.entries].map(([entryId, versions]) => ({
+    entryId,
+    version: versions.at(-1)?.version,
+    seconds: Math.floor((now - (vault.storedAt.get(entryId) ?? now)) / 1000),
+  }));
 
 /**
  * The live stream (SSE): "ready", then "record" for every new version, until either side stops or
@@ -247,6 +257,7 @@ const pushRecord = (
     );
   if (gone) shares.drop(vaultId, entryId);
   vault.entries.set(entryId, gone ? [record] : [...versions, record]);
+  vault.storedAt.set(entryId, company.now());
   for (const listener of vault.listeners) listener({ entryId, version: record.version });
   return json({ stored: true });
 };
@@ -261,6 +272,7 @@ const createVault = (vaults: Map<string, Vault>, session: StandInSession, body: 
     createdBy: session.accountId,
     entries: new Map(),
     listeners: new Set(),
+    storedAt: new Map(),
     log: [],
   });
   return json({ id }, 201);
@@ -316,6 +328,7 @@ export const standIn = (
     const versions = rest.match(/^\/entries\/([^/]+)\/versions$/);
     const call = `${method} ${versions ? "/versions" : rest}`;
     if (call === "GET /records") return json(newest(vault));
+    if (call === "GET /ages") return json(agesIn(vault, company.now()));
     if (call === "GET /versions")
       return json((vault.entries.get(versions?.[1] as string) ?? []).map(recordToWire));
     if (call === "PUT /records")

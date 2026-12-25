@@ -13,6 +13,7 @@ import {
   custom,
   type DraftField,
   expiry,
+  historyTime,
   imported,
   joinFilled,
   joinLines,
@@ -88,7 +89,7 @@ const history = (item: Item) =>
   item.passwordHistory.map((old) => ({
     fieldId: "password",
     value: old.password,
-    replacedAt: Math.max(0, Date.parse(old.lastUsedDate) || 0),
+    replacedAt: historyTime(Date.parse(old.lastUsedDate)),
   }));
 
 const identityFields = ({ identity: id }: Item): DraftField[] => [

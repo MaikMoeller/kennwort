@@ -22,6 +22,7 @@ const Missing = z.object({
   missing: z.array(bytes(ATTACHMENT_ID_LENGTH)),
 });
 const Change = z.object({ entryId: bytes(16), version: z.number().int().positive() });
+const Ages = z.array(Change.extend({ seconds: z.number().int() }));
 const ParsedChange = z.object({ ok: z.literal(true), value: Change });
 export type LiveEvent = { type: "ready" } | ({ type: "change" } & z.infer<typeof Change>);
 
@@ -83,6 +84,13 @@ export const httpServer = (connection: Connection, vaultId: Uint8Array): SyncSer
     const response = await connection.fetch(url, { headers: authorization(connection) });
     if (!response.ok) throw unexpected("versions", response.status);
     return parsedRecords(await response.json().catch(() => undefined));
+  },
+  ages: async () => {
+    const response = await connection.fetch(`${vaultUrl(connection, vaultId)}/ages`, {
+      headers: authorization(connection),
+    });
+    if (!response.ok) throw unexpected("ages", response.status);
+    return Ages.parse(await response.json());
   },
 });
 

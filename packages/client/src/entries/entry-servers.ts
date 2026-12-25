@@ -55,6 +55,7 @@ const keeping = (
   keep: Record<"pulled" | "pushed", (records: EntryRecord[]) => unknown>,
 ): SyncServer => ({
   ...(server.versions && { versions: server.versions }),
+  ...(server.ages && { ages: server.ages }),
   pull: async () => {
     const records = await server.pull();
     keep.pulled(records);

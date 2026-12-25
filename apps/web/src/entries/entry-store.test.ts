@@ -120,6 +120,7 @@ describe("entry store", () => {
     flush();
     expect(other.entries()).toEqual([]);
     expect(other.refused().map((r) => r.error)).toEqual(["bad-signature"]);
+    expect([...other.gaps.unread().values()]).toEqual([1]);
     const reader = w.loaded.vaults.map((v) => ({ ...v, role: "read" as const }));
     const readOnly = createEntryStore(serverFor, w.c.session);
     await readOnly.load(reader, w.loaded.trust);

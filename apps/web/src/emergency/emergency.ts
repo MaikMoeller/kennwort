@@ -43,7 +43,7 @@ export const renewEmergency = async (
   const list = opened ? await api.emergencyList(opened.token) : undefined;
   if (!opened || !list) return 0;
   const own = list.given.filter((g) => isSignedGrant(opened.keyBlock.ed.publicKey, g.grant));
-  return renewGrants(api, opened, loaded.trust, own, loaded.vaults);
+  return renewGrants(api, opened, loaded.trust, own, loaded);
 };
 
 /**

@@ -62,6 +62,10 @@ export const custom = (name: string, value: string, kind: Kind = "text"): DraftF
   kind,
 });
 
+/** When an earlier value was replaced: whole Unix seconds, 0 where the export's date says nothing */
+export const historyTime = (milliseconds: number) =>
+  Math.max(0, Math.floor(milliseconds / 1000) || 0);
+
 const filled = (value: string | undefined): value is string =>
   value !== undefined && value.trim() !== "";
 

@@ -2,6 +2,7 @@ import { createEntryStore, type ServerFor } from "@kennwort/client/entries/entry
 import { TRASH_DAYS } from "@kennwort/client/entries/entry-trash.ts";
 import { loadVaults, newVault } from "@kennwort/client/vaults/vaults.ts";
 import {
+  type Age,
   type EntryRecord,
   encodeBytes,
   isTombstone,
@@ -32,22 +33,37 @@ afterEach(() => {
 const vaultServer = () => {
   const real = memoryServer();
   let lie: ((records: EntryRecord[]) => EntryRecord[]) | undefined;
+  let oldLie: ((ages: Age[]) => Age[]) | undefined;
   let held: Promise<EntryRecord[]> | undefined;
+  /** While one is set, the server's answer waits for it */
+  const gates: { ages?: Promise<void>; push?: Promise<void> } = {};
   const server: SyncServer = {
     pull: async () => {
       const late = held;
       held = undefined;
       return late ?? (lie ? lie(real.pull()) : real.pull());
     },
-    push: async (record) => real.push(record),
+    push: async (record) => {
+      await gates.push;
+      return real.push(record);
+    },
     versions: async (entryId) => real.versions(entryId),
+    ages: async () => {
+      const ages = oldLie ? oldLie(real.ages()) : real.ages();
+      await gates.ages;
+      return ages;
+    },
   };
   const serverFor: ServerFor = () => server;
   return {
     real,
     serverFor,
+    gates,
     lieWith: (rewrite: typeof lie) => {
       lie = rewrite;
+    },
+    lieAboutAges: (rewrite: typeof oldLie) => {
+      oldLie = rewrite;
     },
     /** The next pull waits for the answer given to the function this returns */
     holdNextPull: () => {
@@ -227,10 +243,10 @@ describe("the trash of a vault", () => {
     await early.purgeExpired();
     expect(w.titles(early)).toEqual({ entries: ["Telekom"], trashed: ["Sparkasse"] });
     vi.setSystemTime(start + TRASH_DAYS * DAY + 1000);
-    // a reader's device shows it no more, but writes nothing
+    // a reader's device writes nothing
     const reader = await w.open(w.readers);
     await reader.purgeExpired();
-    expect(w.titles(reader)).toEqual({ entries: ["Telekom"], trashed: [] });
+    expect(w.titles(reader)).toEqual({ entries: ["Telekom"], trashed: ["Sparkasse"] });
     expect(w.real.pull().some(isTombstone)).toBe(false);
     const late = await w.open();
     await late.purgeExpired();
@@ -241,6 +257,150 @@ describe("the trash of a vault", () => {
         .filter(isTombstone)
         .map((r) => r.version),
     ).toEqual([3]);
+  });
+
+  it("empties no trash by one wrong clock, and shows the entry until it is gone (#323)", async () => {
+    const w = await buero();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const start = Date.now();
+    const purgedBy = async () => {
+      const store = await w.open();
+      await store.purgeExpired();
+      expect(w.titles(store).trashed).toEqual(["Sparkasse"]);
+      return w.real.pull().some(isTombstone);
+    };
+    // the device that deleted was behind
+    vi.setSystemTime(start - 31 * DAY);
+    await w.phone.trashEntry(w.vault, w.bank);
+    w.lieAboutAges((ages) => ages.map((age) => ({ ...age, seconds: 60 })));
+    vi.setSystemTime(start);
+    expect(await purgedBy()).toBe(false);
+    // or this one is ahead: the server still says the same
+    vi.setSystemTime(start + 31 * DAY);
+    expect(await purgedBy()).toBe(false);
+    // an age of another version, or none at all, deletes nothing either
+    w.lieAboutAges((ages) => ages.map((age) => ({ ...age, version: age.version - 1 })));
+    expect(await purgedBy()).toBe(false);
+    w.lieAboutAges(() => {
+      throw new Error("404");
+    });
+    expect(await purgedBy()).toBe(false);
+  });
+
+  it("keeps an entry restored while the server is asked how old it is (#323)", async () => {
+    const w = await buero();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    await w.phone.trashEntry(w.vault, w.bank);
+    vi.setSystemTime(Date.now() + 31 * DAY);
+    const store = await w.open();
+    const asked = Promise.withResolvers<void>();
+    w.gates.ages = asked.promise;
+    const purging = store.purgeExpired();
+    expect((await store.restoreEntry(w.vault, w.bank)).ok).toBe(true);
+    asked.resolve();
+    await purging;
+    expect(w.titles(store)).toMatchObject({ trashed: [] });
+    expect(w.titles(store).entries).toContain("Sparkasse");
+    expect(w.real.pull().some(isTombstone)).toBe(false);
+  });
+
+  it("keeps an entry whose way out of the trash still waits for the server (#323)", async () => {
+    const w = await buero();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    await w.phone.trashEntry(w.vault, w.bank);
+    vi.setSystemTime(Date.now() + 31 * DAY);
+    const store = await w.open();
+    const pushed = Promise.withResolvers<void>();
+    w.gates.push = pushed.promise;
+    const restoring = store.restoreEntry(w.vault, w.bank);
+    const purging = store.purgeExpired();
+    // Long enough for the ages to be back while the push still waits
+    for (const _ of Array.from({ length: 50 })) await Promise.resolve();
+    pushed.resolve();
+    expect((await restoring).ok).toBe(true);
+    await purging;
+    expect(w.titles(store).entries).toContain("Sparkasse");
+    expect(w.real.pull().some(isTombstone)).toBe(false);
+  });
+
+  it("brings back an entry whose tombstone, by age or by hand, never reached the server (#323)", async () => {
+    const w = await buero();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    await w.phone.trashEntry(w.vault, w.bank);
+    vi.setSystemTime(Date.now() + 31 * DAY);
+    const store = await w.open();
+    const deletions = [store.purgeExpired, () => store.purgeEntry(w.vault, w.bank)];
+    for (const deleteForGood of deletions) {
+      w.lieWith(() => {
+        throw new Error("offline");
+      });
+      await deleteForGood();
+      // Nor does a try to restore while still offline leave a tombstone behind
+      expect((await store.restoreEntry(w.vault, w.bank)).ok).toBe(false);
+      w.lieWith(undefined);
+      expect((await store.restoreEntry(w.vault, w.bank)).ok).toBe(true);
+      expect(w.titles(store).entries).toContain("Sparkasse");
+      expect(w.real.pull().some(isTombstone)).toBe(false);
+      await store.trashEntry(w.vault, w.bank);
+    }
+  });
+
+  it("brings back an entry while its tombstone by age is still on the way and gets lost (#323)", async () => {
+    const w = await buero();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    await w.phone.trashEntry(w.vault, w.bank);
+    vi.setSystemTime(Date.now() + 31 * DAY);
+    const store = await w.open();
+    const fail = w.holdNextPull();
+    const purging = store.purgeExpired();
+    // Long enough for the tombstone to be queued and its sync to ask the server
+    for (const _ of Array.from({ length: 50 })) await Promise.resolve();
+    expect((await store.restoreEntry(w.vault, w.bank)).ok).toBe(true);
+    fail(undefined as never);
+    await purging;
+    expect(w.titles(store).entries).toContain("Sparkasse");
+    expect(w.real.pull().some(isTombstone)).toBe(false);
+  });
+
+  it("says for an export which entries are here only in an older version (#323)", async () => {
+    const w = await buero();
+    const laptop = await w.open();
+    expect(laptop.gaps.outdated()).toEqual(new Map([[w.vault, 0]]));
+    await w.phone.save(w.vault, login("Sparkasse neu"), w.bank);
+    const unreadable = (records: EntryRecord[]) =>
+      records.map((r) => (r.version > 1 ? { ...r, signature: new Uint8Array(64) } : r));
+    w.lieWith(unreadable);
+    await laptop.pullVault(w.vault);
+    expect(w.titles(laptop).entries).toContain("Sparkasse");
+    expect(laptop.gaps.outdated()).toEqual(new Map([[w.vault, 1]]));
+    expect(laptop.gaps.unread()).toEqual(new Map([[w.vault, 0]]));
+    // hidden or played back, the newest version is still the one this device has
+    w.lieWith((records) => records.filter((r) => r.version === 1));
+    await w.phone.pullVault(w.vault);
+    expect(w.phone.refused()).toHaveLength(1);
+    expect(w.phone.gaps.outdated()).toEqual(new Map([[w.vault, 0]]));
+  });
+
+  it("counts an entry known only from the trash as missing from an export (#323)", async () => {
+    const w = await buero();
+    await w.phone.trashEntry(w.vault, w.bank);
+    const laptop = await w.open();
+    await w.phone.restoreEntry(w.vault, w.bank);
+    w.lieWith((records) =>
+      records.map((r) => (r.version > 2 ? { ...r, signature: new Uint8Array(64) } : r)),
+    );
+    await laptop.pullVault(w.vault);
+    expect(laptop.gaps.unread()).toEqual(new Map([[w.vault, 1]]));
+    expect(laptop.gaps.outdated()).toEqual(new Map([[w.vault, 0]]));
+  });
+
+  it("lets a server that lies about the time delete nothing early (#323)", async () => {
+    const w = await buero();
+    await w.phone.trashEntry(w.vault, w.bank);
+    w.lieAboutAges((ages) => ages.map((age) => ({ ...age, seconds: 10 ** 9 })));
+    const store = await w.open();
+    await store.purgeExpired();
+    expect(w.real.pull().some(isTombstone)).toBe(false);
   });
 });
 

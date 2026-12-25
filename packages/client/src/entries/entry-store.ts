@@ -44,8 +44,8 @@ import {
   type Session,
   serversOf,
 } from "./entry-servers.ts";
-import { holdsUnknown, storedIn, unreadyIn } from "./entry-shown.ts";
-import { entryTrash, isExpired, isTrashed } from "./entry-trash.ts";
+import { gapsOf, holdsUnknown, storedIn } from "./entry-shown.ts";
+import { entryTrash, isTrashed } from "./entry-trash.ts";
 import { entryWrites } from "./entry-writes.ts";
 import { lockedSince, ownAccount } from "./locked.ts";
 import { telling } from "./lost-answers.ts";
@@ -321,7 +321,8 @@ export const createEntryStore = (serverFor: ServerFor, onScreen: Session, copy?:
   });
 
   const { syncEntries, syncChange } = entrySyncs({ current, trust: () => trust, syncDevice });
-  const trash = entryTrash({ syncChange, syncEntries, states: () => all, current, update });
+  const io = { syncChange, syncEntries, serverNow };
+  const trash = entryTrash({ ...io, states: () => all, current, update });
 
   /**
    * Pulls one vault anew and gives what the device then knows of the entry: a revoke starts from
@@ -337,11 +338,8 @@ export const createEntryStore = (serverFor: ServerFor, onScreen: Session, copy?:
   };
 
   const entries = () => storedIn(states(), (content) => !isTrashed(content));
-  /** What lies in the trash of the vaults and is not due to be deleted for good */
-  const trashed = () => {
-    const now = Math.floor(Date.now() / 1000);
-    return storedIn(states(), (content) => isTrashed(content) && !isExpired(content, now));
-  };
+  /** What lies in the trash of the vaults, until a tombstone ends it: a wrong clock hides nothing */
+  const trashed = () => storedIn(states(), isTrashed);
   const incomplete = () => states().some(holdsUnknown);
   const refused = () => states().flatMap((s) => s.refused);
   return {
@@ -358,7 +356,7 @@ export const createEntryStore = (serverFor: ServerFor, onScreen: Session, copy?:
     ...entryMove({ syncEntries, current, update, pullNow }),
     entries,
     incomplete,
-    unready: () => unreadyIn(states()),
+    gaps: gapsOf(states),
     refused,
   };
 };

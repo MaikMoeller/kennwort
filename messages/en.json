@@ -788,6 +788,7 @@
   ],
   "emergency_view_hint": "The person can read the chosen vaults and change nothing. After a key change your device renews the access the next time it opens.",
   "emergency_full_hint": "The person gets your account's key and can read all your vaults, your personal one too.",
+  "emergency_behind": "The key of a vault has changed, and this access also names a vault your device cannot open right now. Until it can, the access stays as it is: the person cannot read what was saved since the change. If you are no longer in that vault, give the emergency access again.",
   "emergency_give": "Give emergency access",
   "emergency_given_title": "Given by you",
   "emergency_received_title": "For you",
@@ -908,6 +909,36 @@
       "match": {
         "n=one": "1 entry is in {name}.",
         "n=*": "{count} entries are in {name}."
+      }
+    }
+  ],
+  "export_left_entries": [
+    {
+      "declarations": ["input count", "input vault", "local n = count: plural"],
+      "selectors": ["n"],
+      "match": {
+        "n=one": "1 entry in “{vault}” could not be read on this device and is missing from the file.",
+        "n=*": "{count} entries in “{vault}” could not be read on this device and are missing from the file."
+      }
+    }
+  ],
+  "export_left_outdated": [
+    {
+      "declarations": ["input count", "input vault", "local n = count: plural"],
+      "selectors": ["n"],
+      "match": {
+        "n=one": "1 entry in “{vault}” is in the file only in an older version: the newest could not be read on this device.",
+        "n=*": "{count} entries in “{vault}” are in the file only in an older version: the newest could not be read on this device."
+      }
+    }
+  ],
+  "export_left_vaults": [
+    {
+      "declarations": ["input count", "local n = count: plural"],
+      "selectors": ["n"],
+      "match": {
+        "n=one": "1 vault could not be opened on this device and is missing from the file.",
+        "n=*": "{count} vaults could not be opened on this device and are missing from the file."
       }
     }
   ],

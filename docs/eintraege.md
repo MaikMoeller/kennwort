@@ -202,9 +202,10 @@ in it. It holds the deleted entries with their vault and the last day:
   devices, and the server throws away all versions of the entry and its shares. This cannot be
   undone.
 
-After 30 days in the trash, an entry is deleted for good: no device shows it any more, and the
-web app or phone app of the next person who may edit in the vault also deletes it on the server
-when opened.
+After 30 days in the trash, an entry is deleted for good: the web app or phone app of the next person who
+may edit in the vault deletes it on the server when opened. Both the clock of that device and the clock
+of the server must say that the 30 days are over, so one wrong clock empties no trash. If the vault gets
+a new key meanwhile, the server counts from then on again.
 
 Deleting, restoring and deleting for good is allowed for whoever may edit or manage in the vault.
 Whoever only reads sees neither **Delete …** nor the trash, and the server does not accept it from

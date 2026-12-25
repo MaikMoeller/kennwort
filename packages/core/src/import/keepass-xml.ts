@@ -5,7 +5,7 @@
  * versions under `History`. The standard keys are Title, UserName, Password, URL and Notes;
  * KeePassXC keeps the one-time code as `otp` (older versions `TOTP Seed`) and more links as
  * `KP2A_URL…`, KeePass 2.47+ its own TOTP secret as `TimeOtp-Secret-Base32`. Times are ISO 8601 in
- * the export and Base64 seconds in KDBX 4. The recycle bin (`Meta/RecycleBinUUID`) stays out; the
+ * the export and Base64 seconds in KDBX 4. An entry with several codes keeps them all. The recycle bin (`Meta/RecycleBinUUID`) stays out; the
  * folder is the group path below the root group. An entry that expires (`Times/Expires`) brings its
  * `ExpiryTime` as „Läuft ab am“, attached files (`Binary` with `Key` and a `Value` whose `Ref` names
  * one of the binaries, in the XML export those under `Meta/Binaries`, #195) their name and that reference; those of earlier versions
@@ -16,8 +16,9 @@
 
 import { EXPIRES_FIELD, isDay, utcDayOf } from "../expiry.ts";
 import { err } from "../result.ts";
+import { parseTotp } from "../totp/otpauth.ts";
 import { fromBase64 } from "./base64.ts";
-import { custom, type DraftField, known, login } from "./entry.ts";
+import { custom, type DraftField, historyTime, known, login } from "./entry.ts";
 import { type FoundFile, fileField, withFiles } from "./files.ts";
 import { gunzip } from "./gunzip.ts";
 import { decodeText } from "./text.ts";
@@ -82,7 +83,7 @@ const historyOf = (entry: XmlElement, current: string) =>
     .map((old) => ({
       fieldId: "password",
       value: stringValue(stringsOf(old), "Password"),
-      replacedAt: timeOf(childText(child(old, "Times"), "LastModificationTime")),
+      replacedAt: historyTime(timeOf(childText(child(old, "Times"), "LastModificationTime"))),
     }))
     .filter((old) => old.value !== "" && old.value !== current);
 
@@ -125,6 +126,21 @@ const filesOf = (entry: XmlElement, inline: Map<string, FoundFile>): DraftField[
     return fileField(key, name);
   });
 
+/**
+ * The first one-time code goes into the entry's code field. Every other one the entry holds, as after
+ * a change of program (`TOTP Seed` beside `otp`), becomes a field of its own, a code where it can
+ * be read as one: none is left behind (issue #323)
+ */
+const codesOf = (strings: Strings) => {
+  const filled = strings.filter((s) => TOTP_KEYS.has(s.key) && s.value.trim() !== "");
+  const [first, ...more] = filled;
+  const others = more.filter((s) => s.value.trim() !== first?.value.trim());
+  const codes = others.map(({ key, value }) =>
+    custom(key, value, parseTotp(value).ok ? "totp" : "secret"),
+  );
+  return { totp: first?.value, codes };
+};
+
 const entryOf = (
   entry: XmlElement,
   folder: string,
@@ -135,13 +151,14 @@ const entryOf = (
   const own: DraftField[] = strings
     .filter(({ key }) => !STANDARD.has(key) && !TOTP_KEYS.has(key) && !isExtraUrl(key))
     .map(({ key, value: v, secret }) => custom(key, v, secret ? "secret" : "text"));
+  const { totp, codes } = codesOf(strings);
   return login({
     title: value("Title"),
     username: value("UserName"),
     password: value("Password"),
     urls: [value("URL"), ...strings.filter((s) => isExtraUrl(s.key)).map((s) => s.value)],
-    totp: strings.find((s) => TOTP_KEYS.has(s.key))?.value,
-    fields: [...own, ...expiryOf(entry), ...filesOf(entry, inline)],
+    totp,
+    fields: [...own, ...codes, ...expiryOf(entry), ...filesOf(entry, inline)],
     notes: value("Notes"),
     tags: childText(entry, "Tags").split(/[;,]/),
     folders: [folder],

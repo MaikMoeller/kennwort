@@ -183,6 +183,11 @@ export const syncRoutes = (deps: SyncDeps) => {
       const records = c.var.scope.latest(c.req.param("vaultId"));
       return records ? c.json(records.map(recordToWire)) : c.json(notFound, 404);
     })
+    .get("/vaults/:vaultId/ages", (c) => {
+      const vaultId = c.req.param("vaultId");
+      if (!roleIn(db, c, vaultId, now())) return c.json(notFound, 404);
+      return c.json(c.var.scope.ages(vaultId, now()));
+    })
     .get("/vaults/:vaultId/entries/:entryId/versions", (c) => {
       if (!roleIn(db, c, c.req.param("vaultId"), now())) return c.json(notFound, 404);
       const records = c.var.scope.versions(c.req.param("vaultId"), c.req.param("entryId"));

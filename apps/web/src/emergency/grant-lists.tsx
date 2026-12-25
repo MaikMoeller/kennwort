@@ -60,6 +60,8 @@ const Row = (props: { name: string; listed: ListedGrant; now: number; children: 
 
 export const GivenList = (props: {
   given: readonly Given[];
+  /** Keeps old keys, since a vault it names is not here (waitsForVault) */
+  behind: (given: Given) => boolean;
   now: number;
   busy: boolean;
   onObject: (given: Given) => void;
@@ -83,6 +85,11 @@ export const GivenList = (props: {
             const name = () => personLabel(given.grantee) ?? m.vault_members_unnamed();
             return (
               <Row name={name()} listed={given} now={props.now}>
+                <Show when={props.behind(given)}>
+                  <p role="note" class="w-full text-xs text-muted-foreground">
+                    {m.emergency_behind()}
+                  </p>
+                </Show>
                 <Show when={phaseOf(given, props.now) === "waiting"}>
                   <Button disabled={props.busy} onClick={() => props.onObject(given)}>
                     {m.emergency_object()}

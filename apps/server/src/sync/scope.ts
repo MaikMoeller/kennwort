@@ -206,6 +206,24 @@ export const syncScope = (db: Db, companyId: string) => {
         .all()
         .map(({ row }) => toRecord(row));
     },
+    /** How long ago the newest version of every entry came, by this server's clock, in seconds */
+    ages: (vaultId: string, now: number) =>
+      db
+        .select({
+          entryId: entryRecords.entryId,
+          version: max(entryRecords.version),
+          // SQLite takes a bare column of the row that has the maximum
+          storedAt: entryRecords.storedAt,
+        })
+        .from(entryRecords)
+        .where(eq(entryRecords.vaultId, vaultId))
+        .groupBy(entryRecords.entryId)
+        .all()
+        .map(({ entryId, version, storedAt }) => ({
+          entryId,
+          version,
+          seconds: Math.floor((now - storedAt) / 1000),
+        })),
     /** The newest version of one entry */
     newest: (vaultId: string, entryId: string) =>
       vault(vaultId) ? latestOf(vaultId, entryId) : undefined,

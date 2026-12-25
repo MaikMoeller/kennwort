@@ -54,15 +54,19 @@ export const exportDeps = (
   api: Pick<RecoveryApi, "auditAction">,
   session: Session,
   store: VaultStore,
-  stored: () => StoredEntry[],
-  unready: () => string[],
+  entries: {
+    stored: () => StoredEntry[];
+    unready: () => string[];
+    unread: () => ReadonlyMap<string, number>;
+    outdated: () => ReadonlyMap<string, number>;
+  },
 ): ExportPageDeps => ({
   allowed: () => mayExport(meOf(store, session)),
   vaults: () => {
     const shown = store.shown();
     if (shown.state !== "ready") return [];
     return shown.vaults.map((vault) => {
-      const own = stored().filter((entry) => entry.vaultIdText === vault.idText);
+      const own = entries.stored().filter((entry) => entry.vaultIdText === vault.idText);
       return {
         idText: vault.idText,
         name: vault.name ?? m.vaults_unnamed(),
@@ -71,7 +75,13 @@ export const exportDeps = (
       };
     });
   },
-  unready,
+  unready: entries.unready,
+  unread: entries.unread,
+  outdated: entries.outdated,
+  closed: () => {
+    const shown = store.shown();
+    return shown.state === "ready" ? shown.refused.length : 0;
+  },
   audit: signedAudit(api, session, store, "export"),
   watchLock: lockWatch(session),
   save: (file) => download(file),

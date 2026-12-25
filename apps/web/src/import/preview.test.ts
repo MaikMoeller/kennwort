@@ -89,16 +89,40 @@ describe("preview rows", () => {
     expect(JSON.stringify(row)).not.toContain("Rohr-Ventil");
   });
 
-  it("mark an entry with the title, username and address of one in the vault as a duplicate", () => {
+  it("mark an entry with the title and values of one in the vault as a duplicate", () => {
     const rows = previewRows(
       [
-        login(" datev ", "Anna@weber-haustechnik.test", "x", "https://DATEV.example"),
-        login("DATEV", "max@weber-haustechnik.test", "x", "https://datev.example/"),
-        login("DATEV", "anna@weber-haustechnik.test", "x", "https://datev.example/login"),
+        login(" datev ", "Anna@weber-haustechnik.test", "", "https://DATEV.example"),
+        login("DATEV", "max@weber-haustechnik.test", "", "https://datev.example/"),
+        login("DATEV", "anna@weber-haustechnik.test", "", "https://datev.example/login"),
+        login("DATEV", "anna@weber-haustechnik.test", "x", "https://datev.example/"),
       ],
       existing,
     );
-    expect(rows.map((r) => r.duplicate)).toEqual([true, false, false]);
+    expect(rows.map((r) => r.duplicate)).toEqual([true, false, false, false]);
+  });
+
+  it("mark no entry of the same name with another type, value or file (#323)", () => {
+    const one = (type: EntryContent["type"], ...fields: EntryContent["fields"]): ImportedEntry => ({
+      content: { type, title: "WLAN", fields, tags: [], favorite: false, history: [] },
+      folders: [],
+    });
+    const file = (name: string, key: string) => ({ ...field("attachment:", key, "secret"), name });
+    const entries = [
+      one("wifi", field("password", "Halle", "secret")),
+      one("wifi", field("password", "halle", "secret")),
+      one("note", field("note", "Halle", "note")),
+      one("note", field("note", "Halle", "note"), file("Plan.pdf", '{"file":"1"}')),
+      one("note", field("note", "Halle", "note"), file("Plan 2.pdf", '{"file":"1"}')),
+      one("note", field("note", "Halle", "note"), file("Plan.pdf", '{"file":"2"}')),
+    ];
+    const duplicates = previewRows(entries, []).map((r) => r.duplicate);
+    expect(duplicates).toEqual([false, false, false, false, false, true]);
+  });
+
+  it("tell a password apart by case even where it equals the username (#323)", () => {
+    const routers = [login("Router", "Admin", "Admin"), login("Router", "admin", "admin")];
+    expect(previewRows(routers, []).map((r) => r.duplicate)).toEqual([false, false]);
   });
 
   it("mark a repeat within the file as a duplicate of its first row", () => {
@@ -209,8 +233,8 @@ describe("codes from an authenticator app", () => {
   });
 
   it("count a repeat within the file as a duplicate even when it matches", () => {
-    const twice = [code("DATEV", "jonas"), code("DATEV", "jonas", OTHER)];
-    expect(previewRows(twice, vault).map((r) => r.duplicate)).toEqual([false, true]);
+    const twice = [code("DATEV", "jonas"), code("DATEV", "jonas"), code("DATEV", "jonas", OTHER)];
+    expect(previewRows(twice, vault).map((r) => r.duplicate)).toEqual([false, true, false]);
   });
 
   it("go into the one free login by themselves, else become logins of their own", () => {

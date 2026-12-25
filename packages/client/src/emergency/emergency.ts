@@ -35,7 +35,7 @@ import type { EmergencyStatement } from "@kennwort/crypto";
 import type { EmergencyApi, Saved } from "../session/emergency-api.ts";
 import type { Opened, UpdateState } from "../session/open-account.ts";
 import type { StateDeps } from "../session/state-sync.ts";
-import { trustOf, type Vault, type VaultDeps } from "../vaults/vaults.ts";
+import { type Loaded, trustOf, type Vault, type VaultDeps } from "../vaults/vaults.ts";
 
 export type EmergencyDeps = EmergencyApi & VaultDeps & StateDeps;
 
@@ -224,28 +224,51 @@ export const approveEarly = (api: EmergencyApi, opened: Opened, given: ListedGra
 export const revoke = (api: EmergencyApi, opened: Opened, grant: EmergencyGrant) =>
   api.revokeGrant(opened.token, statement("emergency-revocation", opened, grant, grant.time));
 
+type Seen = Pick<Loaded, "vaults" | "deleted">;
+const ringsOf = ({ vaults }: Pick<Loaded, "vaults">) => vaults.map((v) => v.ring);
+
+/**
+ * Whether a view grant is behind a key rotation and stays so: it names a vault this device does not
+ * have open and no signed entry shows as deleted. The server may only not serve it now, and a
+ * grant made without it would take it from the grantee for good (issue #323). Nor can the client
+ * tell that from having been removed: the server gives the log to members only.
+ */
+export const waitsForVault = (grant: EmergencyGrant, loaded: Seen) => {
+  if (grant.scope !== "view" || !isBehind(grant, ringsOf(loaded))) return false;
+  const settled = new Set([
+    ...ringsOf(loaded).map((ring) => encodeBytes(ring.vaultId)),
+    ...loaded.deleted.map((vault) => vault.idText),
+  ]);
+  return grant.items.some((item) => !settled.has(encodeBytes(item.vaultId)));
+};
+
 /**
  * After a key rotation (P-11) the grantor's view grants carry an old vault key, which opens only
  * what was written before it. Each such grant is made anew with the current keys of the vaults it
- * names that this account still holds, under the same terms. The new grant ends a running request
- * (requests name their grant): the grantor renewing is evidently there to approve a new one.
+ * names, under the same terms. Only one deleted by a manager's signed entry falls out; while another
+ * is not here the grant stays as it is (waitsForVault), which the page says. The new grant ends a
+ * running request (requests name their grant): the grantor renewing is evidently there to approve a
+ * new one.
  */
 export const renewGrants = async (
   api: EmergencyDeps,
   opened: Opened,
   trust: Trust,
   given: readonly ListedGrant[],
-  vaults: readonly Vault[],
+  loaded: Seen,
 ) => {
-  const rings = vaults.map((v) => v.ring);
-  const due = given.filter((g) => g.grant.scope === "view" && isBehind(g.grant, rings));
+  const rings = ringsOf(loaded);
+  const due = given.filter(
+    ({ grant }) =>
+      grant.scope === "view" && isBehind(grant, rings) && !waitsForVault(grant, loaded),
+  );
   for (const { grant } of due) {
     const grantee = certificateOf(trust, grant.grantee);
     // In the grant's order, each vault it names once more
     const named = grant.items.flatMap((item) =>
       rings.filter((r) => encodeBytes(r.vaultId) === encodeBytes(item.vaultId)),
     );
-    if (!grantee || named.length !== grant.items.length) continue;
+    if (!grantee) continue;
     const made = makeGrant(
       author(opened),
       grantee,

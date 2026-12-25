@@ -113,10 +113,9 @@ describe("KDBX round trip", () => {
       ["Notes", 'TAN per App\nKontakt: Filiale "Mitte"', "note"],
     ]);
     expect(banking?.tags).toEqual(["Bank", "Büro"]);
-    // The reader keeps milliseconds; the app's history keeps seconds
     expect(banking?.history.map((h) => [h.value, h.replacedAt])).toEqual([
-      ["Sp@rkasse-2024!", 1_730_000_000_000],
-      ["Sp@rkasse-2025!", 1_760_000_000_000],
+      ["Sp@rkasse-2024!", 1_730_000_000],
+      ["Sp@rkasse-2025!", 1_760_000_000],
     ]);
     const wifi = result.value[2]?.content.fields.map((f) => [f.name, f.value]);
     expect(wifi).toContainEqual(["Password", "Kupfer & <Rohr> 18"]);
