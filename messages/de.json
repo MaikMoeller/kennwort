@@ -1044,12 +1044,30 @@
   "security_leaked": "In Datenlecks",
   "security_marked": "Nach Austritt zu ändern",
   "security_expiring": "Läuft bald ab",
+  "security_to_change": "Zu ändern",
+  "security_filter": "Nach Grund filtern",
+  "security_count": [
+    {
+      "declarations": ["input count", "local n = count: plural"],
+      "selectors": ["n"],
+      "match": {
+        "n=one": "1 Eintrag",
+        "n=*": "{count} Einträge"
+      }
+    }
+  ],
   "security_none": "Nichts zu tun.",
+  "security_none_unchecked": "Nichts zu tun, aber Datenlecks sind nicht geprüft.",
+  "security_none_of": "{reason}: kein Eintrag",
+  "security_leaked_checking": "Datenlecks werden noch geprüft …",
+  "security_incomplete": "Nicht alles aus deinen Tresoren ließ sich laden. Was dort zu ändern ist, fehlt hier.",
+  "security_leaked_unchecked": "Datenlecks sind nicht geprüft. Mehr dazu unten bei „Prüfung gegen Datenlecks“.",
   "security_not_checked": "nicht geprüft",
   "security_change_now": "Jetzt ändern",
   "security_change_now_of": "{title}: jetzt ändern",
   "security_leaked_count": "In Datenlecks gesehen: {count}",
-  "security_reused_count": "Steht in {count} Einträgen",
+  "security_reused_with": "Gleiches Passwort wie {titles}",
+  "security_reused_more": "{count} weitere",
   "security_leak_title": "Prüfung gegen Datenlecks",
   "security_leak_toggle": "Passwörter gegen bekannte Datenlecks prüfen",
   "security_leak_explain": "Dein Gerät berechnet aus jedem Passwort eine Prüfsumme. Nur deren erste 5 Zeichen gehen über deinen Kennwort-Server an Have I Been Pwned, einen Dienst, der bekannte Datenlecks sammelt; verglichen wird auf diesem Gerät. Gilt nur für dein Konto.",
@@ -1062,6 +1080,7 @@
   "security_leak_save_failed": "Die Einstellung ließ sich nicht speichern. Bist du online?",
   "security_leak_again": "Erneut prüfen",
   "security_report_title": "Monatsbericht {month}",
+  "security_report_incomplete": "Nicht alles aus den Tresoren ließ sich laden. Es fehlt in den Zahlen dieses Berichts.",
   "security_report_intro": "Für Inhaber und Admins: wie es um die Passwörter in den Tresoren steht, die du öffnen kannst. Nur Zahlen, keine Titel.",
   "security_report_vault": "Tresor",
   "security_report_entries": "Einträge",

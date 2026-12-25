@@ -104,6 +104,7 @@ export const createEntries = (serverFor: ServerFor, session: Session, copy?: Ent
   return {
     load: store.load,
     entries,
+    incomplete: store.incomplete,
     /** The entry keys, for sharing an entry and revoking a share (P-10) */
     keys: { keyOf: store.keyOf, refresh: store.refresh, rekey: store.rekey },
     /** After someone left: every entry written anew under the vault's new key (P-11) */

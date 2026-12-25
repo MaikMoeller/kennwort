@@ -143,11 +143,19 @@ Zusatz wie „geprüft“; ohne Namen heißt es „Wer dich eingeladen hat“.
 darunter): `pageClass()` aus `packages/ui` legt alles in eine zentrierte Spalte, nie halb leer an
 den linken Rand gedrückt. `reading` (768 px) für Formulare und Texte, `wide` (1152 px) für Seiten mit
 zwei Spalten: Mitglieder mit der Liste links und den Firmen-Regeln rechts (ab `xl`), Mitteilungen mit
-der Liste links und den Push-Einstellungen rechts (ab `lg`), Sicherheit mit den fünf Zahlen oben und
-den Listen in zwei Spalten (ab `lg`). Kopf jeder Seite: Titel, darunter ein Satz in
+der Liste links und den Push-Einstellungen rechts (ab `lg`). Kopf jeder Seite: Titel, darunter ein Satz in
 `--muted-foreground` (`introClass`). Ein Abschnitt ist ein Panel (`panelClass`, `panelTitleClass`):
 Rahmen, Radius 12 px, 16–20 px innen, Titel 14 px halbfett. Leere Listen stehen in einem gestrichelten
 Rahmen statt als loser Satz.
+
+**Sicherheit** (`reading`): oben „Zu ändern“, darunter der Monatsbericht und die Prüfung gegen Datenlecks. Die
+Zahlen sind Filter-Chips als Umschalter („Alle · 7“, dann je Grund), genau einer ist an; „Alle“ oder ein zweiter
+Klick führt zurück. Solange Datenlecks nicht geprüft sind, steht dort „nicht geprüft“, nie „0“, auch im Satz der
+leeren Liste. Bis die Einträge geladen sind,
+steht dort nur der Ladetext, ohne Zahlen; fehlt ein Tresor, sagt es der Satz statt „Nichts zu tun“. Je Eintrag eine Zeile: Titel (höchstens zwei Zeilen), Benutzername, darunter jeder Grund mit einem
+Punkt in `--warning`, das Dringendste zuerst; Datenleck und ein Ablauf in höchstens 7 Tagen in `--danger`. Rechts
+„Jetzt ändern“, wenn ein neues Passwort hilft. 50 Zeilen, dann „Weitere anzeigen“. Ergebniszahl und leere Liste
+sind ein `role="status"`; verschwindet oder wandert eine Zeile, bleibt der Fokus auf ihr oder geht auf die nächste.
 
 **Team**: eine eigene Seite ohne Liste und Seitenleiste, mit zwei Reitern **Mitglieder** und
 **Tresore** (`/members` und `/vaults`; `/team` öffnet die Mitglieder, `/groups` leitet auf `/vaults`

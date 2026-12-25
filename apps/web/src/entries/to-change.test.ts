@@ -6,6 +6,7 @@ import {
   expiresSoon,
   expiresUrgently,
   markToChange,
+  passwordSharers,
   sharingPassword,
   toChange,
 } from "./to-change.ts";
@@ -89,6 +90,30 @@ describe("Zum Ändern", () => {
     ];
     expect(sharingPassword(bank, all).map((e) => e.id)).toEqual(["ssh", "wifi"]);
     expect(sharingPassword(all[4] as ShownEntry, all)).toEqual([]);
+    // For many entries at once, as the security overview asks (#273)
+    const sharers = passwordSharers(all);
+    expect(all.map((e) => sharers(e))).toEqual(all.map((e) => sharingPassword(e, all)));
+  });
+});
+
+// Review of #273: whoever has an entry shared and later joins its vault sees it twice
+describe("Zum Ändern: an entry both in a vault and shared", () => {
+  const login = (id: string) => entry(id, "login", [secret("password", "Ventil-Flansch-Muffe-3")]);
+  const shared = (id: string) => ({ ...login(id), sharedBy: "Anna" });
+
+  it("is not its own duplicate", () => {
+    const marked = markToChange([login("bank"), shared("bank")]);
+    expect(marked.map((e) => [e.reused, toChange(e)])).toEqual([
+      [0, false],
+      [0, false],
+    ]);
+  });
+
+  it("counts and names once among the others", () => {
+    const all = markToChange([login("router"), shared("bank"), login("bank")]);
+    expect(all.map((e) => e.reused)).toEqual([2, 2, 2]);
+    expect(sharingPassword(all[0] as ShownEntry, all).map((e) => e.id)).toEqual(["bank"]);
+    expect(sharingPassword(all[2] as ShownEntry, all).map((e) => e.id)).toEqual(["router"]);
   });
 });
 

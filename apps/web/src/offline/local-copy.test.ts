@@ -261,6 +261,22 @@ describe("the kept records", () => {
     expect(await copy.records("other")).toEqual([]);
   });
 
+  // Review of #273: a vault that answered with nothing is empty, one that never answered unknown
+  it("knows a vault that answered without entries from one that never answered", async () => {
+    const { store, copy } = await copyFor();
+    expect(await copy.answered(VAULT)).toBe(false);
+    await copy.keepRecords(VAULT, [record(1, 1)], () => false);
+    expect(await copy.answered(VAULT)).toBe(false);
+    await copy.keepRecords(VAULT, [], () => true);
+    expect(store.data.get(`records:${VAULT}`)).toBe("[]");
+    expect(await copy.answered(VAULT)).toBe(true);
+    // A copy kept before that has its records only: they are the answer
+    await copy.keepRecords("other", [record(2, 1)], () => true);
+    await copy.keepRecords("other", [], () => true);
+    expect(await copy.answered("other")).toBe(true);
+    expect(await copy.records("other")).toHaveLength(1);
+  });
+
   it("forgets a deleted vault: its records and wrapped keys go, its log stays (issue #177)", async () => {
     const { store, copy } = await copyFor();
     const path = `/api/vaults/${VAULT}`;

@@ -3599,7 +3599,7 @@ server has in any case:
 | `keys` | account salt, AK wrapped under passphrase and Recovery Key, key block, account state (all F-01 under AK or the unlock keys) | after every unlock with the server, after a new passphrase on this device and as soon as an open device learns of one on another ([P-03](#p-03-entsperren)); only if the account state opens with this AK |
 | `state` | the account state as this device last knew it (F-01 under AK, purpose `account-state`, with counter) | after unlocking and after every write of the account state |
 | `read:<path>` | the server's answers for the vault list, log and wrapped vault keys per vault, company with its signed name, members (the name only in the signed certificate) and shares | on every 200 answer to these fetches |
-| `records:<vault>` | for each entry the record with the highest version that passed the check according to P-09, encrypted as the server sends it | after every fetch and write |
+| `records:<vault>` | for each entry the record with the highest version that passed the check according to P-09, encrypted as the server sends it; an empty list if the server answered without entries, so that offline an empty vault differs from one that never answered (the server knows both, and the vault's ID is in `read:<path>` anyway) | after every fetch and write |
 | `synced` | when the vault list last came from the server | with the vault list |
 
 Never in the copy: passphrase, Secret Key (it is in `localStorage` as before, project plan,
@@ -3695,7 +3695,9 @@ entries marked for change (P-11) and the entries that expire in at most 30 days
 (P-09, expiry date), plus a monthly report for owners and admins.
 The device computes weak, reused and soon expiring as under “To change” from the decrypted entries in
 memory (`apps/web/src/entries/to-change.ts`); nothing goes out for this. What is checked are the
-passwords of the account's own vaults, not the entries shared with the account.
+passwords of the account's own vaults, not the entries shared with the account. The order of the list
+(`itemsToChange` in `apps/web/src/security/overview.ts`), its filter and its numbers exist only in memory while
+the page is open.
 
 **Breach check** by the k-anonymity method of Pwned Passwords
 (haveibeenpwned.com/API/v3, “Searching by range”):
@@ -3741,7 +3743,7 @@ match   = line with suffix and COUNT > 0
 **Monthly report**: Owners and admins (according to their certificate, as for the export) see it as long as
 the month in `reportSeen` (account state, `YYYY-MM` in UTC) is older than the current one. It counts, per
 vault, entries, weak, reused, breached and marked ones, without titles: Titles can themselves be
-confidential and are in the lists below for whoever acts. “Mark as read” writes the
+confidential and are in the list above it for whoever acts. “Mark as read” writes the
 month to the account state. It will be delivered by push or mail with K-602.
 
 What the prefix reveals: Five hex characters divide all SHA-1 hashes into 16⁵ = 2²⁰ ≈ 1 million
@@ -3764,7 +3766,7 @@ Implemented in `packages/crypto/src/pwned.ts` (SHA-1, prefix and suffix; test ve
 and `node:crypto`), `packages/core/src/leaks/` (reading the range, check with memory, mutation tests
 with a threshold of 100%), `packages/core/src/account/security-prefs.ts` (choice and month in the account state),
 `apps/server/src/pwned/` (forwarding, limit, memory) and `apps/web/src/security/` (page,
-lists, report, “Change now” through `packages/client/src/entries/change-password.ts`).
+list, report, “Change now” through `packages/client/src/entries/change-password.ts`).
 
 **Defends against:** E-14.
 

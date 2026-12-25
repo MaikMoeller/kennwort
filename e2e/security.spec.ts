@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page } from "@playwright/test";
-import { setUpCompany, test, unlock } from "./account.ts";
+import { newDevice, setUpCompany, test, unlock } from "./account.ts";
 import { addEntry, goInApp } from "./entries.ts";
 import { LEAKED_COUNT, LEAKED_PASSWORD } from "./pwned.ts";
 
@@ -20,7 +20,11 @@ const toSecurity = async (page: Page) => {
   await visible(page, "link", "Sicherheit").click();
   await expect(page.getByRole("heading", { level: 1, name: "Sicherheit" })).toBeVisible();
 };
-const list = (page: Page, name: string) => page.getByRole("list", { name, exact: true });
+const rows = (page: Page) =>
+  page.getByRole("list", { name: "Zu ändern", exact: true }).getByRole("listitem");
+/** The numbers above the list, which filter it */
+const number = (page: Page, name: RegExp) =>
+  page.getByRole("group", { name: "Nach Grund filtern" }).getByRole("button", { name });
 /** Every request the page makes for a range of the leak check */
 const rangeRequests = (page: Page) => {
   const asked: string[] = [];
@@ -52,15 +56,16 @@ test.describe("security overview", { tag: "@phone" }, () => {
     });
     await toSecurity(page);
 
-    await expect(list(page, "Schwach").getByRole("listitem")).toHaveText([/Mail info@/]);
-    await expect(list(page, "Mehrfach verwendet").getByRole("listitem")).toHaveText([
-      /NAS/,
-      /Router/,
+    // Every entry once with its reasons, the most urgent first
+    await expect(rows(page)).toHaveText([
+      /NAS.*Gleiches Passwort wie Router/,
+      /Router.*Gleiches Passwort wie NAS/,
+      /Mail info@.*Schwach/,
     ]);
     await expect(
       page.getByText("Aus. Ohne dein Einschalten geht keine Anfrage hinaus."),
     ).toBeVisible();
-    await expect(list(page, "In Datenlecks")).toHaveCount(0);
+    await expect(number(page, /^In Datenlecks/)).toHaveText("In Datenlecks · nicht geprüft");
     // Off: the page asks for no range, however long it stays open
     await page.waitForTimeout(500);
     expect(asked).toEqual([]);
@@ -68,10 +73,10 @@ test.describe("security overview", { tag: "@phone" }, () => {
       await expect(page.locator("body")).not.toContainText(password);
 
     await page.getByRole("switch", { name: "Passwörter gegen bekannte Datenlecks prüfen" }).check();
-    await expect(list(page, "In Datenlecks").getByRole("listitem")).toHaveText([/Großhandel/]);
-    await expect(list(page, "In Datenlecks")).toContainText(
-      `In Datenlecks gesehen: ${LEAKED_COUNT}`,
+    await expect(rows(page).first()).toHaveText(
+      new RegExp(`Großhandel.*In Datenlecks gesehen: ${LEAKED_COUNT}`),
     );
+    await expect(number(page, /^In Datenlecks/)).toHaveText("In Datenlecks · 1");
     await expect(page.getByText("Geprüft.", { exact: true })).toBeVisible();
     expect(asked.length).toBeGreaterThan(0);
     for (const url of asked) expect(new URL(url).pathname).toMatch(/^\/api\/pwned\/[0-9A-F]{5}$/);
@@ -108,6 +113,122 @@ test.describe("security overview", { tag: "@phone" }, () => {
     expect(tab.url()).toBe("https://nas.weber-haustechnik.test/.well-known/change-password");
     expect(await tab.evaluate(() => [window.opener, document.referrer])).toEqual([null, ""]);
     await tab.close();
+  });
+
+  // #273
+  test("the numbers filter by keyboard and announce the result; at 360 px nothing runs over", async ({
+    page,
+  }) => {
+    await setUpCompany(page);
+    const long = `Zugang ${"Heizungsanlagensteuerung".repeat(5)}`;
+    await add(page, { title: long, password: "sommer2019", website: "https://a.test/" });
+    await add(page, { title: "Mail info@", password: "sommer2019", website: "https://mail.test/" });
+    await add(page, { title: "Router", password: "herbst2019" });
+    await toSecurity(page);
+    const result = page.getByRole("region", { name: "Zu ändern" }).getByRole("status");
+    await expect(result).toHaveText("3 Einträge");
+    const reused = number(page, /^Mehrfach verwendet/);
+    await expect(reused).toHaveAttribute("aria-pressed", "false");
+    await reused.focus();
+    await page.keyboard.press("Space");
+    await expect(reused).toHaveAttribute("aria-pressed", "true");
+    await expect(reused).toBeFocused();
+    await expect(result).toHaveText("Mehrfach verwendet: 2 Einträge");
+    await expect(rows(page)).toHaveCount(2);
+    if ((page.viewportSize()?.width ?? 0) < 768) {
+      await page.setViewportSize({ width: 360, height: 780 });
+      const targets = [
+        ...(await page
+          .getByRole("group", { name: "Nach Grund filtern" })
+          .getByRole("button")
+          .all()),
+        ...(await rows(page).getByRole("link").all()),
+      ];
+      for (const target of targets) {
+        const box = await target.boundingBox();
+        expect(box?.height).toBeGreaterThanOrEqual(44);
+        expect((box?.x ?? 0) + (box?.width ?? 999)).toBeLessThanOrEqual(360);
+      }
+      expect(
+        await page
+          .locator("#main-content")
+          .evaluate((main) =>
+            [main, ...main.children].every((el) => el.scrollWidth <= el.clientWidth),
+          ),
+      ).toBe(true);
+    }
+    // With a font twice as large the labels break instead of leaving the screen (WCAG 1.4.4)
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = "200%";
+    });
+    const width = page.viewportSize()?.width ?? 0;
+    for (const button of await page
+      .getByRole("region", { name: "Zu ändern" })
+      .locator("button, button > span, li > a")
+      .all()) {
+      const box = await button.boundingBox();
+      expect((box?.x ?? 0) + (box?.width ?? 9999)).toBeLessThanOrEqual(width);
+    }
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = "";
+    });
+    await number(page, /^Alle/).focus();
+    await page.keyboard.press("Enter");
+    await expect(rows(page)).toHaveCount(3);
+    await expect(result).toHaveText("3 Einträge");
+  });
+
+  test("an entry settled on another device leaves the list, and the focus goes to the next row", async ({
+    page,
+    browser,
+  }) => {
+    const { device } = await setUpCompany(page);
+    await add(page, { title: "Bank", password: "sommer2019" });
+    await add(page, { title: "Mail info@", password: "herbst2019" });
+    await toSecurity(page);
+    await rows(page).first().getByRole("link").first().focus();
+
+    const other = await newDevice(browser);
+    await other.addInitScript((kept) => localStorage.setItem("kennwort-device", kept), device);
+    await other.goto("/entries");
+    await unlock(other);
+    await other.getByRole("option", { name: /Bank/ }).click();
+    await visible(other, "button", "Bearbeiten").click();
+    const form = other.getByRole("form").filter({ visible: true }).first();
+    await form.getByLabel("Passwort", { exact: true }).fill("Kupfer-Rohr-17!-Ventil-Flansch");
+    await form.getByRole("button", { name: "Speichern" }).click();
+    await expect(form).toBeHidden();
+
+    await expect(rows(page)).toHaveText([/Mail info@/]);
+    await expect(rows(page).first().getByRole("link").first()).toBeFocused();
+    await other.context().close();
+  });
+
+  test("says that it loads, and never „nothing to do“, before the entries are there or without them", async ({
+    page,
+  }) => {
+    await setUpCompany(page);
+    await add(page, { title: "Mail info@", password: "sommer2019" });
+    await toSecurity(page);
+    await page.getByRole("switch").check();
+    await expect(page.getByText("Geprüft.", { exact: true })).toBeVisible();
+    const result = page.getByRole("region", { name: "Zu ändern" }).getByRole("status");
+    // The vaults' answers held back, then refused
+    const held = Promise.withResolvers<void>();
+    await page.route(/\/api\/vaults/, async (route) => {
+      await held.promise;
+      await route.abort();
+    });
+    const asked = rangeRequests(page);
+    await page.goto("/security");
+    await unlock(page);
+    await expect(result).toHaveText("Einträge werden geladen …");
+    await expect(page.getByRole("group", { name: "Nach Grund filtern" })).toHaveCount(0);
+    await expect(page.getByText("Geprüft.", { exact: true })).toHaveCount(0);
+    expect(asked).toEqual([]);
+    held.resolve();
+    await expect(result).not.toHaveText("Einträge werden geladen …");
+    await expect(page.locator("main")).not.toContainText("Nichts zu tun");
   });
 
   test("the owner sees the monthly report without titles until it is read, on every load", async ({

@@ -89,14 +89,14 @@ const OpenedFrame = (props: {
   autofill: AutofillHost | undefined;
 }) => {
   const queries = createAccountQueries();
-  const { entries, sharing, exits, store, exporting, links, entriesLoaded } = createStores(props);
+  const { entries, sharing, exits, store, exporting, links, loads } = createStores(props);
   // Loaded once the frame is on screen: an effect's compute would load anew on every change of the
   // account state, and the frame lives only as long as the account is open
   onSettled(() => void store.reload());
   const reload = () => store.reload().then(() => undefined);
   const { offline, online } = createOfflineView(() => props.copy, props.session, reload);
   const { canWrite, vaultName, shownVaults } = vaultViews(store);
-  const own = createOwnStatus(store, () => props.session.opened()?.accountId, entriesLoaded);
+  const own = createOwnStatus(store, () => props.session.opened()?.accountId, loads.ended);
   const today = createToday();
   /**
    * Every entry this account sees, marked „Zum Ändern“ against all of them (K-306 part 5) and
@@ -108,7 +108,7 @@ const OpenedFrame = (props: {
       today(),
     ),
   );
-  const security = createSecurity({ ...props, store, entries: allEntries, vaultName });
+  const security = createSecurity({ ...props, store, loads, entries: allEntries, vaultName });
   const memberExits: MemberExits = {
     onLeft: reload,
     report: (accountId) => exitReport(accountId, entries.seen()),

@@ -8,6 +8,7 @@
  * - The server's answers the vaults are read from (`read:<path>`, copy-fetch.ts).
  * - Per vault the records of its entries (`records:<vault>`): only those that passed the checks of
  *   P-09, the highest version per entry, which the next pull checks the server against (E-13, E-15).
+ *   An empty list is a vault that answered without entries; no key, one that never answered.
  *
  * Nothing unlocked goes in: no AK, no key, no passphrase, no plaintext of an entry.
  */
@@ -120,16 +121,23 @@ const recordsPart = (store: KeyValue, scope: ReturnType<typeof createCopyScope>)
       async () => parseRecords(await store.get(`records:${vaultIdText}`)),
       [] as EntryRecord[],
     ),
+  /** Whether anything was kept of the vault, if only that it has no entries */
+  answered: (vaultIdText: string) =>
+    scope.forCurrent(
+      async () => Array.isArray(parseJson(await store.get(`records:${vaultIdText}`))),
+      false,
+    ),
   /**
    * Keeps each record that is newer than the kept one of its entry, in no older epoch, no entry
    * above a tombstone, and passes the check: the check is P-09's, so a record the device refused
-   * never becomes what it checks against
+   * never becomes what it checks against. An answer without records is kept as an empty list
    */
   keepRecords: (vaultIdText: string, records: EntryRecord[], check: (r: EntryRecord) => boolean) =>
     scope.forCurrent(async () => {
       const key = `records:${vaultIdText}`;
-      const kept = new Map(parseRecords(await store.get(key)).map((r) => [idKey(r.entryId), r]));
-      let changed = false;
+      const text = await store.get(key);
+      const kept = new Map(parseRecords(text).map((r) => [idKey(r.entryId), r]));
+      let changed = text === undefined && records.length === 0;
       // By version, as in pull: an older epoch's newer version comes after the newer epoch's
       for (const record of inVersionOrder(records)) {
         const known = kept.get(idKey(record.entryId));

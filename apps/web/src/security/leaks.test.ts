@@ -67,6 +67,25 @@ describe("createLeaks", () => {
     );
   });
 
+  // #273: a live change must not empty the list of what leaked until the next answer is there
+  it("keeps the last finding while it checks again, and drops it once switched off", async () => {
+    const { leaks } = service();
+    await leaks.refresh(entries, true);
+    await settle();
+    const again = leaks.refresh([...entries], true);
+    await Promise.resolve();
+    flush();
+    expect(leaks.state()).toEqual({ kind: "checking", leaked: new Map([["Mail", 412]]) });
+    await again;
+    await leaks.refresh(entries, false);
+    await settle();
+    const afresh = leaks.refresh(entries, true);
+    await Promise.resolve();
+    flush();
+    expect(leaks.state()).toEqual({ kind: "checking", leaked: undefined });
+    await afresh;
+  });
+
   it("says why a check failed", async () => {
     const { leaks } = service(async () => ({ ok: false, error: "unavailable" }));
     await leaks.refresh(entries, true);

@@ -16,24 +16,37 @@ can only read them; someone in the vault they come from has to change them.
 
 ## What the page shows { #was-die-seite-zeigt }
 
-At the top there are five numbers, below them a list for each:
+The list **To change** has one row per entry, with every reason it is there. The most urgent entry is at
+the top; the reasons, in this order:
 
-- **In data breaches**: passwords that are in Have I Been Pwned's list of known data breaches,
-  with the number of times they occur there. Only if you have switched on the [check](#prufung-gegen-datenlecks);
-  otherwise it says “not checked”.
-- **Weak**: by the same rule as under [To change](eintraege.md#zum-andern).
-- **Reused**: the same password in more than one entry, with the number of entries.
-- **To change after someone left**: entries whose secret fields could be read by someone who has left
-  ([When someone leaves](tresore.md#wenn-jemand-geht)).
-- **Expiring soon**: entries whose [expiry date](eintraege.md#ablaufdatum) is at most 30 days away
-  or already past, the earliest date first (expired ones are at the top).
+1. **In data breaches**: the password is in Have I Been Pwned's list of known data
+   breaches, with the number of times it occurs there. Attackers try such passwords first.
+2. **To change after someone left**: its secret fields could be read by someone who has left
+   ([When someone leaves](tresore.md#wenn-jemand-geht)).
+3. **Expiring soon**, if the [expiry date](eintraege.md#ablaufdatum) is at most 7 days away or already past.
+4. **Reused**: the same password is in other entries; the row names them. One website that loses it opens
+   the others too.
+5. **Weak**: by the same rule as under [To change](eintraege.md#zum-andern).
+6. **Expiring soon**, if the date is 8 to 30 days away.
 
-Each row gives the title and below it why the entry is there; a tap on the title opens
-the entry. The page never shows a password.
+If the most urgent reason is the same, the next one decides, and an entry with a further reason comes first;
+after that the earlier expiry date, then the title.
+
+The numbers above the list say how many entries have each reason. A tap on one shows only
+those; **All**, or another tap on the same number, brings back the whole list. The list shows 50 rows at first,
+**Show more** the next ones. As long as the [breach check](#prufung-gegen-datenlecks) is off or has not
+worked, the number for data breaches says “not checked” – not zero.
+
+If a vault could not be loaded, or your device could not verify an entry in it and refused it, the page
+says so: what there is to change there is missing from the list. Your device does not keep what it refused, so
+without a connection this notice about a refused entry can be missing.
+Without a connection, a vault counts as loaded if this device has loaded it before.
+
+A tap on a row opens the entry. The page never shows a password.
 
 ## Change now { #jetzt-andern }
 
-Next to every entry with a website there is **Change now**, except under “Expiring soon”: what helps there is
+Next to every entry with a website there is **Change now**, unless it only expires soon: what helps there is
 not a new password but a later expiry date. It opens, in a new tab, the page that
 the website itself names for changing passwords: `/.well-known/change-password` according to the
 W3C proposal “A Well-Known URL for Changing Passwords”, for example
@@ -49,7 +62,8 @@ you land on its home page or an error page and go on from there.
 - The new tab gets no access to Kennwort (`noopener`) and does not learn where you come from
   (`noreferrer`).
 
-After changing it, enter the new password in the entry; then the entry disappears from the list.
+After changing it, enter the new password in the entry; then the entry leaves the list, unless it also
+[expires soon](eintraege.md#ablaufdatum).
 
 ## Check against data breaches { #prufung-gegen-datenlecks }
 
@@ -84,11 +98,13 @@ check.”
 
 ## Monthly report { #monatsbericht }
 
-Once a month, owners and admins see the **Monthly report** at the top of the page: for each vault
+Once a month, owners and admins see the **Monthly report** below the list: for each vault
 their device can open, how many entries it has and how many of them are weak, reused,
 in data breaches or to be changed after someone left. It contains only numbers and the names of the vaults, no
 titles: a title like “Termination Müller” sometimes says more than should be on a screen that
-someone else is looking at. **Mark as read** hides it until the next month, on all your devices.
+someone else is looking at. If something could not be loaded, the
+report itself says that it is missing from the numbers. **Mark as read** hides it until the next month, on
+all your devices.
 
 Your device works out the report when you open the page. As a message in the app, by push
 or by email, it will come with the notifications in a later version.

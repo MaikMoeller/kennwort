@@ -15,6 +15,7 @@ import {
   nextChoice,
   reportDue,
 } from "@kennwort/core";
+import { m } from "@kennwort/ui";
 import { mayExport } from "../export/export.ts";
 import { meOf } from "../export/export-wiring.ts";
 import type { Navigation } from "../navigation.ts";
@@ -29,13 +30,26 @@ export type SecurityWiring = {
   session: Session;
   nav: Navigation;
   store: VaultStore;
-  entries: () => ShownEntry[] | undefined;
+  entries: () => ShownEntry[];
+  /** Whether the first load of the entries ended, and whether a vault gave none for want of an answer */
+  loads: { ended: () => boolean; incomplete: () => boolean };
   vaultName: (id: string) => string;
   now?: () => number;
 };
 
 const update = (wiring: SecurityWiring) => async (change: (state: AccountState) => AccountState) =>
   (await wiring.session.updateState(wiring.api, change)).ok;
+
+/** Why entries are missing: the vaults did not load, or one of them stays closed or silent */
+const loadNotice = (wiring: SecurityWiring) => {
+  const vaults = wiring.store.shown();
+  if (vaults.state === "failed" && !wiring.loads.ended())
+    return vaults.error === "untrusted" ? m.vaults_untrusted() : m.vaults_unreachable();
+  const refused = vaults.state === "ready" && vaults.refused.length > 0;
+  return wiring.loads.ended() && (refused || wiring.loads.incomplete())
+    ? m.security_incomplete()
+    : undefined;
+};
 
 export const createSecurity = (wiring: SecurityWiring) => {
   const now = wiring.now ?? Date.now;
@@ -48,7 +62,8 @@ export const createSecurity = (wiring: SecurityWiring) => {
   const save = update(wiring);
   const deps: SecurityDeps = {
     nav: wiring.nav,
-    entries: wiring.entries,
+    entries: () => (wiring.loads.ended() ? wiring.entries() : undefined),
+    loadNotice: () => loadNotice(wiring),
     vaultName: wiring.vaultName,
     leakCheckOn: () => {
       const current = state();

@@ -113,6 +113,94 @@ describe("entries from the offline copy", () => {
     const store = await reopen();
     await idle(copy);
     expect(store.refused().map((r) => r.error)).toEqual(["bad-signature"]);
+    // The version it knows is still there, nothing is missing
+    expect(store.incomplete()).toBe(false);
     expect((await copy.records(vaultIdText)).map((r) => r.version)).toEqual([2]);
+  });
+});
+
+// Review of #273: „nothing to do“ needs to know which vaults this device ever got an answer for
+describe("a vault without entries, and one that never answered", () => {
+  const down = new TypeError("Failed to fetch");
+  const buero = async () => {
+    const w = await jonasWithVaults();
+    const made = await newVault(w.api, w.c.session, "Büro");
+    if (!made.ok) throw new Error(made.error);
+    const loaded = await loadVaults(w.api, w.c.session);
+    if (!loaded.ok) throw new Error(loaded.error);
+    const { vaults, trust } = loaded.value;
+    const kept = memoryKeyValue();
+    const copy = createLocalCopy(kept);
+    await copy.useAccount("jonas");
+    const opened = (pull: SyncServer["pull"], withCopy = true) => {
+      const server = { push: memoryServer().push, pull };
+      const store = createEntryStore(() => server, w.c.session, withCopy ? copy : undefined);
+      const load = async (shown = vaults) => {
+        await store.load(shown, trust);
+        flush();
+        return store.incomplete();
+      };
+      return { store, load };
+    };
+    return { opened, kept, copy, vaultIdText: made.value };
+  };
+
+  it("stays incomplete while the vaults load again, until the answer is there", async () => {
+    const { opened } = await buero();
+    const answer = Promise.withResolvers<EntryRecord[]>();
+    const pulls = [() => Promise.reject(down), () => answer.promise];
+    const { store, load } = opened(async () => pulls.shift()?.() ?? []);
+    expect(await load()).toBe(true);
+    const again = load();
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    flush();
+    expect(store.incomplete()).toBe(true);
+    answer.resolve([]);
+    expect(await again).toBe(false);
+  });
+
+  it("does not take a vault for empty whose entries the device refused (P-09)", async () => {
+    const { v1 } = await savedTwice();
+    const { opened } = await buero();
+    const { store, load } = opened(async () => v1);
+    expect(await load()).toBe(true);
+    expect(store.refused()).toHaveLength(1);
+    expect(store.entries()).toEqual([]);
+  });
+
+  it("counts a newly shared vault as incomplete while it still loads, and a removed one no more", async () => {
+    const { opened } = await buero();
+    const answer = Promise.withResolvers<EntryRecord[]>();
+    const { store, load } = opened(() => answer.promise);
+    expect(await load([])).toBe(false);
+    const shared = load();
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    flush();
+    expect(store.incomplete()).toBe(true);
+    expect(await load([])).toBe(false);
+    answer.resolve([]);
+    await shared;
+  });
+
+  it("knows offline that an empty vault answered before, also after a new start", async () => {
+    const { opened, copy } = await buero();
+    const pulls: EntryRecord[][] = [[]];
+    const pull = async () => {
+      const records = pulls.shift();
+      if (!records) throw down;
+      return records;
+    };
+    const { load } = opened(pull);
+    expect(await load()).toBe(false);
+    expect(await load()).toBe(false);
+    await idle(copy);
+    expect(await opened(pull).load()).toBe(false);
+    // Without the copy, as in the extension, a new start knows nothing of the vault
+    expect(await opened(pull, false).load()).toBe(true);
+  });
+
+  it("does not take a vault for empty that the copy never heard of, as one kept before #273", async () => {
+    const { opened } = await buero();
+    expect(await opened(() => Promise.reject(down)).load()).toBe(true);
   });
 });

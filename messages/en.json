@@ -1044,12 +1044,30 @@
   "security_leaked": "In data breaches",
   "security_marked": "To change after someone left",
   "security_expiring": "Expiring soon",
+  "security_to_change": "To change",
+  "security_filter": "Filter by reason",
+  "security_count": [
+    {
+      "declarations": ["input count", "local n = count: plural"],
+      "selectors": ["n"],
+      "match": {
+        "n=one": "1 entry",
+        "n=*": "{count} entries"
+      }
+    }
+  ],
   "security_none": "Nothing to do.",
+  "security_none_unchecked": "Nothing to do, but data breaches are not checked.",
+  "security_none_of": "{reason}: no entry",
+  "security_leaked_checking": "Still checking for data breaches …",
+  "security_incomplete": "Not everything in your vaults could be loaded. What there is to change in it is missing here.",
+  "security_leaked_unchecked": "Data breaches are not checked. More on this below under “Check against data breaches”.",
   "security_not_checked": "not checked",
   "security_change_now": "Change now",
   "security_change_now_of": "{title}: change now",
   "security_leaked_count": "Seen in data breaches: {count}",
-  "security_reused_count": "Used in {count} entries",
+  "security_reused_with": "Same password as {titles}",
+  "security_reused_more": "{count} more",
   "security_leak_title": "Check against data breaches",
   "security_leak_toggle": "Check passwords against known data breaches",
   "security_leak_explain": "Your device computes a checksum of every password. Only its first 5 characters go through your Kennwort server to Have I Been Pwned, a service that collects known data leaks; the comparison happens on this device. Applies only to your account.",
@@ -1062,6 +1080,7 @@
   "security_leak_save_failed": "The setting could not be saved. Are you online?",
   "security_leak_again": "Check again",
   "security_report_title": "Monthly report {month}",
+  "security_report_incomplete": "Not everything in the vaults could be loaded. It is missing from the numbers of this report.",
   "security_report_intro": "For owners and admins: how the passwords in the vaults you can open are doing. Counts only, no titles.",
   "security_report_vault": "Vault",
   "security_report_entries": "Entries",

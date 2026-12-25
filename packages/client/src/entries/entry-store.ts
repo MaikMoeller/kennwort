@@ -13,10 +13,8 @@
 import {
   type Connection,
   type Device,
-  type EntryContent,
   type EntryRecord,
   emptyDevice,
-  encodeBytes,
   httpServer,
   idKey,
   openRecordWithKey,
@@ -34,12 +32,12 @@ import { createSignal } from "solid-js";
 import type { OpenAccount } from "../session/open-account.ts";
 import type { Vault } from "../vaults/vaults.ts";
 import { withPulled, withSynced } from "./device-merge.ts";
-import type { StoredEntry } from "./entries.ts";
 import { entryImport } from "./entry-import.ts";
 import { entryLive } from "./entry-live.ts";
 import { entryMove } from "./entry-move.ts";
 import { entryResave } from "./entry-resave.ts";
 import { entryRotation } from "./entry-rotation.ts";
+import { holdsUnknown, storedIn } from "./entry-shown.ts";
 import { entryTrash, isExpired, isTrashed } from "./entry-trash.ts";
 import { entryWrites } from "./entry-writes.ts";
 
@@ -53,7 +51,13 @@ export const httpServerFor =
     return httpServer(connection, vaultId);
   };
 
-export type VaultState = { vault: Vault; device: Device; refused: Refused[] };
+export type VaultState = {
+  vault: Vault;
+  device: Device;
+  refused: Refused[];
+  /** The vault answered this device once, now or in the copy: only then can it be empty (#273) */
+  answered: boolean;
+};
 /**
  * rotation-due: someone left and the vault key is not rotated yet, so nothing is written (P-11).
  * too-large, versions, storage: the server's limits (#181); the change stays queued
@@ -90,6 +94,8 @@ export type SyncEntries = (
  */
 export type EntryCopy = {
   records: (vaultIdText: string) => Promise<EntryRecord[]>;
+  /** Whether the vault's server ever answered this copy, be it with no record at all */
+  answered: (vaultIdText: string) => Promise<boolean>;
   keepRecords: (
     vaultIdText: string,
     records: EntryRecord[],
@@ -100,9 +106,15 @@ export type EntryCopy = {
 /** What the store needs of the open account */
 type Session = Pick<OpenAccount, "opened">;
 
-/** The copy as a server to pull from: the same checks as for the real one, and no writes */
+/**
+ * The copy as a server to pull from: the same checks as for the real one, and no writes. It does
+ * not answer for a vault it never heard of
+ */
 const copyServer = (copy: EntryCopy, vaultIdText: string): SyncServer => ({
-  pull: () => copy.records(vaultIdText),
+  pull: async () => {
+    if (await copy.answered(vaultIdText)) return copy.records(vaultIdText);
+    throw new Error("the offline copy does not know the vault"); // i18n-ignore: never shown
+  },
   push: async () => {
     throw new Error("the offline copy takes no writes"); // i18n-ignore: never shown
   },
@@ -180,7 +192,7 @@ const vaultSync = (deps: {
     return ctx && server ? { ctx, server } : undefined;
   };
 
-  /** Pulls a vault anew into its device as it is now; nothing while locked or unanswered */
+  /** Pulls a vault anew into its device as it is now; nothing while locked or without an answer */
   const pullNow = async (state: VaultState) => {
     const open = openOf(state);
     const pulled = open && (await pull(state.device, open.server, open.ctx).catch(() => undefined));
@@ -189,6 +201,7 @@ const vaultSync = (deps: {
       ...s,
       device: withPulled(s.device, pulled.device),
       refused: pulled.refused,
+      answered: true,
     }));
     return pulled;
   };
@@ -206,6 +219,7 @@ const vaultSync = (deps: {
     update(state.vault.idText, (s) => ({
       ...s,
       device: withSynced(s.device, queued, synced.device, ctx.now),
+      answered: true,
     }));
     return { queued, synced };
   };
@@ -247,24 +261,6 @@ const entrySyncs = (deps: {
   return { syncEntries, syncChange };
 };
 
-/** The vaults' entries that are not gone and that `keep` takes, as the app shows them */
-const storedIn = (
-  states: readonly VaultState[],
-  keep: (content: EntryContent) => boolean,
-): StoredEntry[] =>
-  states.flatMap((state) =>
-    [...state.device.known.values()]
-      .filter((known) => !known.gone && keep(known.content))
-      .map((known) => ({
-        idText: encodeBytes(known.entryId),
-        vaultIdText: state.vault.idText,
-        role: state.vault.role,
-        rotationDue: state.vault.log.rotationDue,
-        version: known.version,
-        content: known.content,
-      })),
-  );
-
 export const createEntryStore = (serverFor: ServerFor, session: Session, copy?: EntryCopy) => {
   const [states, setStates] = createSignal<VaultState[]>([]);
   let trust: Trust | undefined;
@@ -294,6 +290,7 @@ export const createEntryStore = (serverFor: ServerFor, session: Session, copy?: 
         vault,
         device: before.get(vault.idText)?.device ?? emptyDevice(),
         refused: before.get(vault.idText)?.refused ?? [],
+        answered: before.get(vault.idText)?.answered ?? false,
       })),
     );
     await Promise.all(
@@ -322,6 +319,7 @@ export const createEntryStore = (serverFor: ServerFor, session: Session, copy?: 
       ...s,
       device: withPulled(s.device, pulled.device),
       refused: pulled.refused,
+      answered: true,
     }));
   };
 
@@ -354,6 +352,7 @@ export const createEntryStore = (serverFor: ServerFor, session: Session, copy?: 
     const now = Math.floor(Date.now() / 1000);
     return storedIn(states(), (content) => isTrashed(content) && !isExpired(content, now));
   };
+  const incomplete = () => states().some(holdsUnknown);
   const refused = () => states().flatMap((s) => s.refused);
   return {
     load,
@@ -367,6 +366,7 @@ export const createEntryStore = (serverFor: ServerFor, session: Session, copy?: 
     ...entryLive({ states: () => all, current, pullNow }),
     ...entryMove(syncEntries, current, update),
     entries,
+    incomplete,
     refused,
   };
 };
