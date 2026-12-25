@@ -13,6 +13,15 @@ export default defineConfig({
     projects: [
       { test: { name: "logic", include: tests(logic) } },
       {
+        // The attacks and the sync once more with every record in a turn of its own (#293)
+        test: {
+          name: "in turns",
+          include: tests(["packages/core/src/adversary", "packages/core/src/sync"]),
+          exclude: ["**/turns.test.ts"],
+          setupFiles: ["./vitest.in-turns.ts"],
+        },
+      },
+      {
         plugins: [solid()],
         // Solid's dev build, whose diagnostics fail a test (vitest.solid-diagnostics.ts)
         resolve: { conditions: ["development", "browser"] },

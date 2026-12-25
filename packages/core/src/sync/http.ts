@@ -10,6 +10,7 @@ import { bytes, encodeBytes } from "./bytes.ts";
 import type { SyncServer } from "./memory-server.ts";
 import { ConflictWire, EntryRecord, parseJson, recordToWire } from "./record.ts";
 import { parseSse } from "./sse.ts";
+import { inTurns } from "./turns.ts";
 
 export type Connection = { fetch: typeof fetch; baseUrl: string; token: string };
 
@@ -30,13 +31,19 @@ export const authorization = (connection: Connection) => ({
 /** Network failures and unexpected statuses reject: the device's state stays as it was */
 export const unexpected = (what: string, status: number) => new Error(`${what}: ${status}`); // i18n-ignore
 
-const parsedRecords = (body: unknown) =>
-  Array.isArray(body)
-    ? body.flatMap((item) => {
+/**
+ * The records of an answer as they came, checked for their form in turns (#293); one that does not
+ * parse is left out. The offline copy reads what it kept the same way
+ */
+export const parsedRecords = async (body: unknown): Promise<EntryRecord[]> => {
+  if (!Array.isArray(body)) return [];
+  const records: EntryRecord[] = [];
+  await inTurns(body, (item) => {
         const record = EntryRecord.safeParse(item);
-        return record.success ? [record.data] : [];
-      })
-    : [];
+    if (record.success) records.push(record.data);
+  });
+  return records;
+};
 
 export const httpServer = (connection: Connection, vaultId: Uint8Array): SyncServer => ({
   pull: async () => {

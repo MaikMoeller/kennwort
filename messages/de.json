@@ -874,6 +874,7 @@
   "export_csv_confirm_missing": "Bestätige zuerst, dass du eine unverschlüsselte Datei willst.",
   "export_audit_hint": "Jeder Export kommt mit deinem Namen, dem Umfang und dem Format ins Protokoll, bevor die Datei entsteht.",
   "export_start": "Exportieren",
+  "export_waiting": "Noch nicht vollständig geladen: {vaults}. Der Export wartet darauf, damit nichts fehlt. Bleibt das so, prüfe die Verbindung oder exportiere die anderen Tresore einzeln.",
   "export_busy": "Export wird ins Protokoll eingetragen und die Datei erstellt – das kann einige Sekunden dauern …",
   "export_error_empty": "In diesem Umfang gibt es keinen Tresor, den dieses Gerät öffnen kann.",
   "export_error_refused": "Der Server hat den Export nicht ins Protokoll eingetragen. Ohne Eintrag gibt es keinen Export – prüfe die Verbindung und versuche es noch einmal.",

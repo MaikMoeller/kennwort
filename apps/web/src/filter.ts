@@ -15,10 +15,13 @@ const inFilter = (entry: ShownEntry, filter: ListFilter) =>
         (filter.kind === "to-change" && toChange(entry)) ||
         (filter.kind === "vault" && entry.vault === filter.id));
 
+/** One collator for all: localeCompare looks its rules up for every pair (#293) */
+const byTitle = new Intl.Collator();
+
 export const shownEntries = (entries: readonly ShownEntry[], filter: ListFilter, search: string) =>
   entries
     .filter((entry) => inFilter(entry, filter) && matchesSearch(entry, search))
-    .sort((a, b) => a.title.localeCompare(b.title));
+    .sort((a, b) => byTitle.compare(a.title, b.title));
 
 /** How many entries of the vaults are „Zum Ändern“: the sidebar's count and the phone's chip */
 export const toChangeCount = (entries: readonly ShownEntry[]) =>

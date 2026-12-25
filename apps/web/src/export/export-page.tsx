@@ -24,6 +24,7 @@ import {
   filesLeft,
   MIN_PASSPHRASE,
   runExport,
+  waitingFor,
 } from "./export.ts";
 
 export type ExportPageDeps = ExportDeps & {
@@ -55,6 +56,8 @@ const passphraseError = (passphrase: string, repeated: string) => {
 
 const ERROR_TEXT = {
   empty: () => m.export_error_empty(),
+  // The form itself says which vaults it waits for
+  unready: () => undefined,
   refused: () => m.export_error_refused(),
   failed: () => m.export_error_failed(),
 };
@@ -81,6 +84,18 @@ const FilesLeft = (props: { count: number }) => (
       class="rounded-lg border border-warning bg-warning-surface px-3 py-2 text-[13px] text-warning"
     >
       {m.export_files_left({ count: props.count })}
+    </p>
+  </Show>
+);
+
+/** Which vaults still load or do not answer: a file without their entries would look complete */
+const Waiting = (props: { names: string[] }) => (
+  <Show when={props.names.length > 0}>
+    <p
+      role="status"
+      class="rounded-lg border border-warning bg-warning-surface px-3 py-2 text-[13px] text-warning"
+    >
+      {m.export_waiting({ vaults: props.names.join(", ") })}
     </p>
   </Show>
 );
@@ -132,6 +147,7 @@ const ExportForm = (props: {
   const { format, setFormat, scope, setScope } = props.choice;
   const [missing, setMissing] = createSignal<string>();
   const csv = () => format() === "csv";
+  const waiting = () => waitingFor(scopeOf(scope()), props.deps).map((vault) => vault.name);
   const submit = async (form: HTMLFormElement) => {
     const field = (name: string) => form.elements.namedItem(name) as HTMLInputElement | null;
     const passphrase = field("passphrase")?.value ?? "";
@@ -208,7 +224,8 @@ const ExportForm = (props: {
       <FilesLeft count={filesLeft(scopeOf(scope()), props.deps.vaults())} />
       <p class="text-xs text-muted-foreground">{m.export_audit_hint()}</p>
       <Alert text={missing() ?? props.error} />
-      <Button type="submit" variant="primary" class="w-fit">
+      <Waiting names={waiting()} />
+      <Button type="submit" variant="primary" class="w-fit" disabled={waiting().length > 0}>
         {m.export_start()}
       </Button>
     </form>

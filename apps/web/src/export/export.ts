@@ -42,6 +42,12 @@ const FILES: Record<ExportFormat, { extension: string; type: string }> = {
 export const vaultsIn = (scope: ExportScope, vaults: readonly SourceVault[]) =>
   scope.kind === "all" ? vaults : vaults.filter((v) => v.idText === scope.vaultId);
 
+/** The vaults in the scope whose entries are not all here yet */
+export const waitingFor = (scope: ExportScope, deps: Pick<ExportDeps, "vaults" | "unready">) => {
+  const unready = new Set(deps.unready?.());
+  return vaultsIn(scope, deps.vaults()).filter((vault) => unready.has(vault.idText));
+};
+
 /** `kennwort-export-2026-11-22.json`, by the device's date */
 export const fileName = (format: ExportFormat, now: number) =>
   `kennwort-export-${dayOf(new Date(now))}.${FILES[format].extension}`;
@@ -91,6 +97,8 @@ export type ExportRequest = {
 export type ExportDeps = {
   /** The vaults with their entries' content, as this device opened them */
   vaults: () => SourceVault[];
+  /** The vaults, by ID, whose entries are not all here yet: none of them is exported (#293) */
+  unready?: () => readonly string[];
   /** Signs the export into the audit log; true once the server took it */
   audit: (subject: string) => Promise<boolean>;
   /** From now on: whether the account was locked meanwhile */
@@ -103,7 +111,7 @@ export type ExportDeps = {
 
 export type ExportOutcome =
   | { ok: true; count: number; files: number; name: string }
-  | { ok: false; error: "empty" | "refused" | "failed" };
+  | { ok: false; error: "empty" | "unready" | "refused" | "failed" };
 
 /** The file, or `failed` if writing it threw: the page must not hang on a broken entry */
 const tryBuild = (request: ExportRequest, vaults: readonly SourceVault[], now: number) =>
@@ -131,6 +139,7 @@ export const runExport = async (
 ): Promise<ExportOutcome> => {
   const vaults = vaultsIn(request.scope, deps.vaults());
   if (vaults.length === 0) return { ok: false, error: "empty" };
+  if (waitingFor(request.scope, deps).length > 0) return { ok: false, error: "unready" };
   const locked = deps.watchLock();
   const subject = exportSubject({ format: request.format, scope: request.scope, id: deps.newId() });
   if (!(await deps.audit(subject))) return { ok: false, error: "refused" };

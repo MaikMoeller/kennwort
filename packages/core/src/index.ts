@@ -335,7 +335,13 @@ export {
   type SyncContext,
   sync,
 } from "./sync/device.ts";
-export { type Connection, httpServer, type LiveEvent, watchVault } from "./sync/http.ts";
+export {
+  type Connection,
+  httpServer,
+  type LiveEvent,
+  parsedRecords,
+  watchVault,
+} from "./sync/http.ts";
 export {
   memoryServer,
   type PushRefusal,
@@ -378,6 +384,7 @@ export {
 export { parseSse, type SseEvent } from "./sync/sse.ts";
 export { tickOff } from "./sync/tick-off.ts";
 export { purge, purgeVersion, restore, trash } from "./sync/trash.ts";
+export { inTurns } from "./sync/turns.ts";
 export * from "./sync/wire.ts";
 export {
   base32Decode,

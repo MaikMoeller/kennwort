@@ -297,6 +297,18 @@ describe("the kept records", () => {
     expect(await copy.records("other")).toHaveLength(1);
   });
 
+  it("does not take a deleted vault back, also when its records were being checked just then", async () => {
+    const { store, copy } = await copyFor();
+    const keeping = copy.keepRecords(VAULT, [record(1, 1)], () => {
+      void copy.forgetVault(VAULT);
+      return true;
+    });
+    await keeping;
+    await copy.keepRecords(VAULT, [record(2, 1)], () => true);
+    await copy.settled();
+    expect(store.data.get(`records:${VAULT}`)).toBe("[]");
+  });
+
   it("never replaces a record of a later epoch with a newer version of an earlier one (P-11)", async () => {
     const { copy } = await copyFor();
     const inEpoch = (entry: number, version: number, epoch: number) => ({

@@ -45,11 +45,19 @@ const MOUSE = "(width >= 48rem) and (hover: hover)";
 /** From xl the list has room for both buttons beside a title */
 const ROOM_FOR_BOTH = "(width >= 80rem) and (hover: hover)";
 
-/** An option says its place in the list, a row of buttons the number of the one it lies on */
-const rowNumber = (row: HTMLElement) =>
-  row.getAttribute("role") === "option"
-    ? Number(row.getAttribute("aria-posinset")) - 1
-    : Number(row.style.getPropertyValue("--at"));
+/**
+ * Which row it is: an option says its place in the whole list, of which not all may be drawn yet
+ * (#293), a row of buttons the number of the option it lies on
+ */
+const rowNumber = (
+  row: HTMLElement,
+  entries: ShownEntry[],
+  places: ReadonlyMap<string, number>,
+) => {
+  if (row.getAttribute("role") !== "option") return Number(row.style.getPropertyValue("--at"));
+  const place = Number(row.getAttribute("aria-posinset")) - 1;
+  return entries.findIndex((entry) => places.get(entry.id) === place);
+};
 
 const createMedia = (media: string) => {
   const query = matchMedia(media);
@@ -262,6 +270,8 @@ export const CopyList = (props: {
   label: string;
   entries: ShownEntry[];
   items: ListItem[];
+  /** The place of every entry in the whole list, of which `entries` may be a part yet (#293) */
+  places: ReadonlyMap<string, number>;
   selected: string | undefined;
   onOpen: (id: string) => void;
   toasts: Toasts;
@@ -291,7 +301,7 @@ export const CopyList = (props: {
         if (event.pointerType === "touch") return;
         const target = event.target as Element;
         const row = target.closest<HTMLElement>('[role="option"], [role="toolbar"] > div');
-        setActive(row ? rowNumber(row) : undefined);
+        setActive(row ? rowNumber(row, props.entries, props.places) : undefined);
         setOnButton(target.closest('[role="toolbar"]') !== null);
       }}
       onPointerLeave={() => setActive(undefined)}
@@ -309,6 +319,7 @@ export const CopyList = (props: {
         selected={props.selected}
         onSelect={props.onOpen}
         items={props.items}
+        places={props.places}
         near={{ from: view.from(), to: view.to() }}
         // The room for the buttons is always free, so nothing moves when they show
         optionClass={cn("h-(--row)", mouse() ? (roomForBoth() ? "pr-17.5" : "pr-10.5") : "pr-13.5")}

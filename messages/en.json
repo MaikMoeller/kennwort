@@ -874,6 +874,7 @@
   "export_csv_confirm_missing": "First confirm that you want an unencrypted file.",
   "export_audit_hint": "Every export goes into the audit log with your name, the scope and the format before the file is made.",
   "export_start": "Export",
+  "export_waiting": "Not fully loaded yet: {vaults}. The export waits for this, so that nothing is missing. If it stays like this, check the connection or export the other vaults one by one.",
   "export_busy": "Recording the export in the audit log and making the file – this can take a few seconds …",
   "export_error_empty": "There is no vault this device can open in this scope.",
   "export_error_refused": "The server did not record the export in the audit log. Without an entry there is no export – check the connection and try again.",

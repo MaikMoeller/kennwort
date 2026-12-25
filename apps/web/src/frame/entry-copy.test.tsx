@@ -44,8 +44,22 @@ const long = () =>
     entry(`Nr ${String(i).padStart(3, "0")}`, { username: "jonas", password: SECRET }),
   );
 
+/** A long list comes in portions, one per frame (#293): lets the frames pass until all rows are there */
+const stubFrames = () => {
+  const waiting: FrameRequestCallback[] = [];
+  vi.spyOn(globalThis, "requestAnimationFrame").mockImplementation((run) => waiting.push(run));
+  return () => {
+    flush();
+    while (waiting.length > 0) {
+      waiting.shift()?.(0);
+      flush();
+    }
+  };
+};
+
 /** On a touch screen by default; there every row in view has its button. `narrow`: a mouse under xl */
 const listed = (first: ShownEntry[], device: "touch" | "mouse" | "narrow" = "touch") => {
+  const allFrames = stubFrames();
   const queries = new Map<string, EventTarget & { matches: boolean }>();
   const isWide = (query: string) => query.includes("80rem");
   vi.spyOn(window, "matchMedia").mockImplementation((query) => {
@@ -85,7 +99,7 @@ const listed = (first: ShownEntry[], device: "touch" | "mouse" | "narrow" = "tou
     ),
     root,
   );
-  flush();
+  allFrames();
   const buttons = () => [...root.querySelectorAll<HTMLButtonElement>('[role="toolbar"] button')];
   const names = () => buttons().map((b) => b.getAttribute("aria-label"));
   /** The mouse on a row */

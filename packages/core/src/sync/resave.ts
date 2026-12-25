@@ -7,8 +7,9 @@
  * again, above it, from the versions the server keeps, also when it catches up later.
  */
 import { idKey } from "../membership/verify-log.ts";
-import { type Device, type Refused, rewrite, ringOf, type SyncContext } from "./device.ts";
+import { type Device, type Refused, rewrite, type SyncContext } from "./device.ts";
 import { type EntryRecord, openRecordWithKey } from "./record.ts";
+import { ringOf } from "./take.ts";
 
 /** Queues the entries whose newest version the account wrote, unchanged, for a re-save */
 export const resaveBy = (

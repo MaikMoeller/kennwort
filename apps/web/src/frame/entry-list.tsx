@@ -24,6 +24,7 @@ import type { Waiting } from "../members/own-status.ts";
 import type { Navigation } from "../navigation.ts";
 import { type ListFilter, routePath, sameFilter } from "../routes.ts";
 import { CopyList } from "./entry-copy.tsx";
+import { createPortions } from "./entry-portions.ts";
 import { createRows } from "./entry-rows.tsx";
 import { type Bulk, SelectList, SelectToggle, selectable } from "./entry-select.tsx";
 import { FirstSteps, WaitingNotice } from "./first-start.tsx";
@@ -167,6 +168,7 @@ const Rows = (props: {
   label: string;
   entries: ShownEntry[];
   items: ListItem[];
+  places: ReadonlyMap<string, number>;
   selected: string | undefined;
   onOpen: (id: string) => void;
   bulk: Bulk | undefined;
@@ -182,6 +184,7 @@ const Rows = (props: {
         selected={props.selected}
         onOpen={props.onOpen}
         items={props.items}
+        places={props.places}
         toasts={props.toasts}
       />
     }
@@ -277,7 +280,9 @@ export const EntryList = (props: {
   const filter = createMemo(() => props.filter, { equals: sameFilter });
   const shown = createMemo(() => shownEntries(all(), filter(), search()));
   const row = createRows((id) => props.vaultName?.(id) ?? m.vaults_unnamed());
-  const items = createMemo(() => shown().map(row));
+  const drawn = createPortions(shown);
+  const items = createMemo(() => drawn().map(row));
+  const places = createMemo(() => new Map(shown().map((entry, at) => [entry.id, at])));
   return (
     <section
       aria-labelledby="list-title"
@@ -342,8 +347,9 @@ export const EntryList = (props: {
         >
           <Rows
             label={listTitle(filter(), props.vaults)}
-            entries={shown()}
+            entries={drawn()}
             items={items()}
+            places={places()}
             selected={props.selected}
             onOpen={(id) =>
               props.nav.go(routePath({ page: "entries", filter: filter(), entry: id }))

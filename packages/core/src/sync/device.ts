@@ -16,11 +16,12 @@ import {
   type EntryKey,
   entryKeyFor,
   NO_CONTENT,
-  recordOpener,
   sealRecord,
   sealTombstone,
   type VaultKeyring,
 } from "./record.ts";
+import { taking } from "./take.ts";
+import { inTurns } from "./turns.ts";
 
 /**
  * An entry as the device knows it; key is the entry key it was opened or sealed with, kept only in
@@ -185,10 +186,6 @@ export type Pulled = {
   settled?: readonly Uint8Array[];
 };
 
-/** The key a record of this epoch was sealed under, if the device holds it; else the current one */
-export const ringOf = (ctx: SyncContext, epoch: number) =>
-  ctx.older?.find((ring) => ring.epoch === epoch) ?? ctx.ring;
-
 /**
  * The records with the versions of each entry in the order they were written, entries as they came:
  * of two versions of one entry in one answer, a newer epoch's is known before an older epoch's
@@ -203,47 +200,28 @@ export const inVersionOrder = <R extends { entryId: Uint8Array; version: number 
   );
 };
 
+/**
+ * Checks the server's records in turns, so a large vault does not hold up the page (#293). Once
+ * `locked` holds it opens nothing more and rejects: what it has opened so far is dropped with it.
+ */
 export const pull = async (
   device: Device,
   server: SyncServer,
   ctx: SyncContext,
+  locked?: () => boolean,
 ): Promise<Pulled> => {
   const known = new Map(device.known);
   const refused: Refused[] = [];
   const records = await server.pull();
-  const open = recordOpener(ctx.log, ctx.trust);
-  for (const record of inVersionOrder(records)) {
-    const mine = known.get(idKey(record.entryId));
-    const knownVersion = mine?.version ?? 0;
-    if (record.epoch > ctx.log.epoch) {
-      refused.push({ entryId: record.entryId, version: record.version, error: "newer-epoch" });
-      continue;
-    }
-    const opened = open(record, ringOf(ctx, record.epoch), knownVersion);
-    // An entry's epoch never goes back: every honest writer seals the next version under the key
-    // of the newest epoch it opened the entry in, and the server takes versions only in the current
-    // epoch (P-11). A newer version of an older epoch comes from a writer kept from the rotation.
-    if (opened.ok && record.epoch < (mine?.key?.epoch ?? 0))
-      refused.push({ entryId: record.entryId, version: record.version, error: "older-epoch" });
-    // Only another tombstone follows a tombstone: no server and no editor brings an entry back
-    else if (opened.ok && mine?.gone && !opened.value.gone)
-      refused.push({ entryId: record.entryId, version: record.version, error: "deleted" });
-    else if (opened.ok)
-      known.set(idKey(record.entryId), {
-        entryId: record.entryId,
-        version: record.version,
-        content: opened.value.content,
-        key: { entryKey: opened.value.entryKey, epoch: record.epoch },
-        ...(opened.value.gone && { gone: true as const }),
-      });
-    // The version the device already has is no news; an older one is a rollback (E-13)
-    else if (opened.error !== "stale" || record.version < knownVersion)
-      refused.push({
-        entryId: record.entryId,
-        version: record.version,
-        error: opened.error === "stale" ? "rollback" : opened.error,
-      });
-  }
+  const take = taking(ctx, known, refused);
+  const unlocked = () => {
+    if (locked?.()) throw new Error("locked"); // i18n-ignore: never shown
+  };
+  await inTurns(inVersionOrder(records), (record) => {
+    unlocked();
+    take(record);
+  });
+  unlocked();
   // Deleting is a signed tombstone (P-09); an entry that just vanishes is hidden, not gone
   const shown = new Set(records.map((record) => idKey(record.entryId)));
   for (const mine of device.known.values())

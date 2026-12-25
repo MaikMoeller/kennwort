@@ -27,6 +27,14 @@ export const checkedPasswords = (entry: WithFields): string[] =>
 /** Whether one of the entry's checked passwords is weak (K-501 marks them in an import's preview) */
 export const hasWeakPassword = (entry: WithFields) => checkedPasswords(entry).some(isWeak);
 
+/** The same per entry, worked out once: every load of a vault asks again for all entries (#293) */
+const weakEntries = new WeakMap<ShownEntry, boolean>();
+const isWeakEntry = (entry: ShownEntry) => {
+  const weak = weakEntries.get(entry) ?? hasWeakPassword(entry);
+  weakEntries.set(entry, weak);
+  return weak;
+};
+
 /**
  * For every password, the entries it is used in, by ID: an entry shared with this account whose
  * vault it is in as well is there twice and still one
@@ -66,7 +74,7 @@ export const markToChange = (
     const reused = Math.max(0, ...values.map((value) => users.get(value)?.size ?? 0));
     return {
       ...entry,
-      weak: hasWeakPassword(entry),
+      weak: isWeakEntry(entry),
       reused: reused > 1 ? reused : 0,
       expiresIn: entry.expires === undefined ? undefined : daysUntil(entry.expires, today),
     };
