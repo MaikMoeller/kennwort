@@ -39,7 +39,7 @@ export const parsedRecords = async (body: unknown): Promise<EntryRecord[]> => {
   if (!Array.isArray(body)) return [];
   const records: EntryRecord[] = [];
   await inTurns(body, (item) => {
-        const record = EntryRecord.safeParse(item);
+    const record = EntryRecord.safeParse(item);
     if (record.success) records.push(record.data);
   });
   return records;
