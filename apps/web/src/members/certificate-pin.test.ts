@@ -2,12 +2,11 @@
 // company root. A lying server, together with someone who saw Anna's old invitation link, then lists
 // her as not confirmed yet, with other keys under the same invitation. Jonas's account knows Anna's
 // keys: he must not certify the other ones under the new root.
-import { createAccount, emptyState, encodeBytes, invitationMac } from "@kennwort/core";
+import { createAccount, emptyState, invitationMac } from "@kennwort/core";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { derive } from "../session/session.test-kit.ts";
-import type { Opened } from "../session/session.ts";
-import { annaRow, jonasCompany, ownerRow, server } from "./members.test-kit.ts";
-import { confirm, loadMembers, type MembersDeps, setRole } from "./members.ts";
+import { annaRow, jonasCompany, loadListed, ownerRow, server } from "./members.test-kit.ts";
+import { confirm, type MembersDeps, setRole } from "./members.ts";
 
 // The role and the new root go out one right after the other, within the same second
 beforeEach(() => void vi.useFakeTimers({ toFake: ["Date"], now: Date.UTC(2026, 11, 24, 9) }));
@@ -33,25 +32,17 @@ it("certifies no other keys for a member it confirmed, after her role and the ro
       return s.api.changeRole(token, certificate, grant, recovery);
     },
   };
-  const load = async () => {
-    const opened = jonas.session.opened() as Opened;
-    const loaded = await loadMembers(api, opened, jonas.session.updateState);
-    if (!loaded.ok) throw new Error(loaded.error);
-    const { views, me } = loaded.value;
-    const anna = views.find((v) => encodeBytes(v.accountId) === encodeBytes(row.id));
-    if (!anna) throw new Error("Anna is not listed");
-    return { views, me, anna };
-  };
+  const load = () => loadListed(api, jonas, row);
   const confirmAnna = async () => {
-    const { anna, me, views } = await load();
-    return confirm(api, jonas.session, anna, me, views);
+    const { listed, me, views } = await load();
+    return confirm(api, jonas.session, listed, me, views);
   };
 
   expect(await confirmAnna()).toEqual({ ok: true });
-  expect(await setRole(api, jonas.session, (await load()).anna, "admin")).toBe(true);
-  expect(await setRole(api, jonas.session, (await load()).anna, "member")).toBe(true);
+  expect(await setRole(api, jonas.session, (await load()).listed, "admin")).toBe(true);
+  expect(await setRole(api, jonas.session, (await load()).listed, "member")).toBe(true);
   expect(s.calls).toContain("root");
-  expect((await load()).anna.status).toBe("certified");
+  expect((await load()).listed.status).toBe("certified");
 
   // The attack: Anna's account with the attacker's keys, bound to the secret of her old link
   const { upload } = createAccount(
