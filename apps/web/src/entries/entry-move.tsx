@@ -19,7 +19,7 @@ export type MoveDeps = {
   targets: () => TargetVault[];
   moveEntries: (from: string, entryIds: string[], to: string) => Promise<MoveResult>;
 };
-/** Every move made, what did not move or is in both vaults now, and the first failure of a vault */
+/** Every move made, what did not move, is in both vaults now or was gone meanwhile, and the first failure of a vault */
 export type MoveOutcome = Moved & { error?: SaveError };
 
 /** Where these entries can go: a vault to write in that not all of them are in already */
@@ -36,7 +36,7 @@ export const moveAll = async (
   to: string,
 ): Promise<MoveOutcome> => {
   const elsewhere = entries.filter((entry) => entry.vault !== to);
-  const all: MoveOutcome = { moved: [], notMoved: [], notDeleted: [] };
+  const all: MoveOutcome = { moved: [], notMoved: [], notDeleted: [], gone: [] };
   for (const [from, inVault] of Map.groupBy(elsewhere, (entry) => entry.vault)) {
     const ids = inVault.map((entry) => entry.id);
     const done = await deps.moveEntries(from, ids, to);
@@ -48,6 +48,7 @@ export const moveAll = async (
     all.moved.push(...done.value.moved);
     all.notMoved.push(...done.value.notMoved);
     all.notDeleted.push(...done.value.notDeleted);
+    all.gone.push(...done.value.gone);
   }
   return all;
 };
@@ -59,7 +60,7 @@ const titlesOf = (entries: readonly ShownEntry[], ids: readonly string[]) =>
     .map((entry) => m.move_quoted({ title: entry.title }))
     .join(", ");
 
-/** What a move that worked in part did: what is in both vaults now, and what stayed */
+/** What a move that worked in part did: what is in both vaults now, what stayed, what was gone */
 const MoveReport = (props: {
   entries: ShownEntry[];
   outcome: MoveOutcome;
@@ -72,6 +73,9 @@ const MoveReport = (props: {
       </Show>
       <Show when={props.outcome.notMoved.length > 0}>
         <p>{m.move_not_moved({ titles: titlesOf(props.entries, props.outcome.notMoved) })}</p>
+      </Show>
+      <Show when={props.outcome.gone.length > 0}>
+        <p>{m.move_gone({ titles: titlesOf(props.entries, props.outcome.gone) })}</p>
       </Show>
     </div>
     <DialogFooter>
@@ -117,7 +121,8 @@ const MoveForm = (props: {
 
 /**
  * Asks for the target and moves. Nothing moved: the form stays and says why. All of it moved and
- * deleted: closed. Some of it: the dialog says what is in both vaults now or did not move.
+ * deleted: closed. Some of it: the dialog says what is in both vaults now, did not move
+ * or was gone.
  */
 const MoveDialog = (props: {
   entries: ShownEntry[];
@@ -132,8 +137,9 @@ const MoveDialog = (props: {
     setError(undefined);
     const done = await moveAll(props.deps, props.entries, to);
     setBusy(false);
+    const { notMoved, notDeleted, gone } = done;
     if (done.moved.length === 0) return setError(done.error ?? "not-saved");
-    const whole = done.notMoved.length === 0 && done.notDeleted.length === 0;
+    const whole = notMoved.length + notDeleted.length + gone.length === 0;
     if (!whole) return setPartly({ to, value: done });
     props.onClose({ to, value: done });
   };

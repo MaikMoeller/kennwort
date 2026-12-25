@@ -1,109 +1,14 @@
-import { createEntryStore, type ServerFor } from "@kennwort/client/entries/entry-store.ts";
-import { loadVaults, newVault } from "@kennwort/client/vaults/vaults.ts";
-import {
-  type EntryContent,
-  encodeBytes,
-  isTombstone,
-  memoryServer,
-  type SyncServer,
-} from "@kennwort/core";
-import { passkeyContent } from "@kennwort/core/webauthn";
+import { newVault } from "@kennwort/client/vaults/vaults.ts";
+import { encodeBytes, isTombstone } from "@kennwort/core";
 import { flush } from "solid-js";
 import { describe, expect, it } from "vitest";
 import { annaInBuero } from "../vaults/exit.test-kit.ts";
 import { exitVault } from "../vaults/exit.ts";
-import { jonasWithVaults } from "../vaults/vaults.test-kit.ts";
-import { loginContent } from "./entries.test-kit.ts";
+import { login, passkey, twoVaults } from "./entry-store-move.test-kit.ts";
 
 // Issue 176, part 2: an entry moves to another vault this account may edit in. It is sealed anew
 // under the target's key as a new entry there, with everything it holds (its change marks too:
 // packages/core/src/sync/move.test.ts), and a tombstone ends it in the vault it came from. Several entries move, or go to the trash, in one step.
-
-const names = { username: "Benutzername", password: "Passwort", website: "Website" };
-const login = (title: string): EntryContent => ({
-  ...loginContent({ title, username: "jonas", password: "Neu-2027!", website: "" }, names),
-  tags: ["Bank", "Büro"],
-  favorite: true,
-  history: [{ fieldId: "password", value: "Alt-2026!", replacedAt: 1_800_000_000 }],
-});
-const passkey = passkeyContent({
-  rpId: "portal.weber-haustechnik.test",
-  rpName: "Großhandel Portal",
-  username: "jonas.weber",
-  displayName: "Jonas Weber",
-  userHandle: new Uint8Array(8).fill(7),
-  credentialId: new Uint8Array(16).fill(9),
-  key: new Uint8Array(32).fill(3),
-});
-
-/** One memory server per vault; `down` names vaults whose server does not answer */
-const servers = () => {
-  const byVault = new Map<string, ReturnType<typeof memoryServer>>();
-  const down = new Set<string>();
-  const serverFor: ServerFor = (_token, vaultId) => {
-    const key = encodeBytes(vaultId);
-    const real = byVault.get(key) ?? memoryServer();
-    byVault.set(key, real);
-    const failing = () => {
-      throw new TypeError("Failed to fetch");
-    };
-    const server: SyncServer = {
-      pull: async () => (down.has(key) ? failing() : real.pull()),
-      push: async (record) => (down.has(key) ? failing() : real.push(record)),
-      versions: async (entryId) => real.versions(entryId),
-    };
-    return server;
-  };
-  return { serverFor, byVault, down };
-};
-
-/** Jonas with the vaults Büro and Buchhaltung; Sparkasse, Telekom and a passkey lie in Büro */
-const twoVaults = async () => {
-  const w = await jonasWithVaults();
-  const buero = await newVault(w.api, w.c.session, "Büro");
-  const books = await newVault(w.api, w.c.session, "Buchhaltung");
-  if (!buero.ok || !books.ok) throw new Error("no vaults");
-  const loaded = await loadVaults(w.api, w.c.session);
-  if (!loaded.ok) throw new Error(loaded.error);
-  const s = servers();
-  const open = async (vaults = loaded.value.vaults) => {
-    const store = createEntryStore(s.serverFor, w.c.session);
-    await store.load(vaults, loaded.value.trust);
-    flush();
-    return store;
-  };
-  const store = await open();
-  const ids: string[] = [];
-  for (const content of [login("Sparkasse"), login("Telekom"), passkey]) {
-    const saved = await store.save(buero.value, content);
-    if (!saved.ok) throw new Error(saved.error);
-    ids.push(saved.value);
-  }
-  const [bank = "", telekom = "", key = ""] = ids;
-  /** The entries of a vault as a store shows them, by title */
-  const inVault = (of: typeof store, vault: string) => {
-    flush();
-    return of
-      .entries()
-      .filter((e) => e.vaultIdText === vault)
-      .map((e) => e.content.title)
-      .sort();
-  };
-  const readOnly = (vault: string) =>
-    loaded.value.vaults.map((v) => (v.idText === vault ? { ...v, role: "read" as const } : v));
-  return {
-    ...s,
-    store,
-    open,
-    inVault,
-    readOnly,
-    buero: buero.value,
-    books: books.value,
-    bank,
-    telekom,
-    key,
-  };
-};
 
 describe("moving entries to another vault", () => {
   it("moves an entry with its fields, earlier passwords, tags and favorite", async () => {
@@ -199,7 +104,7 @@ describe("moving entries to another vault", () => {
     expect(await w.store.moveEntries(w.buero, ["nope", "AAAAAAAAAAAAAAAAAAAAAA"], w.books)).toEqual(
       {
         ok: true,
-        value: { moved: [], notMoved: [], notDeleted: [] },
+        value: { moved: [], notMoved: [], notDeleted: [], gone: [] },
       },
     );
     expect(w.byVault.get(w.books)?.pull() ?? []).toEqual([]);
@@ -230,7 +135,7 @@ describe("moving entries to another vault", () => {
     const moved = await w.store.moveEntries(w.buero, [w.telekom, w.key], w.books);
     expect(moved).toEqual({
       ok: true,
-      value: { moved: [], notMoved: [w.telekom, w.key], notDeleted: [] },
+      value: { moved: [], notMoved: [w.telekom, w.key], notDeleted: [], gone: [] },
     });
     expect(w.inVault(w.store, w.buero)).toEqual(["Großhandel Portal", "Telekom"]);
     expect(w.byVault.get(w.buero)?.pull().filter(isTombstone).length).toBe(1);

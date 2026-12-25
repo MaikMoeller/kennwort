@@ -192,7 +192,9 @@ at the moment, the dialog names the entries: they are then in both vaults, and K
 the deletion by itself. Delete them in the old vault if you no longer need them there.
 
 If someone else changes the entry in the old vault while you are moving it, that change
-is lost with the deletion.
+is lost with the deletion. If someone else, or you on another device, deletes the entry there for good or
+moves it to another vault at that moment, the dialog names it. Your copy stays in the new vault, as it could
+be the only one left: check whether you need it, or have it twice.
 
 ### Several entries at once { #mehrere-eintrage-auf-einmal }
 

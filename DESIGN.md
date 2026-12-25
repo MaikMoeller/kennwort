@@ -96,8 +96,9 @@ noch einmal fragt). Wer nur liest, sieht auch den Papierkorb nicht.
 **Eintrag verschieben**: ein Dialog `md` mit dem Titel des Eintrags (oder „N Einträge
 verschieben“), einem Satz dazu, was Verschieben heißt, der Auswahl „Ziel-Tresor“ und „Verschieben“
 als Hauptaktion; nicht `destructive`, der Eintrag bleibt erhalten. Gelingt nur ein Teil, nennt der
-Dialog statt der Auswahl die Einträge, die jetzt in beiden Tresoren stehen oder nicht verschoben
-sind (`role="status"`), mit „Schließen“; gelingt nichts, bleibt die Auswahl mit dem Grund darunter.
+Dialog statt der Auswahl die Einträge, die jetzt in beiden Tresoren stehen, nicht verschoben
+sind oder im alten Tresor inzwischen fehlten (`role="status"`), mit „Schließen“; gelingt
+nichts, bleibt die Auswahl mit dem Grund darunter.
 
 **Mehrere Einträge**: „Auswählen“ (Ghost-Knopf neben „Neu“, mit `aria-pressed`, dann „Fertig“)
 macht aus der Liste eine Liste von Checkboxen; was die Person nicht ändern darf, ist ausgegraut.

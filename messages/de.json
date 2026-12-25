@@ -1482,6 +1482,7 @@
   "move_quoted": "„{title}“",
   "move_not_deleted": "Im Ziel-Tresor, aber im alten Tresor nicht gelöscht: {titles}. Diese Einträge stehen jetzt in beiden Tresoren; lösche sie im alten Tresor, wenn du sie dort nicht mehr brauchst.",
   "move_not_moved": "Nicht verschoben: {titles}. Sie stehen weiter in ihrem Tresor; versuch es noch einmal.",
+  "move_gone": "Im Ziel-Tresor, aber im alten Tresor nicht mehr da: {titles}. Vielleicht wurden diese Einträge auf einem anderen Gerät oder von jemand anderem gelöscht oder verschoben. Die Kopie im Ziel-Tresor bleibt, sie könnte die einzige sein: Sieh nach, ob du sie brauchst oder ob sie doppelt ist.",
   "move_error_unreachable": "Der Server ist nicht erreichbar. Im alten Tresor wurde nichts gelöscht.",
   "move_no_vault": "Es gibt gerade keinen anderen Tresor, in den du schreiben kannst.",
   "list_select": "Auswählen",

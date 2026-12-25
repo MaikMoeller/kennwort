@@ -175,6 +175,11 @@ export type Pulled = {
   blocked?: "stale-key" | "rotation-due";
   /** A limit of the server kept a change queued (#181): the first one it named */
   limit?: PushRefusal;
+  /**
+   * Entries whose change ended without a version the server confirmed to this device: a tombstone
+   * found there may be anyone's, this device's own too if an earlier answer was lost
+   */
+  settled?: readonly Uint8Array[];
 };
 
 /** The key a record of this epoch was sealed under, if the device holds it; else the current one */
@@ -338,7 +343,7 @@ const pushChange = async (
   let state = start;
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
     const current = state.device.known.get(idKey(op.entryId));
-    if (isSettled(op, current)) return { state, done: true };
+    if (isSettled(op, current)) return { state, done: true, settled: true };
     const version = Math.max(current?.version ?? 0, refusedAbove(state.refused, op.entryId)) + 1;
     const next = nextVersion(op, ctx, current, version);
     const pushed = await server.push(next.record);
@@ -368,16 +373,19 @@ export const sync = async (
   const seen = [state.refused];
   const left: Pending[] = [];
   const limits: PushRefusal[] = [];
+  const settled: Uint8Array[] = [];
   for (const op of state.device.queue) {
     const result = await pushChange(state, op, server, ctx, seen);
     state = result.state;
     if (!result.done) left.push(op);
     if (result.limit) limits.push(result.limit);
+    if (result.settled) settled.push(op.entryId);
   }
   const [limit] = limits;
   return {
     device: { ...state.device, queue: left },
     refused: allRefused(seen),
     ...(limit ? { limit } : {}),
+    ...(settled.length > 0 ? { settled } : {}),
   };
 };

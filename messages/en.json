@@ -1482,6 +1482,7 @@
   "move_quoted": "“{title}”",
   "move_not_deleted": "In the target vault, but not deleted in the old one: {titles}. These entries are now in both vaults; delete them in the old vault if you no longer need them there.",
   "move_not_moved": "Not moved: {titles}. They are still in their vault; try again.",
+  "move_gone": "In the target vault, but no longer in the old vault: {titles}. These entries may have been deleted or moved on another device or by someone else. The copy in the target vault stays, as it could be the only one: check whether you need it or have it twice.",
   "move_error_unreachable": "The server cannot be reached. Nothing was deleted in the old vault.",
   "move_no_vault": "There is no other vault you can write to right now.",
   "list_select": "Select",
