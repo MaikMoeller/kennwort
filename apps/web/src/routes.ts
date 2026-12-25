@@ -17,7 +17,8 @@ export type Route =
   | { page: "members" }
   /** „Team“: the members tab; /members and /vaults are its other addresses */
   | { page: "team" }
-  | { page: "vaults" }
+  /** The people and rights of the vaults; `vault` names the one to show (#274) */
+  | { page: "vaults"; vault?: string }
   | { page: "import" }
   | { page: "export" }
   /** Einstellungen → „Protokoll“ (#184): the company's audit log, for owners and admins */
@@ -59,6 +60,8 @@ const filterPath = (filter: ListFilter) =>
 export const routePath = (route: Route): string => {
   if (route.page === "invite") return `/invite/${encodeURIComponent(route.id)}`;
   if (route.page === "secret") return `/s/${encodeURIComponent(route.id)}`;
+  if (route.page === "vaults" && route.vault)
+    return `/vaults/${encodeURIComponent(route.vault)}/access`;
   if (route.page !== "entries") return route.page === "not-found" ? "/" : `/${route.page}`;
   const base = filterPath(route.filter);
   return route.entry ? `${base}/${encodeURIComponent(route.entry)}` : base;

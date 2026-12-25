@@ -6,12 +6,17 @@
 import { variants } from "../lib/variants.ts";
 
 export const toggleVariants = variants(
-  "inline-flex h-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-md px-3 text-sm font-medium whitespace-nowrap transition-colors outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-foreground disabled:pointer-events-none disabled:opacity-50 aria-pressed:bg-accent aria-pressed:text-foreground aria-[current=page]:bg-accent aria-[current=page]:text-foreground data-[state=on]:bg-accent data-[state=on]:text-foreground [&_svg]:size-4",
+  "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-md px-3 text-sm font-medium transition-colors outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-foreground disabled:pointer-events-none disabled:opacity-50 aria-pressed:bg-accent aria-pressed:text-foreground aria-[current=page]:bg-accent aria-[current=page]:text-foreground data-[state=on]:bg-accent data-[state=on]:text-foreground [&_svg]:size-4",
   {
     variant: {
       default: "bg-transparent text-muted-foreground",
       outline: "border border-border bg-transparent text-muted-foreground shadow-xs",
     },
+    // wrap: a long label breaks instead of leaving a narrow screen with a large font
+    fit: {
+      line: "h-8 shrink-0 whitespace-nowrap",
+      wrap: "min-h-8 min-w-0 py-1 text-left wrap-anywhere",
+    },
   },
-  { variant: "outline" },
+  { variant: "outline", fit: "line" },
 );

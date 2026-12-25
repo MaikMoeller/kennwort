@@ -3,6 +3,7 @@ import type { Api } from "@kennwort/client/session/api.ts";
 import { createCompany, type Derive, encodeBytes, loginKeyPair, type Stored } from "@kennwort/core";
 import { formatSecretKey, passphraseKeysWith } from "@kennwort/crypto";
 import { vi } from "vitest";
+import { onlyDeviceItem } from "../device-disk.ts";
 import type { SessionArea } from "../session-keys.ts";
 import type { AlarmsApi } from "./auto-lock.ts";
 import { createPopupAccount, type PopupAccountDeps } from "./popup-account.ts";
@@ -98,12 +99,14 @@ export const popupSetup = (overrides: Partial<PopupAccountDeps> = {}) => {
   const server = accountServer();
   const area = memoryArea();
   const disk = memoryArea();
+  const deviceDisk = memoryArea();
   const alarms = fakeAlarms();
   let clock = 1_000_000;
   const apiFor = vi.fn((_device: DeviceRecord) => server.api);
   const deps: PopupAccountDeps = {
     area,
     disk,
+    deviceDisk: onlyDeviceItem(deviceDisk),
     alarms: alarms.api,
     apiFor,
     derive,
@@ -122,6 +125,8 @@ export const popupSetup = (overrides: Partial<PopupAccountDeps> = {}) => {
     server,
     area,
     disk,
+    /** What lies behind device-disk.ts: the account remembered over a restart (#269) */
+    deviceDisk,
     alarms,
     deps,
     input,

@@ -1,9 +1,15 @@
 import { type ShownEntry, shown } from "@kennwort/client/entries/entries.ts";
 import { describe, expect, it } from "vitest";
 import { markToChange } from "../entries/to-change.ts";
-import { leakedByEntry, overviewOf, passwordsToCheck, reportOf } from "./overview.ts";
+import {
+  itemsToChange,
+  leakedByEntry,
+  needsNewPassword,
+  passwordsToCheck,
+  reportOf,
+} from "./overview.ts";
 
-// K-603: the security overview's lists and the monthly report, from the marked entries
+// K-603: the security overview's list and the monthly report, from the marked entries
 const login = (id: string, vault: string, password: string, extra: Partial<ShownEntry> = {}) => ({
   ...shown({
     idText: id,
@@ -33,20 +39,105 @@ const entries = markToChange([
   }),
   login("Geteilt", "fremd", "Hallo123", { sharedBy: "Anna" }),
 ]);
-const ids = (list: ShownEntry[]) => list.map((entry) => entry.id);
+const NONE = new Map<string, number>();
+const reasonsOf = (list: readonly ShownEntry[], leaked = NONE) =>
+  itemsToChange(list, leaked).map((item) => [item.entry.id, item.reasons]);
 
-describe("overviewOf", () => {
-  it("lists weak, reused, leaked and marked entries by title, without shared ones", () => {
-    const leaked = new Map([["Sparkasse", 3]]);
-    const overview = overviewOf(entries, leaked);
-    expect(ids(overview.weak)).toEqual(["Mail info@"]);
-    expect(ids(overview.reused)).toEqual(["NAS", "Router"]);
-    expect(ids(overview.leaked)).toEqual(["Sparkasse"]);
-    expect(ids(overview.marked)).toEqual(["DATEV"]);
+// #273: one row per entry with all its reasons, the most urgent first
+describe("itemsToChange", () => {
+  const mark = { marks: [{ account: "max", at: 1, fields: ["Passwort"] }] };
+
+  it("lists every entry once with all its reasons, without shared ones and those in order", () => {
+    const both = markToChange([
+      login("Mail", "buero", "sommer2019"),
+      login("DATEV", "buero", "sommer2019"),
+      login("Tresor", "buero", "Kessel-Pumpe-Rohr-7!"),
+      login("Geteilt", "fremd", "sommer2019", { sharedBy: "Anna" }),
+    ]);
+    expect(reasonsOf(both, new Map([["Mail", 412]]))).toEqual([
+      ["Mail", ["leaked", "reused", "weak"]],
+      ["DATEV", ["reused", "weak"]],
+    ]);
   });
 
-  it("lists nothing leaked before a check", () => {
-    expect(overviewOf(entries, new Map()).leaked).toEqual([]);
+  it("orders by leaked, someone left, expiring within 7 days, reused, weak, expiring later", () => {
+    const list = markToChange(
+      [
+        login("A später", "v", "Kessel-Pumpe-Rohr-1!", { expires: "2026-12-19" }),
+        login("B schwach", "v", "sommer2019"),
+        login("C mehrfach", "v", shared),
+        login("D mehrfach", "v", shared),
+        login("E dringend", "v", "Kessel-Pumpe-Rohr-2!", { expires: "2026-12-18" }),
+        login("F Austritt", "v", "Kessel-Pumpe-Rohr-3!", mark),
+        login("G Datenleck", "v", "Kessel-Pumpe-Rohr-4!"),
+        login("H nichts", "v", "Kessel-Pumpe-Rohr-5!"),
+      ],
+      "2026-12-11",
+    );
+    expect(reasonsOf(list, new Map([["G Datenleck", 1]]))).toEqual([
+      ["G Datenleck", ["leaked"]],
+      ["F Austritt", ["marked"]],
+      ["E dringend", ["expiring"]],
+      ["C mehrfach", ["reused"]],
+      ["D mehrfach", ["reused"]],
+      ["B schwach", ["weak"]],
+      ["A später", ["expiring"]],
+    ]);
+  });
+
+  it("puts the entry with a further reason first where the most urgent one is the same", () => {
+    const list = markToChange([
+      login("A", "v", "Kessel-Pumpe-Rohr-1!"),
+      login("B", "v", "sommer2019"),
+      login("C", "v", "Kessel-Pumpe-Rohr-3!", mark),
+    ]);
+    const leaked = new Map([
+      ["A", 9000],
+      ["B", 1],
+      ["C", 1],
+    ]);
+    expect(reasonsOf(list, leaked)).toEqual([
+      ["C", ["leaked", "marked"]],
+      ["B", ["leaked", "weak"]],
+      ["A", ["leaked"]],
+    ]);
+  });
+
+  it("puts the nearest expiry first, then the title, and ignores a day still far away", () => {
+    const list = markToChange(
+      [
+        login("Zertifikat", "v", "Kessel-Pumpe-Rohr-1!", { expires: "2027-01-10" }),
+        login("Domain", "v", "Kessel-Pumpe-Rohr-2!", { expires: "2026-12-18" }),
+        login("Alt", "v", "Kessel-Pumpe-Rohr-3!", { expires: "2026-12-01" }),
+        login("Avira", "v", "Kessel-Pumpe-Rohr-4!", { expires: "2026-12-18" }),
+        login("Lizenz", "v", "Kessel-Pumpe-Rohr-5!", { expires: "2027-01-11" }),
+        login("Mail", "v", "sommer2019"),
+        login("Bank", "v", "herbst2019", { expires: "2027-06-01" }),
+      ],
+      "2026-12-11",
+    );
+    expect(itemsToChange(list, NONE).map((item) => item.entry.id)).toEqual([
+      "Alt",
+      "Avira",
+      "Domain",
+      "Bank",
+      "Mail",
+      "Zertifikat",
+    ]);
+  });
+
+  it("asks for a new password for every reason but an expiry, which a later date settles", () => {
+    const list = markToChange(
+      [
+        login("Zertifikat", "v", "Kessel-Pumpe-Rohr-1!", { expires: "2026-12-12" }),
+        login("Mail", "v", "sommer2019", { expires: "2026-12-12" }),
+      ],
+      "2026-12-11",
+    );
+    expect(itemsToChange(list, NONE).map((i) => [i.entry.id, needsNewPassword(i)])).toEqual([
+      ["Mail", true],
+      ["Zertifikat", false],
+    ]);
   });
 });
 
@@ -104,48 +195,5 @@ describe("reportOf", () => {
       undefined,
       undefined,
     ]);
-  });
-});
-
-// #193: „Läuft bald ab“ – entries within 30 days of their expiry, the nearest first
-describe("overviewOf: expiring entries", () => {
-  const expiring = (id: string, day: string, extra: Partial<ShownEntry> = {}) => ({
-    ...shown({
-      idText: id,
-      vaultIdText: "buero",
-      role: "edit",
-      version: 1,
-      content: {
-        type: "note",
-        title: id,
-        fields: [{ id: "expires", name: "", value: day, kind: "text" }],
-        tags: [],
-        favorite: false,
-        history: [],
-      },
-    }),
-    ...extra,
-  });
-  const marked = markToChange(
-    [
-      expiring("Zertifikat", "2027-01-10"),
-      expiring("Domain", "2026-12-18"),
-      expiring("Alt", "2026-12-01"),
-      expiring("Lizenz", "2027-01-11"),
-      expiring("Avira", "2026-12-18"),
-      expiring("Geteilt", "2026-12-12", { sharedBy: "Anna" }),
-      login("Router", "technik", shared),
-    ],
-    "2026-12-11",
-  );
-
-  it("lists them by days left, then by title, without later and shared ones", () => {
-    expect(ids(overviewOf(marked, new Map()).expiring)).toEqual([
-      "Alt",
-      "Avira",
-      "Domain",
-      "Zertifikat",
-    ]);
-    expect(overviewOf(entries, new Map()).expiring).toEqual([]);
   });
 });

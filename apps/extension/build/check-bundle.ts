@@ -1,6 +1,6 @@
 /**
  * Runs after every build (package.json, "build" and "build:*"): fails when the built extension
- * uses a store besides chrome.storage.session anywhere (the one use of the disk module aside,
+ * uses a store besides chrome.storage.session anywhere (the one use of each disk module aside,
  * build/storage-rules.ts), including in the code of packages it bundles, which the guard over src/
  * cannot see, and when a built manifest breaks the rules of its
  * browser (build/manifest-rules.ts, K-407). CI builds in the unit job (`bun run build`) and before
@@ -40,7 +40,7 @@ if (builds.length === 0) problems.push("name the builds to check, e.g. chrome fi
 for (const problem of problems) console.error(problem);
 if (problems.length > 0) {
   console.error(
-    "The extension may keep data only in chrome.storage.session (and the sealed account state through src/disk-state.ts), and each manifest must suit its browser (docs/extension.md)",
+    "The extension may keep data only in chrome.storage.session (and the sealed account state through src/disk-state.ts, the device's account through src/device-disk.ts), and each manifest must suit its browser (docs/extension.md)",
   );
   process.exit(1);
 }

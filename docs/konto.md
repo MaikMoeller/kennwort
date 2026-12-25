@@ -171,8 +171,7 @@ After the account is created, Kennwort shows the name of the company and three i
 | Recovery Key, starts with `R1-` | opens your account if you forget the passphrase |
 
 The Secret Key belongs to your account, not to a single device: all your devices have
-the same one. Each remembers it when you first sign in (the extension only until you close the browser),
-so you only have to enter it on a new one.
+the same one. Each remembers it when you first sign in, so you only have to enter it on a new one.
 
 **Print** opens your browser's print dialog and puts only the sheet on paper, one A4 page.
 **Save as PDF** stores the same sheet as a file. Both carry the company name, all three items

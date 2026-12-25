@@ -67,7 +67,7 @@ The workflow “PR-Regeln” (PR rules) from the Werkbank checks every pull requ
 | `bun run lint`: Biome, list of allowed runtime packages (`allowed-dependencies.json`), at most 400 lines per file, actions and workflows pinned by commit and images by digest, every text in both languages, no patterns from Solid 1.x | CI: error |
 | Tests of the interface on Solid's dev build, every Solid diagnostic | CI: error |
 | Reproducible build, start of the server, known vulnerabilities in packages (`bun audit`) | CI: error |
-| Mutation tests at 100% in `packages/crypto` and `packages/core` | every night; a red run is fixed first |
+| Mutation tests with a threshold of 100% in `packages/crypto` and `packages/core` | every night; a red run is fixed first |
 
 Before the push, `bun <werkbank>/werkzeug/pr-regeln/pruefen.ts --titel "…" --beschreibung <datei>` reports the same in under a second (skill `beitrag`).
 

@@ -22,7 +22,7 @@ hide:
 
 <p class="showcase-claim">Kennwort is a self-hosted, end-to-end encrypted password manager for small
 teams: vaults for the team, a browser extension that fills in only after you click, a web app for the
-phone and a command line. Encryption happens on the device – your server cannot read your entries.</p>
+phone and a command line. Encryption happens on the device – your server cannot read the entries it stores.</p>
 
 [Try the demo](https://kennwort.app/demo/){ .md-button .md-button--primary } [Take the tour](#rundgang){ .md-button } [All features in detail](ueberblick.md){ .md-button }
 

@@ -19,6 +19,7 @@ export {
   verbatim,
 } from "./components/input.tsx";
 export { List, type ListItem, type ListProps } from "./components/list.tsx";
+export { Mark, type MarkProps } from "./components/mark.tsx";
 export { Menu, type MenuItem, type MenuProps } from "./components/menu.tsx";
 export { introClass, pageClass, panelClass, panelTitleClass } from "./components/page.ts";
 export { Popover, type PopoverProps } from "./components/popover.tsx";

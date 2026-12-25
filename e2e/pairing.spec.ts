@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Page } from "@playwright/test";
+import { expect, type Page, type Response } from "@playwright/test";
 import { newDevice, PASSPHRASE, setUpCompany, test, unlock } from "./account.ts";
 import { openTeam } from "./company.ts";
 
@@ -14,6 +14,18 @@ const axe = async (page: Page) => {
   ).toEqual([]);
 };
 const heading = (page: Page, name: string) => page.getByRole("heading", { level: 1, name });
+
+/**
+ * Notes what the server answered a poll. One still under way when the test ends cannot be read any
+ * more; unhandled, that fails the whole run. During the test it counts as an answer nobody expects
+ */
+const collectPoll = (response: Response, polled: string[]) => {
+  if (!response.url().endsWith("/poll")) return;
+  response.text().then(
+    (text) => polled.push(text),
+    () => polled.push("unreadable"),
+  );
+};
 
 /** The new device: from the welcome page to the QR code; returns the link and entry code it shows */
 const startPairing = async (device: Page) => {
@@ -164,9 +176,7 @@ test.describe("adding a device", { tag: "@phone" }, () => {
     const attacker = await newDevice(browser);
     // Everything the server ever answers the attacker's polls
     const polled: string[] = [];
-    attacker.on("response", (response) => {
-      if (response.url().endsWith("/poll")) void response.text().then((text) => polled.push(text));
-    });
+    attacker.on("response", (response) => collectPoll(response, polled));
     const { link, entryCode } = await startPairing(attacker);
     const nothingLeft = async () => {
       // Two more polls of the attacker's device (every four seconds)
@@ -204,9 +214,7 @@ test.describe("adding a device", { tag: "@phone" }, () => {
     await setUpCompany(page);
     const attacker = await newDevice(browser);
     const polled: string[] = [];
-    attacker.on("response", (response) => {
-      if (response.url().endsWith("/poll")) void response.text().then((text) => polled.push(text));
-    });
+    attacker.on("response", (response) => collectPoll(response, polled));
     const { link, entryCode } = await startPairing(attacker);
     const settings = page.getByRole("link", { name: "Einstellungen" }).filter({ visible: true });
     await settings.first().click();

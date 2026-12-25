@@ -74,6 +74,20 @@ const remembering = (state: AccountState, policy: UnsignedPolicy): AccountState 
 };
 
 /**
+ * The newest policy each session applied. The account state names it only once the server has
+ * written that state; an older answer arriving before would otherwise bring the old lock time back
+ */
+const applied = new WeakMap<PolicyAccount, { account: string; version: number; minutes: number }>();
+
+/** The version and lock time no older policy may replace: applied here, or in the account state */
+const newestKnown = (session: PolicyAccount, { accountId, state }: Opened) => {
+  const here = applied.get(session);
+  return here?.account === encodeBytes(accountId) && here.version > state.policy
+    ? here
+    : { version: state.policy, minutes: state.policyLock };
+};
+
+/**
  * The policy in force: the lock time from a valid policy, its version, lock time and the company's
  * name remembered for every device; when the check fails or the server is away, the last valid one
  * stays (P-07)
@@ -87,14 +101,20 @@ export const applyPolicy = async (api: PolicyDeps, session: PolicyAccount) => {
   const now = session.opened();
   if (!now || encodeBytes(now.accountId) !== encodeBytes(opened.accountId))
     return { ok: false as const, error: "unreachable" as const };
-  // A newer policy applied while this one loaded (an owner's save) wins: its lock time is in the
-  // account state by now, so a slower, older answer or a failed load falls back to that one
-  const current = loaded.ok && loaded.value.version >= now.state.policy;
-  const minutes = current ? loaded.value.lockAfterMinutes : now.state.policyLock;
+  // A newer policy applied while this one loaded (an owner's save) wins: a slower, older answer or
+  // a failed load falls back to that one
+  const newest = newestKnown(session, now);
+  const current = loaded.ok && loaded.value.version >= newest.version;
+  const minutes = current ? loaded.value.lockAfterMinutes : newest.minutes;
   session.setLockAfter(minutes * MINUTE);
   if (!loaded.ok) return loaded;
   if (!current) return { ok: false as const, error: "older" as const };
   const policy = loaded.value;
+  applied.set(session, {
+    account: encodeBytes(now.accountId),
+    version: policy.version,
+    minutes: policy.lockAfterMinutes,
+  });
   if (isNews(opened.state, policy))
     await session.updateState(api, (state) =>
       isNews(state, policy) ? remembering(state, policy) : undefined,

@@ -1,42 +1,34 @@
 /**
- * The list of entries: title of the list, search ("/"), on the phone the filter chips with the
- * choice of a vault, and in every row there the entry's vault, which the desktop has in the sidebar
- * and the detail; choosing an entry opens it in the URL, so the phone shows it on its own screen
- * (DESIGN.md, Aufbau)
+ * The list of entries: title of the list, search ("/"), below lg, where there is no sidebar, the
+ * filter chips with the choice of a vault, and on the phone in every row the entry's vault, which
+ * wider screens have in the sidebar or the detail; choosing an entry opens it in the URL, so the
+ * phone shows it on its own screen (DESIGN.md, Aufbau)
  */
 
 import type { ShownEntry } from "@kennwort/client/entries/entries.ts";
-import { entryIcon } from "@kennwort/client/entries/entry-icon.ts";
 import {
-  Badge,
   Button,
-  buttonClass,
   cn,
   Icon,
-  List,
   type ListItem,
   m,
   SearchInput,
   selectClass,
+  type Toasts,
   toggleVariants,
 } from "@kennwort/ui";
-import { Plus, Trash2, Users } from "@kennwort/ui/icons";
+import { Plus, Trash2 } from "@kennwort/ui/icons";
 import { createMemo, createSignal, For, Show } from "solid-js";
-import { expiresUrgently, toChange } from "../entries/to-change.ts";
 import { shownEntries, toChangeCount } from "../filter.ts";
 import type { Waiting } from "../members/own-status.ts";
 import type { Navigation } from "../navigation.ts";
 import { type ListFilter, routePath } from "../routes.ts";
+import { CopyList } from "./entry-copy.tsx";
+import { createRows } from "./entry-rows.tsx";
 import { type Bulk, SelectList, SelectToggle, selectable } from "./entry-select.tsx";
 import { FirstSteps, WaitingNotice } from "./first-start.tsx";
 import { Link } from "./link.tsx";
-
-/** A vault the app loaded (K-305) */
-export type ShownVault = { idText: string; name: string | undefined };
-
-/** How many people a vault has, where the app loaded its log; one (personal) where not */
-export const membersOf = (vault: ShownVault) =>
-  (vault as { log?: { members?: ReadonlyMap<string, unknown> } }).log?.members?.size ?? 1;
+import { membersOf, type ShownVault, VaultAccess } from "./vault-access.tsx";
 
 /** A loaded vault as sidebar and phone name it; `members` counts its people where the app loaded its log */
 type ListedVault = { id: string; name: string; members: number };
@@ -54,32 +46,6 @@ export const listedVaults = (loaded: ShownVault[] | undefined): ListedVault[] =>
   return [...all.filter((v) => v.members <= 1), ...all.filter((v) => v.members > 1)];
 };
 
-/** A shared vault's „Zugriff“: who sees it, on its tab of the team page */
-const VaultAccess = (props: {
-  nav: Navigation;
-  filter: ListFilter;
-  vaults?: ShownVault[] | undefined;
-}) => {
-  const vault = () => {
-    const f = props.filter;
-    return f.kind === "vault" ? props.vaults?.find((v) => v.idText === f.id) : undefined;
-  };
-  return (
-    <Show when={vault() && membersOf(vault() as ShownVault) > 1 ? vault() : undefined}>
-      {(shared) => (
-        <Link
-          nav={props.nav}
-          href="/vaults"
-          label={m.vault_access_of({ name: shared().name ?? m.vaults_unnamed() })}
-          class={cn(buttonClass({ size: "sm" }), "h-11 md:h-7")}
-        >
-          <Icon icon={Users} /> {m.vault_access()} · {membersOf(shared())}
-        </Link>
-      )}
-    </Show>
-  );
-};
-
 export const listTitle = (filter: ListFilter, vaults: ShownVault[] = []) =>
   filter.kind === "all"
     ? m.nav_all()
@@ -91,7 +57,7 @@ export const listTitle = (filter: ListFilter, vaults: ShownVault[] = []) =>
           ? m.nav_shared()
           : (vaults.find((v) => v.idText === filter.id)?.name ?? m.vaults_unnamed());
 
-/** The phone's filters; "Mit mir geteilt" only once something is shared with this account */
+/** The filters below lg; "Mit mir geteilt" only once something is shared with this account */
 const chips = (entries: readonly ShownEntry[], security: boolean) => [
   { href: "/entries", kind: "all", label: m.chip_all() },
   { href: "/favorites", kind: "favorites", label: m.nav_favorites() },
@@ -111,7 +77,7 @@ const chips = (entries: readonly ShownEntry[], security: boolean) => [
   ...(security ? [{ href: "/security", kind: "security", label: m.nav_security() }] : []),
 ];
 
-/** The phone's way to one vault: a native selection beside the chips, chosen by the URL like them */
+/** The way to one vault below lg: a native selection beside the chips, chosen by the URL like them */
 const VaultChoice = (props: {
   nav: Navigation;
   filter: ListFilter;
@@ -122,11 +88,14 @@ const VaultChoice = (props: {
     <select
       aria-label={m.list_vault()}
       // Chosen like a chip that is on, by the attribute and not by a second background class
-      class={cn(selectClass, "max-w-full data-[state=on]:bg-accent")}
+      // 44 px up to lg: a tablet is tapped too, where selectClass alone is 32 px from md
+      class={cn(selectClass, "max-w-full data-[state=on]:bg-accent md:max-lg:h-11")}
       data-state={chosen() ? "on" : "off"}
       value={chosen()}
       onChange={(event) => {
         const id = event.currentTarget.value;
+        // The URL says what is chosen: a guard (unsaved changes beside the list) may keep it
+        event.currentTarget.value = chosen();
         props.nav.go(
           routePath({ page: "entries", filter: id ? { kind: "vault", id } : { kind: "all" } }),
         );
@@ -146,40 +115,14 @@ const VaultChoice = (props: {
   );
 };
 
-/** A row of the list; under md it names where the entry lies: its vault, or who shared it */
-const rowOf = (entry: ShownEntry, nameOf: (vaultId: string) => string): ListItem => ({
-  id: entry.id,
-  label: entry.title,
-  description: () => (
-    <>
-      <span class="md:hidden">
-        {entry.sharedBy === undefined
-          ? nameOf(entry.vault)
-          : m.detail_shared_by({ name: entry.sharedBy })}
-        {entry.subtitle ? " · " : ""}
-      </span>
-      {entry.subtitle}
-    </>
-  ),
-  leading: () => (
-    <span class="grid size-10 shrink-0 place-items-center rounded-lg border border-border md:size-8">
-      <Icon icon={entryIcon[entry.type]} />
-    </span>
-  ),
-  // Red in the last week before an entry expires and after it (#193)
-  trailing: toChange(entry)
-    ? () => <Badge tone={expiresUrgently(entry) ? "danger" : "warning"}>{m.badge_change()}</Badge>
-    : undefined,
-});
-
-/** The phone's filters: the chips and the choice of a vault */
+/** The chips and the choice of a vault, which the sidebar replaces from lg */
 const Filters = (props: {
   nav: Navigation;
   filter: ListFilter;
   chips: ReturnType<typeof chips>;
   vaults?: ShownVault[] | undefined;
 }) => (
-  <nav aria-label={m.list_filters()} class="flex flex-wrap gap-2 md:hidden">
+  <nav aria-label={m.list_filters()} class="flex flex-wrap gap-2 lg:hidden">
     <For each={props.chips}>
       {(chip) => (
         <Link
@@ -228,15 +171,18 @@ const Rows = (props: {
   onOpen: (id: string) => void;
   bulk: Bulk | undefined;
   onDone: () => void;
+  toasts: Toasts;
 }) => (
   <Show
     when={props.bulk}
     fallback={
-      <List
+      <CopyList
         label={props.label}
+        entries={props.entries}
         selected={props.selected}
-        onSelect={props.onOpen}
+        onOpen={props.onOpen}
         items={props.items}
+        toasts={props.toasts}
       />
     }
   >
@@ -261,6 +207,36 @@ const TrashLink = (props: { trash?: { count: number; onOpen: () => void } | unde
   </Show>
 );
 
+/** The search and, for an open vault, the way to its people beside it (#274) */
+const SearchRow = (props: {
+  nav: Navigation;
+  filter: ListFilter;
+  vaults?: ShownVault[] | undefined;
+  search: string;
+  onSearch: (text: string) => void;
+  /** The first hit: Enter or ArrowDown opens it (issue 199) */
+  first: ShownEntry | undefined;
+}) => (
+  <div class="flex gap-2">
+    <div class="min-w-0 flex-1">
+      <SearchInput
+        label={m.list_search()}
+        placeholder={m.list_search_placeholder()}
+        shortcut="/"
+        value={props.search}
+        onInput={(event) => props.onSearch(event.currentTarget.value)}
+        onKeyDown={(event) => {
+          const first = props.first;
+          if ((event.key !== "Enter" && event.key !== "ArrowDown") || !first) return;
+          event.preventDefault();
+          props.nav.go(routePath({ page: "entries", filter: props.filter, entry: first.id }));
+        }}
+      />
+    </div>
+    <VaultAccess nav={props.nav} filter={props.filter} vaults={props.vaults} />
+  </div>
+);
+
 export const EntryList = (props: {
   nav: Navigation;
   filter: ListFilter;
@@ -270,10 +246,12 @@ export const EntryList = (props: {
   vaultName?: ((id: string) => string) | undefined;
   /** The entries from the vaults (K-306); the demo's while the app gives none */
   entries?: ShownEntry[] | undefined;
+  /** Where a copy from a row says what was copied (#270) */
+  toasts: Toasts;
   onNew?: (() => void) | undefined;
   /** The editor has the screen on a phone (a new entry): the list steps aside */
   covered?: boolean | undefined;
-  /** Whether the security overview is there to link to, as a chip on the phone */
+  /** Whether the security overview is there to link to, as a chip below lg */
   security?: boolean | undefined;
   /** The trash of this list (issue 176): how many entries it holds and how to open it */
   trash?: { count: number; onOpen: () => void } | undefined;
@@ -288,14 +266,13 @@ export const EntryList = (props: {
   const [selecting, setSelecting] = createSignal(false);
   const all = () => props.entries ?? [];
   const shown = createMemo(() => shownEntries(all(), props.filter, search()));
-  const items = createMemo(() =>
-    shown().map((entry) => rowOf(entry, props.vaultName ?? (() => m.vaults_unnamed()))),
-  );
+  const row = createRows((id) => props.vaultName?.(id) ?? m.vaults_unnamed());
+  const items = createMemo(() => shown().map(row));
   return (
     <section
       aria-labelledby="list-title"
       class={cn(
-        "min-h-0 w-full flex-col border-border md:w-85 md:shrink-0 md:border-r",
+        "min-h-0 w-full flex-col border-border md:w-78 md:border-r xl:w-85",
         // One display class only: with flex and hidden both set, the CSS order decides
         props.selected || props.covered ? "hidden md:flex" : "flex",
       )}
@@ -311,7 +288,6 @@ export const EntryList = (props: {
           >
             {listTitle(props.filter, props.vaults)}
           </h1>
-          <VaultAccess nav={props.nav} filter={props.filter} vaults={props.vaults} />
           <Show when={props.bulk}>
             <SelectToggle
               on={selecting()}
@@ -327,19 +303,13 @@ export const EntryList = (props: {
             )}
           </Show>
         </div>
-        <SearchInput
-          label={m.list_search()}
-          placeholder={m.list_search_placeholder()}
-          shortcut="/"
-          value={search()}
-          onInput={(event) => setSearch(event.currentTarget.value)}
-          onKeyDown={(event) => {
-            // Enter or ArrowDown from the search opens the first hit (issue 199)
-            const first = shown()[0];
-            if ((event.key !== "Enter" && event.key !== "ArrowDown") || !first) return;
-            event.preventDefault();
-            props.nav.go(routePath({ page: "entries", filter: props.filter, entry: first.id }));
-          }}
+        <SearchRow
+          nav={props.nav}
+          filter={props.filter}
+          vaults={props.vaults}
+          search={search()}
+          onSearch={setSearch}
+          first={shown()[0]}
         />
         <Filters
           nav={props.nav}
@@ -370,6 +340,7 @@ export const EntryList = (props: {
             }
             bulk={selecting() ? props.bulk : undefined}
             onDone={() => setSelecting(false)}
+            toasts={props.toasts}
           />
         </Show>
         <TrashLink trash={props.trash} />

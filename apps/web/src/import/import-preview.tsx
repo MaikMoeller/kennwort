@@ -11,7 +11,7 @@ import { typeLabel } from "@kennwort/client/entries/entry-types.ts";
 import type { ImportedEntry } from "@kennwort/core";
 import { Button, Checkbox, limitText, m, panelClass, panelTitleClass } from "@kennwort/ui";
 import { createMemo, createSignal, createUniqueId, For, Show } from "solid-js";
-import { Choice } from "../entries/choice.tsx";
+import { createTarget, TargetChoice, type TargetVault } from "../entries/target-vault.tsx";
 import { Link } from "../frame/link.tsx";
 import type { Navigation } from "../navigation.ts";
 import { chipClass, Row } from "./import-row.tsx";
@@ -24,8 +24,6 @@ import {
   targetOf,
 } from "./preview.ts";
 import type { ImportOutcome } from "./run.ts";
-
-export type TargetVault = { idText: string; name: string };
 
 export const PreviewStep = (props: {
   entries: ImportedEntry[];
@@ -41,13 +39,11 @@ export const PreviewStep = (props: {
   onBack: () => void;
 }) => {
   const id = createUniqueId();
-  // Unset until chosen, so the first vault shows even when the vaults arrive later
-  const [chosenVault, setVault] = createSignal<string>();
-  const vault = () => chosenVault() ?? props.vaults[0]?.idText ?? "";
+  const target = createTarget(() => props.vaults);
   const [foldersAsTags, setFoldersAsTags] = createSignal(false);
   const [take, setTake] = createSignal<ReadonlySet<number>>(new Set());
   const [targets, setTargets] = createSignal<ReadonlyMap<number, string>>(new Map());
-  const rows = createMemo(() => previewRows(props.entries, props.existing(vault())));
+  const rows = createMemo(() => previewRows(props.entries, props.existing(target.id())));
   const chosen = () =>
     contentsToImport(props.entries, rows(), {
       take: take(),
@@ -78,12 +74,7 @@ export const PreviewStep = (props: {
       </ul>
       <Show when={props.vaults.length > 0} fallback={<Alert text={m.import_no_vault()} />}>
         <div class="grid max-w-md gap-3">
-          <Choice
-            label={m.import_vault()}
-            value={vault()}
-            options={props.vaults.map((v) => ({ value: v.idText, label: v.name }))}
-            onChange={setVault}
-          />
+          <TargetChoice label={m.import_vault()} target={target} none={m.import_no_vault()} />
           <label for={`${id}-tags`} class="flex min-h-11 items-center gap-2 md:min-h-0">
             <Checkbox
               id={`${id}-tags`}
@@ -118,8 +109,8 @@ export const PreviewStep = (props: {
         <Button onClick={() => props.onBack()}>{m.import_back()}</Button>
         <Button
           variant="primary"
-          disabled={!props.canWrite || props.vaults.length === 0 || chosen().length === 0}
-          onClick={() => props.onImport(vault(), chosen(), weak())}
+          disabled={!props.canWrite || target.id() === "" || chosen().length === 0}
+          onClick={() => props.onImport(target.id(), chosen(), weak())}
         >
           {m.import_start({ count: chosen().length })}
         </Button>

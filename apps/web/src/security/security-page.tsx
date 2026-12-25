@@ -1,7 +1,7 @@
 /**
- * „Sicherheit“ (K-603, docs/sicherheitsdesign.md P-23): counts and lists of weak, reused and
- * leaked passwords, of entries marked „Zum Ändern“ and of entries that expire soon (#193), with „Jetzt ändern“ per row; the monthly
- * report for owners and admins; and the switch for the leak check, which is off until this person
+ * „Sicherheit“ (K-603, docs/sicherheitsdesign.md P-23): the list „Zu ändern“ with every reason per
+ * entry and the numbers that filter it (#273, security-list.tsx); below it the monthly report for
+ * owners and admins; and the switch for the leak check, which is off until this person
  * turns it on. Everything is worked out on the device from the entries it already decrypted.
  */
 import type { ShownEntry } from "@kennwort/client/entries/entries.ts";
@@ -17,18 +17,20 @@ import {
   Switch as Toggle,
 } from "@kennwort/ui";
 import { ArrowLeft } from "@kennwort/ui/icons";
-import { createEffect, createMemo, createSignal, Match, Show, Switch } from "solid-js";
-import { expiryNote } from "../entries/expiry-text.ts";
+import { createEffect, createSignal, Match, Show, Switch } from "solid-js";
 import { Link } from "../frame/link.tsx";
 import type { Navigation } from "../navigation.ts";
 import type { LeakState, Leaks } from "./leaks.ts";
-import { type LeakedEntries, overviewOf, reportOf } from "./overview.ts";
-import { Counts, ReasonList } from "./security-lists.tsx";
+import { reportOf } from "./overview.ts";
+import { ToChangeList } from "./security-list.tsx";
 import { ReportCard } from "./security-report.tsx";
 
 export type SecurityDeps = {
   nav: Navigation;
+  /** Undefined until the first load ended: nothing is counted or checked before */
   entries: () => ShownEntry[] | undefined;
+  /** Why entries are missing, once a load failed as a whole or for a vault */
+  loadNotice: () => string | undefined;
   vaultName: (id: string) => string;
   /** Whether this person switched the leak check on (sealed account state) */
   leakCheckOn: () => boolean;
@@ -39,7 +41,6 @@ export type SecurityDeps = {
   onReportSeen: () => Promise<boolean>;
 };
 
-const NONE: LeakedEntries = new Map();
 const leakedOf = (state: LeakState) => (state.kind === "done" ? state.leaked : undefined);
 
 const failedText = (state: LeakState) =>
@@ -110,19 +111,15 @@ const LeakSwitch = (props: { deps: SecurityDeps }) => {
 export const SecurityPage = (props: { deps: SecurityDeps }) => {
   // The check runs whenever it is switched on or the entries change; off, it asks nothing
   createEffect(
-    () => ({ entries: props.deps.entries() ?? [], on: props.deps.leakCheckOn() }),
-    ({ entries, on }) => void props.deps.leaks.refresh(entries, on),
+    () => ({ entries: props.deps.entries(), on: props.deps.leakCheckOn() }),
+    ({ entries, on }) => void props.deps.leaks.refresh(entries ?? [], on && entries !== undefined),
   );
-  const leaked = () => leakedOf(props.deps.leaks.state());
-  const overview = createMemo(() => overviewOf(props.deps.entries() ?? [], leaked() ?? NONE));
-  const leakNote = (entry: ShownEntry) =>
-    m.security_leaked_count({ count: leaked()?.get(entry.id) ?? 0 });
   return (
-    <section aria-labelledby="page-title" class={pageClass("wide")}>
+    <section aria-labelledby="page-title" class={pageClass("reading")}>
       <Link
         nav={props.deps.nav}
         href="/entries"
-        class="mb-2 inline-flex min-h-11 items-center gap-1.5 text-[13px] text-muted-foreground hover:text-foreground md:hidden"
+        class="mb-2 inline-flex min-h-11 items-center gap-1.5 text-[13px] text-muted-foreground hover:text-foreground lg:hidden"
       >
         <Icon icon={ArrowLeft} />
         {m.nav_entries()}
@@ -132,62 +129,27 @@ export const SecurityPage = (props: { deps: SecurityDeps }) => {
       </h1>
       <p class={introClass}>{m.security_intro()}</p>
       <div class="grid gap-6">
-        <Counts
-          weak={overview().weak.length}
-          reused={overview().reused.length}
-          leaked={leaked() ? overview().leaked.length : undefined}
-          marked={overview().marked.length}
-          expiring={overview().expiring.length}
+        <ToChangeList
+          nav={props.deps.nav}
+          entries={props.deps.entries()}
+          notice={props.deps.loadNotice()}
+          leaks={props.deps.leaks.state()}
         />
-        <Show when={props.deps.reportMonth()}>
+        <Show when={props.deps.entries() && props.deps.reportMonth()}>
           {(month) => (
             <ReportCard
               month={month()}
               locale={getLocale()}
-              rows={reportOf(props.deps.entries() ?? [], leaked(), props.deps.vaultName)}
+              rows={reportOf(
+                props.deps.entries() ?? [],
+                leakedOf(props.deps.leaks.state()),
+                props.deps.vaultName,
+              )}
+              incomplete={props.deps.loadNotice() !== undefined}
               onSeen={props.deps.onReportSeen}
             />
           )}
         </Show>
-        <div class="grid gap-6 lg:grid-cols-2">
-          <ReasonList
-            nav={props.deps.nav}
-            id="security-leaked"
-            title={m.security_leaked()}
-            entries={overview().leaked}
-            note={leakNote}
-            instead={leaked() ? undefined : m.security_not_checked()}
-          />
-          <ReasonList
-            nav={props.deps.nav}
-            id="security-weak"
-            title={m.security_weak()}
-            entries={overview().weak}
-            note={(entry) => entry.subtitle}
-          />
-          <ReasonList
-            nav={props.deps.nav}
-            id="security-reused"
-            title={m.security_reused()}
-            entries={overview().reused}
-            note={(entry) => m.security_reused_count({ count: entry.reused })}
-          />
-          <ReasonList
-            nav={props.deps.nav}
-            id="security-marked"
-            title={m.security_marked()}
-            entries={overview().marked}
-            note={(entry) => entry.subtitle}
-          />
-          <ReasonList
-            nav={props.deps.nav}
-            id="security-expiring"
-            title={m.security_expiring()}
-            entries={overview().expiring}
-            note={expiryNote}
-            changeNow={false}
-          />
-        </div>
         <LeakSwitch deps={props.deps} />
       </div>
     </section>

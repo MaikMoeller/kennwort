@@ -108,7 +108,7 @@ export const auditDeps = (
   };
 };
 
-/** Einstellungen → „Protokoll“, for the frame */
-export const auditPage = (wiring: Wiring, store: VaultStore, allowed: () => boolean) => () => (
-  <AuditPage deps={auditDeps(wiring, store, allowed)} />
+/** Einstellungen → „Protokoll“: a part of its own (parts/parts.ts), with what it is wired to */
+export const AuditSection = (props: Wiring & { store: VaultStore; allowed: () => boolean }) => (
+  <AuditPage deps={auditDeps(props, props.store, () => props.allowed())} />
 );

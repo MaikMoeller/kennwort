@@ -11,11 +11,8 @@ test.use({ locale: "de-DE" });
 const DAY = "2026-12-31";
 const visible = (page: Page, role: "link" | "button", name: string | RegExp) =>
   page.getByRole(role, { name }).filter({ visible: true }).first();
-const tile = (page: Page, name: string) =>
-  page
-    .locator("dl > div")
-    .filter({ has: page.getByText(name, { exact: true }) })
-    .locator("dd");
+/** The number of entries that expire soon, above the security overview's list */
+const expiringSoon = (page: Page) => page.getByRole("button", { name: /^Läuft bald ab/ });
 const setExpiry = async (page: Page, day: string) => {
   await visible(page, "button", "Bearbeiten").click();
   const form = page.getByRole("form").filter({ visible: true }).first();
@@ -60,14 +57,14 @@ test.describe("expiry date of an entry", { tag: "@phone" }, () => {
     ]);
     await goInApp(page, "/entries");
     await visible(page, "link", "Sicherheit").click();
-    await expect(tile(page, "Läuft bald ab")).toHaveText("1");
+    await expect(expiringSoon(page)).toHaveText("Läuft bald ab · 1");
     await expect(
-      page.getByRole("list", { name: "Läuft bald ab", exact: true }).getByRole("listitem"),
+      page.getByRole("list", { name: "Zu ändern", exact: true }).getByRole("listitem"),
     ).toHaveText([/Domain weber-haustechnik\.de.*Läuft in 30 Tagen ab, am 31\.12\.2026\./]);
 
     // Cleared: no reminder any more
     await page
-      .getByRole("list", { name: "Läuft bald ab", exact: true })
+      .getByRole("list", { name: "Zu ändern", exact: true })
       .getByRole("link", { name: /Domain/ })
       .click();
     await setExpiry(page, "");
@@ -75,7 +72,7 @@ test.describe("expiry date of an entry", { tag: "@phone" }, () => {
     await expect(page.getByRole("region", { name: "Felder" })).not.toContainText("Läuft ab am");
     await goInApp(page, "/entries");
     await visible(page, "link", "Sicherheit").click();
-    await expect(tile(page, "Läuft bald ab")).toHaveText("0");
+    await expect(expiringSoon(page)).toHaveText("Läuft bald ab · 0");
 
     // The server got the entry three times and never the day
     expect(sent.some((request) => request.includes("/api/"))).toBe(true);

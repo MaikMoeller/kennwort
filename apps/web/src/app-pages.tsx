@@ -6,26 +6,26 @@
 import type { ShownEntry } from "@kennwort/client/entries/entries.ts";
 import type { Vault, VaultDeps } from "@kennwort/client/vaults/vaults.ts";
 import { encodeBytes } from "@kennwort/core";
-import type { Toasts } from "@kennwort/ui";
+import { m, pageClass, type Toasts } from "@kennwort/ui";
 import { onSettled, Show } from "solid-js";
 import { PasskeySection } from "./account/passkey-section.tsx";
 import { openTarget } from "./deep-link.ts";
-import { EmergencyPage } from "./emergency/emergency-page.tsx";
+import type { EmergencyPageApi } from "./emergency/emergency-page.tsx";
 import { writableVaults } from "./entries/entries-wiring.tsx";
 import { DevicesSection } from "./frame/devices-section.tsx";
-import { type ImportDeps, ImportPage } from "./import/import-page.tsx";
+import type { ImportDeps } from "./import/import-page.tsx";
 import type { InvitationLinks } from "./members/invitation-links.ts";
 import type { MemberExits } from "./members/member-exit.tsx";
-import { MembersPage } from "./members/members-page.tsx";
+import type { BiometricViews } from "./mobile/biometric-views.tsx";
 import type { Navigation } from "./navigation.ts";
 import { OidcSection } from "./oidc/oidc-section.tsx";
+import { AuditSection, EmergencyPage, ImportPage, MembersPage, VaultsPage } from "./parts/parts.ts";
 import type { Session } from "./session/session.ts";
 import { NoAccess } from "./vaults/no-access.tsx";
+import { VaultClosed } from "./vaults/vault-closed.tsx";
 import { requestAccess, vaultIdOf } from "./vaults/vault-members.ts";
 import type { VaultStore } from "./vaults/vault-store.ts";
-import { VaultsPage } from "./vaults/vaults-page.tsx";
 
-type EmergencyApi = Parameters<typeof EmergencyPage>[0]["api"];
 type MembersApi = Parameters<typeof MembersPage>[0]["api"];
 type VaultsProps = Parameters<typeof VaultsPage>[0];
 type DevicesApi = Parameters<typeof DevicesSection>[0]["api"] &
@@ -36,33 +36,54 @@ type DevicesApi = Parameters<typeof DevicesSection>[0]["api"] &
  * K-604, K-707), with the session's token; signing this device out forgets the account here.
  * Passkeys only for the account this device unlocks, not a further company's (K-605)
  */
-export const devicesFor = (props: { api: DevicesApi; session: Session; nav: Navigation }) => () => (
-  <Show when={props.session.opened()?.token}>
-    {(token) => (
-      <>
-        <OidcSection token={token()} api={props.api} />
-        <Show
-          when={(() => {
-            const opened = props.session.opened();
-            return opened && encodeBytes(opened.accountId) === props.session.device()?.accountId
-              ? opened.state.passkeys
-              : undefined;
-          })()}
-        >
-          {(passkeys) => <PasskeySection passkeys={passkeys()} unlock={props.session.passkey} />}
-        </Show>
-        <DevicesSection
-          token={token()}
-          api={props.api}
-          onSignedOut={() => {
-            props.session.forget();
-            props.nav.replace("/entries");
-          }}
-        />
-      </>
-    )}
-  </Show>
-);
+export const devicesFor =
+  (props: {
+    api: DevicesApi;
+    session: Session;
+    nav: Navigation;
+    biometric?: BiometricViews | undefined;
+  }) =>
+  () => (
+    <Show when={props.session.opened()?.token}>
+      {(token) => (
+        <>
+          <OidcSection token={token()} api={props.api} />
+          <Show
+            when={(() => {
+              const opened = props.session.opened();
+              return opened && encodeBytes(opened.accountId) === props.session.device()?.accountId
+                ? opened.state.passkeys
+                : undefined;
+            })()}
+          >
+            {(passkeys) => (
+              <>
+                {props.session.biometric && props.biometric?.section(props.session.biometric)}
+                <PasskeySection passkeys={passkeys()} unlock={props.session.passkey} />
+              </>
+            )}
+          </Show>
+          <DevicesSection
+            token={token()}
+            api={props.api}
+            onSignedOut={() => {
+              props.session.forget();
+              props.nav.replace("/entries");
+            }}
+          />
+        </>
+      )}
+    </Show>
+  );
+
+/** The log (#184) with the open account and who may read it */
+export const auditPage =
+  (
+    props: Pick<Parameters<typeof AuditSection>[0], "api" | "session">,
+    store: VaultStore,
+    allowed: () => boolean,
+  ) =>
+  () => <AuditSection api={props.api} session={props.session} store={store} allowed={allowed} />;
 
 /** The import (K-501) with where it may write, what is there already, and the write */
 export const importPage =
@@ -89,7 +110,10 @@ export const membersPage =
     />
   );
 
-/** The vaults; handing one over shows only where it is possible */
+/**
+ * The vaults; handing one over shows only where it is possible. The address of a vault this account
+ * cannot open says so, like the address of its entries; one that was deleted, the page itself (#274)
+ */
 export const vaultsPage =
   (
     props: Pick<VaultsProps, "nav" | "api" | "session">,
@@ -97,37 +121,82 @@ export const vaultsPage =
     handover: { possible: () => boolean; open: NonNullable<VaultsProps["onHandOver"]> },
   ) =>
   () => (
-    <VaultsPage
-      nav={props.nav}
-      store={stores.store}
-      api={props.api}
-      session={props.session}
-      exits={stores.exits}
-      entries={stores.entries}
-      onHandOver={handover.possible() ? handover.open : undefined}
-    />
+    <Show
+      when={(() => {
+        const route = props.nav.route();
+        const vault = route.page === "vaults" ? route.vault : undefined;
+        return vault !== undefined && isForeign(stores.store, vault)
+          ? foreignVault(props, vault)
+          : undefined;
+      })()}
+      fallback={
+        <VaultsPage
+          nav={props.nav}
+          store={stores.store}
+          api={props.api}
+          session={props.session}
+          exits={stores.exits}
+          entries={stores.entries}
+          onHandOver={handover.possible() ? handover.open : undefined}
+        />
+      }
+    >
+      {(noAccess) => <>{noAccess()}</>}
+    </Show>
   );
 
 /** Konto → Notfallzugriff (K-307 part d) with the vaults it may grant and the frame's toasts */
 export const emergencyPage =
-  (props: { api: EmergencyApi; session: Session }, vaults: () => Vault[] | undefined) =>
+  (props: { api: EmergencyPageApi; session: Session }, vaults: () => Vault[] | undefined) =>
   (toasts: Toasts) => (
     <EmergencyPage api={props.api} session={props.session} vaults={vaults} toasts={toasts} />
   );
 
-/** What shows for a vault link this account cannot open: a way to ask for access (K-305) */
+/** Whether a vault is not this account's, by the vaults as loaded; none while they still load */
+const isForeign = (store: VaultStore, vaultId: string) => {
+  const shown = store.shown();
+  // A vault refused for any reason but a time run out is this account's: no "no access" then
+  return (
+    shown.state === "ready" &&
+    !shown.vaults.some((v) => v.idText === vaultId) &&
+    !shown.deleted.some((d) => d.idText === vaultId) &&
+    !shown.refused.some((r) => r.idText === vaultId && r.error !== "expired")
+  );
+};
+
+/** No access to a vault, with the way to ask for it unless the address names no vault at all */
+const foreignVault = (props: { api: VaultDeps; session: Session }, vaultId: string) => {
+  const id = vaultIdOf(vaultId);
+  return (
+    <NoAccess onRequest={id ? () => requestAccess(props.api, props.session, id) : undefined} />
+  );
+};
+
+/**
+ * What shows instead of the entries for a vault link this account cannot open: a way to ask for
+ * access (K-305), or that the vault was deleted (#274). Not while the editor is open: what was typed
+ * there stays until the user saves it elsewhere or throws it away
+ */
 export const noAccessFor =
-  (props: { api: VaultDeps; session: Session }, store: VaultStore) => (vaultId: string) => {
+  (
+    props: { nav: Navigation; api: VaultDeps; session: Session },
+    store: VaultStore,
+    editing: () => boolean,
+  ) =>
+  (vaultId: string) => {
+    if (editing()) return undefined;
+    if (isForeign(store, vaultId)) return foreignVault(props, vaultId);
     const shown = store.shown();
-    // A vault refused for any reason but a time run out is this account's: no "no access" then
-    const known =
-      shown.state !== "ready" ||
-      shown.vaults.some((v) => v.idText === vaultId) ||
-      shown.deleted.some((d) => d.idText === vaultId) ||
-      shown.refused.some((r) => r.idText === vaultId && r.error !== "expired");
-    const id = vaultIdOf(vaultId);
-    if (known || !id) return undefined;
-    return <NoAccess onRequest={() => requestAccess(props.api, props.session, id)} />;
+    if (shown.state !== "ready" || !shown.deleted.some((d) => d.idText === vaultId))
+      return undefined;
+    return (
+      <section aria-labelledby="page-title" class={pageClass()}>
+        <h1 id="page-title" class="mb-4 text-[28px] font-semibold md:text-lg">
+          {m.vault_gone_title()}
+        </h1>
+        <VaultClosed nav={props.nav} why="gone" link />
+      </section>
+    );
   };
 
 /** A deep link of another app (K-604): replaced at once by the page it names, IDs only */

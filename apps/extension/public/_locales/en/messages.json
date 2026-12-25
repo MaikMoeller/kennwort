@@ -4,7 +4,7 @@
     "description": "The extension's name in the browser and the stores"
   },
   "extension_description": {
-    "message": "The password manager for small businesses: self-hosted and end-to-end encrypted.",
+    "message": "Password manager for small businesses, end-to-end encrypted. Needs a Kennwort server of your own.",
     "description": "Description in the browser's list of extensions and in the stores"
   },
   "extension_action": {

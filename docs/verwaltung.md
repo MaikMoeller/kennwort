@@ -101,7 +101,8 @@ Even if everything is green, you do not know
 - whether the times are right: they are the server's clock.
 
 **“Signature cannot be checked”** means: your device does not know the key the line
-is signed with. That happens when an account or its new keys are not
+is signed with, or it is signed with an older key of the account and comes after such a line, so nobody can tell
+whether that key still counted. That happens when an account or its new keys are not
 confirmed yet or someone renewed them twice before they were confirmed. It can also be a forgery; ask the person whether
 it was them. Under **Check** it says how many there are, and then it does not turn green. If the key
 at this point can only have been a different one, the page reports the line as wrong.

@@ -7,7 +7,7 @@
  */
 import type { ShownEntry, ShownField } from "@kennwort/client/entries/entries.ts";
 import { folded } from "@kennwort/client/search.ts";
-import { totpCode } from "@kennwort/core";
+import { isAttachment, totpCode } from "@kennwort/core";
 
 /** What the search compares the query with: title, username and every address */
 const searched = (entry: ShownEntry) => [
@@ -49,19 +49,19 @@ export type Picked =
 
 /**
  * The field named by its ID or label; without a name the password, else the first secret field.
- * The error names the fields there are by their IDs, never a value.
+ * The error names the fields there are by their IDs, never a value. An attached file is none of them:
+ * its field holds the file's key (P-29).
  */
 export const pickField = (entry: ShownEntry, ref: string | undefined): Picked => {
   const wanted = ref === undefined ? undefined : folded(ref.trim());
+  const fields = entry.fields.filter((f) => !isAttachment(f));
   const field =
     wanted === undefined
-      ? (entry.fields.find((f) => f.id === "password") ??
-        entry.fields.find((f) => f.kind === "secret"))
-      : (entry.fields.find((f) => f.id === ref) ??
-        entry.fields.find((f) => folded(f.label) === wanted));
+      ? (fields.find((f) => f.id === "password") ?? fields.find((f) => f.kind === "secret"))
+      : (fields.find((f) => f.id === ref) ?? fields.find((f) => folded(f.label) === wanted));
   return field
     ? { ok: true, value: field }
-    : { ok: false, error: "no-field", fields: entry.fields.map((f) => f.id) };
+    : { ok: false, error: "no-field", fields: fields.map((f) => f.id) };
 };
 
 /** The field's value to print; for a TOTP field the code of now, never the key */

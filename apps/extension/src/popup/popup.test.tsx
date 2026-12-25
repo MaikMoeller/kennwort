@@ -28,12 +28,18 @@ const fakeAccount = (start: Phase) => {
   const [phase, setPhase] = createSignal<Phase>("starting");
   const account = {
     phase,
-    device: () => ({ server: "https://kennwort.weber-haustechnik.test" }),
+    device: () => ({
+      server: "https://kennwort.weber-haustechnik.test",
+      accountId: new Uint8Array(16),
+    }),
     restore: vi.fn(async () => setPhase(start)),
     lock: vi.fn(async () => setPhase("locked")),
     touch: vi.fn(),
-    connect: vi.fn(),
-    unlock: vi.fn(),
+    connect: vi.fn(async () => {
+      setPhase("open");
+      return { ok: true };
+    }),
+    unlock: vi.fn(async () => ({ ok: false, error: "wrong-passphrase" })),
     forget: vi.fn(),
   };
   return account;
@@ -127,4 +133,32 @@ it("shows the entries again after a lock with the settings open", async () => {
   await account.restore();
   flush();
   expect(root.textContent).toContain("entries");
+});
+
+// #269: a Secret Key renewed on another device must not leave the popup in a dead end
+it("leads from a refused passphrase to the new Secret Key, back, and into the account", async () => {
+  const { root, account } = await show("locked");
+  const press = async (label: string) => {
+    [...root.querySelectorAll("button")].find((b) => b.textContent === label)?.click();
+    for (let i = 0; i < 5; i++) await Promise.resolve();
+    flush();
+  };
+  const submit = async () => {
+    root.querySelector("form")?.dispatchEvent(new Event("submit", { cancelable: true }));
+    await press("");
+  };
+  await submit();
+  await press(texts.de.newKey);
+  expect(root.querySelector("h1")?.textContent).toBe(texts.de.newKey);
+  await press(texts.de.back);
+  expect(root.querySelector("h1")?.textContent).toBe(texts.de.lockedTitle);
+  await submit();
+  await press(texts.de.newKey);
+  await submit();
+  expect(account.connect).toHaveBeenCalledOnce();
+  expect(root.textContent).toContain("entries");
+  // Locked again later, the passphrase is enough
+  (root.querySelector(`button[aria-label="${texts.de.lock}"]`) as HTMLButtonElement).click();
+  flush();
+  expect(root.querySelector("h1")?.textContent).toBe(texts.de.lockedTitle);
 });

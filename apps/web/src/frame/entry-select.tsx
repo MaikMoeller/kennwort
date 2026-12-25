@@ -83,28 +83,31 @@ export const SelectList = (props: {
         </For>
       </ul>
       <div class="sticky bottom-0 mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-background p-2">
-        <span class="min-w-0 flex-1 px-1 text-[13px]" role="status">
+        {/* Never narrower than its text: the buttons go below it rather than over it */}
+        <span class="min-w-max flex-1 px-1 text-[13px]" role="status">
           {m.list_selected({ count: chosen().length })}
         </span>
-        <Show when={props.bulk.onMove}>
-          {(onMove) => (
-            <Button
-              class="h-11 md:h-8"
-              disabled={chosen().length === 0}
-              onClick={() => run(onMove())}
-            >
-              {m.detail_move()}
-            </Button>
-          )}
-        </Show>
-        <Button
-          variant="danger"
-          class="h-11 md:h-8"
-          disabled={chosen().length === 0}
-          onClick={() => run(props.bulk.onDelete)}
-        >
-          {m.detail_delete()}
-        </Button>
+        <div class="flex gap-2">
+          <Show when={props.bulk.onMove}>
+            {(onMove) => (
+              <Button
+                class="h-11 md:h-8"
+                disabled={chosen().length === 0}
+                onClick={() => run(onMove())}
+              >
+                {m.detail_move()}
+              </Button>
+            )}
+          </Show>
+          <Button
+            variant="danger"
+            class="h-11 md:h-8"
+            disabled={chosen().length === 0}
+            onClick={() => run(props.bulk.onDelete)}
+          >
+            {m.detail_delete()}
+          </Button>
+        </div>
       </div>
     </>
   );

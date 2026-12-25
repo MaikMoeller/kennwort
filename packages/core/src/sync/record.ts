@@ -171,6 +171,61 @@ export const readContent = (
 export type Opened = { content: EntryContent; entryKey: Uint8Array; gone?: true };
 
 /**
+ * The certificates a record's author may have signed with. Signed by the company root for this
+ * author, and the very certificate the signed log names for the member: a server cannot file
+ * another key under an editor (E-05, found by K-206). After the author renewed her keys (P-12)
+ * that is her old bundle until a rekey entry names the new one, and either until the rotation, for
+ * what she wrote before (found in review)
+ */
+const certificatesOf = (log: LogState, trust: Trust, author: Uint8Array): Certificate[] => {
+  const member = log.members.get(idKey(author));
+  return member
+    ? [member.fingerprint, member.replaced].flatMap((fingerprint) => {
+        const found = fingerprint && certificateFor(trust, author, fingerprint);
+        return found ? [found] : [];
+      })
+    : [certificateOf(trust, author)].filter((c) => c !== undefined);
+};
+
+/**
+ * Opens records under one checked log and one trust. Every look at a certificate checks the root's
+ * signature on it, and a vault's records come from a few authors: each author's certificates are
+ * worked out once and kept only as long as this opener (#276). Neither log nor trust may change
+ * meanwhile, so an opener lives no longer than one pull or sync.
+ */
+export const recordOpener = (log: LogState, trust: Trust) => {
+  const byAuthor = new Map<string, Certificate[]>();
+  const authorCertificates = (author: Uint8Array) => {
+    const key = idKey(author);
+    const known = byAuthor.get(key) ?? certificatesOf(log, trust, author);
+    byAuthor.set(key, known);
+    return known;
+  };
+  return (
+    record: EntryRecord,
+    ring: VaultKeyring,
+    knownVersion: number,
+  ): Result<Opened, AcceptError> => {
+    if (idKey(record.vaultId) !== idKey(ring.vaultId) || record.epoch !== ring.epoch)
+      return err("wrong-vault");
+    if (record.version <= knownVersion) return err("stale");
+    const certificates = authorCertificates(record.author);
+    if (certificates.length === 0) return err("uncertified-author");
+    if (!certificates.some((certificate) => isSignedBy(certificate, record)))
+      return err("bad-signature");
+    const role = log.members.get(idKey(record.author))?.role;
+    if (role !== "edit" && role !== "manage") return err("not-editor");
+    if (isTombstone(record))
+      return ok({ content: NO_CONTENT, entryKey: record.entryKey, gone: true as const });
+    const at = { vaultId: record.vaultId, entryId: record.entryId, epoch: record.epoch };
+    const entryKey = openEntryKey(ring.vaultKey, record.entryKey, at);
+    if (!entryKey.ok) return err("unreadable");
+    const content = readContent(entryKey.value, record);
+    return content.ok ? ok({ content: content.value, entryKey: entryKey.value }) : content;
+  };
+};
+
+/**
  * Opens a record as openRecord does, and gives its entry key too, to seal the next version with.
  * A tombstone passes the same checks of vault, epoch, version, author and signature.
  */
@@ -180,33 +235,7 @@ export const openRecordWithKey = (
   log: LogState,
   trust: Trust,
   knownVersion: number,
-): Result<Opened, AcceptError> => {
-  if (idKey(record.vaultId) !== idKey(ring.vaultId) || record.epoch !== ring.epoch)
-    return err("wrong-vault");
-  if (record.version <= knownVersion) return err("stale");
-  // Signed by the company root for this author, and the very certificate the signed log names for
-  // the member: a server cannot file another key under an editor (E-05, found by K-206). After the
-  // author renewed her keys (P-12) that is her old bundle until a rekey entry names the new one,
-  // and either until the rotation, for what she wrote before (found in review)
-  const member = log.members.get(idKey(record.author));
-  const certificates = member
-    ? [member.fingerprint, member.replaced].flatMap((fingerprint) => {
-        const found = fingerprint && certificateFor(trust, record.author, fingerprint);
-        return found ? [found] : [];
-      })
-    : [certificateOf(trust, record.author)].filter((c) => c !== undefined);
-  if (certificates.length === 0) return err("uncertified-author");
-  if (!certificates.some((certificate) => isSignedBy(certificate, record)))
-    return err("bad-signature");
-  if (member?.role !== "edit" && member?.role !== "manage") return err("not-editor");
-  if (isTombstone(record))
-    return ok({ content: NO_CONTENT, entryKey: record.entryKey, gone: true as const });
-  const at = { vaultId: record.vaultId, entryId: record.entryId, epoch: record.epoch };
-  const entryKey = openEntryKey(ring.vaultKey, record.entryKey, at);
-  if (!entryKey.ok) return err("unreadable");
-  const content = readContent(entryKey.value, record);
-  return content.ok ? ok({ content: content.value, entryKey: entryKey.value }) : content;
-};
+): Result<Opened, AcceptError> => recordOpener(log, trust)(record, ring, knownVersion);
 
 export const openRecord = (
   record: EntryRecord,

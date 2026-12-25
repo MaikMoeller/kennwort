@@ -17,6 +17,7 @@ import { Lock } from "@kennwort/ui/icons";
 import { createSignal, Match, onSettled, Show, Switch } from "solid-js";
 import type { PopupAccount } from "../account/popup-account.ts";
 import type { MenuAnswer } from "../fill/messages.ts";
+import { HostEnd } from "../page/host-end.tsx";
 import { Entries, type MenuBridge, type MenuNote } from "./menu-entries.tsx";
 import { ARM_AFTER_MS, createVisibilityGuard, watchVisibility } from "./visibility.ts";
 
@@ -111,9 +112,7 @@ export const InlineMenu = (props: { account: PopupAccount; bridge: MenuBridge })
           <Icon icon={Lock} size={12} />
         </span>
         <span class="text-[13px] font-semibold">{m.app_name()}</span>
-        <span class="min-w-0 flex-1 truncate text-right font-mono text-xs text-muted-foreground">
-          {host()}
-        </span>
+        <HostEnd host={host()} />
       </header>
       <Show when={!props.bridge.verifiable}>
         <p class="px-3 pt-2 text-xs text-warning">{m.inline_menu_unverified()}</p>

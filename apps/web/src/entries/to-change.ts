@@ -27,12 +27,15 @@ export const checkedPasswords = (entry: WithFields): string[] =>
 /** Whether one of the entry's checked passwords is weak (K-501 marks them in an import's preview) */
 export const hasWeakPassword = (entry: WithFields) => checkedPasswords(entry).some(isWeak);
 
-/** For every password, the entries it is used in */
+/**
+ * For every password, the entries it is used in, by ID: an entry shared with this account whose
+ * vault it is in as well is there twice and still one
+ */
 const usersOf = (entries: readonly ShownEntry[]) => {
-  const users = new Map<string, Set<string>>();
+  const users = new Map<string, Map<string, ShownEntry>>();
   for (const entry of entries)
     for (const value of checkedPasswords(entry))
-      users.set(value, (users.get(value) ?? new Set()).add(entry.id));
+      users.set(value, (users.get(value) ?? new Map()).set(entry.id, entry));
   return users;
 };
 
@@ -78,15 +81,19 @@ export const toChange = (entry: ShownEntry) =>
   entry.weak || entry.reused > 1 || (entry.marks?.length ?? 0) > 0 || expiresSoon(entry);
 
 /**
- * The other entries one of the entry's checked passwords stands in, by title: the note „Zum
- * Ändern“ links them, so each can be changed (issue 199)
+ * For each entry, the other entries one of its checked passwords stands in, by title; the passwords
+ * are gone through once for all of them, so a list can ask for every row it shows (#273)
  */
-export const sharingPassword = (
-  entry: ShownEntry,
-  entries: readonly ShownEntry[],
-): ShownEntry[] => {
-  const mine = new Set(checkedPasswords(entry));
-  return entries
-    .filter((other) => other.id !== entry.id && checkedPasswords(other).some((v) => mine.has(v)))
-    .sort((a, b) => a.title.localeCompare(b.title));
+export const passwordSharers = (entries: readonly ShownEntry[]) => {
+  const users = usersOf(entries);
+  return (entry: ShownEntry): ShownEntry[] => {
+    const same = new Map(checkedPasswords(entry).flatMap((v) => [...(users.get(v) ?? [])]));
+    return [...same.values()]
+      .filter((other) => other.id !== entry.id)
+      .sort((a, b) => a.title.localeCompare(b.title));
+  };
 };
+
+/** The other entries of one entry: the note „Zum Ändern“ links them, so each can be changed (issue 199) */
+export const sharingPassword = (entry: ShownEntry, entries: readonly ShownEntry[]) =>
+  passwordSharers(entries)(entry);

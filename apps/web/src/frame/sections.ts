@@ -8,7 +8,7 @@ export type Section = {
   page: Route["page"];
   href: string;
   label: () => string;
-  /** A shorter name for the phone's tab bar, where a long one does not fit */
+  /** A shorter name to show under the icon, where a long one does not fit */
   short?: () => string;
   icon: IconNode;
 };

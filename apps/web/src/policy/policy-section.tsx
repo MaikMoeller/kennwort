@@ -40,8 +40,10 @@ export const PolicySection = (props: { session: Session; api: PolicyDeps; canEdi
     if (!value || value.ok) return undefined;
     return value.error === "unreachable" ? m.policy_unreachable() : m.policy_invalid();
   };
-  // What the owner types, set back to the policy in force whenever it loads
-  const [minutes, setMinutes] = createSignal(() => String(policy()?.lockAfterMinutes ?? ""));
+  // What the owner typed, until it is saved; before that the policy in force. A signal of its own:
+  // a load that ends while they type must not put the old time back, which would then be saved
+  const [typed, setTyped] = createSignal<string>();
+  const minutes = () => typed() ?? String(policy()?.lockAfterMinutes ?? "");
   const [status, setStatus] = createSignal<"saved" | "failed">();
   const [busy, setBusy] = createSignal(false);
   const save = async (event: SubmitEvent) => {
@@ -53,6 +55,8 @@ export const PolicySection = (props: { session: Session; api: PolicyDeps; canEdi
     setBusy(false);
     setStatus(saved ? "saved" : "failed");
     await client.invalidateQueries({ queryKey: queryKeys.policy });
+    // Not loaded again, the field would fall back to the old time next to "saved"
+    if (saved && loaded.data?.ok) setTyped((now) => (Number(now) === value ? undefined : now));
   };
   return (
     <section aria-labelledby="policy-title" class={panelClass}>
@@ -80,7 +84,7 @@ export const PolicySection = (props: { session: Session; api: PolicyDeps; canEdi
                     max={LOCK_MINUTES.max}
                     value={minutes()}
                     required
-                    onInput={(event) => setMinutes(event.currentTarget.value)}
+                    onInput={(event) => setTyped(event.currentTarget.value)}
                   />
                 </div>
                 <Button type="submit" class="h-11 md:h-8" disabled={busy()}>

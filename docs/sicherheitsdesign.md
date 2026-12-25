@@ -10,7 +10,8 @@ description: >-
 This document defines how Kennwort encrypts, signs and verifies. It is the specification for
 `packages/crypto`, `packages/core` and sync: code that deviates from it is a bug, and a
 change to a format needs a new format version and new test vectors. The why is in the
-[project plan](plan.md); the how is here.
+[project plan](plan.md); the how is here. Auditors find a short way in under
+[Overview for auditors](pruefung.md).
 
 The guiding idea: **the server is not trusted.** It stores and distributes entries
 and vaults only encrypted and signed, plus public keys and the signed names of company and members,
@@ -41,6 +42,8 @@ things by these names ([Account and unlocking](konto.md#das-recovery-kit)):
 | **Malicious server** (hacked, coerced or run by a malicious operator) | forge, omit or swap any response, replay old responses, show different things to different clients, create accounts and invitations, ignore waiting times and retrieval limits | read ciphertexts or change them unnoticed, forge signatures, give access to clients with valid keys |
 | **Database thief** | read everything the server stores, and guess offline | guess a passphrase without the Secret Key |
 | **Network** | read along where TLS is missing | more than the server (TLS is an addition, not load-bearing) |
+| **Whoever has the locked device or a copy of its browser profile** | read server, account ID and Secret Key there and try passphrases at the server; with the database, or after planting a server of their own and one attempt to unlock, guess offline | get AK or read an entry without the passphrase ([P-03](#p-03-entsperren)) |
+| **Whoever has the locked phone with fingerprint or face turned on** | what the row above says; present a finger or a face to the sensor until Android locks it out | open the box without a strong biometric check that this phone's Keystore accepts ([P-30](#p-30-entsperren-mit-biometrie)) |
 | **Phishing page** | ask for filling, cover menus | get anything filled in without an exact host match and a click |
 | **Someone else's pairing link** (someone registers a pairing themselves and sends its link or QR code) | open and prefill the “Add device” dialog on the real origin, send the device code along | get AK or Secret Key without the person entering the device code and their passphrase themselves ([P-04](#p-04-neues-gerat)) |
 | **Former member** | keep what they have already decrypted | read new entries and new vault keys |
@@ -115,6 +118,7 @@ plan.
 | SSO account taken over | [P-02](#p-02-anmelden), [P-03](#p-03-entsperren), [P-25](#p-25-anmeldung-uber-openid-connect) | E-03, E-27 |
 | Employee leaves the company | [P-11](#p-11-austritt-und-schlusselwechsel) | E-26 |
 | Malware on the device | [P-03](#p-03-entsperren) (locking, keys only in memory) | – |
+| Someone else opens the phone's fingerprint unlocking | [P-30](#p-30-entsperren-mit-biometrie) | E-01, E-07 |
 | Password stays in the clipboard on the phone | [P-17](#p-17-ausfullen) | – |
 | Trying out sign-ins | [P-02](#p-02-anmelden) | E-24 |
 | Breach check reveals passwords | [P-23](#p-23-sicherheits-ubersicht-und-datenleck-prufung) | E-14 |
@@ -154,18 +158,18 @@ does not exist.
 | E-09 | `packages/core/src/adversary/catalog.test.ts`, `apps/web/src/pairing/pairing.test.ts`, `apps/server/src/auth/pairing.test.ts`, `apps/server/src/adversary/pairing-attacks.test.ts`, `apps/web/src/account/add-device-page.test.tsx`, `apps/web/src/recovery/recovery.test.ts` | a device of the server gets no AK: the fingerprint from the QR code does not match, the package does not open without the pairing secret. A device whose link someone sends does not get one either: wrong device code, wrong passphrase, no package before the confirmation. Kennwort has no device keys that anything would be shared to; sharing goes only to certified account keys (E-05) |
 | E-10 | `packages/core/src/adversary/eth.test.ts`, `apps/server/src/adversary/root-attacks.test.ts`, `packages/core/src/membership/root-change.test.ts`, `packages/core/src/membership/verify-log.root.test.ts`, `apps/server/src/account/root.test.ts` | uncertified signer, fork, replaced root key |
 | E-11 | `packages/core/src/adversary/catalog.test.ts` | wrong signature: all fields are in one ciphertext, there is no field to swap |
-| E-12 | `packages/core/src/adversary/eth.test.ts`, `apps/server/src/adversary/http-attacks.test.ts` | wrong signature, different vault |
-| E-13 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/adversary/tombstone.test.ts`, `apps/server/src/adversary/http-attacks.test.ts`, `apps/web/src/entries/entry-store-offline.test.ts`, `apps/web/src/entries/entry-store-trash.test.ts`, `packages/client/src/entries/device-merge.test.ts`, `packages/core/src/sync/share.test.ts`, `apps/extension/src/account/popup-restart.test.ts` | rollback; a deleted entry that the server replays: rollback or `deleted` |
+| E-12 | `packages/core/src/adversary/eth.test.ts`, `apps/server/src/adversary/http-attacks.test.ts`, `packages/crypto/src/attachment.test.ts`, `packages/core/src/sync/attachment.test.ts` | wrong signature, different vault |
+| E-13 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/adversary/tombstone.test.ts`, `apps/server/src/adversary/http-attacks.test.ts`, `apps/web/src/entries/entry-store-offline.test.ts`, `apps/web/src/entries/entry-store-trash.test.ts`, `packages/client/src/entries/device-merge.test.ts`, `packages/core/src/sync/share.test.ts`, `apps/extension/src/account/popup-restart.test.ts`, `packages/crypto/src/attachment.test.ts` | rollback; a deleted entry that the server replays: rollback or `deleted` |
 | E-14 | `packages/core/src/adversary/catalog.test.ts`, `packages/client/src/autofill/matches.test.ts`, `packages/client/src/autofill/choose.test.ts` | on the wire no title, no URL, no name; a changed URL: wrong signature; filling goes only by the URL from the decrypted content |
-| E-15 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/adversary/tombstone.test.ts`, `apps/server/src/adversary/http-attacks.test.ts`, `apps/web/src/entries/entry-store-offline.test.ts`, `apps/web/src/entries/entry-store-trash.test.ts` | missing; also a withheld tombstone, an invented one: wrong signature, not an editor |
-| E-16 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/adversary/exit.test.ts`, `packages/core/src/adversary/emergency.test.ts`, `packages/core/src/membership/emergency-open.test.ts` | wrong signature, commitment does not match, not in the log |
-| E-17 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/import/bitwarden-protected.test.ts` | wrong signature with a different version byte; Bitwarden EncString without HMAC: not supported |
+| E-15 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/adversary/tombstone.test.ts`, `apps/server/src/adversary/http-attacks.test.ts`, `apps/web/src/entries/entry-store-offline.test.ts`, `apps/web/src/entries/entry-store-trash.test.ts`, `packages/crypto/src/attachment.test.ts` | missing; also a withheld tombstone, an invented one: wrong signature, not an editor |
+| E-16 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/adversary/exit.test.ts`, `packages/core/src/adversary/emergency.test.ts`, `packages/core/src/membership/emergency-open.test.ts`, `packages/crypto/src/attachment.test.ts` | wrong signature, commitment does not match, not in the log |
+| E-17 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/import/bitwarden-protected.test.ts`, `packages/crypto/src/attachment.test.ts`, `packages/core/src/sync/attachment.test.ts` | wrong signature with a different version byte; Bitwarden EncString without HMAC: not supported |
 | E-18 | `packages/core/src/adversary/catalog.test.ts`, `packages/crypto/src/passphrase.test.ts` | – the parameters belong to the format version; the client does not read what the server says about them |
 | E-19 | `packages/core/src/adversary/eth.test.ts` | wrong signature |
 | E-20 | `apps/server/src/adversary/link-attacks.test.ts`, `packages/crypto/src/one-time-link.test.ts`, `apps/server/src/links/links.test.ts` | key and content never at the server; does not match; delivered more often, it still opens – residual risk, see [P-18](#p-18-einmal-links) |
 | E-21 | `packages/core/src/adversary/catalog.test.ts`, `apps/web/src/export/export.test.ts` | a slipped-in entry is not certified and does not end up in the export; import and export run only in the client, only the audit event goes to the server |
 | E-22 | `apps/web/src/sw/worker.test.ts`, `apps/web/src/sw/worker.review.test.ts`, `apps/web/src/sw/server-paths.test.ts`, `e2e/pwa.spec.ts` | wrong hash, wrong signature, missing file, older release |
-| E-23 | `packages/core/src/audit/chain.test.ts`, `packages/core/src/audit/stretch.test.ts`, `packages/core/src/audit/evidence.test.ts`, `packages/core/src/account/audit-seen.test.ts`, `apps/server/src/audit/audit.test.ts`, `apps/web/src/audit/audit-page.test.tsx`, `apps/web/src/audit/audit-seen.test.tsx`, `apps/web/src/audit/audit-live.test.tsx` | see [P-20](#p-20-audit-log) |
+| E-23 | `packages/core/src/audit/chain.test.ts`, `packages/core/src/audit/stretch.test.ts`, `packages/core/src/audit/evidence.test.ts`, `packages/core/src/audit/replaced-key.test.ts`, `packages/core/src/account/audit-seen.test.ts`, `apps/server/src/audit/audit.test.ts`, `apps/web/src/audit/audit-page.test.tsx`, `apps/web/src/audit/audit-seen.test.tsx`, `apps/web/src/audit/audit-live.test.tsx` | see [P-20](#p-20-audit-log) |
 | E-24 | `packages/core/src/adversary/catalog.test.ts`, `apps/server/src/auth/auth.test.ts` | – the server gets only the account ID and a signature, never the passphrase, the Secret Key or a key derived from them |
 | E-25 | `packages/core/src/adversary/catalog.test.ts`, `packages/core/src/account/pairing.test.ts`, `apps/web/src/pairing/pairing.test.ts` | not authentic, different account state, different account |
 | E-26 | `packages/core/src/adversary/exit.test.ts`, `packages/core/src/adversary/epoch-order.test.ts`, `packages/core/src/membership/rotation.test.ts`, `apps/server/src/sync/rotation-routes.test.ts`, `apps/web/src/offline/local-copy.test.ts` | key change due, key withheld, newer epoch, not an editor |
@@ -555,17 +559,108 @@ the test vectors in `packages/crypto/vectors/one-time-link-v1.json` are made wit
 they check (Argon2id and HKDF from `node:crypto`, AEAD from libsodium,
 `generate-one-time-link.ts`).
 
+### F-16 Attachment v1 { #f-16-anhang-v1 }
+
+```text
+key       = 32 random bytes, new for each file
+id        = 16 random bytes, new for each file
+length    = Padmé(max(size, 4096))                                                   (fixed in v1)
+padded    = file ‖ zeros, length bytes together
+n         = ⌈length / 1,048,576⌉
+partᵢ     = the bytes of padded from i · 1,048,576, at most 1,048,576 of them        (fixed in v1)
+chunkᵢ    = F-01(key, partᵢ, purpose "attachment",
+                 context 1, vault ID, entry ID, id, i, last)                         i = 0 … n − 1
+last      = 1 for i = n − 1, otherwise 0
+digest    = SHA-512/256(enc("kennwort/attachment/v1", SHA-512/256(chunk₀), …, SHA-512/256(chunkₙ₋₁)))
+reference = JSON {version 1, id, key, digest, type, size}, bytes as base64url
+field     = {id: "attachment:" ‖ base64url(id), name: file name, value: reference, kind: "secret"}
+```
+
+A file attached to an entry ([P-29](#p-29-anhange), #195). The chunks follow the STREAM construction
+(Hoang, Reyhanitabar, Rogaway, Vizár: “Online Authenticated-Encryption and its Nonce-Reuse
+Misuse-Resistance”, CRYPTO 2015) as the payload of
+[age](https://github.com/C2SP/C2SP/blob/main/age.md#payload) uses it: Every chunk is bound to its number
+and to whether it is the last; libsodium's `secretstream` marks the end with `TAG_FINAL` for the same reason. Two things differ from age. Number
+and last mark are in the AAD, and the nonce is random, because a chunk is thus an ordinary F-01 ciphertext
+and needs no second way to encrypt. And a chunk is 1 MiB instead of 64 KiB, because each one is stored
+and transferred on its own: 25 MiB are 25 chunks, and one with its 41 extra bytes fits into a request
+(2 MiB, [P-21](#p-21-sync)).
+
+- **Version**: it is only in the reference, and as the `1` in the AAD of every chunk. The server does not
+  state a version, so it cannot lower one (E-17); a client opens no reference of a version it does not know.
+- **Padding**: Before it is cut into chunks, the file is filled with zeros up to a length by Padmé (Nikitin
+  et al.: “Reducing Metadata Leakage from Encrypted Files and Communication with PURBs”, PoPETs 2019):
+
+  ```text
+  E = ⌊log₂ L⌋,  S = ⌊log₂ E⌋ + 1,  Padmé(L) = L rounded up to a multiple of 2^(E − S)
+  ```
+
+  So only the first few binary digits of the length say anything. From the
+  minimum of 4 KiB on it costs at most 6.25 %, and nothing for exactly 1 MiB or 25 MiB. The minimum is larger than the
+  256-byte block of an entry (P-09), because with that the length would tell which kind of private key a file
+  holds: as PEM (PKCS#8) an Ed25519 key has 119 bytes, one of RSA-2048 1,704 and one of RSA-4096 3,272. Below
+  4 KiB they all look alike, as do short lists of recovery codes; larger files such as PDFs or
+  certificates with their chain show their class. It is computed in whole numbers without a floating-point logarithm. The true size is
+  only in the reference.
+- **Digest**: the AEAD alone does not say *who* sealed a chunk. A member who may only read, the recipient
+  of a share or someone who left knows the file's key and could, together with the server, put another
+  file in its place. The digest of all chunks is in the entry, which only an editor signs, so
+  every such chunk is refused, as with the fields themselves (P-09).
+- **Order of the checks**: number and length of the chunks against Padmé of `size`, then the digest, then every chunk's tag,
+  then that every byte after `size` is zero; only then is the file cut to `size`.
+  Memory for the plaintext is taken only once the chunks at hand really have the length that belongs to the
+  stated size, so a huge number in the reference costs nothing. `openAttachment` returns the whole file or an error, never a part of it. Whoever
+  decrypts chunk by chunk one day for larger files must treat everything as unchecked until the last chunk, the
+  digest and the padding have passed.
+- **Limit**: a client attaches at most 25 MiB, counted without padding (`MAX_ATTACHMENT_SIZE`); this is a setting, not part of the format.
+- **Number of chunks**: it follows from `size` and is not in the reference; a second statement could only
+  contradict the first.
+- **A key seals once**: ID and key are drawn inside the sealing function. A file never changes in place;
+  a new state of it is a new attachment.
+
+Implemented in `packages/crypto/src/attachment.ts`, reference and field in
+`packages/core/src/sync/attachment.ts`; the test vectors in `packages/crypto/vectors/attachment-v1.json`
+are made without the code they check (AEAD from libsodium, SHA-512/256 from `node:crypto`,
+`generate-attachment.ts`).
+
+### F-17 Biometric box v1 { #f-17-biometrie-paket-v1 }
+
+```text
+key    = AES-256 key made in the Android Keystore, one per account, not exportable, usable
+         once per strong biometric check
+typed  = (boot count, time since boot in ms) when the passphrase was last typed
+aad    = enc("kennwort/biometric-box/v1", account ID, device ID, boot count, time since boot)
+plain  = enc(AK, session token, name of the wrapped AK under the passphrase)
+box    = 0x01 ‖ nonce (12 bytes, from the Keystore) ‖ AES-256-GCM(key, nonce, plain, aad) (n + 16 bytes)
+```
+
+What the Android app keeps to unlock with fingerprint or face ([P-30](#p-30-entsperren-mit-biometrie)).
+The cipher is AES-GCM and not XChaCha20-Poly1305 (F-01), because the key never leaves the Keystore
+and the Keystore has no XChaCha20; the Keystore draws the nonce itself and seals exactly once with each
+key, since every sealing makes a new one. The device ID is the one from
+[P-04](#p-04-neues-gerat) as text, the name of the wrapped AK the one from
+[P-03](#p-03-entsperren) (`SHA-512/256(enc("kennwort/retired-unlock/v1", wrapped AK))`, 32 bytes). The
+AAD binds the box to account, device, format version and the moment the passphrase was typed: a box of
+another account or device, and one whose stored time was edited, does not open. An unknown version is
+an error (E-17). Implemented in `packages/core/src/account/biometric-box.ts` (AAD and content) and
+`BiometricBox.kt` in the app (key and cipher); the test vectors in
+`packages/crypto/vectors/biometric-box-v1.json` are made without the code they check (AES-GCM and
+SHA-512/256 from `node:crypto`, `generate-biometric-box.ts`).
+
 ## Key hierarchy { #schlusselhierarchie }
 
 ```text
 Passkey (PRF) ──────────────┐
 Passphrase + Secret Key ────┼─► Account Key AK (256 bits, random)
 Recovery kit ───────────────┤        │  encrypts (F-01)
-Company recovery (F-02) ────┘        ├─► the user's X-Wing key
+Company recovery (F-02) ────┤        ├─► the user's X-Wing key
+Fingerprint or face (F-17) ─┘        │   (F-17: only on the one Android device)
                                      └─► the user's Ed25519 key
 Vault key VKₑ (per epoch e) ◄── wrapped for each member to their X-Wing key (F-02)
       │  encrypts (F-01)
 Entry key EK ─► entry (all fields in one ciphertext, F-01)
+      │  contains
+File key ─► chunks of an attached file (F-16)
 ```
 
 | Key | Created | Stored encrypted | Context (AAD) |
@@ -575,6 +670,8 @@ Entry key EK ─► entry (all fields in one ciphertext, F-01)
 | VKₑ | randomly at creation and at every key change | wrapped to each member; its commitment is in the signed log | vault ID, epoch, account ID of the member |
 | EK | randomly per entry and anew at every key change | under VKₑ | vault ID, entry ID, epoch |
 | Content | – | under EK | vault ID, entry ID, version |
+| File key | randomly per attached file | in the content of the entry | – |
+| Chunk of an attached file | – | under the file key | format version, vault ID, entry ID, attachment ID, number, last or not ([F-16](#f-16-anhang-v1)) |
 
 Implemented in `packages/crypto/src/account.ts` (AK, key block, ways to unlock),
 `vault.ts` (vault and entry keys, content with padding to 256 bytes),
@@ -582,7 +679,7 @@ Implemented in `packages/crypto/src/account.ts` (AK, key block, ways to unlock),
 
 What a client remembers in order to check the server is in the **account state**: the fingerprint of the
 company root key, known key bundles, the latest head of every membership log,
-the highest version of every entry, the invitations that the account has certified, together with the account
+the highest version of every entry shared with the account ([P-10](#p-10-einzelnen-eintrag-teilen)), the invitations that the account has certified, together with the account
 for each, per account the issue date of the newest certificate it has seen, and the
 highest version of the company policy with its lock time and its company name (`companyName`) and the confirmed changes of the
 root key (`retiredRoots`, P-07), plus the name of every wrapped AK that a passphrase changed in the
@@ -605,10 +702,11 @@ decrypt anything; so the server cannot omit it, and every device that has AK –
 passkey, passphrase, recovery kit, new device or company recovery – thereby also has the verified
 root key.
 
-Unlocked keys are only in memory (in the extension in `chrome.storage.session`), never in
+Unlocked keys are only in memory (in the extension in `chrome.storage.session`), never in plaintext in
 `localStorage`, IndexedDB, `chrome.storage.local` or on the server. In IndexedDB, the web app keeps
-only its offline copy of ciphertexts ([P-22](#p-22-offline-kopie)); in `chrome.storage.local`, the
-extension keeps only the sealed account state ([P-03](#p-03-entsperren)).
+only its offline copy of ciphertexts ([P-22](#p-22-offline-kopie)). The extension keeps the sealed
+account state in `chrome.storage.local` and, in IndexedDB, server, account ID, Secret Key and device ID,
+none of which is an unlocked key ([P-03](#p-03-entsperren)).
 
 ## Protocols { #protokolle }
 
@@ -759,6 +857,7 @@ log and audit entry) and `packages/core/src/auth/sign-in.ts` (the device's side)
 | Passphrase | `unlock` from F-05 |
 | Recovery kit | the Recovery Key ([P-12](#p-12-recovery-kit)) |
 | Company recovery | F-02 to the company recovery key ([P-13](#p-13-firmen-recovery)) |
+| Fingerprint or face, only in the Android app and only on the device where it was turned on | a key in the Android Keystore (F-17, [P-30](#p-30-entsperren-mit-biometrie)) |
 
 The client loads the matching ciphertext, derives the key and decrypts AK; the AAD
 names account and way, a ciphertext of another account or way fails. Which ways exist
@@ -766,6 +865,10 @@ is determined by the client from its last known state: a new way that the server
 only once an unlocked device has created it (E-01, E-03). After idle time, the client locks
 and deletes all keys from memory; the web app after ten minutes without a keystroke or
 click, and when locking it overwrites AK.
+
+With the passphrase, the sign-in key and the unlock key come from one run of Argon2id (F-05). Unlocking keeps
+both in memory until AK is open or the attempt has failed and then overwrites them. If the server names another salt
+or account with the ciphertexts than at the sign-in, the client derives them anew.
 
 After locking, nothing more is sealed with AK. The steps that seal with AK or derive from it after waiting for the
 server or the authenticator (writing the account state,
@@ -776,8 +879,9 @@ uploading anything. In addition, all functions that seal with AK, open with it o
 pairing package, deposit, emergency access) reject a key of all zeros.
 
 The device remembers account ID and Secret Key (in the web app in `localStorage`, in the extension in
-`chrome.storage.session` until the browser is closed, not on the disk), never the passphrase
-and never AK. If the server
+the IndexedDB of its own origin), never the passphrase and never AK in plaintext; the Android app keeps AK
+sealed under a Keystore key only if the person turns on unlocking with fingerprint or face
+([P-30](#p-30-entsperren-mit-biometrie)). If the server
 does not answer, the web app unlocks from its offline copy ([P-22](#p-22-offline-kopie)); the
 extension has none, it needs the server. The Secret Key is the second factor against a
 server that guesses passphrases: whoever has only the server's data must also guess 128 bits of Secret
@@ -790,32 +894,48 @@ takes them only as long as the alarm is still running, and with AK opens the key
 account state anew from the server's ciphertexts. When locking, the popup overwrites AK in memory.
 Unlocking uses the same code as in the web app (`packages/client/src/session/unlock.ts`).
 
-**What the extension keeps on the disk.** Exactly one item in `chrome.storage.local`
-(`kennwort-state`): the account state that it last saw or wrote, sealed under AK,
+**What the extension keeps on the disk.** Two things, in two places. The first is one item in
+`chrome.storage.local` (`kennwort-state`): the account state that it last saw or wrote, sealed under AK,
 and its counter. This is an F-01 ciphertext in the same format and under the same
 key as the one that the server holds and that the web app keeps in its offline copy and the CLI in
-`state.json`. So no key is on the disk in plaintext; what is there sealed is
+`state.json`. What is there sealed is
 everything that is in the account state (key hierarchy above): besides the check states, also the hosts
 from “Never for this site”, for the owner the company's private root key (P-07) and, with
 several companies, the access data for the further ones (`linked`, P-27: account ID, Secret Key and the generated
-passphrase). None of it opens without AK, and AK is available only with passphrase and Secret Key,
-neither of which is on the disk. The item survives
+passphrase). None of it opens without AK, and AK is available only with passphrase and Secret Key;
+the passphrase is not on the disk. The item survives
 locking and a restart of the browser, and at every unlock and every opening of the popup the extension
 merges it into the account state that the server delivers
 (`packages/client/src/session/kept-state.ts`, like web app and CLI): an older one that the server
-replays does not set it back (E-07, E-13). Account ID, Secret Key, device ID, AK and
-session token stay in `chrome.storage.session` and are gone after a restart; whether account ID and
-Secret Key may stay on the device as in the web app is undecided (issue #189).
+replays does not set it back (E-07, E-13). AK and session token stay in `chrome.storage.session` and
+are gone after a restart.
 A single file names the storage area (`apps/extension/src/disk-state.ts`), exactly once; what it
 hands out accepts only this item of counter and ciphertext. The rule against storage on the
-disk (`apps/extension/build/storage-rules.ts`) allows exactly this one place, in the source and
-in the finished bundle. Unlike the session area, `chrome.storage.local` is open to the extension's content
+disk (`apps/extension/build/storage-rules.ts`) allows this place and the one below, nothing else, in
+the source and in the finished bundle. Unlike the session area, `chrome.storage.local` is open to the extension's content
 scripts by default. At every unlock and every opening of the popup, the extension asks the browser
 to close it (`setAccessLevel`) before it writes the item; where the
 browser cannot do that for this area (Firefox, Chrome and Edge before 140, Safari before 27.2, below
 “Per browser”), it stays open, and a failure does not hold up the writing. A content script of the extension, or whoever takes over its process, can
 read, delete or replace the item there with an older copy; it gets no more than the
 ciphertext.
+
+The second is the account of this device, so that after a restart of the browser the passphrase is
+enough, as in the web app (issue #269): server, account ID, Secret Key and device ID **in plaintext**, in the
+IndexedDB of the extension's origin (database `kennwort-remembered`), written after a successful unlock.
+Because `chrome.storage.local` is open to content scripts in some browsers, they are not there: IndexedDB
+belongs to an origin, and a content script that opens a database gets the one of the web page it runs in,
+never the extension's ([Chrome, Storage and
+cookies](https://developer.chrome.com/docs/extensions/develop/concepts/storage-and-cookies)). Again a single file names the database
+(`apps/extension/src/device-disk.ts`), exactly once; what it hands out accepts only these four values
+in their exact form (three times 16 bytes, and an origin the extension may connect to), so neither
+passphrase nor AK, token or private key fits in. While the browser runs, a copy is in
+`chrome.storage.session`, from which the inline menu and the bar read too. “Another account” deletes
+both and says so if the disk does not let go; a popup that is still unlocking the forgotten account
+in another window does not bring it back. Where the browser gives no database (some private
+windows), the extension forgets the account when the browser closes. If the Secret Key was changed on another
+device (renewal, recovery), unlocking fails like a wrong passphrase; the popup says that both are possible and
+offers to enter the new Secret Key.
 
 What this defends against and what it does not:
 
@@ -850,15 +970,36 @@ What this defends against and what it does not:
   extension back to that older state. A browser has no counter that someone with write access to the
   profile cannot turn back; the same applies to the offline copy of the
   web app and `state.json` of the CLI.
-- **Visible on the disk:** the counter (how often the account has written its account state) and
-  the size of the ciphertext, not its content and not which account or server it belongs to.
+- **Not defended against, someone else has the device:** Whoever can read the browser's profile (a
+  stolen device without disk encryption, a copy or backup of the profile, malware running as the user) reads the Secret Key.
+  After that only the passphrase protects the account: they can try passphrases at the server, which
+  slows them down per source ([P-02](#p-02-anmelden)). Offline, where nothing but Argon2id slows the
+  guessing, they need something to check a guess against: the server's data, or the answer to one
+  unlock (next point). `kennwort-state` does not help them guess, it opens only under AK. This
+  is the price of not typing in the Secret Key after every restart, and the same as in the web app
+  (`localStorage`) and the CLI (`device.json`). Against it help a strong passphrase, disk encryption, and
+  [renewing the keys](#schlussel-erneuern-nach-einem-kit-in-fremden-handen-k-307-teil-e) after a loss.
+  Deleted values can stay in the browser's files until it overwrites them.
+- **Not defended against, a planted server:** Whoever knows the Secret Key and can also write to the
+  profile, or gets the person to connect the extension to their address, has the extension sign in at a
+  server of theirs. The person's next attempt to unlock there gives them a signature under a salt and a
+  challenge they chose, and with the Secret Key they can check guesses of the passphrase against it offline,
+  without any data of the real server. The passphrase itself is not sent. The only sign is the server's host
+  above the passphrase field. The same goes for the server in the CLI's `device.json` and for the one the
+  mobile app keeps. The web app keeps no server address: it signs in only at the origin it was loaded from,
+  so there it takes control over that origin, and whoever has that delivers the app's code as well.
+- **Visible on the disk:** which server and which account the extension belongs to, the counter (how
+  often the account has written its account state) and the size of the ciphertext, not its content.
 
 Tested in `apps/extension/src/account/popup-restart.test.ts` (after a restart, that is, with an empty
 session area, a server that delivers the older account state does not set the extension back;
-only the item of counter and ciphertext is on the disk; the two cases not defended against
+only the item of counter and ciphertext is in `chrome.storage.local`; the two cases of a missing or reset item
 are recorded as tests), `apps/extension/src/account/popup-account.test.ts` (popup and menu
 write, even at the same time, without taking each other's state back), `apps/extension/src/disk-state.test.ts`
-and `apps/extension/src/storage-guard.test.ts`; for web app and CLI
+and `apps/extension/src/storage-guard.test.ts`; for the remembered account
+`apps/extension/src/device-disk.test.ts`, `apps/extension/src/account/remembered-device.test.ts` (several
+popups, a failing database, an old Secret Key) and `e2e/extension-popup.spec.ts` (a real restart of
+Chromium, and the content script finds only the page's databases); for web app and CLI
 `apps/web/src/offline/local-copy.test.ts` and `apps/cli/src/state-file.test.ts`.
 
 **Unlocking with a passkey (K-707).** While unlocked, a device sets up a passkey under **Settings → Unlock
@@ -974,8 +1115,8 @@ retired ciphertext in the account state. A client from before this version does 
 field `retiredUnlock` and leaves it out when it writes the account state back; devices that
 have kept their account state bring it back in.
 
-The mobile app unlocks like the web app; for filling on Android (K-802), too, it stores
-no key behind biometrics in the keystore ([P-17](#p-17-ausfullen)).
+The mobile app unlocks like the web app, on Android if wanted also with fingerprint or face
+([P-30](#p-30-entsperren-mit-biometrie)).
 
 The command line (K-606) unlocks per command and holds no key between two invocations:
 every command signs in, unlocks, checks, signs the session out at the end and overwrites AK.
@@ -2028,7 +2169,7 @@ left. The server stand-in answers the same (contract `sync/test/rotation-contrac
 Implemented in `packages/core/src/membership/rotation.ts` (`rotateVaultKey`, `removeAndRotate`,
 `openRings`, `dueExits`), `membership/exit-report.ts` (`exitReport`, `pastExposures`),
 `sync/change-marks.ts`, `sync/device.ts` (`rotateEntries`, older keys for reading,
-`exposures`, `newer-epoch`, `older-epoch`, `stale-key`, `rotation-due`), with mutation tests at 100%, in
+`exposures`, `newer-epoch`, `older-epoch`, `stale-key`, `rotation-due`), with a mutation test threshold of 100%, in
 `apps/server/src/sync/log-routes.ts`, `sync/scope.ts` and `apps/server/src/account/members.ts`
 (migration `0019_members_left`), in `packages/client/src/vaults/vaults.ts` (keys of all
 epochs via `openRings`), `packages/client/src/entries/entry-rotation.ts` and, in the web app, under
@@ -2235,7 +2376,7 @@ Residual risks:
 
 ### P-13 Company recovery { #p-13-firmen-recovery }
 
-The default for companies, can be switched off per company (project plan, decisions): whoever has lost passphrase,
+Off at first; an owner switches it on for the company (project plan, decisions). Then whoever has lost passphrase,
 recovery kit and devices gets access again through an owner. The models are
 “Account Recovery” by Bitwarden (the user's key wrapped to the organization's public
 key) and Account Recovery by Passbolt (a request that an admin approves);
@@ -2462,10 +2603,11 @@ Residual risks:
 
 | The server sees | It does not see |
 | --- | --- |
-| Accounts, companies, devices, sessions, sign-in times, IP addresses | Passphrase, Secret Key, PRF output, AK, private keys |
+| Accounts, companies, devices (random ID and a name: browser and system; in Firefox the extension says them only with the person's consent), sessions, sign-in times, IP addresses | Passphrase, Secret Key, PRF output, AK, private keys |
 | Vault IDs, members, roles (in the signed log) | Vault names and descriptions (encrypted with VKₑ) |
 | Entry IDs, versions, sizes, times, author; that an entry was deleted for good (tombstone, [P-09](#p-09-eintrage-speichern-und-lesen)) | Titles, URLs, usernames, passwords, TOTP, notes, tags, favorites; whether an entry is in the trash |
 | Public keys, certificates with the names of the members, company policy with the name of the company, fingerprints | Recovery Key, invitation secret, keys of one-time links |
+| Attached files ([P-29](#p-29-anhange)), once the server stores them: attachment ID, a class of sizes (padded length), number of chunks, vault and entry, who uploaded and fetched them and when | Their content, name, type, key and exact size |
 | Audit events (who, what, when) | Contents of the events that concern entries |
 | With OpenID Connect: issuer, `sub` and the person's name at the identity provider ([P-25](#p-25-anmeldung-uber-openid-connect)) | The identity provider's tokens (not stored); the identity provider never gives a key |
 | Notifications: kind, IDs, time, read; push addresses of the devices ([P-24](#p-24-mitteilungen-und-web-push)) | Names of vaults and entries in notifications; there is no content in pushes |
@@ -2480,7 +2622,10 @@ company. The separation protects against mistakes and curious employees of other
 malicious server, as everywhere, only the check in the client protects.
 
 The size of the ciphertexts reveals the approximate length of an entry; contents are padded to a
-multiple of 256 bytes before encryption.
+multiple of 256 bytes before encryption. An attached file is padded by Padmé ([F-16](#f-16-anhang-v1)): the
+server sees one of 339 lengths up to 25 MiB. All files up to 4 KiB look the same; at 1 MiB a class spans
+32 KiB, from 16 MiB on 512 KiB. A file that is publicly known can thus be ruled out by its size, but rarely
+recognized for sure.
 
 **Defends against:** E-14, E-24.
 
@@ -2493,8 +2638,8 @@ multiple of 256 bytes before encryption.
   The build is reproducible: anyone can rebuild a commit and compare the hashes with the
   published release manifest (K-408). Details below.
 - **Extension**: plaintext interface in the extension, reproducible build per browser (K-408,
-  “Rebuilding and comparing” below), checking of the web app by the extension.
-- **Dependencies**: about six runtime packages on a list with reasons (K-102), pinned
+  “Rebuilding and comparing” below). Planned, not built yet: the extension checks the web app.
+- **Dependencies**: few runtime packages on a list with reasons (K-102), pinned
   exactly, no install scripts.
 
 #### Signed releases of the PWA { #signierte-releases-der-pwa }
@@ -2538,7 +2683,8 @@ Sequence of steps:
    checked cache that is still there. As long as a version is in force, none of this goes to the network: what
    no checked cache has, the service worker answers with an error (404, for a
    navigation 503). A tab that is several versions behind then gets an error instead of
-   unchecked code and has to reload.
+   unchecked code and has to reload. This is rare: once idle after the first page, every tab loads
+   all files of its version that the start does not need, and holds them until it is closed.
 3. **Paths of the server**: requests of the app to `/api` and `/auth` go to the server unchanged.
    A navigation there, for example through a link in an email, and every navigation that is not a GET,
    for example a form submitted by a foreign page, would otherwise run as a document of the server,
@@ -2576,7 +2722,8 @@ Residual risk:
   installs a different version without asking. A service worker cannot prevent its own
   replacement; so a server that delivers a `sw.js` of its own gets around the check. The
   check protects against altered files of the app, not against a server that deliberately replaces the
-  service worker. The extension, which checks the web app, is meant to help against that (above).
+  service worker. A check of the web app by the extension is meant to help against that; it
+  is planned, not built yet (above).
 - Documents that a foreign page embeds: an `<object>` or `<embed>` pointing to an address of the
   server is a request of the foreign page, which Kennwort's service worker never sees. An
   HTML document with which the server answers it would run under the app's origin; only
@@ -3028,6 +3175,7 @@ replaced by something equivalent; where not, the residual risk is stated here.
 | --- | --- | --- | --- |
 | Unlocked keys only in `storage.session` | yes, `setAccessLevel(TRUSTED_CONTEXTS)` | yes; `setAccessLevel` is missing, but the area is closed to content scripts anyway and cannot be opened | yes, `setAccessLevel` from Safari 17.1 |
 | Account state on disk (`storage.local`) closed to content scripts ([P-03](#p-03-entsperren)) | from Chrome and Edge 140, before that `setAccessLevel` knows only the session area and the area stays open | no, `setAccessLevel` is missing | from Safari 27.2, open before that |
+| Remembered account (IndexedDB) closed to content scripts ([P-03](#p-03-entsperren)) | yes, they get the page's databases | yes, likewise | yes, likewise; when the extension's address changes at a start, Safari moves its databases along |
 | Lock alarm | `alarms`, service worker | `alarms`, background page (event page) | `alarms`, service worker |
 | Address of menu and bar | changes per browser session (`use_dynamic_url`) | random UUID per profile, fixed until reinstallation | changes with every start of Safari |
 | Click only with a visible menu (IntersectionObserver v2) | yes | missing: no filling in, saving, signing | missing: no filling in, saving, signing |
@@ -3099,10 +3247,10 @@ replaced by something equivalent; where not, the residual risk is stated here.
   Kotlin checks this a second time (`BridgeJson.kt`). The service never fills in one-time codes.
 - Saving: If the person confirms Android's “Save to Kennwort?”, the service holds the data in
   memory and opens the app's editor prefilled; it is saved only there.
-- Keys: The service holds no key and no secret on the device. It does not use biometrics and
-  the Keystore yet: A secret behind biometrics in the Keystore would be a new way to
-  AK that P-03 does not provide for (“never AK” on the device); it will come only with a section of its own
-  here and a review. Until then the app unlocks with passphrase or passkey like the web app.
+- Keys: The service holds no key and no secret on the device and does not use biometrics itself. A tap on
+  the suggestion opens the app, and the app unlocks as always: with the passphrase or, if the person
+  turned it on, with fingerprint or face ([P-30](#p-30-entsperren-mit-biometrie)). Filling gains the
+  shorter unlocking without a way of its own to AK; choosing the entry stays.
 - An app under the package name of a known browser but signed with another certificate
   does not count as a browser: It gets its package as the target, never a web domain.
   Residual risk: If a browser vendor signs with a new certificate, Kennwort fills nothing in in this
@@ -3287,7 +3435,7 @@ signed `delete` of a manager, P-06), a changed passphrase
 client signs `sign("audit", company, actor, action, subject)` with its
 Ed25519 key (actions: `export`, `recovery`, `key-rotation`, `emergency-access`, since
 K-307 part e `account-rekey` and `audit-export`); after a renewal of the keys (P-12) `verifyAudit` checks an
-action against every key that the account had; `subject` is an ID that it chooses once, the same action with the same ID
+action against every key that the account had (the audit log page also checks their order, below); `subject` is an ID that it chooses once, the same action with the same ID
 twice counts as replayed. For an export, `subject` also names format and scope
 (`format/scope/export ID`, P-19, `packages/core/src/audit/export-subject.ts`), so the signature
 covers who exported what; the time comes from the server. The export of the audit log itself is `audit-export` with
@@ -3378,6 +3526,62 @@ pages are added, the device decides anew.
 certificate or withhold the certificate. Then it stands there as “Signature cannot be checked”, never as
 checked; if the account had already seen the log, the head stands out as well.
 
+**Signatures with a replaced key** (`packages/core/src/audit/replaced-key.ts`): Whoever renews their keys
+because the kit is in the wrong hands ([P-12](#p-12-recovery-kit)) wants the old ones to sign nothing
+any more. The page orders an account's keys by their newest certificates, because each one after a renewal
+is issued later than those before it; a key confirmed under the current company root comes last. For someone
+who left only the dates count, because which key was their last one is the server's word. A signature with a replaced key is **wrong** if
+
+- a line of the account with a later key already stands before it, whatever the times say; or
+- the log has, up to this line, reached the time of the next certificate (plus 5 minutes) and fewer
+  `member-certified` for the account follow than it has later keys.
+
+Real actions from before the renewal stay checked. An honest server accepts none with the old key
+afterwards: the renewal ends every other session and every old way to sign in within the same
+transaction, no device has a queue for signed actions, and `POST /api/audit` accepts only
+signatures with the key that the account has right now (otherwise `bad-signature`, `403`). This also
+applies to what the renewing device itself signed shortly before and what arrives only afterwards, and
+to a key that was replaced before anyone confirmed it.
+
+The time in the certificate comes from the clock of the owner or admin who issues it. If that clock is slow,
+the time lies before real actions with the old key; but then their confirmation still follows in the log, and
+there is no alarm if it is loaded.
+
+If the server withholds the certificate of a key that was valid between two others, the
+signature with it matches no known key. A line of the same account with a replaced key
+after it therefore also counts as **cannot be checked**, not as checked. The exception is a key that was
+confirmed only after the unknown line (by more than 5 minutes, after the latest time in the log up to
+there): Then the unknown one was its predecessor, for example because someone renewed twice before an admin
+confirmed. This counts only once the log is loaded back to the first event; before that the page may also
+mark real lines as “cannot be checked”, and likewise if the admin's clock was slow.
+
+*Limits:* Whoever has the old key and controls the server can still put an action in a place before
+the renewal by recomputing the chain; only accounts that already knew the log notice this.
+If they also withhold every line with the new key, including `account-rekey`, they can make up a
+confirmation after the forged action; then it counts as checked. Between the renewal and the new certificate
+no other device knows the new key, and the alarm comes only with the certificate. If an account has
+renewed twice and the server withholds the certificate and every line of the middle key, a
+forgery with the first one counts as checked up to the certificate of the third: Nothing then shows that the
+middle one existed. The same applies if the admin's clock was so far ahead when confirming the first key, or
+the server wrote such early times into the log from the start, that the middle one seems to lie before it.
+
+If the server leaves out a certificate that it showed before, the key no longer counts as a later one. Lines
+that it signed then “cannot be checked”, and neither can those with an older key after them; but if the server
+withholds those lines too, a forgery with the older key counts as checked. As with every alarm of this page, a server that
+then delivers a clean log makes it disappear when the page is opened again, when the log is loaded anew
+because another device has seen more, or when it refuses the pages after the problem during an export.
+Against a shortened or rewritten log that this account has already seen, the remembered head helps.
+
+Whoever left keeps a replaced company root (P-07) and can date certificates under it back, up to its replacement.
+A member's key confirmed under the current root still comes last. But between several older keys they can change the order: with the server they then make
+a forgery with the oldest key count as checked before the first line with today's key, or make the page warn wrongly.
+
+The page can also warn wrongly in two rare cases, both only if the admin's clock was slow by more than 5 minutes
+when confirming, or the server's clock was ahead by as much. The admin confirms new keys while the page is loading or open, and the confirmation is still
+missing in the loaded lines: then it helps to open the audit log again. Or someone renewed twice before
+the confirmation, and an action with the middle key stands after the time of the certificate: it looks like a
+signature with a foreign key, and this alarm stays. In both cases, ask the person the line is said to come from.
+
 Before the file of an export, the
 device looks for its `audit-export` in the newly loaded log, with the members as of now, in case someone has just renewed
 their keys. If the account is locked in the meantime, no file is made here, as with the export of
@@ -3392,7 +3596,7 @@ The accounts do not compare their heads with each other. The page says this unde
 prove”.
 
 Implemented in `packages/core/src/audit/` (chain, signature, check in one piece and in pages, files;
-mutation tests at 100%), `apps/web/src/audit/` (the page) and `apps/server/src/audit/` (table `audit_events`, routes).
+mutation tests with a threshold of 100%), `apps/web/src/audit/` (the page) and `apps/server/src/audit/` (table `audit_events`, routes).
 
 **Defends against:** E-23.
 
@@ -3478,7 +3682,7 @@ the client fetches the entry and checks it like any other. A test reads the data
 no plaintext.
 
 Implemented in `packages/core/src/sync/` (Zod schemas for entries, log entries and certificates,
-queue, merging, stand-in server in memory, HTTP and SSE), with mutation tests at
+queue, merging, stand-in server in memory, HTTP and SSE), with a mutation test threshold of
 100%, and `apps/server/src/sync/` (tables `vaults` and `entry_records`, routes, live events).
 
 A **stand-in server** (`packages/core/src/standin/`) offers the same sync API as a `fetch` that
@@ -3501,7 +3705,7 @@ server has in any case:
 | `keys` | account salt, AK wrapped under passphrase and Recovery Key, key block, account state (all F-01 under AK or the unlock keys) | after every unlock with the server, after a new passphrase on this device and as soon as an open device learns of one on another ([P-03](#p-03-entsperren)); only if the account state opens with this AK |
 | `state` | the account state as this device last knew it (F-01 under AK, purpose `account-state`, with counter) | after unlocking and after every write of the account state |
 | `read:<path>` | the server's answers for the vault list, log and wrapped vault keys per vault, company with its signed name, members (the name only in the signed certificate) and shares | on every 200 answer to these fetches |
-| `records:<vault>` | for each entry the record with the highest version that passed the check according to P-09, encrypted as the server sends it | after every fetch and write |
+| `records:<vault>` | for each entry the record with the highest version that passed the check according to P-09, encrypted as the server sends it; an empty list if the server answered without entries, so that offline an empty vault differs from one that never answered (the server knows both, and the vault's ID is in `read:<path>` anyway) | after every fetch and write |
 | `synced` | when the vault list last came from the server | with the vault list |
 
 Never in the copy: passphrase, Secret Key (it is in `localStorage` as before, project plan,
@@ -3597,7 +3801,9 @@ entries marked for change (P-11) and the entries that expire in at most 30 days
 (P-09, expiry date), plus a monthly report for owners and admins.
 The device computes weak, reused and soon expiring as under “To change” from the decrypted entries in
 memory (`apps/web/src/entries/to-change.ts`); nothing goes out for this. What is checked are the
-passwords of the account's own vaults, not the entries shared with the account.
+passwords of the account's own vaults, not the entries shared with the account. The order of the list
+(`itemsToChange` in `apps/web/src/security/overview.ts`), its filter and its numbers exist only in memory while
+the page is open.
 
 **Breach check** by the k-anonymity method of Pwned Passwords
 (haveibeenpwned.com/API/v3, “Searching by range”):
@@ -3643,7 +3849,7 @@ match   = line with suffix and COUNT > 0
 **Monthly report**: Owners and admins (according to their certificate, as for the export) see it as long as
 the month in `reportSeen` (account state, `YYYY-MM` in UTC) is older than the current one. It counts, per
 vault, entries, weak, reused, breached and marked ones, without titles: Titles can themselves be
-confidential and are in the lists below for whoever acts. “Mark as read” writes the
+confidential and are in the list above it for whoever acts. “Mark as read” writes the
 month to the account state. It will be delivered by push or mail with K-602.
 
 What the prefix reveals: Five hex characters divide all SHA-1 hashes into 16⁵ = 2²⁰ ≈ 1 million
@@ -3664,9 +3870,9 @@ Residual risk:
 
 Implemented in `packages/crypto/src/pwned.ts` (SHA-1, prefix and suffix; test vectors from FIPS 180-4
 and `node:crypto`), `packages/core/src/leaks/` (reading the range, check with memory, mutation tests
-at 100%), `packages/core/src/account/security-prefs.ts` (choice and month in the account state),
+with a threshold of 100%), `packages/core/src/account/security-prefs.ts` (choice and month in the account state),
 `apps/server/src/pwned/` (forwarding, limit, memory) and `apps/web/src/security/` (page,
-lists, report, “Change now” through `packages/client/src/entries/change-password.ts`).
+list, report, “Change now” through `packages/client/src/entries/change-password.ts`).
 
 **Defends against:** E-14.
 
@@ -3971,7 +4177,7 @@ Residual risks:
   comes after. The customer changes passwords that they do not want to share.
 
 Implemented in `packages/core/src/account/linked.ts` (credentials, merging, tombstones; like
-`packages/crypto` with mutation tests at 100%), `apps/web/src/session/companies.ts` and
+`packages/crypto` with mutation tests with a threshold of 100%), `apps/web/src/session/companies.ts` and
 `lock.ts` (joining, creating, switching, locking), `apps/web/src/companies/`,
 `apps/web/src/handover/` and `apps/web/src/labels/`; tested in
 `packages/core/src/adversary/handover.test.ts`, `apps/server/src/tenancy/linked-accounts.test.ts`,
@@ -4046,7 +4252,7 @@ Residual risks:
 - If, after a further account has been deleted, the deletion of the home account fails, the further company
   is already gone; the home account stays and can be deleted again.
 
-Implemented in `packages/core/src/membership/account-deletion.ts` (mutation tests at 100%),
+Implemented in `packages/core/src/membership/account-deletion.ts` (mutation tests with a threshold of 100%),
 `packages/core/src/auth/sign-in.ts` (`answerDeletionChallenge`), `apps/server/src/account/deletion.ts`,
 `erase.ts` and `privacy-export.ts`, `packages/client/src/account/deletion.ts` and
 `apps/web/src/privacy/`; tested in `packages/core/src/adversary/account-deletion.test.ts`,
@@ -4054,3 +4260,183 @@ Implemented in `packages/core/src/membership/account-deletion.ts` (mutation test
 `apps/server/src/tenancy/linked-accounts.test.ts` and `e2e/privacy.spec.ts`.
 
 **Defends against:** E-06, E-07, E-24.
+
+### P-29 Attachments { #p-29-anhange }
+
+!!! note "Only the format so far"
+    The format and its checks exist (#195, part 1). No client offers attachments yet and no server stores them;
+    what is marked “to be built” below is what those parts have to keep to.
+
+Everything about a file that the server must not see is a **field of the entry** ([F-16](#f-16-anhang-v1)): name, type,
+size, key and digest. So it is encrypted, signed, versioned and merged like every field
+([P-09](#p-09-eintrage-speichern-und-lesen)). The server gets the chunks, which nobody opens without the entry.
+
+**Why an ordinary secret field.** Clients of older versions parse the content with a schema that drops keys it
+does not know (`toChange` is lost there in this way, [P-11](#p-11-austritt-und-schlusselwechsel)): with a list
+`attachments` beside the fields, one changed password on an old phone would lose every file. A new
+kind of field would make the whole entry unreadable there, password included. A field of a known kind they keep, as with the
+expiry date. The kind is `secret`, because old clients then mask the value and leave it out of search and
+subtitle. Tests hold this for the sync, the web app's editor and the extension's save prompt.
+
+- **Two devices** attach a file each at the same time: Each is a field with its own ID, and the merge
+  ([P-21](#p-21-sync)) keeps both. If both rename the same file, the entry names it twice; what counts
+  is the ID in the value, not that of the field.
+- **Leaving and key change** ([P-11](#p-11-austritt-und-schlusselwechsel)): The entry is re-encrypted, the
+  file is not. The person who left knew the file's key and could have kept the file itself; new
+  encryption would take nothing from them, just as a password is not changed by it. The file is
+  marked “To change” like a password; the mark goes when the file is replaced or removed. A file
+  that cannot be replaced, such as a contract, must be possible to tick off by hand (to be built). Files attached
+  after the change are under keys they never learn. The limit: If they kept the key but not the file, a
+  malicious server or a stolen database can still give them the chunks later, as it can the entry's old
+  versions. They cannot change the file unnoticed (digest).
+- **Shares** ([P-10](#p-10-einzelnen-eintrag-teilen)): Whoever can open the entry can open its files. After a
+  revocation the same holds as after leaving; the server must then stop delivering the chunks (to be built).
+- **Moving and copying** to another vault: The AAD binds the chunks to vault and entry, so the client has to open the
+  file and seal it anew for the target, with a new ID and key: first the chunks, then the entry
+  there, then the tombstone here (to be built). The same goes for a handover ([P-27](#p-27-mehrere-firmen-ubergabe-an-den-kunden-und-qr-etiketten))
+  and for an export (P-19): today both would carry only the reference. Keeping the old place in the reference would be cheaper, but the
+  readers of the target would then need access to the old vault, and the old vault's former members would know the key.
+- **Old clients that move an entry** take the reference along, not the file; the file still opens only under its old
+  vault and entry. So that it is not lost, the server must refuse a tombstone for an entry with files from a client that does not
+  say it has dealt with them (to be built). The old client then reports that the entry is in both
+  vaults (P-09), and nothing is gone.
+- **Earlier versions** of an entry keep their references. A removed file is therefore not deleted at once, but
+  only when its period has expired (to be built); after that an earlier version names a file that is no longer there,
+  and the client says so.
+- **Deleting for good** (tombstone) also deletes the entry's chunks (to be built). As with entries, nothing enforces this
+  against a malicious server.
+- **Leaving Kennwort as text**: The field's value holds the file's key, so nothing that hands out fields as text may
+  take it along. One-time links, the CSV and KDBX export, `kennwort get` (with and without `--field`), the search and the line under
+  an entry's title leave out every field that `isAttachment` recognizes by its ID. Copying in the list, filling in and
+  the checks for weak, reused and leaked passwords read only fields with fixed IDs. Kennwort's own
+  encrypted export ([F-13](#f-13-verschlusselter-export-v1)) still carries the reference, without the file (to be
+  decided with the export). The entry's page, its editor and the emergency access view would show the
+  value masked, like any secret field, until they show files (to be built).
+- **Opening**: name and type come from whoever attached the file. The interface must clean the name for
+  downloads and show a file only in a sandbox with an opaque origin
+  ([P-16](#csp-und-sicherheits-kopfzeilen)) (to be built).
+
+Residual risks:
+
+- The server can withhold or delete chunks; the client notices (`wrong-size`), but the file is gone.
+- The server sees the class of sizes of each file and who fetches it when ([P-15](#p-15-was-der-server-sieht)).
+- Someone using a client from before attachments can edit the reference by hand like any secret field, and such a client
+  still puts it into one-time links, plaintext exports and the output of `kennwort get`. The key in it opens nothing without the chunks, which the server gives only to those with access.
+- A field counts as a file by its ID alone. Someone who may edit can, with a client of their own, put any secret into a field
+  `attachment:…`; it is then missing from plaintext exports, one-time links and `kennwort get`. The entry's page and
+  the mark “To change” still show it. The interface should name a reference it cannot read (to be built).
+
+**Defends against:** E-12, E-13, E-15, E-16, E-17.
+
+### P-30 Unlocking with fingerprint or face in the Android app { #p-30-entsperren-mit-biometrie }
+
+Typing a long passphrase on a phone is tedious (#277). The Android app can therefore keep AK on the device,
+sealed under a key that the Android Keystore uses only after a strong biometric check. It is off
+until the person turns it on, per device and per account. Only the Android app has it: web app and
+extension have no such Keystore, iOS follows later. The server learns nothing of it and
+gets nothing, and nothing of it is in the account state.
+
+**The key.** AES-256-GCM in the Android Keystore, made for exactly one sealing:
+`setUserAuthenticationRequired(true)`, `setUserAuthenticationParameters(0, AUTH_BIOMETRIC_STRONG)` (every use
+needs its own check, and the device PIN is no substitute), `setInvalidatedByBiometricEnrollment(true)`,
+in StrongBox if the phone has one, else in the phone's normal Keystore. `BiometricPrompt` gets the
+cipher as its `CryptoObject`: the app does not ask “was that the right finger?” and believe a yes, but
+the Keystore releases the one operation, and without it there is no plaintext. This needs Android 11 (API 30);
+on older versions the setting does not appear. They would need other calls for prompt and key
+(`FingerprintManager`, the key parameters before API 30) or `androidx.biometric` as a new dependency,
+both only for these versions.
+
+**Turning on** (**Settings → Unlock with fingerprint or face**), only in the open account and only for the
+account this device unlocks, not for a further company's (P-27):
+
+1. The app asks for the passphrase and checks it against the ciphertext on the server, as before renewing
+   keys (P-12). Otherwise whoever gets hold of the unlocked phone for a minute, and whose finger the phone
+   knows, would have lasting access.
+2. It makes a new Keystore key and seals the box (F-17) with it; Android asks for the finger or face for this.
+3. The box, its account ID and the time of the passphrase are in the app's `localStorage` (`kennwort-biometric`), the key
+   only in the Keystore. Both stay out of Android's backup and device transfers like all of the app's data.
+
+**Unlocking.** The lock screen asks at once, as soon as the app is visible; the passphrase field stays below it.
+After the check the app takes AK and session token from the box and loads the ciphertexts with this
+token. No sign-in key is in the box: the biometric check continues the device's session, it cannot make a new
+one, nor change the passphrase. Key block, account state, the merging with the kept account state and
+the check for a replayed wrapped AK are the same as for every unlocking (P-03, E-07). If the server gives no
+answer, the app opens its offline copy with AK ([P-22](#p-22-offline-kopie)). It then counts as offline, as after the
+passphrase, until the server has taken the token: only then is the account state merged and written. If the server refuses the
+token, or the passphrase was changed elsewhere, the app locks, and key and box go.
+
+**When the passphrase is needed again.** The lock screen says which of these it is:
+
+| Event | What the app does | Afterwards |
+| --- | --- | --- |
+| Phone restarted | deletes the box | asks for the finger again after the passphrase |
+| 7 days since the passphrase was last typed | deletes the box | asks for the finger again after the passphrase |
+| Another unlocking with the passphrase | asks for the finger at once and seals a new box, because the server ends the device's earlier session with the new one | the 7 days start anew; if the person cancels, or without the server, asked again after the next passphrase |
+| Finger or face newly enrolled on the phone, all of them removed, or screen lock switched off | the Keystore has already destroyed the key; the app deletes the box | off, turn on again in the settings |
+| Passphrase changed, on this or another device, or set anew with the Recovery Key | deletes key and box | off |
+| Keys renewed | deletes key and box | off |
+| “Sign out this device”, account deleted, another account opened on the device | deletes key and box | off |
+| Signed out from another device, or the session has ended | deletes key and box as soon as the server refuses the token | off |
+| Turned off in the settings | deletes key and box | off |
+| Too many failed attempts | nothing; Android locks the sensor, first for 30 seconds, then until the phone is unlocked with its PIN | the passphrase works at any time |
+
+- **Why 7 days:** So that nobody forgets a passphrase they never type, and so that a finger alone does not
+  carry on without limit. It is also how long a session lives on the server without use
+  ([P-02](#p-02-anmelden)). Less would hardly protect more, because the check stays the same, and would lead to
+  shorter passphrases.
+- **Why a new passphrase ends it, although AK stays:** People change it when someone else may know it. Whoever
+  knew it could also have turned on unlocking on a phone whose sensor knows their finger. The box
+  names the wrapped AK that was in force; if the server or the offline copy has another, the box does not count.
+- **Why a newly enrolled finger turns it off instead of asking again after the passphrase:** Whoever knows the PIN of the phone
+  can add their finger. The person should decide consciously whether everyone enrolled there may
+  open Kennwort. After a restart or the 7 days the Keystore key therefore stays until the passphrase was
+  typed, without a box that it could open: only by it does the app notice a finger that was
+  enrolled in between.
+- **Several accounts:** Every account has its own Keystore key, with the account ID in its name. A device knows one
+  account (P-03); if another is opened on it, the former one's key and box go. A renewal or a new
+  passphrase of a further company (P-27) does not exist on its own and touches nothing here.
+
+**The clock.** The app does not use the time of day, because whoever holds the unlocked phone can set it. It
+counts with Android's boot counter and the time since boot (`Settings.Global.BOOT_COUNT`,
+`SystemClock.elapsedRealtime()`, which also runs while the phone sleeps). A different boot counter, or a time since boot
+before the stored one, is a restart. Both are in the AAD of the box: whoever edits the stored time in the app's
+data gets a box that no longer opens.
+
+**What is cryptography and what is a rule of the app:**
+
+- **Enforced by the Keystore**, even against someone with the app's data or the app's rights: without a strong biometric
+  check nobody opens the box; the key cannot be read out; a newly enrolled finger destroys it; a
+  deleted key makes every copy of the box worthless. How hard this boundary is depends on the phone: on the
+  secure hardware, on the sensor and on Android itself. The app does not check whether the key lies in hardware;
+  Android requires that for the strong class.
+- **Enforced by the AEAD:** box, account, device and time belong together.
+- **Only a rule of the app:** the restart, the 7 days and the reaction to passphrase change and sign-out.
+  The app checks them before it asks for the finger. Whoever runs their own code with the app's rights (a rooted
+  phone, a gap in the app) can skip the check, and whoever controls the system can set
+  the boot counter (`adb shell` with USB debugging can do that too). They still need the finger or the face. Until the app
+  runs again after a restart, box and key are still there.
+
+**Residual risk:**
+
+- **A finger instead of a passphrase:** Whoever can make the person touch the sensor, or whose finger or face the phone
+  already knew when it was turned on (family, colleagues on a shared phone), opens the account within the 7 days.
+  The interface says so before turning on.
+- **Memory:** AK passes once through the bridge between Kotlin, Rust and WebView, as text in base64. The app overwrites every array
+  it holds; texts of the virtual machines cannot be overwritten and disappear with their garbage collection. Whoever
+  reads the memory of the running app reads AK of the open account there anyway (outside the model).
+- **Lost phone:** Signing it out from another device ends the box only once the phone reaches the
+  server; without a connection the finger still opens the offline copy, until restart or the end of the 7 days.
+  Renewing the keys helps against what is on the server afterwards, not against the copy.
+- **Unlocking offline with the passphrase:** Then there is no session yet to put into a box. The app asks for the
+  finger again only after the next unlocking with the server.
+
+**Filling in other apps** ([P-17](#p-17-ausfullen)) uses this without a change: the autofill service opens the
+app, and the app unlocks. The service itself touches neither key nor box.
+
+Implemented in `apps/web/src/mobile/biometric.ts` (all rules), `biometric-native.ts` (the bridge),
+`biometric-record.ts`, `biometric-views.tsx`, `packages/core/src/account/biometric-box.ts`, `apps/mobile/src-tauri/src/biometric.rs` and
+`BiometricPlugin.kt`, `BiometricBox.kt` and `BiometricRules.kt` in `apps/mobile/src-tauri/gen/android`; tested in
+`apps/web/src/mobile/biometric.test.ts`, `packages/core/src/account/biometric-box.test.ts`,
+`BiometricRulesTest.kt` and `e2e/mobile-biometric.spec.ts`. The real check of a finger is tried by a person on a real phone.
+
+**Defends against:** E-01, E-07.

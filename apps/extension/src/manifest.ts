@@ -93,6 +93,17 @@ export const COMMANDS = {
   },
 };
 
+/**
+ * The logo of the web app (apps/web/public/icons/icon.svg), drawn by apps/web/scripts/render-icons.ts. The
+ * Chrome Web Store takes no package without the one of 128 px (apps/extension/store/README.md).
+ */
+export const ICONS = {
+  16: "icons/icon-16.png",
+  32: "icons/icon-32.png",
+  48: "icons/icon-48.png",
+  128: "icons/icon-128.png",
+};
+
 const common = {
   manifest_version: 3,
   name: "__MSG_extension_name__",
@@ -100,7 +111,12 @@ const common = {
   default_locale: "de",
   // Browsers take only dotted numbers: a release candidate (0.2.0-rc.1) ships as 0.2.0
   version: rootPackage.version.split("-")[0] ?? rootPackage.version,
-  action: { default_popup: "popup.html", default_title: "__MSG_extension_action__" },
+  icons: ICONS,
+  action: {
+    default_popup: "popup.html",
+    default_title: "__MSG_extension_action__",
+    default_icon: ICONS,
+  },
   commands: COMMANDS,
   // The session area for unlocked keys, the lock alarm, the address of the active tab only after
   // a click on the button (activeTab), and the browser's frame tree, from which the service worker
@@ -139,10 +155,17 @@ const firefox = {
     gecko: {
       id: GECKO_ID,
       strict_min_version: FIREFOX_MIN_VERSION,
-      // Nothing goes to the developer or a third party: the popup talks only to the company's own
-      // server, which the user enters, and sends it only ciphertexts, public keys and a signature
-      // (P-02, P-15); the address of the tab never leaves the popup
-      data_collection_permissions: { required: ["none"] },
+      // The extension talks only to the company's own server, which the user enters, and sends it
+      // ciphertexts, public keys and a signature (P-02, P-15), the account ID, a random device ID
+      // and a name for the device list. Mozilla counts that as
+      // transmission: any data "handled outside of the add-on or the local browser", with no
+      // exception for encrypted data or a server of one's own (Add-on Policies, 6; #278)
+      // Browser and system go into the device's name only with the optional consent, which Firefox
+      // offers at install (account/device-name.ts)
+      data_collection_permissions: {
+        required: ["authenticationInfo"],
+        optional: ["technicalAndInteraction"],
+      },
     },
     gecko_android: { strict_min_version: FIREFOX_ANDROID_MIN_VERSION },
   },

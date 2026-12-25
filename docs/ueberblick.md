@@ -52,10 +52,11 @@ End-to-end encrypted, with post-quantum protection, open source and with no cost
 
 ## Tour { #rundgang }
 
-On a computer, the web app shows the list and the entry side by side, with the sidebar for vaults (your
-personal one first, then the shared ones with the number of people in each); on the phone, one screen
-at a time with the tab bar at the bottom. The navigation has five items: Entries, Generator, Team
-(members and vaults on a page of their own), Settings and Notifications; on a computer, **Lock**
+On a computer, the web app shows the list and the entry side by side. Choose a vault in the sidebar
+(your personal one first, then the shared ones with the number of people in each) or, in narrower windows,
+above the list. On a phone you see one screen at a time with the tab bar at the bottom.
+The five navigation items are Entries, Generator, One-time links, Team (members and vaults on a page
+of their own) and Settings. The bell opens notifications. On a computer, **Lock**
 (Ctrl+L) and your account are at the bottom edge, on the phone the lock is at the top right ([Phone and app](handy.md)). The
 extension opens a popup with the matches for the page and places a menu under login fields. The
 quickest way to see it is in the <a href="/demo/">demo</a>.
@@ -105,17 +106,18 @@ On the phone and in the extension's popup (360 × 600):
 
 ## What Kennwort promises { #was-kennwort-verspricht }
 
-Kennwort is built for the case that the server itself is attacked:
+Kennwort is built for the case that the server itself is attacked. This holds as long as your device
+runs genuine Kennwort code; the web app itself comes from the server ([Limits](kryptografie.md#grenzen)):
 
 - **The server cannot read your entries.** Encryption happens on your device, with
   XChaCha20-Poly1305, X25519 and ML-KEM-768 against future quantum computers, Ed25519 and Argon2id.
   The passphrase and keys never leave the device. What the server can read, such as the names of the company and its members, is
   listed under [Privacy](datenschutz.md).
 - **Nobody gets access in secret.** Every membership is signed, every piece of encrypted content is bound to
-  its entry, vault and version; your device checks both. All 27 attacks from the ETH study of
+  its entry, vault and version; your device checks both. All 27 attacks of a catalog based on the ETH study of
   password managers with a malicious server run as tests.
-- **Updates only when signed.** The installed web app accepts only versions signed by the Kennwort
-  project, even if your server delivers something else.
+- **Updates only when signed.** The installed web app accepts only signed updates. A malicious server
+  can still replace the service worker that checks them ([Limits](kryptografie.md#grenzen)).
 - **Filling in only after a click**, only on the exact host and never into third-party iframes.
 - **Open and verifiable.** Source code under AGPL-3.0, reproducible builds, a handful of
   dependencies in the client.

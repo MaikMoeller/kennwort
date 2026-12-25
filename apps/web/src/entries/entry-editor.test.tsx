@@ -2,8 +2,9 @@ import { setLocale } from "@kennwort/ui";
 import { render } from "@solidjs/web";
 import { createSignal, flush } from "solid-js";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { type EditorVault, EntryEditor } from "./entry-editor.tsx";
+import { EntryEditor } from "./entry-editor.tsx";
 import { newInput } from "./entry-input.ts";
+import type { TargetVault } from "./target-vault.tsx";
 
 let dispose = () => {};
 afterEach(() => {
@@ -14,7 +15,7 @@ afterEach(() => {
 describe("EntryEditor", () => {
   it("offers the first vault even when the vaults load after the dialog opened", async () => {
     setLocale("de", { reload: false });
-    const [vaults, setVaults] = createSignal<EditorVault[]>([]);
+    const [vaults, setVaults] = createSignal<TargetVault[]>([]);
     const onSave = vi.fn(async () => ({ ok: true as const, value: "e-1" }));
     const root = document.createElement("div");
     document.body.append(root);
@@ -41,6 +42,96 @@ describe("EntryEditor", () => {
     root.querySelector("form")?.requestSubmit();
     await Promise.resolve();
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ title: "DATEV" }), "v-office");
+  });
+});
+
+describe("the vault of a new entry (#274)", () => {
+  const office = { idText: "v-office", name: "Büro" };
+  const books = { idText: "v-books", name: "Buchhaltung" };
+  const mount = (first: TargetVault[], opened?: string, loading = false) => {
+    setLocale("de", { reload: false });
+    const [vaults, setVaults] = createSignal(first);
+    const onSave = vi.fn(async () => ({ ok: true as const, value: "e-1" }));
+    const root = document.createElement("div");
+    document.body.append(root);
+    dispose = render(
+      () => (
+        <EntryEditor
+          title="Neuer Eintrag"
+          initial={{ ...newInput("login"), title: "DATEV" }}
+          vaults={vaults()}
+          opened={opened}
+          loading={loading}
+          onSave={onSave}
+          onClose={() => {}}
+        />
+      ),
+      root,
+    );
+    flush();
+    const select = root.querySelector("select") as HTMLSelectElement;
+    const save = () => {
+      onSave.mockClear();
+      // Past the browser's own check, so that the form's is tested
+      root.querySelector("form")?.dispatchEvent(new SubmitEvent("submit", { cancelable: true }));
+      return onSave.mock.calls.map((call) => (call as unknown[])[1]);
+    };
+    const choose = (id: string) => {
+      select.value = id;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+      flush();
+    };
+    const change = (next: TargetVault[]) => {
+      setVaults(next);
+      flush();
+    };
+    const note = () => root.querySelector('[role="alert"]')?.textContent ?? "";
+    return { select, save, choose, change, note };
+  };
+
+  it("is the one on screen, not the first", () => {
+    const { select, save, note } = mount([office, books], "v-books");
+    expect(select.value).toBe("v-books");
+    expect(note()).toBe("");
+    expect(save()).toEqual(["v-books"]);
+  });
+
+  it("is asked for when the one on screen cannot be written to", () => {
+    const { select, save, choose, note } = mount([office, books], "v-read");
+    expect(select.value).toBe("");
+    expect(note()).toContain("In diesen Tresor kannst du nicht");
+    expect(save()).toEqual([]);
+    choose("v-office");
+    expect(note()).toBe("");
+    expect(save()).toEqual(["v-office"]);
+  });
+
+  it("says that there is none left to write to, once the vaults are loaded", () => {
+    const { select, save, change, note } = mount([office]);
+    change([]);
+    expect(select.value).toBe("");
+    expect(note()).toContain("keinen Tresor, in den du schreiben kannst");
+    expect(save()).toEqual([]);
+    change([office]);
+    expect(note()).toBe("");
+    expect(save()).toEqual(["v-office"]);
+  });
+
+  it("says nothing about vaults that still load", () => {
+    expect(mount([], "v-office", true).note()).toBe("");
+  });
+
+  it.each(["preselected", "chosen"])("never changes by itself when the %s one goes away", (how) => {
+    const { select, save, choose, change, note } = mount([office, books]);
+    if (how === "chosen") choose("v-office");
+    change([{ idText: "v-new", name: "Archiv" }, { ...office }, { ...books }]);
+    expect(select.value).toBe("v-office");
+    change([{ ...books }]);
+    expect(select.value).toBe("");
+    expect(note()).toContain("nicht mehr schreiben");
+    expect(save()).toEqual([]);
+    choose("v-books");
+    expect(save()).toEqual(["v-books"]);
   });
 });
 
@@ -262,5 +353,39 @@ describe("EntryEditor without a connection", () => {
     await e.submit();
     e.go(true);
     expect(e.alerts()).toEqual(["In diesem Tresor darfst du nur lesen."]);
+  });
+});
+
+// #271: the head is that of the open entry, so nothing changes when the editor opens
+describe("EntryEditor: what stands before the title", () => {
+  it("is the letter of the title as it is typed, and the icon of a kind that has one", () => {
+    setLocale("de", { reload: false });
+    const root = document.createElement("div");
+    document.body.append(root);
+    dispose = render(
+      () => (
+        <EntryEditor
+          title="Neuer Eintrag"
+          initial={{ ...newInput("login"), title: "DATEV" }}
+          vaults={[{ idText: "v", name: "Büro" }]}
+          onSave={async () => ({ ok: true, value: "e-1" })}
+          onClose={() => {}}
+        />
+      ),
+      root,
+    );
+    flush();
+    const mark = () => root.querySelector('span[aria-hidden="true"]')?.textContent;
+    expect(mark()).toBe("D");
+    const title = root.querySelector("input[required]") as HTMLInputElement;
+    title.value = "bank";
+    title.dispatchEvent(new Event("input", { bubbles: true }));
+    flush();
+    expect(mark()).toBe("B");
+    const type = root.querySelectorAll("select")[1] as HTMLSelectElement;
+    type.value = "wifi";
+    type.dispatchEvent(new Event("change", { bubbles: true }));
+    flush();
+    expect(mark()).toBeUndefined();
   });
 });

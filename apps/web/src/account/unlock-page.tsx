@@ -5,6 +5,7 @@
 import { parseSecretKey } from "@kennwort/crypto";
 import { Button, Input, m, verbatim } from "@kennwort/ui";
 import { createSignal, Show } from "solid-js";
+import type { BiometricViews } from "../mobile/biometric-views.tsx";
 import type { Navigation } from "../navigation.ts";
 import { OidcSignIn } from "../oidc/sign-in-button.tsx";
 import type { Session, SessionError } from "../session/session.ts";
@@ -28,6 +29,8 @@ export const UnlockPage = (props: {
   onUnlocked?: () => void;
   /** The identity provider's name, when the server has one (K-604) */
   oidc?: string | undefined;
+  /** Fingerprint or face, only in the mobile app (#277) */
+  biometric?: BiometricViews | undefined;
 }) => {
   const [passphrase, setPassphrase] = createSignal("");
   const [accountId, setAccountId] = createSignal(props.link?.accountId ?? "");
@@ -66,6 +69,9 @@ export const UnlockPage = (props: {
   };
   return (
     <Card title={m.unlock_title()} error={error()}>
+      <Show when={known() && props.session.biometric} keyed>
+        {(biometric) => props.biometric?.lock(biometric, () => props.onUnlocked?.())}
+      </Show>
       <Show when={known() && props.session.passkey.offered()}>
         <Button variant="primary" disabled={busy()} onClick={withPasskey}>
           {m.passkey_unlock()}

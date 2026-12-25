@@ -136,3 +136,19 @@ describe("which field get prints", () => {
     });
   });
 });
+
+describe("an attached file (#195, P-29)", () => {
+  const file = { ...field("attachment:Zm9v", "secret", '{"key":"geheim"}'), label: "Vertrag.pdf" };
+  const contract = entry("id-vertrag", "Vertrag", [field("note", "note", "Wartung"), file]);
+
+  it("is never what get prints, without a field, by its ID or by its name", () => {
+    for (const ref of [undefined, file.id, "vertrag.pdf"])
+      expect(pickField(contract, ref)).toEqual({ ok: false, error: "no-field", fields: ["note"] });
+  });
+
+  it("does not stand in the way of another secret field", () => {
+    const pin = field("pin", "secret", "4711");
+    const both = entry("id-tresor", "Tresor", [file, pin]);
+    expect(pickField(both, undefined)).toEqual({ ok: true, value: pin });
+  });
+});

@@ -88,6 +88,7 @@ nav:
       - Updates: updates.md
       - Load test: lasttest.md
   - Cryptography: kryptografie.md
+  - Overview for auditors: pruefung.md
   - Security design: sicherheitsdesign.md
   - FAQ: faq.md
   - Development:

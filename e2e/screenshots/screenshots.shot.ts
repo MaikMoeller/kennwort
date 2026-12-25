@@ -1,6 +1,6 @@
 /**
  * K-705: the screenshots of README.md and docs/index.md, taken against the e2e server
- * with the test data of Weber Haustechnik. Jonas sets up the company once, saves a few logins, adds
+ * with the test data of Weber Haustechnik. Jonas sets up the company once, saves a few logins and the Wi-Fi, adds
  * the vault “Office” and Anna joins (a notification); then every screen is taken on the desktop and
  * on a phone, light and dark, at deviceScaleFactor 2, and the extension's popup at 360 × 600.
  * The entries are made in the German app, with the helpers of the other tests; every picture shows
@@ -16,8 +16,8 @@ import { newDevice, PASSPHRASE, setUpCompany, unlock } from "../account.ts";
 import { annaJoins, openVaults } from "../company.ts";
 import { addEntry, goInApp } from "../entries.ts";
 import { launchExtension, openPopup } from "../extension.ts";
+import { addWifi, connectPopup, SERVER, settle } from "./capture.ts";
 
-const SERVER = "http://localhost:5176";
 const PORTAL = "https://portal.weber-haustechnik.test/login";
 const out = process.env.SCREENSHOT_DIR ?? join("test-results", "screenshots");
 
@@ -46,8 +46,8 @@ const LOGINS = [
     password: "sommer2019",
     website: "https://datev.test",
   },
-  { title: "Office Wi-Fi", username: "Weber-Buero", password: "Heizung-Wasser-Licht-42" },
 ];
+const WIFI = { title: "Office Wi-Fi", ssid: "Weber-Buero", password: "Heizung-Wasser-Licht-42" };
 
 const schemes = ["light", "dark"] as const;
 const layouts = {
@@ -95,6 +95,7 @@ const setUpWeber = async (browser: Browser): Promise<Company> => {
   await unlock(page);
   const ids: string[] = [];
   for (const login of LOGINS) ids.push(await addEntry(page, login));
+  await addWifi(page, WIFI);
   await page.getByRole("button", { name: "Favorit" }).click();
   await openVaults(page);
   await page
@@ -109,13 +110,6 @@ const setUpWeber = async (browser: Browser): Promise<Company> => {
   await page.context().close();
   const { accountId } = JSON.parse(owner.device) as { accountId: string };
   return { device: owner.device, accountId, secretKey: owner.secretKey, entry: ids[1] ?? "" };
-};
-
-/** Waits until fonts and pictures are in and nothing moves any more */
-const settle = async (page: Page) => {
-  await page.evaluate(() => document.fonts.ready);
-  await page.waitForLoadState("networkidle");
-  await page.waitForTimeout(400);
 };
 
 const shoot = async (page: Page, name: string) => {
@@ -164,11 +158,7 @@ const popupScreens = async (company: Company) => {
       const tab = context.pages()[0] ?? (await context.newPage());
       await tab.goto(PORTAL);
       const popup = await openPopup(context);
-      await popup.getByLabel("Server", { exact: true }).fill(SERVER);
-      await popup.getByLabel("Account ID", { exact: true }).fill(company.accountId);
-      await popup.getByLabel("Secret Key", { exact: true }).fill(company.secretKey);
-      await popup.getByLabel("Passphrase", { exact: true }).fill(PASSPHRASE);
-      await popup.getByRole("button", { name: "Connect and unlock" }).click();
+      await connectPopup(popup, "en", company);
       await expect(popup.getByRole("listitem").first()).toBeVisible({ timeout: 30_000 });
       await popup.setViewportSize({ width: 360, height: 600 });
       await shoot(popup, `popup-extension-${colorScheme}`);

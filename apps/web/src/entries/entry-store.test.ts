@@ -151,6 +151,36 @@ describe("entry store", () => {
     });
   });
 
+  // Review of #273: an empty list may only say „nothing to do“ where every vault answered
+  it("tells a vault that gave no answer from an empty one, until it answers", async () => {
+    const w = await buero();
+    const inner = memoryServer();
+    const net = { down: true };
+    const server: SyncServer = {
+      push: (record) => inner.push(record),
+      pull: async () => {
+        if (net.down) throw new TypeError("Failed to fetch");
+        return inner.pull();
+      },
+    };
+    const store = createEntryStore(() => server, w.c.session);
+    expect(store.incomplete()).toBe(false);
+    await store.load(w.loaded.vaults, w.loaded.trust);
+    flush();
+    expect(store.incomplete()).toBe(true);
+    net.down = false;
+    await store.load(w.loaded.vaults, w.loaded.trust);
+    flush();
+    expect(store.incomplete()).toBe(false);
+    // What it answered once stays known: a later pull that fails leaves nothing out
+    await store.save(w.vaultIdText, loginContent(sparkasse, names));
+    net.down = true;
+    await store.load(w.loaded.vaults, w.loaded.trust);
+    flush();
+    expect(store.entries()).toHaveLength(1);
+    expect(store.incomplete()).toBe(false);
+  });
+
   // Issue 199: the form says „nicht gespeichert“ and keeps what was typed, so the change must not
   // go out later with another save, behind the back of whoever then pressed „Verwerfen“
   it("leaves nothing queued when the form's save does not reach the server", async () => {

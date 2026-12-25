@@ -21,4 +21,6 @@ export const errorText = (error: PopupError, screen: "connect" | "locked"): stri
     "insecure-server": m.error_insecure_server(),
     "invalid-account": m.error_invalid_account(),
     "storage-failed": m.error_storage_failed(),
+    "account-changed": m.error_account_changed(),
+    "not-forgotten": m.error_not_forgotten(),
   })[error];

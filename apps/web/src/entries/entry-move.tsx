@@ -6,16 +6,17 @@
 import type { ShownEntry } from "@kennwort/client/entries/entries.ts";
 import type { Moved } from "@kennwort/client/entries/entry-move.ts";
 import type { SaveError } from "@kennwort/client/entries/entry-store.ts";
-import { Button, Dialog, DialogFooter, m, selectClass } from "@kennwort/ui";
-import { createSignal, createUniqueId, For, Show } from "solid-js";
+import { Button, Dialog, DialogFooter, m } from "@kennwort/ui";
+import { createSignal, Show } from "solid-js";
 import type { Navigation } from "../navigation.ts";
 import { routePath } from "../routes.ts";
 import { ErrorNote } from "./entry-trash.tsx";
+import { createTarget, TargetChoice, type TargetVault } from "./target-vault.tsx";
 
 type MoveResult = { ok: true; value: Moved } | { ok: false; error: SaveError };
 export type MoveDeps = {
   /** The vaults this account may write in now */
-  targets: () => { idText: string; name: string }[];
+  targets: () => TargetVault[];
   moveEntries: (from: string, entryIds: string[], to: string) => Promise<MoveResult>;
 };
 /** Every move made, what did not move or is in both vaults now, and the first failure of a vault */
@@ -82,37 +83,23 @@ const MoveReport = (props: {
 );
 
 const MoveForm = (props: {
-  targets: { idText: string; name: string }[];
+  targets: TargetVault[];
   busy: boolean;
   error: SaveError | undefined;
   onSubmit: (to: string) => void;
   onCancel: () => void;
 }) => {
-  const id = createUniqueId();
-  const [target, setTarget] = createSignal<string>();
-  const chosen = () => target() ?? props.targets[0]?.idText;
+  const target = createTarget(() => props.targets);
   return (
     <form
       class="grid gap-3"
       onSubmit={(event) => {
         event.preventDefault();
-        const to = chosen();
+        const to = target.id();
         if (to) props.onSubmit(to);
       }}
     >
-      <label for={id} class="grid gap-1.5 font-medium">
-        {m.move_target()}
-        <select
-          id={id}
-          class={selectClass}
-          value={chosen()}
-          onChange={(event) => setTarget(event.currentTarget.value)}
-        >
-          <For each={props.targets}>
-            {(vault) => <option value={vault.idText}>{vault.name}</option>}
-          </For>
-        </select>
-      </label>
+      <TargetChoice label={m.move_target()} target={target} none={m.move_no_vault()} />
       {/* Nothing was sent to the old vault when the target did not answer: it may have the entry */}
       <ErrorNote
         error={props.error}
@@ -120,7 +107,7 @@ const MoveForm = (props: {
       />
       <DialogFooter>
         <Button onClick={() => props.onCancel()}>{m.ui_cancel()}</Button>
-        <Button type="submit" variant="primary" disabled={props.busy || !chosen()}>
+        <Button type="submit" variant="primary" disabled={props.busy || target.id() === ""}>
           {m.move_confirm()}
         </Button>
       </DialogFooter>

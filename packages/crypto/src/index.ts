@@ -19,6 +19,17 @@ export {
   type UnlockPath,
 } from "./account.ts";
 export {
+  ATTACHMENT_CHUNK_LENGTH,
+  ATTACHMENT_CHUNK_OVERHEAD,
+  ATTACHMENT_ID_LENGTH,
+  ATTACHMENT_V1,
+  type AttachmentOpenError,
+  type AttachmentPlace,
+  type AttachmentSecret,
+  openAttachment,
+  sealAttachment,
+} from "./attachment.ts";
+export {
   type BitwardenCipherText,
   type BitwardenKdf,
   type BitwardenKey,

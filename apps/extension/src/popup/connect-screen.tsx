@@ -1,20 +1,28 @@
 /**
  * Connecting the extension (K-402): the company's server, the account ID and the Secret Key from
- * the recovery kit, and the passphrase. The extension keeps the first three in its session area
- * until the browser closes (account/records.ts); the passphrase only for this one unlock.
+ * the recovery kit, and the passphrase. The extension remembers the first three on this device
+ * (account/records.ts); the passphrase only for this one unlock. With `known` the same screen takes
+ * the new Secret Key of an account it knows (#269), which stays as it is until that worked. Before
+ * the first connection it says what will go to the server: the Chrome Web Store wants that in the
+ * product itself (#278).
  */
 import { Button, Icon, Input, m, verbatim } from "@kennwort/ui";
 import { Link2 } from "@kennwort/ui/icons";
-import { createSignal } from "solid-js";
+import { createSignal, Show } from "solid-js";
 import type { ConnectInput, PopupOutcome } from "../account/popup-account.ts";
 import { errorText } from "./error-text.ts";
 import { ErrorNote } from "./shell.tsx";
 
+/** What the stores call the privacy policy (docs/datenschutz.md) */
+const PRIVACY_PAGE = "https://kennwort.app/datenschutz.html#browser-erweiterung";
+
 export const ConnectScreen = (props: {
+  known?: { server: string; accountId: string };
+  onBack?: () => void;
   onConnect: (input: ConnectInput) => Promise<PopupOutcome>;
 }) => {
-  const [server, setServer] = createSignal("");
-  const [accountId, setAccountId] = createSignal("");
+  const [server, setServer] = createSignal(() => props.known?.server ?? "");
+  const [accountId, setAccountId] = createSignal(() => props.known?.accountId ?? "");
   const [secretKey, setSecretKey] = createSignal("");
   const [passphrase, setPassphrase] = createSignal("");
   const [error, setError] = createSignal<string>();
@@ -32,28 +40,40 @@ export const ConnectScreen = (props: {
     setError(result.ok ? undefined : errorText(result.error, "connect"));
   };
   return (
-    <main aria-labelledby="connect-title" class="flex flex-1 flex-col gap-4 overflow-y-auto p-5">
+    <main
+      aria-labelledby="connect-title"
+      class="flex flex-1 flex-col gap-3 overflow-y-auto px-5 py-3"
+    >
       <div class="grid gap-2">
-        <span class="grid size-10 place-items-center rounded-full bg-accent">
-          <Icon icon={Link2} size={18} />
-        </span>
-        <h1 id="connect-title" class="text-[17px] font-semibold">
-          {m.popup_connect_title()}
-        </h1>
-        <p class="text-xs text-muted-foreground">{m.popup_connect_text()}</p>
+        <div class="flex items-center gap-2">
+          <span class="grid size-8 shrink-0 place-items-center rounded-full bg-accent">
+            <Icon icon={Link2} size={16} />
+          </span>
+          <h1 id="connect-title" class="text-[17px] font-semibold">
+            {props.known ? m.popup_new_key() : m.popup_connect_title()}
+          </h1>
+        </div>
+        {/* A message takes the place of the introduction, so the button stays in sight */}
+        <Show when={!error()}>
+          <p class="text-xs text-muted-foreground">
+            {props.known ? m.popup_new_key_text() : m.popup_connect_text()}
+          </p>
+        </Show>
       </div>
       <ErrorNote text={error()} />
-      <form class="grid gap-3" onSubmit={submit}>
+      <form class="grid gap-2" onSubmit={submit}>
         <Input
           label={m.popup_server()}
           type="url"
           autocomplete="url"
+          value={server()}
           required
           onInput={(event) => setServer(event.currentTarget.value)}
         />
         <Input
           label={m.unlock_account()}
           autocomplete="username"
+          value={accountId()}
           {...verbatim}
           required
           onInput={(event) => setAccountId(event.currentTarget.value)}
@@ -72,9 +92,27 @@ export const ConnectScreen = (props: {
           required
           onInput={(event) => setPassphrase(event.currentTarget.value)}
         />
-        <Button type="submit" variant="primary" class="mt-1 w-full" disabled={busy()}>
+        <Show when={!props.known}>
+          <p class="text-xs text-muted-foreground">
+            {m.popup_connect_privacy()}{" "}
+            <a
+              class="font-medium text-foreground underline underline-offset-4"
+              href={PRIVACY_PAGE}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {m.settings_privacy()}
+            </a>
+          </p>
+        </Show>
+        <Button type="submit" variant="primary" class="w-full" disabled={busy()}>
           {busy() ? m.working() : m.popup_connect_submit()}
         </Button>
+        <Show when={props.onBack}>
+          <Button class="w-full" onClick={() => props.onBack?.()}>
+            {m.detail_back()}
+          </Button>
+        </Show>
       </form>
     </main>
   );

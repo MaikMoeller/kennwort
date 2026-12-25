@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/mobile-schema.json",
   "identifier": "default",
-  "description": "The main window gets the core defaults and nothing more; the app's own commands (server, clipboard, the autofill of K-802) need no plugin permission",
+  "description": "The main window gets the core defaults and nothing more; the app's own commands (server, clipboard, the autofill of K-802, fingerprint and face) need no plugin permission",
   "windows": ["main"],
   "permissions": ["core:default"]
 }

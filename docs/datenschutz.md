@@ -57,7 +57,35 @@ part of “Download data”; ask the operator for it.
 The server can read the name of your company and your own. It cannot change either unnoticed,
 because they are signed.
 
+The web app and the extension remember your account ID and Secret Key in the browser on your device, the extension also
+the address of your server, so that the passphrase is enough to unlock. In the extension, **Another account** deletes
+them ([Browser extension](extension.md#festplatte)).
+
 How this is secured technically is described in the [Security design](sicherheitsdesign.md#p-15-was-der-server-sieht).
+
+## The browser extension { #browser-erweiterung }
+
+The [browser extension](extension.md) sends data only to the Kennwort server whose address you enter.
+The developers of Kennwort receive nothing, there is no analysis, no advertising and no third party.
+
+- **Sent to your server, readable for it:** your account ID and the signature for signing in, a random
+  device ID and a name for the device list, such as “Chrome · Linux · Extension”. In Firefox the name
+  says browser and system only if you allowed technical data when installing or in `about:addons`;
+  otherwise it is just “Extension”. As with every website, the server also sees your IP address and
+  the browser's own `User-Agent` line.
+- **Sent to your server, encrypted:** your entries and your account state, which holds settings and what
+  your devices have checked. A login from a website is sent only when you choose **Save** or **Update**.
+  **Never for this site** saves no login, but sends the website's host in the account state, so that it
+  applies on all your devices.
+- **Stays in the browser:** your passphrase, your Secret Key, unlocked keys, all other pages you visit
+  and what you type there. The extension compares them on your device to find matching logins and to warn
+  about phishing.
+
+The extension uses this data only to find, fill in, generate and save your logins, to sign you in with
+passkeys and to warn you. Its use of information complies with the
+[Chrome Web Store User Data Policy](https://developer.chrome.com/docs/webstore/program-policies/policies),
+including the Limited Use requirements: nothing is sold, used for advertising or creditworthiness, passed on
+to others or read by people at Kennwort.
 
 ## Download data { #daten-herunterladen }
 

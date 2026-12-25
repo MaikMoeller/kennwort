@@ -14,12 +14,12 @@ one-time links was opened.
 
 ## In the app { #in-der-app }
 
-The **bell** is in the bar on the left on a computer, and the fifth tab at the bottom on the phone. The number on
+The **bell** is in the bar on the left on a computer, and next to the lock at the top right on a phone. The number on
 it says how many notifications you have not read yet. New ones arrive at once as long as the app
 is open.
 
 **Notifications** lists each one with its date. A tap on the text leads to where you can do
-something – to the member list, to the vaults, to emergency access – and counts the notification as
+something – to the member list, to the vault someone asks access to, to emergency access – and counts the notification as
 read. **Mark read** and **Mark all read** do that without leaving the page; the trash can
 deletes a notification. Kennwort keeps the latest 200 for each account. The notification about a
 new device stays as it is on that device for seven days: until then, only a device that your account

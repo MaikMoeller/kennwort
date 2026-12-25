@@ -1,10 +1,11 @@
 import { type ShownEntry, shown } from "@kennwort/client/entries/entries.ts";
-import { setLocale } from "@kennwort/ui";
+import { createToasts, setLocale } from "@kennwort/ui";
 import { render } from "@solidjs/web";
 import { createSignal, flush } from "solid-js";
 import { afterEach, describe, expect, it } from "vitest";
 import { markToChange } from "../entries/to-change.ts";
 import { createNavigation } from "../navigation.ts";
+import type { ListFilter } from "../routes.ts";
 import { EntryList } from "./entry-list.tsx";
 
 // #193: the badge „ändern“ in the list turns red in the last week before an entry expires
@@ -51,6 +52,7 @@ describe("EntryList: the badge of an expiring entry", () => {
           nav={createNavigation(window)}
           filter={{ kind: "all" }}
           selected={undefined}
+          toasts={createToasts()}
           entries={entries}
         />
       ),
@@ -97,6 +99,7 @@ describe("EntryList: choosing several entries", () => {
           nav={createNavigation(window)}
           filter={{ kind: "all" }}
           selected={undefined}
+          toasts={createToasts()}
           entries={list()}
           bulk={{ onDelete: () => {} }}
         />
@@ -118,5 +121,109 @@ describe("EntryList: choosing several entries", () => {
     expect(root.querySelectorAll('[role="option"]').length).toBe(1);
     // and with nothing to choose there is nothing to start choosing
     expect(button("Auswählen")).toBeUndefined();
+  });
+});
+
+// #271: a login's letter is decoration, so what a screen reader reads of the row stays as it was
+describe("EntryList: what stands before an entry", () => {
+  it("is the first letter of a login and the icon of any other kind, both hidden", () => {
+    setLocale("de", { reload: false });
+    const one = (type: "login" | "wifi", title: string) =>
+      shown({
+        idText: title,
+        vaultIdText: "v",
+        role: "edit",
+        version: 1,
+        content: { type, title, fields: [], tags: [], favorite: false, history: [] },
+      });
+    const root = document.createElement("div");
+    document.body.append(root);
+    dispose = render(
+      () => (
+        <EntryList
+          nav={createNavigation(window)}
+          filter={{ kind: "all" }}
+          selected={undefined}
+          toasts={createToasts()}
+          entries={[one("login", "sparkasse"), one("wifi", "WLAN Büro")]}
+        />
+      ),
+      root,
+    );
+    flush();
+    const [login, wifi] = [...root.querySelectorAll('[role="option"]')];
+    const mark = login?.querySelector('span[aria-hidden="true"]');
+    expect(mark?.textContent).toBe("S");
+    mark?.remove();
+    expect(login?.textContent).not.toMatch(/^S/);
+    expect(login?.querySelector("svg")).toBeNull();
+    expect(wifi?.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+    expect(wifi?.querySelector('span[aria-hidden="true"]')).toBeNull();
+  });
+});
+
+// #276: with 2,000 entries, making every row anew on a key press, a click or a sync takes most of
+// the wait
+describe("EntryList: the rows there are", () => {
+  /** The list with an address and entries that change, and its rows as elements */
+  const shownList = () => {
+    setLocale("de", { reload: false });
+    const [route, setRoute] = createSignal<{ filter: ListFilter; selected?: string }>({
+      filter: { kind: "all" },
+    });
+    const [entries, setEntries] = createSignal<ShownEntry[]>(
+      ["Aral", "Baumarkt", "Bauhof"].map((title) => expiring(title, "")),
+    );
+    const root = document.createElement("div");
+    document.body.append(root);
+    dispose = render(
+      () => (
+        <EntryList
+          nav={createNavigation(window)}
+          filter={route().filter}
+          selected={route().selected}
+          toasts={createToasts()}
+          entries={entries()}
+        />
+      ),
+      root,
+    );
+    flush();
+    return {
+      root,
+      setRoute,
+      setEntries,
+      rows: () => [...root.querySelectorAll('[role="option"]')],
+    };
+  };
+
+  it("stay the same elements while a search narrows and an entry opens", () => {
+    const { root, setRoute, rows } = shownList();
+    const [, bauhof, baumarkt] = rows();
+    const search = root.querySelector("input") as HTMLInputElement;
+    search.value = "bau";
+    search.dispatchEvent(new InputEvent("input", { bubbles: true }));
+    flush();
+    expect(rows()).toHaveLength(2);
+    expect(rows()[0]).toBe(bauhof);
+    // Opening an entry is a new address, and with it a new object for the same filter
+    setRoute({ filter: { kind: "all" }, selected: "Baumarkt" });
+    flush();
+    expect(rows()[1]).toBe(baumarkt);
+    expect(baumarkt?.getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("stay after a sync that gives every entry anew, but for the entry that changed", () => {
+    const { setEntries, rows } = shownList();
+    const [aral, , baumarkt] = rows();
+    setEntries((now) =>
+      now.map((entry) =>
+        entry.id === "Bauhof" ? { ...entry, title: "Bauhof Kiel", weak: true } : { ...entry },
+      ),
+    );
+    flush();
+    expect(rows()[0]).toBe(aral);
+    expect(rows()[1]?.textContent).toMatch(/^Bauhof Kiel.*ändern$/);
+    expect(rows()[2]).toBe(baumarkt);
   });
 });

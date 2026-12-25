@@ -21,6 +21,7 @@ import {
   type WeberWithAnna,
   weberWithAnna,
 } from "../testing/recovery-setup.ts";
+import { signedAction } from "../testing/signing.ts";
 import { DEVICE_PACKAGE_LENGTH } from "./pairings.ts";
 
 const newDevice = async (w: WeberWithAnna) => {
@@ -62,14 +63,15 @@ const ready = async (owners: (w: WeberWithAnna) => Promise<Certificate[]> = asyn
 };
 
 /** Jonas signs the recovery of Anna through this pairing into the audit log (P-20) */
-const signRecovery = (w: WeberWithAnna, pairingId: string, token = w.o.token) =>
+const signRecovery = (w: WeberWithAnna, pairingId: string) =>
   w.o.setup.request("/api/audit", {
-    token,
-    body: {
+    token: w.o.token,
+    body: signedAction(w.o.owner.keyBlock.ed.secretKey, {
+      companyId: encodeBytes(w.annaCert.companyId),
+      actor: encodeBytes(w.o.owner.accountId),
       action: "recovery",
       subject: `${w.annaIdText}/${pairingId}`,
-      signature: encodeBytes(new Uint8Array(65).fill(1)),
-    },
+    }),
   });
 
 describe("recovering a member through a new device (P-13)", () => {

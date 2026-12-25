@@ -1,7 +1,7 @@
 /**
  * The layout of a page beside the list (DESIGN.md, Aufbau): it scrolls on its own, every direct
  * child sits in one centered column, so no page leaves half the screen empty on one side.
- * `reading` for settings-like pages, `wide` for pages with two columns (members, security).
+ * `reading` for settings-like pages, `wide` for pages with two columns (members, notifications).
  */
 const pageBase = "min-h-0 flex-1 overflow-auto px-4 pt-4 pb-8 md:px-8 md:pt-8 *:mx-auto *:w-full";
 

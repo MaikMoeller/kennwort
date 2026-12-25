@@ -155,18 +155,35 @@ export type AuditPartCheck = Omit<AuditCheck, "remembered"> & {
    * that fits no known key is then reported as unchecked, not as forged: evidence.ts tells which of
    * them are forged. Left out, every such signature counts as forged
    */
-  currentOf?: (actor: string) => { key: Uint8Array; since: number } | undefined;
+  currentOf?: (actor: string) => AuditKey | undefined;
+  /**
+   * The keys of an actor in the order they replaced each other (P-12), oldest first. With it a
+   * replaced key counts only for what stands before its successor (replaced-key.ts)
+   */
+  historyOf?: (actor: string) => readonly AuditKey[];
 };
+/** A key and since when its certificate names it (ms) */
+export type AuditKey = { key: Uint8Array; since: number };
+
+type SignedEvent = Pick<AuditEvent, "companyId" | "actor" | "action" | "subject" | "signature">;
+
+/** Every page asks again who signed the lines before it: each signature is verified once */
+const verified = new WeakMap<SignedEvent, Uint8Array>();
 
 /** The known key that signed an actor's own action; none for a server's event or a wrong signature */
-export const signerOf = (event: AuditEvent, check: Pick<AuditCheck, "publicKeysOf">) => {
+export const signerOf = (event: SignedEvent, check: Pick<AuditCheck, "publicKeysOf">) => {
   const { action } = event;
   if (!isClientAction(action)) return undefined;
   const fields = signedFields({ ...event, action });
+  const before = verified.get(event);
   // An unknown actor has no key, and no key verifies nothing
-  return check
+  const signer = check
     .publicKeysOf(event.actor)
-    .find((key) => verify(key, event.signature, "audit", ...fields));
+    .find((key) =>
+      before ? constantTimeEqual(key, before) : verify(key, event.signature, "audit", ...fields),
+    );
+  if (signer) verified.set(event, signer);
+  return signer;
 };
 
 const checkEvent = (

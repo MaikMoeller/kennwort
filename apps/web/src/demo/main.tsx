@@ -15,6 +15,7 @@ import { createMemoryHistory } from "@tanstack/solid-router";
 import { createSignal, Match, Switch } from "solid-js";
 import { App } from "../app.tsx";
 import { createNavigation } from "../navigation.ts";
+import { preloadWhenIdle } from "../parts/parts.ts";
 import { createAppRouter } from "../router.ts";
 import { rememberDevice } from "../session/device.ts";
 import { createSession, type Session } from "../session/session.ts";
@@ -71,4 +72,5 @@ if (root) {
     ),
     root,
   );
+  preloadWhenIdle();
 }

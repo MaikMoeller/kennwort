@@ -55,9 +55,9 @@
     {
       "id": "wlan",
       "title": "WLAN Büro",
-      "username": "Weber-Buero",
+      "ssid": "Weber-Buero",
       "password": "Heizung-Wasser-Licht-42",
-      "website": "",
+      "security": "WPA3",
       "vault": "office",
       "favorite": false,
       "weak": false,

@@ -41,7 +41,7 @@ const OtherDevice = (props: { actions: PasskeyActions }) => (
 const Heading = (props: { title: string; rpId: string }) => (
   <div class="grid gap-0.5">
     <p class="text-[13px] font-semibold">{props.title}</p>
-    <p class="truncate text-xs text-muted-foreground">
+    <p class="text-xs wrap-anywhere text-muted-foreground">
       {m.passkey_prompt_for({ rpId: props.rpId })}
     </p>
   </div>

@@ -2,9 +2,11 @@ import "@kennwort/ui/styles.css";
 import { getLocale } from "@kennwort/ui";
 import { render } from "@solidjs/web";
 import { browserAlarms } from "../account/auto-lock.ts";
+import { browserDeviceName } from "../account/device-name.ts";
 import { createPopupAccount } from "../account/popup-account.ts";
 import { serverApiFor } from "../account/server-api.ts";
 import { warningOf } from "../alert/messages.ts";
+import { browserDeviceDisk } from "../device-disk.ts";
 import { browserDiskState } from "../disk-state.ts";
 import { tracksVisibility } from "../menu/visibility.ts";
 import { ceremonyOf, type PasskeyAnswer } from "../passkey/messages.ts";
@@ -33,6 +35,7 @@ const start = async (element: HTMLElement, worker: Runtime) => {
   const warning = taken?.ok ? warningOf(taken.warning) : undefined;
   const capture = taken?.ok ? taken.capture : undefined;
   if (!ceremony && !warning && !capture) return void request({ type: "prompt-close", nonce });
+  const name = await browserDeviceName();
   const area = browserSessionArea();
   const bridge = { nonce, request, now: () => performance.now(), verifiable: tracksVisibility() };
   // Once only, also when a lock or an unlock renders the page anew
@@ -49,8 +52,9 @@ const start = async (element: HTMLElement, worker: Runtime) => {
     const account = createPopupAccount({
       area,
       disk: browserDiskState(),
+      deviceDisk: browserDeviceDisk(),
       alarms: browserAlarms(),
-      apiFor: serverApiFor((input, init) => fetch(input, init), navigator.userAgent),
+      apiFor: serverApiFor((input, init) => fetch(input, init), name),
       movesLock: false,
     });
     return render(

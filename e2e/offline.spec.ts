@@ -75,7 +75,10 @@ test("unlocks and reads offline from the copy, and logout deletes it", {
       .poll(async () => Object.keys(await kept(page)).sort())
       .toEqual(expect.arrayContaining(["keys", "state", "read:/api/vaults", "synced"]));
     await expect
-      .poll(async () => Object.keys(await kept(page)).some((key) => key.startsWith("records:")))
+      .poll(async () =>
+        // "[]" is an empty vault's answer, not the entry yet
+        Object.entries(await kept(page)).some(([k, v]) => k.startsWith("records:") && v !== "[]"),
+      )
       .toBe(true);
     await expectOnlyCiphertext(page, plaintexts);
   });

@@ -1,0 +1,21 @@
+Kennwort ist ein Passwort-Manager für kleine Firmen. Diese Extension findet deine Logins im Browser, füllt sie auf Klick aus und bietet an, neue zu speichern.
+
+DU BRAUCHST EINEN EIGENEN KENNWORT-SERVER
+Die Extension arbeitet nur mit einem Kennwort-Server, den deine Firma selbst betreibt, und einem Konto darauf. Wir bieten keinen Server an. Wie du einen einrichtest, steht auf https://kennwort.app/installation.html. Kennwort ist kostenlos und quelloffen (AGPL-3.0).
+
+WAS DIE EXTENSION KANN
+- Logins zur offenen Seite zeigen, suchen und kopieren, auch Einmalcodes
+- Passwörter erzeugen
+- Warnen, wenn du ein gespeichertes Passwort auf einer anderen Website eintippst
+- Nur in Chrome und Edge: Logins auf Klick ausfüllen, neue und geänderte Logins speichern, Passkeys anlegen und dich damit anmelden
+
+In Firefox zeigt das Menü am Login-Feld die passenden Logins, füllt aber nicht aus und speichert nicht: Firefox kann nicht bestätigen, dass das Menü sichtbar ist. Dort kopierst du aus dem Popup.
+
+WIE DEINE DATEN GESCHÜTZT SIND
+Einträge werden auf deinem Gerät ver- und entschlüsselt. Der Server deiner Firma speichert sie nur verschlüsselt, deine Passphrase bekommt er nie. Die Extension spricht mit keinem anderen Server und enthält weder Werbung noch Analyse. Was der Server sieht, steht auf https://kennwort.app/datenschutz.html.
+
+NOCH NICHT EXTERN GEPRÜFT
+Eine unabhängige Sicherheitsprüfung von Kennwort gab es bisher nicht. Der Quellcode ist offen: https://github.com/Speicherstadt/kennwort
+
+WARUM DER BROWSER NACH ALLEN WEBSITES FRAGT
+Login-Felder gibt es auf jeder Website. Die Extension erkennt sie im Browser und schickt nicht an den Server, welche Seiten du besuchst.

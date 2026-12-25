@@ -15,19 +15,24 @@ import {
 } from "@kennwort/client/session/unlock.ts";
 import {
   bytes,
-  type CompanyNames,
   createAccount,
-  createCompany,
   type Derive,
   emptyState,
   encodeBytes,
-  invitationMac,
   type Stored,
 } from "@kennwort/core";
 import { rootFingerprint } from "@kennwort/crypto";
 import { createSignal } from "solid-js";
+import type { BiometricParts, BiometricUnlock } from "../mobile/biometric.ts";
 import { createCompanies } from "./companies.ts";
 import { type DeviceAccount, forgetDevice, readDevice, rememberDevice } from "./device.ts";
+import {
+  type Enrolled,
+  finishEnrolment,
+  invitedAccount,
+  oidcOutcome,
+  setUpWith,
+} from "./enrolment.ts";
 import { createLock } from "./lock.ts";
 import {
   type AccountCopy,
@@ -65,6 +70,8 @@ export type SessionDeps = {
   copy?: AccountCopy;
   /** WebAuthn for unlocking with a passkey (K-707); without it the lock screen offers none */
   passkeys?: PasskeyPlatform;
+  /** Fingerprint or face, only in the Android app (#277, P-30) */
+  biometric?: ((parts: BiometricParts) => BiometricUnlock) | undefined;
 };
 
 type Unlock = { opened: Opened; stored?: Stored };
@@ -96,44 +103,6 @@ const signInAndUnlock = async (
     return { ok: false, error: "rolled-back" };
   }
   return { ok: true, value: { opened: { ...opened, ...value }, stored } };
-};
-
-/** After setup or invitation: the keys uploaded, the device remembered, the account open */
-const finishEnrolment = async (
-  account: ReturnType<typeof createAccount>,
-  token: Outcome<string> | { ok: false; error: SessionError },
-  upload: (token: string) => Promise<boolean>,
-  remember: (accountId: Uint8Array, secretKey: Uint8Array) => void,
-  open: (value: Opened) => void,
-): Promise<Outcome<NewKeys>> => {
-  if (!token.ok) return token;
-  if (!(await upload(token.value))) return { ok: false, error: "unexpected" };
-  remember(account.accountId, account.secretKey);
-  open({ ...account, accountId: account.accountId, token: token.value });
-  const { accountId, secretKey, recoveryKey } = account;
-  return { ok: true, value: { accountId, secretKey, recoveryKey } };
-};
-
-/** An invitee's new account and its MAC over the bundle (P-08); undefined for a malformed ID */
-const invitedAccount = (
-  deps: SessionDeps,
-  invitationId: string,
-  rootFingerprint: Uint8Array,
-  secret: Uint8Array,
-  passphrase: string,
-) => {
-  const id = bytes(16).safeParse(invitationId);
-  if (!id.success) return undefined;
-  const account = createAccount(
-    passphrase,
-    emptyState(rootFingerprint),
-    deps.derive ? { derive: deps.derive } : {},
-  );
-  const { accountId, xwingPublicKey, edPublicKey } = account.upload;
-  return {
-    account,
-    mac: invitationMac(secret, id.data, { accountId, xwingPublicKey, edPublicKey }),
-  };
 };
 
 const reconnectWith = async (
@@ -226,6 +195,7 @@ const unlockWith =
     device: () => DeviceAccount | undefined,
     remember: (accountId: Uint8Array, secretKey: Uint8Array) => void,
     open: (value: Opened) => void,
+    typed: ((opened: Opened, stored: Stored | undefined) => Promise<void>) | undefined,
   ) =>
   async (
     passphrase: string,
@@ -241,6 +211,7 @@ const unlockWith =
     remember(id.data, key);
     open(result.value.opened);
     if (result.value.stored) void keepAccount(deps.copy, result.value.stored, result.value.opened);
+    void typed?.(result.value.opened, result.value.stored);
     return { ok: true, value: true };
   };
 
@@ -249,7 +220,7 @@ const unlockWith =
  * together: with every lock goes a vault on its way to another company, which holds decrypted
  * contents, and the offline copy is the home's again
  */
-const accountsInMemory = (deps: SessionDeps) => {
+const accountsInMemory = (deps: SessionDeps, device: () => DeviceAccount | undefined) => {
   let reset = () => {};
   const lock = createLock(deps, () => reset());
   const updateState = followingPassphrase(
@@ -258,51 +229,33 @@ const accountsInMemory = (deps: SessionDeps) => {
     lock.opened,
     stateUpdater(lock.opened, lock.setOpened, deps.copy),
   );
-  const again = oneAtATime(lock.opened, () => reconnectWith(deps, lock.opened, lock.setOpened));
+  const { storage, copy, derive } = deps;
+  const biometric = deps.biometric?.({ ...lock, storage, copy, derive, device });
+  const again = oneAtATime(
+    lock.opened,
+    () => biometric?.reconnect() ?? reconnectWith(deps, lock.opened, lock.setOpened),
+  );
   const companies = createCompanies({ ...deps, reconnect: again }, lock, updateState);
   reset = companies.reset;
-  return { ...lock, updateState, companies, reconnect: again };
+  return { ...lock, updateState, companies, reconnect: again, biometric };
 };
 
-type Enrolled = (
-  account: ReturnType<typeof createAccount>,
-  token: Outcome<string> | { ok: false; error: SessionError },
-  upload: (token: string) => Promise<boolean>,
-) => Promise<Outcome<NewKeys>>;
-
-/**
- * The first owner: company, root key and account, all made on this device, with the names of both
- * signed (#178)
- */
-const setUpWith =
-  (deps: SessionDeps, enrolled: Enrolled) =>
-  async (code: string, passphrase: string, names: CompanyNames = {}) => {
-    const company = createCompany(passphrase, deps.derive ? { derive: deps.derive } : {}, names);
-    const { owner, companyId, rootPublicKey, certificate, policy } = company;
-    const token = await deps.api.setup(code, companyId, owner.upload, rootPublicKey, policy);
-    return enrolled(owner, token, (t) => deps.api.uploadKeys(t, owner.upload, certificate));
-  };
-
-/** The identity provider's answer as a sign-up's: an unknown ticket is a broken invitation */
-const oidcOutcome = (
-  token: Awaited<ReturnType<AccountApi["enrolOidc"]>>,
-): Outcome<string> | { ok: false; error: SessionError } =>
-  token.ok
-    ? token
-    : { ok: false, error: token.error === "invalid-ticket" ? "invalid-invitation" : token.error };
-
 export const createSession = (deps: SessionDeps) => {
-  const { opened, setOpened, lock, touch, open, setLockAfter, updateState, companies, reconnect } =
-    accountsInMemory(deps);
   const { device, setDevice, remember } = deviceMemory(deps);
+  const accounts = accountsInMemory(deps, device);
+  const { opened, setOpened, lock, touch, open, setLockAfter, updateState } = accounts;
+  const { companies, reconnect, biometric } = accounts;
   const passkey = createPasskeyUnlock(deps, { opened, open, updateState, device });
   /** Opened with a token from the server: its ciphertexts are kept for unlocking offline */
   const openAndKeep = (value: Opened) => {
     open(value);
     void keepFromServer(deps.api, deps.copy, value);
   };
-  const enrolled: Enrolled = (account, token, upload) =>
-    finishEnrolment(account, token, upload, remember, openAndKeep);
+  const enrolled: Enrolled = (account, token, upload) => {
+    void biometric?.end();
+    return finishEnrolment(account, token, upload, remember, openAndKeep);
+  };
+  const changes = stateChanges(deps.copy, opened, setOpened, updateState);
 
   return {
     opened,
@@ -345,7 +298,7 @@ export const createSession = (deps: SessionDeps) => {
       const token = oidcOutcome(await deps.api.enrolOidc(ticket, account.upload));
       return enrolled(account, token, (t) => deps.api.uploadKeys(t, account.upload));
     },
-    unlock: unlockWith(deps, device, remember, open),
+    unlock: unlockWith(deps, device, remember, open, biometric?.passphraseTyped),
     /** The passphrase is forgotten: the Recovery Key opens the account and is renewed (recover.ts) */
     recover: async (
       recoveryKey: Uint8Array,
@@ -355,16 +308,23 @@ export const createSession = (deps: SessionDeps) => {
       const result = await recoverAccount(deps, recoveryKey, passphrase, accountIdText);
       if (!result.ok) return result;
       const { keys, opened: served } = result.value;
+      void biometric?.end("passphrase-changed");
       remember(keys.accountId, keys.secretKey);
       // The server's state, like at every unlock, with what this device kept merged in (E-07)
       openAndKeep({ ...served, ...(await withKeptState(deps.copy, keys.accountId, served)) });
       return { ok: true, value: keys };
     },
-    renewed: openRenewed(deps.copy, remember, open, passkey.forget),
+    renewed: openRenewed(deps.copy, remember, open, () => {
+      passkey.forget();
+      void biometric?.end("renewed");
+    }),
     /** Unlocking with a passkey (K-707) */
     passkey,
+    /** Unlocking with fingerprint or face in the Android app (#277) */
+    biometric,
     /** A device joined by pairing (P-04): remember it and open the account it was given */
     adopt: (value: Opened, secretKey: Uint8Array) => {
+      void biometric?.end();
       remember(value.accountId, secretKey);
       openAndKeep(value);
     },
@@ -373,7 +333,12 @@ export const createSession = (deps: SessionDeps) => {
      * merges its account state in. True once the account has a token; false while it has none.
      */
     reconnect,
-    ...stateChanges(deps.copy, opened, setOpened, updateState),
+    ...changes,
+    /** After a new passphrase (issue #185): fingerprint or face are turned on again on purpose */
+    passphraseChanged: (done: Parameters<typeof changes.passphraseChanged>[0]) => {
+      void biometric?.end("passphrase-changed");
+      return changes.passphraseChanged(done);
+    },
     /** Several companies in one account (K-605): the home's, the further ones and the switch */
     companies,
     /**
@@ -384,6 +349,7 @@ export const createSession = (deps: SessionDeps) => {
       lock();
       forgetDevice(deps.storage);
       passkey.forget();
+      void biometric?.end();
       setDevice(undefined);
       void deps.copy?.forget();
     },

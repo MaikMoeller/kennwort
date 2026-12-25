@@ -1,7 +1,8 @@
 /**
  * Unlocked keys live only in chrome.storage.session (session-keys.ts). The extension writes to no
- * area that reaches the disk, with one exception: the account state sealed under AK, a ciphertext,
- * through the one module that names the area (disk-state.ts, #189). Any other store would end up
+ * area that reaches the disk, with two exceptions: the account state sealed under AK, a ciphertext,
+ * through the one module that names the area (disk-state.ts, #189), and the device's account through
+ * the one module that names the database (device-disk.ts, #269). Any other store would end up
  * holding a key sooner or later (AGENTS.md, "Nie"; docs/sicherheitsdesign.md, Key hierarchy).
  * The rules are in build/storage-rules.ts; build/check-bundle.ts applies them to the built code.
  */
@@ -10,9 +11,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
-  DISK_STATE_MODULE,
+  DEVICE_DISK,
+  DISK_STATE,
   filesIn,
-  forbiddenInDiskStateModule,
+  forbiddenInDiskModule,
   forbiddenInSource,
   sourceUsesIn,
   usesIn,
@@ -36,10 +38,13 @@ const planted = (name: string, source: string) => {
   }
 };
 
+const DISK_STATE_MODULE = DISK_STATE.file;
+const forbiddenInDiskStateModule = (source: string) => forbiddenInDiskModule(DISK_STATE, source);
 const diskStateSource = readFileSync(join(import.meta.dirname, DISK_STATE_MODULE), "utf8");
+const deviceDiskSource = readFileSync(join(import.meta.dirname, DEVICE_DISK.file), "utf8");
 
 describe("storage guard", () => {
-  it("finds no store but chrome.storage.session and the one disk module in the extension's sources", () => {
+  it("finds no store but chrome.storage.session and the two disk modules in the extension's sources", () => {
     const root = join(import.meta.dirname, "..");
     expect(filesIn(import.meta.dirname, isSource).length).toBeGreaterThan(3);
     expect(guard(import.meta.dirname)).toEqual([]);
@@ -117,6 +122,43 @@ describe("storage guard", () => {
       const renamed = diskStateSource.replaceAll('"kennwort-state"', '"kennwort-keys"');
       expect(renamed).not.toBe(diskStateSource);
       expect(forbiddenInDiskStateModule(renamed)).not.toEqual([]);
+    });
+  });
+
+  // #269: one module may name the extension's database, once, for the device's account
+  describe("the exception for the remembered account", () => {
+    it("is one module that names the database exactly once", () => {
+      expect(DEVICE_DISK.file).toBe("device-disk.ts");
+      expect(deviceDiskSource.split("globalThis.indexedDB")).toHaveLength(2);
+      expect(planted("device-disk.ts", deviceDiskSource)).toEqual([]);
+      expect(forbiddenInSource(deviceDiskSource)).not.toEqual([]);
+    });
+
+    it("holds for that file only, and neither disk module may use the other's store", () => {
+      expect(planted("device-copy.ts", deviceDiskSource)).not.toEqual([]);
+      expect(planted("account/device-disk.ts", deviceDiskSource)).not.toEqual([]);
+      expect(planted("device-disk.ts", diskStateSource)).not.toEqual([]);
+      expect(planted(DISK_STATE_MODULE, deviceDiskSource)).not.toEqual([]);
+    });
+
+    it.each([
+      ["a second use of the database", "export const again = () => globalThis.indexedDB;"],
+      ["the database under another spelling", 'indexedDB.open("kennwort");'],
+      ["the database of the window", 'window.indexedDB.open("kennwort");'],
+      ["the local area", "chrome?.storage?.local.set({ key });"],
+      ["the area of the browser namespace", "browser.storage.local.set({ key });"],
+      ["the sync area", "chrome.storage.sync.set({ key });"],
+      ["the namespace held in a variable", "const areas = chrome.storage;"],
+      ["localStorage", 'localStorage.setItem("k", key);'],
+      ["sessionStorage", 'sessionStorage.setItem("k", key);'],
+    ])("fails on %s added to the module as it is", (_name, added) => {
+      expect(planted("device-disk.ts", `${deviceDiskSource}\n${added}\n`)).not.toEqual([]);
+    });
+
+    it("fails once the module no longer names its database", () => {
+      const renamed = deviceDiskSource.replaceAll('"kennwort-remembered"', '"kennwort-keys"');
+      expect(renamed).not.toBe(deviceDiskSource);
+      expect(planted("device-disk.ts", renamed)).not.toEqual([]);
     });
   });
 

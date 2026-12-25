@@ -8,6 +8,15 @@ export {
   sameAuditSeen,
 } from "./account/audit-seen.ts";
 export {
+  type BiometricContent,
+  type BiometricPlace,
+  biometricAad,
+  biometricBox,
+  biometricPlain,
+  readBiometricPlain,
+  sealedOfBox,
+} from "./account/biometric-box.ts";
+export {
   type ChangeDeps,
   type ChangingAccount,
   changePassphrase,
@@ -154,6 +163,7 @@ export {
   type AuditFailure,
   type AuditFields,
   type AuditHead,
+  type AuditKey,
   type AuditPartCheck,
   type AuditProblem,
   AuditText,
@@ -164,6 +174,7 @@ export {
   isCanonical,
   isClientAction,
   signAudit,
+  signerOf,
   verifyAudit,
 } from "./audit/chain.ts";
 export {
@@ -259,6 +270,13 @@ export { isRangePrefix, parseRange } from "./leaks/range.ts";
 export * from "./links/index.ts";
 export * from "./membership/index.ts";
 export * from "./notifications/index.ts";
+export {
+  type Attachment,
+  attachFile,
+  isAttachment,
+  MAX_ATTACHMENT_SIZE,
+  readAttachment,
+} from "./sync/attachment.ts";
 export { bytes, bytesUpTo, encodeBytes, MAX_FIELD_BYTES } from "./sync/bytes.ts";
 export {
   ChangeMark,
@@ -312,6 +330,7 @@ export {
   type Opened,
   openRecord,
   openRecordWithKey,
+  recordOpener,
   recordToWire,
   sealRecord,
   sealTombstone,

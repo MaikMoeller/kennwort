@@ -75,7 +75,7 @@ describe("the demo's seed (K-706)", () => {
     }
   });
 
-  it("holds every login sealed, and they open to what demo.json says", async () => {
+  it("holds every entry sealed, and they open to what demo.json says", async () => {
     const { api, seeded, session } = await unlockSeeded();
     const raw = JSON.stringify(
       [...seeded.store.vaults.values()].map((v) => [...v.records.values()]),
@@ -90,6 +90,14 @@ describe("the demo's seed (K-706)", () => {
     expect(titles.sort()).toEqual(data.entries.map((entry) => entry.title).sort());
     const bank = entries.entries().find((entry) => entry.content.title === "Sparkasse");
     expect(bank?.content.fields.find((f) => f.id === "password")?.value).toBe("Weber-2026!");
+    // The office Wi-Fi is one, not a login (#271)
+    const wifi = entries.entries().find((entry) => entry.content.title === "WLAN Büro");
+    expect(wifi?.content.type).toBe("wifi");
+    expect(wifi?.content.fields.map((f) => [f.id, f.value])).toEqual([
+      ["ssid", "Weber-Buero"],
+      ["password", "Heizung-Wasser-Licht-42"],
+      ["security", "WPA3"],
+    ]);
   });
 
   it("starts empty in every new store: a reload resets the demo", async () => {

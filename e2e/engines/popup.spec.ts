@@ -2,14 +2,15 @@ import { expect, type Page, test } from "@playwright/test";
 import texts from "../../apps/extension/src/popup/popup.test-data.json" with { type: "json" };
 import { newDevice, PASSPHRASE, setUpCompany } from "../account.ts";
 import { addEntry } from "../entries.ts";
-import { expectOnlySealedStateOnDisk } from "../extension.ts";
+import { expectOnlyDeviceRemembered, expectOnlySealedStateOnDisk } from "../extension.ts";
 import { type ApiRecord, installBrowserApi } from "./browser-api.ts";
 import { apiOf, buildOf } from "./engine.ts";
 import { EXTENSION_PORT } from "./serve.ts";
 
 // K-407: the popup as built for each browser (dist/firefox in Firefox, dist/safari in WebKit,
 // dist/chrome in Chromium), in that engine, against the e2e server: connect, unlock with the web
-// app's flow, the login for the page's exact host, keys only in the session area, locked again.
+// app's flow, the login for the page's exact host, keys only in the session area, locked again, and
+// after a restart only the passphrase (the engine's own database, #269).
 const text = texts.de;
 const PORTAL = "https://portal.weber-haustechnik.test/login";
 const PASSWORD = "Kupfer-Rohr-17!";
@@ -90,19 +91,25 @@ test("the popup of this browser's build connects, unlocks, finds the page's logi
   const ringsIn = (unlocked.alarms["kennwort-lock"] ?? 0) - Date.now();
   expect(ringsIn).toBeGreaterThan(9 * 60_000);
   expect(ringsIn).toBeLessThanOrEqual(10 * 60_000);
-  expect(
-    await popup.evaluate(async () => [
-      localStorage.length,
-      sessionStorage.length,
-      (await indexedDB.databases()).length,
-    ]),
-  ).toEqual([0, 0, 0]);
+  expect(await popup.evaluate(async () => [localStorage.length, sessionStorage.length])).toEqual([
+    0, 0,
+  ]);
+  await expectOnlyDeviceRemembered(popup);
 
   // Locking clears the keys and the alert list and keeps the device
   await popup.getByRole("button", { name: text.lock, exact: true }).click();
   await expect(popup.getByRole("heading", { level: 1 })).toHaveText(text.lockedTitle);
   expect(Object.keys((await record(popup)).session)).toEqual(["kennwort-device"]);
   expectOnlySealedStateOnDisk((await record(popup)).local);
+
+  // A new page has empty areas (browser-api.ts), as after a restart; the database is the engine's
+  await popup.reload();
+  await expect(popup.getByRole("heading", { level: 1 })).toHaveText(text.lockedTitle);
+  expect((await record(popup)).session).toEqual({});
+  await popup.getByRole("button", { name: text.other, exact: true }).click();
+  await expect(popup.getByRole("heading", { level: 1 })).toHaveText(text.connectTitle);
+  await popup.reload();
+  await expect(popup.getByRole("heading", { level: 1 })).toHaveText(text.connectTitle);
   expect(errors).toEqual([]);
   await context.close();
 });

@@ -110,7 +110,7 @@ describe("NotificationsPage", () => {
     button(root, "Gelesen")?.click();
     await settle();
     expect(server.calls).toEqual(["read tok n1"]);
-    expect(bell()?.textContent).toBe("Mitteilungen");
+    expect(bell()?.querySelector(".sr-only")?.textContent).toBe("Mitteilungen");
     expect(button(root, "Gelesen")).toBeUndefined();
     expect(button(root, "Alle gelesen")).toBeUndefined();
 
@@ -126,9 +126,9 @@ describe("NotificationsPage", () => {
     const root = await mount(() => (
       <NotificationsPage nav={nav(go)} deps={{ api: server.api, session }} names={names} />
     ));
-    root.querySelector<HTMLAnchorElement>("a[href='/vaults']")?.click();
+    root.querySelector<HTMLAnchorElement>("a[href$='/access']")?.click();
     await settle();
-    expect(go).toHaveBeenCalledWith("/vaults");
+    expect(go).toHaveBeenCalledWith("/vaults/inv/access");
     expect(server.calls).toEqual(["read tok n2"]);
     button(root, "Alle gelesen")?.click();
     await settle();

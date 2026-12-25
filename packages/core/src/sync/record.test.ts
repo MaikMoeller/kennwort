@@ -1,6 +1,9 @@
 import { digest, encode, openEntryKey, sign } from "@kennwort/crypto";
 import { describe, expect, it } from "vitest";
+import { idKey } from "../membership/verify-log.ts";
 import type { EntryContent } from "./content.ts";
+import { edit, emptyDevice, pull, sync } from "./device.ts";
+import { memoryServer } from "./memory-server.ts";
 import { entryKeyFor, openRecord, openRecordWithKey, recordToWire, sealRecord } from "./record.ts";
 import { anna, bank, contextFor, id, jonas, log, max, trust } from "./test/fixtures.ts";
 
@@ -187,5 +190,53 @@ describe("an entry's expiry date on the wire (P-09)", () => {
   it("comes back for a member who opens the record", () => {
     const opened = openRecord(sealed, ctx.ring, log, trust, 0);
     expect(opened.ok && opened.value.fields.at(-1)?.value).toBe(day);
+  });
+});
+
+describe("many records in one pull (#276)", () => {
+  /** How often the certificate of each account is looked up, by hex account ID */
+  const counted = () => {
+    const looks = new Map<string, number>();
+    const certificates = new Map(trust.certificates);
+    const get = certificates.get.bind(certificates);
+    certificates.get = (key) => {
+      looks.set(key, (looks.get(key) ?? 0) + 1);
+      return get(key);
+    };
+    return { looks, trust: { ...trust, certificates } };
+  };
+  const written = async () => {
+    const server = memoryServer();
+    for (const [person, first] of [
+      [jonas, 1],
+      [anna, 21],
+    ] as const) {
+      const device = Array.from({ length: 20 }, (_, i) => id(first + i)).reduce(
+        (known, at) => edit(known, at, bank),
+        emptyDevice(),
+      );
+      await sync(device, server, contextFor(person));
+    }
+    return server;
+  };
+
+  it("checks each author's certificate once, not once per record", async () => {
+    const { looks, trust: counting } = counted();
+    const pulled = await pull(emptyDevice(), await written(), { ...ctx, trust: counting });
+    expect(pulled.refused).toEqual([]);
+    expect(pulled.device.known.size).toBe(40);
+    expect([...looks.values()]).toEqual([1, 1]);
+  });
+
+  it("attack: a certificate that counts for one author opens no record of another", async () => {
+    const certificates = new Map(trust.certificates);
+    certificates.delete(idKey(anna.id));
+    const pulled = await pull(emptyDevice(), await written(), {
+      ...ctx,
+      trust: { ...trust, certificates },
+    });
+    expect(pulled.device.known.size).toBe(20);
+    expect(new Set(pulled.refused.map((r) => r.error))).toEqual(new Set(["uncertified-author"]));
+    expect(pulled.refused).toHaveLength(20);
   });
 });

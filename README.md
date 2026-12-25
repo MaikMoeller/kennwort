@@ -61,7 +61,8 @@ per head. Kennwort is the open-source alternative that you run on your own serve
 dozen people.
 
 - **Only you can read it**: end-to-end encrypted, with post-quantum protection; the server
-  cannot read your entries or secretly give anyone access, see [Cryptography](#cryptography).
+  cannot read your entries or secretly give anyone access as long as your device runs genuine Kennwort code,
+  see [Cryptography](#cryptography).
 - **Unlock with a passkey**: in the web app with a passkey (WebAuthn PRF) instead of the passphrase, which keeps
   working alongside it; the server sees only the account key encrypted with the passkey. Kennwort also stores
   passkeys for websites.
@@ -130,7 +131,7 @@ checks everything the server sends. The ETH Zurich study of password managers wi
 - ⏪ **No rollback**: the device rejects older states of entries, logs and the web app itself.
 - 🧪 **[27 attacks as tests](https://kennwort.app/sicherheitsdesign.html#angriffe-als-tests)**, only
   `@noble` libraries (audited except for Argon2 and the post-quantum one) and no primitives of our own, independent test vectors, property tests and
-  [mutation tests at 100%](https://kennwort.app/kryptografie.html#wenige-geprufte-bausteine-und-strenge-tests).
+  [mutation tests with a threshold of 100%](https://kennwort.app/kryptografie.html#wenige-geprufte-bausteine-und-strenge-tests).
 - 📦 **Signed, reproducible web app**: the service worker accepts an update only with a valid signature and
   matching hashes; anyone can rebuild the build byte for byte.
 - 🔑 **Unlocking with a passkey** through the PRF extension of WebAuthn; the server never sees the PRF value.
@@ -193,7 +194,9 @@ Nothing per user. Kennwort is open source (AGPL-3.0); you pay only for the serve
 
 The server stores entries and vaults only encrypted; it can read the names of the company and members. Every membership is signed and
 every encrypted content is bound to its entry; your device checks both. So even a hacked server can neither
-read your entries nor give anyone access. What it can still do (such as withholding a new entry) is described under
+read your entries nor give anyone access, as long as your device runs genuine code. The web app itself comes from the
+server, though: a hacked server could deliver a manipulated one. The extension and the command line do not
+load their code from it. What else it can do (such as withholding a new entry) is described under
 [Limits](https://kennwort.app/kryptografie.html#grenzen).
 </details>
 
@@ -227,7 +230,7 @@ is still missing ([Phone and app](https://kennwort.app/handy.html)).
 It is built and tested to be, but there is no external audit yet; one is planned before the public release.
 
 - **Checked by tests:** all 27 attacks of the catalog based on the ETH study against a test server that
-  deliberately lies; test vectors, property tests and mutation tests at 100% for the cryptography.
+  deliberately lies; test vectors, property tests and mutation tests with a threshold of 100% for the cryptography.
 - **Few dependencies:** every runtime package is on a list with a reason, pinned exactly, without
   install scripts.
 - **Open to all:** anyone can read the code and report vulnerabilities, please confidentially as described in

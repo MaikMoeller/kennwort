@@ -98,8 +98,10 @@ const runExport = async (deps: AuditLogDeps, log: Log, wanted: Export, left: () 
   if (!logged) return { state: failed("missing"), checked };
   const companyId = deps.companyId();
   if (locked() || left() || companyId === undefined) return gone;
-  // The rows are those of the view; a line that broke the chain since makes the file no whole log
-  const stretch = checked.stretch.problem ? checked.stretch : log.stretch;
+  // The rows are those of the view; a line that broke the chain since, or that nobody can check,
+  // makes the file no whole log
+  const { problem, unchecked } = checked.stretch;
+  const stretch = problem || unchecked.length > 0 ? checked.stretch : log.stretch;
   const file = auditFile(format, {
     companyId,
     now: deps.now(),

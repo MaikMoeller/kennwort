@@ -4,6 +4,7 @@ import { render } from "@solidjs/web";
 import { flush } from "solid-js";
 import { afterEach, describe, expect, it } from "vitest";
 import { createNavigation } from "../navigation.ts";
+import { SecurityPage } from "../parts/parts.ts";
 import type { Session } from "../session/session.ts";
 import type { VaultStore } from "../vaults/vault-store.ts";
 import { createSecurity, type SecurityWiring } from "./security-wiring.tsx";
@@ -20,6 +21,8 @@ const HOUR = 60 * 60 * 1000;
 
 const switchedOffOver = async (state: AccountState) => {
   setLocale("de");
+  // The page has a file of its own (#275): there before it is opened, as in an idle app
+  await SecurityPage.preload();
   const changes: ((state: AccountState) => AccountState)[] = [];
   const session = {
     opened: () => ({ token: "t", state }),
@@ -36,6 +39,7 @@ const switchedOffOver = async (state: AccountState) => {
     nav: createNavigation(window),
     store: { shown: () => ({ state: "loading" }) } as unknown as VaultStore,
     entries: () => [],
+    loads: { ended: () => true, incomplete: () => false },
     vaultName: () => "Büro",
     now: () => NOW,
   };
@@ -68,5 +72,41 @@ describe("createSecurity, switching the leak check", () => {
     const onThisDevice = mergeStates(after, before);
     expect(onThatDevice.ok && onThatDevice.value.leakCheck?.on).toBe(false);
     expect(onThisDevice.ok && onThisDevice.value.leakCheck?.on).toBe(false);
+  });
+});
+
+// Review of #273: what the page says while the entries are not there, or not all of them
+describe("createSecurity, entries that are missing", () => {
+  type Shown = ReturnType<VaultStore["shown"]>;
+  const said = (shown: Shown, ended: boolean, incomplete = false) => {
+    setLocale("de");
+    const container = document.createElement("div");
+    document.body.append(container);
+    const wiring = {
+      session: { opened: () => undefined },
+      nav: createNavigation(window),
+      store: { shown: () => shown },
+      entries: () => [],
+      loads: { ended: () => ended, incomplete: () => incomplete },
+      vaultName: () => "Büro",
+    } as unknown as SecurityWiring;
+    const stop = render(createSecurity(wiring).page, container);
+    flush();
+    const text = container.querySelector('[role="status"]')?.textContent;
+    stop();
+    return text;
+  };
+  const ready = (refused: unknown[] = []) => ({ state: "ready", refused }) as unknown as Shown;
+
+  it("says that they load, why they did not, or that a vault is missing", () => {
+    expect(said({ state: "loading" }, false)).toBe("Einträge werden geladen …");
+    expect(said(ready(), false)).toBe("Einträge werden geladen …");
+    expect(said({ state: "failed", error: "unreachable" }, false)).toBe(
+      "Die Tresore konnten nicht geladen oder nicht geprüft werden.",
+    );
+    expect(said({ state: "failed", error: "untrusted" }, false)).toContain("nicht prüfen");
+    expect(said(ready(), true, true)).toContain("Nicht alles aus deinen Tresoren ließ sich laden.");
+    expect(said(ready([{}]), true)).toContain("Nicht alles aus deinen Tresoren ließ sich laden.");
+    expect(said(ready(), true)).toBe("Nichts zu tun, aber Datenlecks sind nicht geprüft.");
   });
 });

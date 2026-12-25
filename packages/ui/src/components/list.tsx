@@ -25,6 +25,8 @@ export type ListProps = {
   items: ListItem[];
   selected?: string | undefined;
   onSelect: (id: string) => void;
+  /** More classes for every option, such as a fixed height */
+  optionClass?: string;
 };
 
 export const optionId = (base: string, id: string) => `${base}-${id}`;
@@ -70,6 +72,7 @@ export const List = (props: ListProps) => {
             class={cn(
               "flex cursor-default items-center gap-2.5 rounded-md p-2 transition-colors [content-visibility:auto] [contain-intrinsic-size:auto_56px]",
               item.id === props.selected ? "bg-accent" : "hover:bg-accent/60",
+              props.optionClass,
             )}
           >
             {item.leading?.()}

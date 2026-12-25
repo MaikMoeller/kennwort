@@ -13,9 +13,17 @@ An entry is something the company wants to keep secret, such as the online banki
 Wi-Fi password or the company card. It lives in exactly one vault; whoever is a member there sees
 it.
 
-The list shows the entries of all vaults or of a single one: on the desktop you choose it in the
-sidebar, on the phone with the selection **All vaults** next to the filters; there each row also names
+The list shows the entries of all vaults or of a single one: in wide windows, choose a vault in the
+sidebar. In narrower windows, use **All vaults** next to the filters above the list. On a phone, each row also names
 its vault or, for an entry shared with you, who shared it.
+
+You can **copy from the list** without opening the entry. With a mouse, point at a row: buttons for the
+username and the password appear on its right. With the keyboard, Tab leads from the list to these
+buttons: the up and down arrows change the row, left and right switch between username and password, and Enter copies. In a
+window narrower than about 1280 px there is only the button for the password, so that the titles keep their room; the
+username is copied in the open entry. On a phone or tablet every row has one button, which copies the password. An entry without a username or
+password, such as a note, has no button for it. The password itself does not appear, and Kennwort
+[clears the clipboard](handy.md#zwischenablage-und-bildschirmschutz) as after copying in the open entry.
 
 ## Kinds of entries { #arten-von-eintragen }
 
@@ -31,13 +39,14 @@ Each kind comes with its own fields:
 | API key | Key, Address |
 | Identity | Name, Email, Phone, Address |
 
-Kennwort shows secret fields – password, card number, security code, PIN, keys – as dots
-until you reveal them. In the list, the first filled-in field that is not secret stands below the
-title, such as the username or the network name. Next to an address such as **Website**,
-**Open** opens the page in a new tab, but only addresses with `http` or `https`; Kennwort opens an address
-without a scheme in front, such as `sparkasse.de`, with `https`. Everything else stays text to
-copy, including an address with a user name before the `@` (`sparkasse.de@beispiel.de` leads to
-`beispiel.de`).
+Kennwort shows secret fields – password, card number, security code, PIN, keys – as dots until you
+reveal them. In the list, the first filled-in field that is not secret stands below the title, such as
+the username or the network name. A login shows the first letter of its title in front, every other kind
+its own icon; Kennwort loads no website logos, because that would reveal where you have accounts. Next
+to an address such as **Website**, **Open** opens the page in a new tab, but only addresses with `http`
+or `https`; Kennwort opens an address without a scheme in front, such as `sparkasse.de`, with `https`.
+Everything else stays text to copy, including an address with a user name before the `@`
+(`sparkasse.de@beispiel.de` leads to `beispiel.de`).
 
 **Custom fields:** with **Add field**, an entry gets further fields with a name of their own
 and a kind: text, secret, address (URL), email, multi-line text or one-time code (TOTP). You remove
@@ -94,13 +103,19 @@ the title, custom fields and fields that both kinds have (such as the password) 
 you wrote in a field that the new kind does not have becomes a custom field. Kennwort
 encrypts the entry on your device and then shows it.
 
+The vault you have open is preselected. If you may not edit there, Kennwort asks you to choose one.
+The chosen vault never changes by itself: if it is deleted while you type, or you lose access,
+nothing is saved until you choose another one. If there is no other, Kennwort says so and keeps
+what you typed, so that you can copy it. The same goes for importing and moving entries.
+
 ## Changing an entry { #einen-eintrag-andern }
 
 In an entry, **Edit** opens the same form in place, with the current
 values. The bar with **Cancel** and **Save** stays at the bottom; Esc cancels,
 Ctrl+Enter (Cmd+Enter on a Mac) saves. If you changed something, Kennwort asks before you leave
 whether it should discard the changes. The kind of a
-saved entry stays. Every change
+saved entry stays. If the entry or its vault is deleted meanwhile, or you lose access, the form
+stays open with what you typed, and **Save** says that nothing was saved. Every change
 becomes a new version; earlier versions are kept on the server. If two devices
 changed the same entry at the same time, Kennwort merges both states without
 silently discarding either. In a vault in which you may only read, **Edit** is
@@ -189,8 +204,8 @@ moved; a second attempt sends only the remaining ones.
 
 ## Favorites and tags { #favoriten-und-tags }
 
-The star in the entry makes it a **favorite**; in the sidebar (on the phone as a filter above
-the list), **Favorites** shows only these entries. The favorite belongs to the entry, not to you:
+The star in the entry makes it a **favorite**; choose **Favorites** in the sidebar or, in narrower windows,
+above the list to see only these entries. The favorite belongs to the entry, not to you:
 whoever is a member of the vault sees the same favorites, and only someone who may edit
 or manage there can mark them. For the others, the star is grayed out. Personal favorites for each person
 are not built yet.
@@ -216,7 +231,7 @@ down arrow key opens the first match from the search field.
 **To change** collects entries whose password is weak or is in more than one entry
 that you can see, entries whose secret fields could be read by someone who has left the
 vault, and entries that [expire](#ablaufdatum) in at most 30 days or have
-expired; the sidebar shows how many there are, on the phone the filter “To change · N”
+expired. The sidebar shows the count. In narrower windows, look for the filter “To change · N”
 (without a number as long as there are none). In
 the list they carry the badge “change”, and the entry says why: “The password is weak
 …”, “The same password is used in N entries.” with links to the other entries, “Anna had access until Nov 20, 2026. Change:
@@ -276,8 +291,8 @@ that should not stay so.
 
 ### Shared with me { #mit-mir-geteilt }
 
-What others have shared with you is in the sidebar under **Shared with me**, on the phone
-as a separate filter above the list. These entries do not appear under “All entries”; the
+What others have shared with you is in the sidebar under **Shared with me** or, in narrower windows,
+under the same filter above the list. These entries do not appear under “All entries”; the
 entry says who shared it, and **Edit** and **Share** are grayed out. Before
 Kennwort shows a shared entry, your device checks that someone from your company with a
 certified key shared it with you, that the key fits it and that it is not

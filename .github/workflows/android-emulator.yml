@@ -55,17 +55,25 @@ jobs:
           target: google_apis
           disable-animations: true
           working-directory: apps/mobile/src-tauri/gen/android
-          # Install the app, choose Kennwort as the autofill service, then run the instrumented test.
+          # Install the app, start it and see that it still runs after a while (#277: a plugin that fails
+          # to register ends it), choose Kennwort as the autofill service, then run the instrumented tests.
+          # When something fails, the log of the emulator says why: Gradle's report only knows "crashed".
           # -x: the Rust library is already in the app from the step above, and Gradle can only build
           # it while `tauri android build` runs (it reads that command's cli-options-server.json)
           script: |
             ./gradlew installUniversalDebug -x rustBuildUniversalDebug
+            adb shell am start -W -n app.kennwort/.MainActivity
+            sleep 20
+            adb shell pidof app.kennwort || { adb logcat -d > logcat.txt; exit 1; }
+            adb shell am force-stop app.kennwort
             adb shell settings put secure autofill_service app.kennwort/.autofill.KennwortAutofillService
             adb shell dumpsys autofill | grep -i kennwort
-            ./gradlew connectedUniversalDebugAndroidTest -x rustBuildUniversalDebug
+            ./gradlew connectedUniversalDebugAndroidTest -x rustBuildUniversalDebug || { adb logcat -d > logcat.txt; exit 1; }
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android-emulator-report
-          path: apps/mobile/src-tauri/gen/android/app/build/reports/androidTests/
+          path: |
+            apps/mobile/src-tauri/gen/android/app/build/reports/androidTests/
+            apps/mobile/src-tauri/gen/android/logcat.txt
           retention-days: 14

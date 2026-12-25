@@ -15,7 +15,7 @@ import type { FrameNotifications } from "../notifications/notifications-wiring.t
 import type { ListFilter } from "../routes.ts";
 import { EntryDetail } from "./entry-detail.tsx";
 import type { Saved } from "./entry-detail-parts.tsx";
-import { EntryList, type ShownVault } from "./entry-list.tsx";
+import { EntryList } from "./entry-list.tsx";
 import type { Bulk } from "./entry-select.tsx";
 import { GeneratorPage, NotFoundPage } from "./pages.tsx";
 import { Rail } from "./rail.tsx";
@@ -28,6 +28,7 @@ import {
 import { type CompanySwitch, Sidebar } from "./sidebar.tsx";
 import { TabBar } from "./tab-bar.tsx";
 import { TeamPage } from "./team-page.tsx";
+import type { ShownVault } from "./vault-access.tsx";
 
 type FrameProps = {
   nav: Navigation;
@@ -175,9 +176,10 @@ export const Frame = (props: FrameProps) => {
               fallback={
                 <>
                   {sidebar()}
-                  <main id="main-content" tabindex={-1} class="flex min-h-0 flex-1">
+                  <main id="main-content" tabindex={-1} class="flex min-h-0 min-w-0 flex-1">
                     <EntryList
                       entries={props.entries?.()}
+                      toasts={toasts}
                       onNew={props.onNewEntry}
                       firstSteps={props.firstSteps}
                       waiting={props.waiting}

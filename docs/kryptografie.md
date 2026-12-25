@@ -15,7 +15,8 @@ authoritatively; where an identifier such as F-02 or P-06 appears here, you find
 !!! warning "Not yet externally audited"
     The releases so far are for trying out, and no independent audit has examined the code. An
     external audit is planned before the public release. Everything below describes how Kennwort is built
-    and how it checks itself, not the verdict of an auditor.
+    and how it checks itself, not the verdict of an auditor. Scope and risks for such an audit are in the
+    [overview for auditors](pruefung.md).
 
 ## The guiding idea: the server is not trusted { #die-leitidee-der-server-ist-nicht-vertrauenswurdig }
 
@@ -119,8 +120,10 @@ a comparison code.
 
 A server that cannot forge could try to show an old, genuine state: a
 password from before the change, a log from before a colleague left. Against this, every
-device remembers the highest version of each entry and the account state last seen and rejects
-anything older, also after a reload and offline (E-07, E-13, E-15;
+device remembers the account state last seen, with the position of every membership log, and, as long as it
+is open, the highest version of each entry; it rejects anything older. The web app also keeps the entry
+versions in its offline copy, so they count after a reload too; the extension and the command line forget them on
+closing (E-07, E-13, E-15;
 [P-21](sicherheitsdesign.md#p-21-sync), [P-22](sicherheitsdesign.md#p-22-offline-kopie)). The
 web app itself, too, only accepts a release newer than the one it has already checked.
 
@@ -136,9 +139,10 @@ because the server demands it. An unknown version is an error, not an invitation
 ### Signed, rebuildable web app { #signierte-nachbaubare-web-app }
 
 A web app has a basic problem: the server you do not trust also delivers the code. Kennwort
-solves this with a service worker: every release has a manifest with the SHA-256 of every file,
+reduces this with a service worker: every release has a manifest with the SHA-256 of every file,
 signed with the release key. The service worker activates an update only if the
-signature and all hashes are right and the release is newer than the current one
+signature and all hashes are right and the release is newer than the current one. A malicious server can
+still replace the service worker itself, and the first visit is unchecked
 ([P-16](sicherheitsdesign.md#p-16-ausgelieferter-code), [Updates](updates.md)). The build is
 reproducible: anyone can rebuild a commit and compare it byte for byte with
 the published manifest using `bun run reproducible`. The extension and the app bring their code in the
@@ -163,7 +167,7 @@ alongside it ([Account and unlocking](konto.md)).
   `node:crypto`, X-Wing against the vectors of the draft, Ed25519 against RFC 8032.
 - **Property tests** that play through random inputs (for example: what was wrapped unwraps
   again; every change to the ciphertext fails).
-- **Mutation tests at 100%** for `packages/crypto` and `packages/core` (Stryker, nightly): every
+- **Mutation tests with a threshold of 100%** for `packages/crypto` and `packages/core` (Stryker, nightly): every
   small change to the code that no test notices makes the run fail.
 - **27 attacks as tests**, and a test fails if one is missing from the catalog.
 
@@ -206,6 +210,8 @@ cryptography.
 - **The app for the phone is at an early stage.** The Android app builds on an alpha of Tauri 3, has no
   release yet, and the iOS app has not been built ([Phone and app](handy.md)).
 - **Signatures are not quantum-safe** (Ed25519), see above.
+- **The web app comes from the server:** the first visit is unchecked, and a malicious server can replace the
+  service worker ([P-16](sicherheitsdesign.md#p-16-ausgelieferter-code)).
 - **First contact (TOFU):** A device learns the company root key on first contact with the
   server.
 - **Names from before this version:** The company key signs a member's name together with

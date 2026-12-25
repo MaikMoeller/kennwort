@@ -165,3 +165,11 @@ describe("entry detail: moving", () => {
     expect(moveItem()).toBeUndefined();
   });
 });
+
+describe("entry detail: the head", () => {
+  it("shows the login's letter, as the list does, beside its title (#271)", () => {
+    const { root } = shownIn(entry("edit"), () => {});
+    expect(root.querySelector('span[aria-hidden="true"]')?.textContent).toBe("B");
+    expect(root.querySelector("h1")?.textContent).toBe("Bank");
+  });
+});

@@ -1,5 +1,5 @@
 import { type ShownEntry, shown } from "@kennwort/client/entries/entries.ts";
-import { setLocale } from "@kennwort/ui";
+import { createToasts, setLocale } from "@kennwort/ui";
 import { render } from "@solidjs/web";
 import { flush } from "solid-js";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -34,6 +34,7 @@ const listWith = (entries: ShownEntry[], extra: Extra = {}) => {
         nav={nav}
         filter={{ kind: "all" }}
         selected={undefined}
+        toasts={createToasts()}
         entries={entries}
         {...extra}
       />

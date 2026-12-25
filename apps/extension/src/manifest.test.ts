@@ -135,7 +135,10 @@ it("offers the Firefox build on Android too, from the version that reads every k
     gecko: {
       id: GECKO_ID,
       strict_min_version: FIREFOX_MIN_VERSION,
-      data_collection_permissions: { required: ["none"] },
+      data_collection_permissions: {
+        required: ["authenticationInfo"],
+        optional: ["technicalAndInteraction"],
+      },
     },
     gecko_android: { strict_min_version: FIREFOX_ANDROID_MIN_VERSION },
   });

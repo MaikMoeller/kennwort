@@ -61,11 +61,18 @@ export const keptWith = (
 type Locks = { request: <T>(name: string, run: () => Promise<T>) => Promise<T> };
 
 /**
- * Reading, merging and writing the kept state, one page at a time across the tabs or the extension's
- * pages of one origin (Web Locks): two pages that both read first would each write over the other.
- * Where there are no Web Locks (a test, the CLI), as it comes.
+ * Runs one page at a time across the tabs or the extension's pages of one origin (Web Locks). Where
+ * there are no Web Locks (a test, the CLI), as it comes. A name is not reentrant: never ask for it
+ * again inside `run`.
  */
-export const keptExclusively = <T>(run: () => Promise<T>): Promise<T> => {
+export const exclusively = <T>(name: string, run: () => Promise<T>): Promise<T> => {
   const locks = (globalThis as { navigator?: { locks?: Locks } }).navigator?.locks;
-  return locks ? locks.request("kennwort-kept-state", run) : run();
+  return locks ? locks.request(name, run) : run();
 };
+
+/**
+ * Reading, merging and writing the kept state, exclusively: two pages that both read first would
+ * each write over the other.
+ */
+export const keptExclusively = <T>(run: () => Promise<T>): Promise<T> =>
+  exclusively("kennwort-kept-state", run);

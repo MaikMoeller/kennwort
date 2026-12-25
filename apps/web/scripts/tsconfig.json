@@ -2,6 +2,13 @@
   // The build scripts of the web app run under Bun (Bun.build), the app itself in the browser
   "extends": "../../../tsconfig.base.json",
   "compilerOptions": { "outDir": "../../../node_modules/.tsbuild/web-scripts", "types": ["bun"] },
-  "include": ["*.ts"],
-  "references": [{ "path": ".." }, { "path": "../../../packages/crypto" }]
+  "include": ["*.ts", "ui-load/*.ts"],
+  "references": [
+    { "path": ".." },
+    // The load test of the interface starts the server and fills it as the app does
+    { "path": "../../server" },
+    { "path": "../../../packages/client" },
+    { "path": "../../../packages/core" },
+    { "path": "../../../packages/crypto" }
+  ]
 }

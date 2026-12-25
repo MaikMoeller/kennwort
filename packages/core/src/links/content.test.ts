@@ -52,9 +52,9 @@ describe("linkContentOfEntry", () => {
       type: "passkey",
       title: "Großhandel",
       fields: [
-        { label: "Website", value: "grosshandel.example", kind: "text" },
-        { label: "Benutzername", value: "jonas@weber.example", kind: "text" },
-        { label: "Privater Schlüssel", value: "AQkJCQkJ", kind: "secret" },
+        { id: "rp-id", label: "Website", value: "grosshandel.example", kind: "text" },
+        { id: "username", label: "Benutzername", value: "jonas@weber.example", kind: "text" },
+        { id: "private-key", label: "Privater Schlüssel", value: "AQkJCQkJ", kind: "secret" },
       ],
     } as const;
     expect(linkContentOfEntry(passkey).fields).toEqual([]);

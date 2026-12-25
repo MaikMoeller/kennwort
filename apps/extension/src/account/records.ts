@@ -1,11 +1,13 @@
 /**
- * What the extension keeps of its account, as named bytes. In chrome.storage.session
- * (session-keys.ts): the device (server, account ID, Secret Key, device ID), which stays over a
- * lock as the web app's local storage does, and the unlocked keys (AK, session token), which a lock
- * clears. Both are gone when the browser closes and never reach the disk. On the disk
- * (disk-state.ts): only the account state sealed under AK (docs/sicherheitsdesign.md, P-03).
+ * What the extension keeps of its account, as named bytes. The device (server, account ID, Secret
+ * Key, device ID) stays over a lock and over a restart of the browser, as in the web app's local
+ * storage: in chrome.storage.session (session-keys.ts) and on the disk (device-disk.ts). The
+ * unlocked keys (AK, session token) are in the session area only: a lock clears them, they are gone
+ * when the browser closes and never reach the disk. The account state is on the disk sealed under AK
+ * (disk-state.ts; docs/sicherheitsdesign.md, P-03).
  */
 import type { KeptState } from "@kennwort/client/session/state-sync.ts";
+import { encodeBytes } from "@kennwort/core";
 import type { Keys } from "../session-keys.ts";
 
 export type DeviceRecord = {
@@ -47,6 +49,17 @@ export const deviceFromKeys = (keys: Keys): DeviceRecord | undefined => {
   if (!server || !accountId || !secretKey || !deviceId) return undefined;
   return { server, accountId, secretKey, deviceId };
 };
+
+/** Whether both are the same account on the same server, whatever its Secret Key is now */
+export const sameAccount = (one: DeviceRecord, other: DeviceRecord | undefined) =>
+  one.server === other?.server && encodeBytes(one.accountId) === encodeBytes(other.accountId);
+
+const asText = (device: DeviceRecord) =>
+  Object.values(deviceToKeys(device)).map(encodeBytes).join();
+
+/** Whether what is kept is still this device's account, with this Secret Key */
+export const sameDevice = (device: DeviceRecord, kept: DeviceRecord | undefined) =>
+  kept !== undefined && asText(device) === asText(kept);
 
 export const unlockedToKeys = (unlocked: UnlockedRecord): Keys => ({
   "account-key": unlocked.accountKey,

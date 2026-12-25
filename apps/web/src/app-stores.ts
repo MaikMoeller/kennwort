@@ -82,5 +82,7 @@ export const createStores = (props: {
   // The export (K-504) reads the vaults and their entries' content as loaded
   const exporting = exportDeps(props.api, props.session, store, entries.stored);
   const links = createLinks(props.api, props.session);
-  return { entries, sharing, exits, store, exporting, links, entriesLoaded };
+  /** What is known of the entries: whether the first load ended, and whether a vault stayed silent */
+  const loads = { ended: entriesLoaded, incomplete: entries.incomplete };
+  return { entries, sharing, exits, store, exporting, links, loads };
 };

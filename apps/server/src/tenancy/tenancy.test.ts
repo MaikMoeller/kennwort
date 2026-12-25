@@ -41,6 +41,7 @@ import {
 } from "../db/schema.ts";
 import { createLog } from "../log.ts";
 import { invitationBody } from "../testing/sign-in-setup.ts";
+import { giveSigningKey, signedAction } from "../testing/signing.ts";
 import type { Session } from "./session.ts";
 
 // Two companies on one server: Weber Haustechnik (Jonas, Anna) and Müller Elektro (Max)
@@ -749,10 +750,11 @@ const cases: Record<string, () => Promise<void>> = {
     expect(exported.events.every((event) => event.companyId === "weber")).toBe(true);
   },
   "POST /api/audit": async () => {
-    const signature = encodeBytes(new Uint8Array(65).fill(1));
+    const { secretKey } = giveSigningKey(app.db, "jonas", 1);
     // An export names format, scope and its ID (K-504)
     const subject = `kdbx/all/${encodeBytes(new Uint8Array(16).fill(7))}`;
-    const body = { action: "export", subject, signature };
+    const event = { companyId: "weber", actor: "jonas", action: "export", subject } as const;
+    const body = signedAction(secretKey, event);
     expect((await jonasSends("POST", "/api/audit", body)).status).toBe(201);
     const rows = app.db.select().from(auditEvents).all();
     expect(rows.find((row) => row.subject === subject)?.companyId).toBe("weber");

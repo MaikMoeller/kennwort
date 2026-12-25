@@ -1,7 +1,7 @@
 import { type ShownEntry, shown } from "@kennwort/client/entries/entries.ts";
 import { setLocale } from "@kennwort/ui";
 import { render } from "@solidjs/web";
-import { flush } from "solid-js";
+import { createSignal, flush } from "solid-js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Navigation } from "../navigation.ts";
 import type { Route } from "../routes.ts";
@@ -189,5 +189,25 @@ describe("„Verschieben …“", () => {
     expect(alert).toContain("Im alten Tresor wurde nichts gelöscht");
     expect(alert).not.toContain("Nichts wurde geändert");
     expect(document.querySelector("dialog")).not.toBeNull();
+  });
+});
+
+describe("the target of a move", () => {
+  it("never takes another target by itself when the one shown goes away (#274)", async () => {
+    const s = setup();
+    const [targets, setTargets] = createSignal(vaults);
+    const move = createMove({ ...s.deps, targets }, { route: () => ({}) } as unknown as Navigation);
+    const root = document.createElement("div");
+    document.body.append(root);
+    const end = render(() => move.dialog(), root);
+    move.start([bank]);
+    flush();
+    expect(document.querySelector("select")?.value).toBe("v2");
+    setTargets(vaults.filter((v) => v.idText !== "v2"));
+    flush();
+    expect(s.dialog()).toContain("nicht mehr schreiben");
+    await s.click("Verschieben");
+    expect(s.deps.moveEntries).not.toHaveBeenCalled();
+    end();
   });
 });

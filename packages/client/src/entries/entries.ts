@@ -3,7 +3,13 @@
  * what the list and the detail need: the type's fields with their labels, and a login's username,
  * password and website by their fixed IDs (entry-types.ts), whatever names another device stored.
  */
-import { type EntryContent, EXPIRES_FIELD, expiryOf, type VaultRole } from "@kennwort/core";
+import {
+  type EntryContent,
+  EXPIRES_FIELD,
+  expiryOf,
+  isAttachment,
+  type VaultRole,
+} from "@kennwort/core";
 import { type EntryType, labelOf } from "./entry-types.ts";
 
 /** A field as the detail shows it: its label in the app's language, its value and kind */
@@ -109,12 +115,16 @@ const marksOf = (content: EntryContent): ShownMark[] =>
       .map((f) => labelOf(content, f)),
   }));
 
-/** The expiry day says nothing about what the entry is, so it is no subtitle */
+/**
+ * The expiry day says nothing about what the entry is, so it is no subtitle; nor is an attached
+ * file, whose field holds its key, even if someone gave it another kind (P-29)
+ */
 export const subtitleOf = (fields: readonly ShownField[]) =>
   fields.find(
     (f) =>
       f.value !== "" &&
       f.id !== EXPIRES_FIELD &&
+      !isAttachment(f) &&
       (f.kind === "text" || f.kind === "url" || f.kind === "email"),
   )?.value ?? "";
 

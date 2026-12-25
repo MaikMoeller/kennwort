@@ -56,17 +56,28 @@ einziges Merkmal: dazu immer Text oder Icon.
 - Radien: 6 px Knöpfe und Zeilen, 7–8 px Eingabefelder und Icons, 10–12 px Karten und Menüs,
   rund nur für Avatare und den Zähler an der Glocke; Badges und Filter-Chips 6 px (`rounded-md`, wie shadcn).
 - Icons: lucide (die Daten aus `lucide`, gezeichnet von `Icon` in `packages/ui`, weil `lucide-solid` Solid 1 braucht), 16 px am Desktop, 18–22 px am Handy, Strich 2; neue Icons kommen über `@kennwort/ui/icons`.
+- **Zeichen eines Eintrags** (`entryMark`, `Mark`): Ein Login zeigt den ersten sichtbaren Buchstaben seines Titels
+  (auch Ziffer, Emoji oder andere Schrift, groß, wo ein Zeichen daraus wird; Anführungszeichen und Klammern davor
+  zählen nicht), jede andere Art ihr Icon, ein Login ohne lesbaren Titel den Schlüssel. Gleich in Liste, Eintrag, Editor und Popup; halbfett in `--foreground` im selben
+  Rahmen wie die Icons, 14 px in der Liste (16 px am Handy), 18 px im Kopf des Eintrags (22 px am Handy). Reine
+  Zierde (`aria-hidden`), keine Farbe je Eintrag, nie das Logo der Website: Es zu laden, verriete, wo jemand Konten hat.
 
 ## Aufbau
 
-**Desktop (ab `md`, 768 px)**: Rail (56 px) ohne Logo mit Einträgen, Generator, Einmal-Links, Team, Einstellungen und der Glocke der
-Mitteilungen (Zähler als Badge), jeder Punkt mit seinem Namen als Tooltip; unten abgesetzt „Sperren“
-(umrandet, Tooltip „Sperren (Strg+L)“, Strg/Cmd+L sperrt überall) und der Avatar · Seitenleiste (232 px,
+**Desktop (ab `md`, 768 px)**: Rail ohne Logo mit Einträgen, Generator, Einmal-Links, Team, Einstellungen und der Glocke der
+Mitteilungen (Zähler als Badge rechts neben dem Symbol), jeder Punkt mit seinem kurzen Namen unter dem Symbol
+wie in der Tab-Leiste am Handy; die Rail ist so breit, wie der längste Name braucht. Unten abgesetzt „Sperren“
+(Tooltip „Strg+L“, Strg/Cmd+L sperrt überall) und „Konto“ (Tooltip: wessen); in einem niedrigen Fenster (unter 512 px)
+rücken die Punkte zusammen; reicht auch das nicht, scrollen die oberen, „Sperren“ und „Konto“ bleiben stehen, und
+ein Schatten am Rand zeigt, solange dahinter noch etwas ist (`scroll-hint`). Tooltips zeigen nur, was nicht schon dasteht · Seitenleiste (232 px,
 ab `lg`) mit Firma (ihr signierter Name, umbrechend; ohne einen „Eigene Firma“, nie Demodaten), „Alle Einträge“, „Favoriten“, „Zum Ändern“, „Mit mir geteilt“ (sobald jemand
 etwas geteilt hat), Tresoren (der persönliche zuerst, geteilte mit Users-Icon und Zahl der Personen), unten der
-Hinweis zur Verschlüsselung · Liste (340 px) mit Titel (bei einem geteilten Tresor daneben „Zugriff · N“, das zu ihm im Team
-führt), Suche (`/`) und Einträgen · Detail mit
-Kopfzeile in einer Reihe (Icon, Titel, darunter Art, Tresor und letzte Änderung; rechts Stern,
+Hinweis zur Verschlüsselung · Liste (340 px, unter `xl` 312 px, damit dem Eintrag neben der Rail genug Platz bleibt) mit Titel, Suche (`/`; bei jedem geöffneten Tresor, auch dem persönlichen, rechts
+daneben „Zugriff · N“, auf jeder Breite an derselben Stelle: führt zu genau diesem Tresor unter Team → Tresore), unter `lg`, wo die Seitenleiste fehlt, die Filter-Chips und die Tresorauswahl
+des Handys (auch hier 44 px hoch), und Einträgen (rechts in der Zeile Icon-Knöpfe, 28 px, die Benutzername und
+Passwort kopieren, unter `xl` nur einer für das Passwort, sichtbar bei Hover und Tastaturfokus; ihr Platz ist immer frei, damit nichts springt und
+„ändern“ stehen bleibt) · Detail mit
+Kopfzeile in einer Reihe (Zeichen, Titel, darunter Art, Tresor und letzte Änderung; rechts Stern,
 „Bearbeiten“ als einzige Hauptaktion und „⋯“ mit Teilen, Einmal-Link, Etikett und, nur für wer
 bearbeiten darf, zuletzt „Verschieben …“ und „Löschen …“, nur dieses in `--danger`, als Menü auf der Popover-API), Feldkarte (höchstens `max-w-2xl`, Zeilen mindestens 56 px hoch, Kopieren und Aufdecken
 als Ghost-Icon-Knöpfe mit Tooltip; eine Adresse, die sich mit `http`/`https` öffnen lässt (auch
@@ -95,11 +106,13 @@ beide erst mit einer Auswahl benutzbar.
 
 **Eintrag bearbeiten und anlegen**: kein Dialog, sondern ein Formular an Ort und Stelle im Bereich
 des Eintrags, mittig in derselben Spalte wie die Anzeige (nichts springt beim Öffnen; zwei Spalten nur, wenn der Eintrag Zugriff und Verlauf zeigt), mit demselben Kopf
-(Symbol, Titel) und denselben Abschnitten (Überschrift klein in Großbuchstaben, darunter eine Karte mit einer Zeile je Feld, Trennlinien und grauen Labels wie in der Anzeige);
+(Zeichen, Titel) und denselben Abschnitten (Überschrift klein in Großbuchstaben, darunter eine Karte mit einer Zeile je Feld, Trennlinien und grauen Labels wie in der Anzeige);
 am Handy ein eigener Screen ohne Liste. Titel (`h1`, „Neuer Eintrag“ oder „Eintrag
 bearbeiten“) mit dem Tastenhinweis darunter (erst ab `md`, wie das Kürzel der Suche: am Handy gibt es
-keine Tastatur dafür), dann Panels: Allgemein (Tresor und Art beim Anlegen,
-Titel), Felder (mit „Feld hinzufügen“ als Ghost-Knopf), Tags. Ein geheimes Feld ist verdeckt und hat
+keine Tastatur dafür), dann Panels: Allgemein (Tresor und Art beim Anlegen; vorausgewählt ist der
+geöffnete Tresor. Kann man dort nicht schreiben oder fällt der gezeigte weg, steht „Tresor wählen“ mit
+einem Hinweis in `--danger` darunter und nichts wird gespeichert, bis man wählt; nie rückt still ein
+anderer nach, auch nicht beim Import und beim Verschieben. Titel), Felder (mit „Feld hinzufügen“ als Ghost-Knopf), Tags. Ein geheimes Feld ist verdeckt und hat
 rechts ein Auge (Ghost-Icon-Knopf mit `aria-pressed`, „… aufdecken“/„… verdecken“); aufgedeckt steht
 es in Geist Mono. Der Zauberstab daneben erzeugt ein Passwort, deckt es auf und zeigt darunter auf
 `--muted` Länge und Zeichenarten des Generators. Icon-Knöpfe neben Feldern sind am Handy 44 px.
@@ -135,11 +148,19 @@ Zusatz wie „geprüft“; ohne Namen heißt es „Wer dich eingeladen hat“.
 darunter): `pageClass()` aus `packages/ui` legt alles in eine zentrierte Spalte, nie halb leer an
 den linken Rand gedrückt. `reading` (768 px) für Formulare und Texte, `wide` (1152 px) für Seiten mit
 zwei Spalten: Mitglieder mit der Liste links und den Firmen-Regeln rechts (ab `xl`), Mitteilungen mit
-der Liste links und den Push-Einstellungen rechts (ab `lg`), Sicherheit mit den fünf Zahlen oben und
-den Listen in zwei Spalten (ab `lg`). Kopf jeder Seite: Titel, darunter ein Satz in
+der Liste links und den Push-Einstellungen rechts (ab `lg`). Kopf jeder Seite: Titel, darunter ein Satz in
 `--muted-foreground` (`introClass`). Ein Abschnitt ist ein Panel (`panelClass`, `panelTitleClass`):
 Rahmen, Radius 12 px, 16–20 px innen, Titel 14 px halbfett. Leere Listen stehen in einem gestrichelten
 Rahmen statt als loser Satz.
+
+**Sicherheit** (`reading`): oben „Zu ändern“, darunter der Monatsbericht und die Prüfung gegen Datenlecks. Die
+Zahlen sind Filter-Chips als Umschalter („Alle · 7“, dann je Grund), genau einer ist an; „Alle“ oder ein zweiter
+Klick führt zurück. Solange Datenlecks nicht geprüft sind, steht dort „nicht geprüft“, nie „0“, auch im Satz der
+leeren Liste. Bis die Einträge geladen sind,
+steht dort nur der Ladetext, ohne Zahlen; fehlt ein Tresor, sagt es der Satz statt „Nichts zu tun“. Je Eintrag eine Zeile: Titel (höchstens zwei Zeilen), Benutzername, darunter jeder Grund mit einem
+Punkt in `--warning`, das Dringendste zuerst; Datenleck und ein Ablauf in höchstens 7 Tagen in `--danger`. Rechts
+„Jetzt ändern“, wenn ein neues Passwort hilft. 50 Zeilen, dann „Weitere anzeigen“. Ergebniszahl und leere Liste
+sind ein `role="status"`; verschwindet oder wandert eine Zeile, bleibt der Fokus auf ihr oder geht auf die nächste.
 
 **Team**: eine eigene Seite ohne Liste und Seitenleiste, mit zwei Reitern **Mitglieder** und
 **Tresore** (`/members` und `/vaults`; `/team` öffnet die Mitglieder, `/groups` leitet auf `/vaults`
@@ -159,11 +180,19 @@ in `--info-surface`, nach Rolle gruppierten Mitgliedern mit „⋯“-Menü zum 
 und rechts ab 1020 px Container-Breite dem Verlauf aus dem signierten Log und der Rollen-Legende).
 Zwischen 600 px und 1020 px rutscht der Verlauf unter die Mitglieder; unter 600 px zeigt die Seite
 Liste und Detail nacheinander, mit Zurück-Knopf und einem Bottom Sheet für „Personen hinzufügen“.
+Im Kopf des Details führt „N Einträge“ (umrandet, mit Listen-Icon, zwischen den Badges) zu den Einträgen
+des Tresors, das Gegenstück zu „Zugriff · N“ neben der Suche. Der gewählte Tresor steht in der Adresse
+(`/vaults/<id>/access`): Browser-Zurück führt zu ihm zurück, und der Fokus steht wieder auf dem Link,
+über den man gegangen ist. Nie steht dort ein anderer Tresor als der
+in der Adresse: Ohne Zugriff heißt es „Kein Zugriff“ wie bei den Einträgen, bei einem gelöschten oder nicht zu
+öffnenden Tresor steht das im gestrichelten Rahmen mit „Alle Tresore“. Nur ohne ID zeigt die Seite den ersten
+geteilten Tresor und bleibt bei ihm, auch wenn er wegfällt. Der persönliche Tresor hat beides auch: Seine Seite sagt, dass ihn niemand
+sonst sieht, auch Inhaber und Admins nicht.
 
 **Im Fluss bleiben**: Sicherheit behält die Seitenleiste, der Punkt dort ist
-markiert, und in der Rail bleibt „Einträge“ aktiv; „Sicherheit“ ist am Handy ein Filter-Chip neben
-„Zum Ändern“. Die Seiten unter den Einstellungen (Import, Export, Notfallzugriff,
-Einmal-Links, Firmen, Protokoll, Datenschutz, Passphrase ändern, Schlüssel erneuern) markieren „Einstellungen“ in Rail und Tab-Leiste
+markiert, und in der Rail bleibt „Einträge“ aktiv; „Sicherheit“ ist unter `lg` ein Filter-Chip neben
+„Zum Ändern“, und die Seite hat oben den Link „← Einträge“. Die Seiten unter den Einstellungen (Import, Export, Notfallzugriff,
+Firmen, Protokoll, Datenschutz, Passphrase ändern, Schlüssel erneuern) markieren „Einstellungen“ in Rail und Tab-Leiste
 und haben oben den Link „← Einstellungen“.
 
 **Einstellungen → Protokoll** (nur Inhaber und Admins, Gruppe Firma): links ein Panel mit den Filtern
@@ -200,8 +229,9 @@ schmale Kopfzeile mit der Mitteilungen-Glocke (bei offenem Konto; 44 px, Zähler
 daneben dem Schloss zum Sperren (44 px), großer Titel, Suchfeld,
 Filter-Chips („Alle“, „Favoriten“, „Zum Ändern · 3“, „Mit mir geteilt“ wie in der Seitenleiste) und
 daneben die Auswahl „Alle Tresore“ für einen einzelnen Tresor,
-Liste mit 40-px-Icons, jede Zeile mit dem Namen ihres Tresors (bei einem mit mir geteilten Eintrag „Geteilt von …“) vor dem Benutzernamen; Eintrag mit Zurück-Link, großem Icon, Feldkarte; unten Tab-Leiste mit 5 Tabs
-(Einträge, Generator, „Links“ für die Einmal-Links, Team, Einstellungen) und Safe-Area-Abstand.
+Liste mit Zeichen im 40-px-Rahmen, jede Zeile mit dem Namen ihres Tresors (bei einem mit mir geteilten Eintrag „Geteilt von …“) vor dem Benutzernamen und rechts, immer sichtbar, einem Knopf „Kopieren“ für das Passwort (44 px; ebenso auf jedem breiten Bildschirm ohne Hover, etwa einem Tablet); Eintrag mit Zurück-Link, großem Zeichen, Feldkarte; unten Tab-Leiste mit 5 Tabs
+(Einträge, Generator, „Links“ für die Einmal-Links, Team, Einstellungen; gleich breit, außer ein
+Name braucht mehr, abgeschnitten wird keiner) und Safe-Area-Abstand.
 Berührungsziele mindestens 44 px. Der Hinweis „Offline – nur lesen“ schwebt hier nicht: Er ist ein
 Band über der Tab-Leiste und nimmt sich seinen Platz; eine Tabelle,
 deren Spalten nicht passen (Monatsbericht), wird je Zeile eine Karte mit beschrifteten Werten; in
@@ -216,7 +246,8 @@ Einstellungen ersetzen die Liste, ihr Knopf ist dann gedrückt; die Einstellunge
 Titel und einer Zeile Erklärung, darunter das Tastenkürzel als `kbd`. Gesperrt: Schloss, „Kennwort ist gesperrt“, der Server darunter in Geist Mono, die
 Passphrase mit dem Hauptknopf „Entsperren“, Link „Anderes Konto“; „Mit Passkey entsperren“ wird der
 Hauptknopf, sobald es Entsperren per Passkey gibt. Noch nicht verbunden: „Mit Kennwort verbinden“
-mit Server, Konto-ID, Geräteschlüssel (Secret Key) und Passphrase.
+mit Server, Konto-ID, Geräteschlüssel (Secret Key) und Passphrase; über dem Hauptknopf klein in Grau,
+was an den Server geht, mit Link „Datenschutz“.
 
 **Inline-Menü**: schwebt unter dem Feld (über ihm, wenn unten kein Platz ist), 320 px breit, Radius
 12 px mit Schatten; Kopf mit Logo und Host in Geist Mono, Treffer mit Titel und Benutzername, mit
@@ -239,7 +270,8 @@ Gesperrt: „Kennwort ist gesperrt“ und der Hauptknopf „Entsperren und speic
 
 **Phishing-Warnung** (Extension, beim Eintippen eines gespeicherten Passworts auf fremder Domain):
 dieselbe Leiste oben rechts, mit Rahmen in `--danger`, sperrt die Seite nicht. Kopf wie dort mit dem
-Host der Seite; darunter ein Schild-Icon und „Ist das wirklich <Host>?“ in `--danger`, ein Satz mit
+Host der Seite (passt ein Host nicht in den Kopf einer Leiste oder des Inline-Menüs, fehlt sein
+Anfang, nie sein Ende); darunter ein Schild-Icon und „Ist das wirklich <Host>?“ in `--danger`, ein Satz mit
 dem Titel des Eintrags, seinem Host und dem der Seite, der Hauptknopf „Passwort ändern“ (gefüllt in
 `--danger`, öffnet `/.well-known/change-password` der echten Website), der Link „Eintrag öffnen“ und
 als Ghost-Knopf „Das ist nicht <Host> – trotzdem fortfahren“. Ein verdeckter Klick nennt den Grund in
@@ -263,7 +295,7 @@ Eigene Komponenten in `packages/ui`, ohne Bibliothek, auf nativen Elementen:
 | --- | --- | --- |
 | Button | `<button>` | Varianten `primary`, `outline`, `ghost`, `danger`, `icon`; Icon-Knöpfe immer mit `aria-label` |
 | Eingabe, Suche | `<input>` mit `<label>` | 32 px hoch am Desktop, 44 px (`text-base`) am Handy; Suche mit Lupe und Desktop-Kürzel |
-| Auswahl | natives `<select>` mit `selectClass` | wie die Eingabefelder: 32 px hoch (44 px am Handy), Radius 8 px, Rahmen in `--border`, eigener Chevron rechts in `--muted-foreground`; die Liste bleibt die des Browsers |
+| Auswahl | natives `<select>` mit `selectClass` | wie die Eingabefelder: 32 px hoch (44 px am Handy, in der Liste unter `lg`), Radius 8 px, Rahmen in `--border`, eigener Chevron rechts in `--muted-foreground`; die Liste bleibt die des Browsers |
 | Checkbox | `<input type="checkbox">`, `appearance-none` | 16 px, Radius 4 px, gefüllt in `--primary` mit Haken; für Auswahl in Formularen, die erst mit dem Absenden gilt. Nie eine native Checkbox |
 | Switch | `<input type="checkbox" role="switch">` | 32 × 18 px, Daumen rutscht nach rechts; für Einstellungen, die sofort gelten. In Einstellungslisten als Zeile: links Name (fett) und ein Satz in `--muted-foreground`, rechts der Switch |
 | Dialog | `<dialog>` mit `showModal()` | Eine Hülle für alle Dialoge: Hintergrund `black/50` mit Unschärfe; Karte mittig, `rounded-lg`, Schatten, Breiten `sm` (384 px, Bestätigungen), `md` (512 px, Standard), `lg` (672 px, Teilen, Etikett, Tresor-Mitglieder); Kopf mit Titel (16 px halbfett), Beschreibung und ×; dann Inhalt und Fußzeile (`footer` oder `DialogFooter` in einem Formular) mit den Knöpfen rechts, Abbrechen vor der Hauptaktion. `variant="destructive"` zeigt ein Warnzeichen in `--danger` neben dem Titel, die Hauptaktion ist dann `danger`. Am Handy ein Bottom Sheet: volle Breite, unten, oben gerundet, `overscroll-contain` + Safe-Area, Knöpfe 44 px untereinander mit der Hauptaktion oben. Fokusfalle und Esc vom Browser |
@@ -272,7 +304,7 @@ Eigene Komponenten in `packages/ui`, ohne Bibliothek, auf nativen Elementen:
 | Combobox | `<input>` + Popover | Rolle `combobox`, `aria-activedescendant`, Auswahl auf `click` |
 | Toast | eigener Bereich mit `aria-live="polite"` | verschwindet nicht, solange Fokus darin ist; Fehler-Toasts mit `role="alert"` |
 | Badge | `<span>` mit `badgeVariants` | wie shadcn: `rounded-md`, `px-2.5 py-0.5`, 12 px halbfett; `default`, `secondary`, `outline`, `destructive`, dazu `warning` („ändern“: dezent umrandet mit einem Punkt in `--warning`, keine gefüllte Pille; in den letzten 7 Tagen vor dem Ablauf eines Eintrags und danach `destructive`) und `success` („Bestätigt“). Jedes Etikett, jede Rolle, jeder Status und jeder Zähler (in der Seitenleiste `outline`) nutzt sie; der Zähler an „Zum Ändern“ fehlt, solange er 0 wäre |
-| Filter-Chip | `toggleVariants` (wie shadcn Toggle/ToggleGroup) | `h-8`, `rounded-md`, Rahmen, `px-3`, 14 px; ausgewählt `bg-accent`, gelesen aus `aria-pressed` (Knopf), `aria-current="page"` (Link) oder `data-state="on"`. Am Handy im 44-px-Link, im Popup als Knopf mit `aria-pressed` |
+| Filter-Chip | `toggleVariants` (wie shadcn Toggle/ToggleGroup) | `h-8`, `rounded-md`, Rahmen, `px-3`, 14 px; ausgewählt `bg-accent`, gelesen aus `aria-pressed` (Knopf), `aria-current="page"` (Link) oder `data-state="on"`. Unter `lg` im 44-px-Link, im Popup als Knopf mit `aria-pressed` |
 | Zähler an der Glocke | `CountDot` | kleiner runder Punkt in `--primary`, „99+“ ab 100; nur Anzeige, den Namen trägt der Link |
 | Geheimnisfeld | Text + Aufdecken + Kopieren | Punkte in Geist Mono (`translate="no"`), 44-px-Knöpfe am Handy |
 | Einmalcode | Geist Mono + Sekunden-Countdown | `tabular-nums`, `translate="no"`, Countdown als Text „noch N Sekunden“ |

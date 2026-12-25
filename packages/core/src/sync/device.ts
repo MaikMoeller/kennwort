@@ -15,7 +15,7 @@ import {
   type EntryKey,
   entryKeyFor,
   NO_CONTENT,
-  openRecordWithKey,
+  recordOpener,
   sealRecord,
   sealTombstone,
   type VaultKeyring,
@@ -203,6 +203,7 @@ export const pull = async (
   const known = new Map(device.known);
   const refused: Refused[] = [];
   const records = await server.pull();
+  const open = recordOpener(ctx.log, ctx.trust);
   for (const record of inVersionOrder(records)) {
     const mine = known.get(idKey(record.entryId));
     const knownVersion = mine?.version ?? 0;
@@ -210,13 +211,7 @@ export const pull = async (
       refused.push({ entryId: record.entryId, version: record.version, error: "newer-epoch" });
       continue;
     }
-    const opened = openRecordWithKey(
-      record,
-      ringOf(ctx, record.epoch),
-      ctx.log,
-      ctx.trust,
-      knownVersion,
-    );
+    const opened = open(record, ringOf(ctx, record.epoch), knownVersion);
     // An entry's epoch never goes back: every honest writer seals the next version under the key
     // of the newest epoch it opened the entry in, and the server takes versions only in the current
     // epoch (P-11). A newer version of an older epoch comes from a writer kept from the rotation.

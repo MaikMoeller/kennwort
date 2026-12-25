@@ -3,7 +3,7 @@
  * the page is read from the router's location. Passed to the pages instead of read from a context,
  * so a test hands them a router over its own window.
  */
-import { createBrowserHistory } from "@tanstack/solid-router";
+import { createBrowserHistory, type RouterHistory } from "@tanstack/solid-router";
 import { type AppRouter, createAppRouter } from "./router.ts";
 import type { Route } from "./routes.ts";
 
@@ -18,6 +18,24 @@ const secretPages: ReadonlySet<Page> = new Set(["unlock", "link", "invite", "sec
 
 /** A secret fragment taken from the address, and the page it was meant for */
 export type TakenFragment = { page: Page; hash: string };
+
+const redirectLegacy = (history: RouterHistory) => {
+  if (history.location.pathname !== "/groups") return;
+  history.replace("/vaults", history.location.state);
+  history.flush();
+};
+
+/** The link each history entry was left by, for the focus when the user goes back (#274) */
+const createReturns = (history: RouterHistory) => {
+  const leftBy = new Map<string, string>();
+  const entryKey = () => history.location.state.__TSR_key ?? "";
+  return {
+    /** Notes the link the page is left by, so that it has the focus again after going back */
+    leaveBy: (link: string) => void leftBy.set(entryKey(), link),
+    /** Whether the user came back to the page they left by this link; true only once */
+    returnedTo: (link: string) => leftBy.get(entryKey()) === link && leftBy.delete(entryKey()),
+  };
+};
 
 export const createNavigation = (
   win: Window = window,
@@ -43,16 +61,11 @@ export const createNavigation = (
     dropFragment();
     for (const listener of listeners) listener({ page, hash });
   };
-  const redirectLegacy = () => {
-    if (history.location.pathname !== "/groups") return;
-    history.replace("/vaults", history.location.state);
-    history.flush();
-  };
-  redirectLegacy();
+  redirectLegacy(history);
   // Subscribed before the router loads a change: the popstate of a fragment navigation reaches the
   // history first, so the router only ever loads the address without the secret
   const unwatch = history.subscribe(() => {
-    redirectLegacy();
+    redirectLegacy(history);
     takeArrived(history.location);
   });
   // Browsers fire popstate before hashchange on a fragment navigation; this catches one without
@@ -76,6 +89,7 @@ export const createNavigation = (
       if (guard?.(proceed)) return;
       proceed();
     },
+    ...createReturns(history),
     /**
      * Sets the guard asked before `go` (the inline editor with unsaved changes); returns its
      * removal. `replace` is not asked: it only drops what the address carried
