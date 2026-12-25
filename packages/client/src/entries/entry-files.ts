@@ -22,9 +22,9 @@ import {
   tickOff,
 } from "@kennwort/core";
 import { m } from "@kennwort/ui/messages";
-import { queuedAsBefore } from "./entry-import.ts";
-import type { SaveError, SyncChange, VaultState } from "./entry-store.ts";
+import type { SaveError } from "./entry-store.ts";
 import { safeFileName } from "./file-name.ts";
+import type { WriteEntry } from "./write-now.ts";
 
 /** A file as list and detail show it: never the reference itself, which holds the file's key */
 export type ShownFile = {
@@ -91,22 +91,14 @@ export const fileField = (content: EntryContent, fieldId: string): Field | undef
 
 type Saved = { ok: true; value: string } | { ok: false; error: SaveError };
 
-/** The content as the next sync would write it; none for an entry that is gone or about to be */
+/** The content the device knows; none for an entry that is gone */
 const contentNow = (device: Device, entryId: Uint8Array) => {
   const known = device.known.get(idKey(entryId));
-  const queued = device.queue.find((op) => idKey(op.entryId) === idKey(entryId));
-  return known?.gone || queued?.gone ? undefined : (queued?.content ?? known?.content);
+  return known?.gone ? undefined : known?.content;
 };
 
-export const entryFiles = (
-  syncChange: SyncChange,
-  current: (vaultIdText: string) => VaultState | undefined,
-  update: (vaultIdText: string, change: (state: VaultState) => VaultState) => void,
-) => {
-  /**
-   * Changes the entry as the device has it at that moment, saved now or not at all: what the server
-   * did not take leaves the queue, since the person was told it was not done
-   */
+export const entryFiles = (writeEntry: WriteEntry) => {
+  /** Changes the entry as the device has it at that moment, saved now or not at all */
   const change = async (
     vaultIdText: string,
     entryIdText: string,
@@ -114,15 +106,11 @@ export const entryFiles = (
   ): Promise<Saved> => {
     const entryId = bytes(16).safeParse(entryIdText);
     if (!entryId.success) return { ok: false, error: "not-saved" };
-    const before = current(vaultIdText)?.device.queue ?? [];
-    const saved = await syncChange(vaultIdText, entryId.data, (device) => {
+    const saved = await writeEntry(vaultIdText, entryId.data, (device) => {
       const content = contentNow(device, entryId.data);
       return content ? make(device, entryId.data, content) : device;
     });
-    if (!saved.ok) {
-      update(vaultIdText, (state) => queuedAsBefore(state, before, [entryId.data]));
-      return saved;
-    }
+    if (!saved.ok) return saved;
     const known = saved.value.known.get(idKey(entryId.data));
     // Deleted meanwhile, here or elsewhere: nothing names the file
     return known && !known.gone

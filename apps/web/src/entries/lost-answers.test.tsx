@@ -150,7 +150,7 @@ it("a new entry saved again after its answer was lost is one entry, as typed las
   expect(f.other.entries().map((e) => e.content.title)).toEqual(["Router", "Neuer"]);
 });
 
-it("a favorite that waits above a colleague's version the form has not seen resets nothing", async () => {
+it("a favorite that failed above a colleague's version the form has not seen resets nothing", async () => {
   const f = await formOpen();
   await f.colleague(withValues({ "c-note": "Dach", username: "root" }));
   await f.pullHere();
@@ -169,11 +169,11 @@ it("a favorite that waits above a colleague's version the form has not seen rese
     "root",
     "richtig",
   ]);
-  expect(now?.favorite).toBe(true);
+  expect(now?.favorite).toBe(false);
   expect(f.notice()).toBe("");
 });
 
-it("a favorite that waited for the server goes along with the form, saved again or not", async () => {
+it("a favorite that failed does not go along with the form, saved again or not", async () => {
   const f = await formOpen();
   const [entry] = f.entries.entries();
   if (!entry) throw new Error("no entry");
@@ -187,7 +187,7 @@ it("a favorite that waited for the server goes along with the form, saved again 
   f.type("vertippt", "richtig");
   await f.save();
   const now = await f.stored();
-  expect(now?.favorite).toBe(true);
+  expect(now?.favorite).toBe(false);
   expect([valueIn(now, "password"), valueIn(now, "c-note")]).toEqual(["richtig", "Dach"]);
   expect(f.notice()).toBe("");
 });
@@ -226,4 +226,19 @@ describe("while the form is open", () => {
     const there = f.other.entries().map((e) => [e.vaultIdText, e.content.title]);
     expect(there).toEqual([[f.books, router.title]]);
   });
+});
+
+it("a favorite whose answer was lost is one after a second click, without a conflict", async () => {
+  const f = await formOpen();
+  const click = async () => {
+    const [entry] = f.entries.entries();
+    if (!entry) throw new Error("no entry");
+    return (await f.entries.toggleFavorite(entry)).ok;
+  };
+  f.net.lost = true;
+  expect(await click()).toBe(false);
+  f.net.lost = false;
+  expect(await click()).toBe(true);
+  const now = await f.stored();
+  expect([now?.favorite, now?.history]).toEqual([true, []]);
 });

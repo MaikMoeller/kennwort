@@ -31,12 +31,21 @@ vi.mock("@kennwort/client/entries/entry-store.ts", () => ({
       load: async () => setEntries(loaded.entries),
       entries,
       // Like the real store, a save shows in the entries at once
-      save: async (vaultIdText: string, content: StoredEntry["content"], idText?: string) => {
-        const saved = await loaded.save(vaultIdText, content, idText);
+      startOf: async (_vault: string, _id: string, opened: unknown) => ({
+        ok: true,
+        value: opened,
+      }),
+      save: async (
+        vaultIdText: string,
+        content: StoredEntry["content"],
+        idText?: string,
+        from?: unknown,
+      ) => {
+        const saved = { content, ...(await loaded.save(vaultIdText, content, idText, from)) };
         if (saved.ok)
           setEntries([
             ...entries().filter((e) => e.idText !== idText),
-            { idText: saved.value, vaultIdText, role: "edit", version: 1, content },
+            { idText: saved.value, vaultIdText, role: "edit", version: 1, content: saved.content },
           ]);
         return saved;
       },
@@ -187,7 +196,8 @@ describe("the save prompt", () => {
       { title: string; fields: { id: string; value: string }[] },
       string | undefined,
     ];
-    expect([vaultId, entryId, content.title]).toEqual(["bau", undefined, HOST]);
+    // The ID is this prompt's own, so another try is the same entry
+    expect([vaultId, entryId, content.title]).toEqual(["bau", expect.any(String), HOST]);
     expect(content.fields.find((f) => f.id === "password")?.value).toBe("Kupfer-Rohr-18!");
     expect(document.body.textContent).toContain("Gespeichert.");
     // Closed only once, after saying so: its own save is no reason to close at once
@@ -222,6 +232,24 @@ describe("the save prompt", () => {
     expect(content.history).toEqual([
       expect.objectContaining({ fieldId: "password", value: "Kupfer-Rohr-17!" }),
     ]);
+    expect(document.body.textContent).toContain("Aktualisiert.");
+  });
+
+  it("says when someone else's new password stays, and puts this one in place on another click", async () => {
+    loaded.entries = [stored("buero", "Kupfer-Rohr-17!")];
+    const { types } = await show();
+    const theirs = stored("buero", "Anna-2028!").content;
+    loaded.save = vi.fn(async () => ({ ok: true, value: "portal", content: theirs }));
+    await click("Aktualisieren");
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain("Jemand anderes");
+    expect(document.body.textContent).not.toContain("Aktualisiert.");
+    expect(types()).not.toContain("prompt-close");
+    loaded.save.mockImplementation(async () => ({ ok: true, value: "portal" }));
+    await click("Aktualisieren");
+    // From the entry as it is now, so the sync does not take theirs for a conflict again
+    const [, content, , from] = loaded.save.mock.calls[1] as unknown as StoredEntry["content"][];
+    expect(from).toMatchObject({ content: theirs });
+    expect(content?.history).toContainEqual(expect.objectContaining({ value: "Anna-2028!" }));
     expect(document.body.textContent).toContain("Aktualisiert.");
   });
 
@@ -310,5 +338,17 @@ describe("the save prompt writes nothing", () => {
     expect(document.querySelector('[role="alert"]')?.textContent).toBe(
       "Nicht gespeichert. Versuch es noch einmal.",
     );
+  });
+
+  it("when no answer came, and a second click saves the same entry, not another one", async () => {
+    loaded.save = vi.fn(async () => ({ ok: false, error: "unreachable", sent: {} }));
+    await show();
+    await click("Speichern");
+    loaded.save.mockImplementation(async () => ({ ok: true, value: "new-id" }));
+    await click("Speichern");
+    const [first, second] = loaded.save.mock.calls.map((call) => call[2]);
+    expect(first).toEqual(expect.any(String));
+    expect(second).toBe(first);
+    expect(document.body.textContent).toContain("Gespeichert.");
   });
 });

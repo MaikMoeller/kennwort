@@ -1,17 +1,16 @@
 /** The question before a file leaves its entry (#195): „Abbrechen“ is the safe choice, with the focus */
 import type { SaveError } from "@kennwort/client/entries/entry-store.ts";
+import { saveErrorText } from "@kennwort/client/entries/save-error-text.ts";
 import { Button, Dialog, m } from "@kennwort/ui";
 import { createSignal, Show } from "solid-js";
 import type { Saved } from "./file-deps.ts";
 
 const errorText = (error: SaveError) =>
-  error === "read-only"
-    ? m.file_error_read_only()
-    : error === "rotation-due"
-      ? m.file_error_rotation_due()
-      : error === "unreachable"
-        ? m.file_error_unreachable()
-        : m.trash_error_not_saved();
+  saveErrorText(error, {
+    "read-only": m.file_error_read_only,
+    "rotation-due": m.file_error_rotation_due,
+    unreachable: m.file_error_unreachable,
+  });
 
 export const RemoveDialog = (props: {
   name: string;

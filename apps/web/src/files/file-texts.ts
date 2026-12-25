@@ -1,6 +1,8 @@
 /** What the app says of a file (#195): how large it is, how far it is, and why it did not work */
+
 import type { RemovedFile } from "@kennwort/client/entries/entry-files.ts";
-import { getLocale, limitText, m } from "@kennwort/ui";
+import { SAVE_ERROR_TEXTS } from "@kennwort/client/entries/save-error-text.ts";
+import { getLocale, m } from "@kennwort/ui";
 import type { Download, DownloadError } from "./downloads.ts";
 import type { ResealError } from "./reseal.ts";
 import type { Upload, UploadError } from "./uploads.ts";
@@ -19,7 +21,8 @@ const day = (seconds: number) =>
 export const removedText = (file: RemovedFile): string =>
   m.file_removed_at({ date: day(file.removedAt), until: day(file.until) });
 
-const UPLOAD_ERRORS: Partial<Record<UploadError, () => string>> = {
+const UPLOAD_ERRORS: Record<UploadError, () => string> = {
+  ...SAVE_ERROR_TEXTS,
   "too-large": m.file_error_too_large,
   "attachment-size": m.file_error_server_size,
   attachments: m.file_error_storage,
@@ -29,11 +32,15 @@ const UPLOAD_ERRORS: Partial<Record<UploadError, () => string>> = {
   "unreadable-file": m.file_error_unreadable,
   "read-only": m.file_error_read_only,
   "rotation-due": m.file_error_rotation_due,
+  "not-saved": m.file_error_not_saved,
+  gone: m.file_error_not_saved,
+  "wrong-size": m.file_error_not_saved,
+  "wrong-digest": m.file_error_not_saved,
+  "not-authentic": m.file_error_not_saved,
+  "wrong-padding": m.file_error_not_saved,
 };
 export const uploadError = (error: UploadError | undefined) =>
-  UPLOAD_ERRORS[error ?? "not-saved"]?.() ??
-  limitText(error ?? "not-saved") ??
-  m.file_error_not_saved();
+  UPLOAD_ERRORS[error ?? "not-saved"]();
 
 export const uploadText = (upload: Upload): string =>
   ({

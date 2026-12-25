@@ -176,16 +176,18 @@ describe("moving entries to another vault", () => {
     expect(w.byVault.get(w.buero)?.pull().some(isTombstone)).toBe(false);
   });
 
-  it("moves the change that waits on the device, not the version the server has", async () => {
+  it("moves the version the server has, and tells a change still on its way that the entry is gone", async () => {
     const w = await twoVaults();
-    w.down.add(w.buero);
     const changed = { ...login("Sparkasse"), favorite: false, tags: ["Neu"] };
-    expect((await w.store.save(w.buero, changed, w.bank)).ok).toBe(false);
-    w.down.delete(w.buero);
+    const push = w.holdNextPush(w.buero);
+    const change = w.store.save(w.buero, changed, w.bank);
+    await push.sent;
     const moved = await w.store.moveEntries(w.buero, [w.bank], w.books);
+    push.release();
+    expect(await change).toEqual({ ok: false, error: "gone" });
     if (!moved.ok) throw new Error(moved.error);
     const there = w.store.entries().find((e) => e.idText === moved.value.moved[0]?.to);
-    expect(there?.content).toEqual(changed);
+    expect(there?.content).toEqual(login("Sparkasse"));
     expect(w.inVault(w.store, w.buero)).toEqual(["Großhandel Portal", "Telekom"]);
   });
 });

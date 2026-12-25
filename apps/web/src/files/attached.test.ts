@@ -60,7 +60,7 @@ describe("files in an entry", () => {
     // Changing the entry in the editor afterwards does not lose it either
     const base = now(o.store, o.entryId)?.content;
     if (!base) throw new Error("no entry");
-    await o.store.saveNow(o.buero, contentOf(inputOf(base), base), o.entryId);
+    await o.store.save(o.buero, contentOf(inputOf(base), base), o.entryId);
     const content = now(await o.open(), o.entryId)?.content;
     if (!content) throw new Error("no entry");
     expect(removedFilesOf(content).map((f) => f.name)).toEqual(["Vertrag.pdf"]);
@@ -116,7 +116,7 @@ describe("files in an entry", () => {
     const typed = { ...inputOf(opened), title: "Router Lager neu" };
     await o.store.addFile(o.buero, o.entryId, await upload(o, "Vertrag.pdf"));
     const saved = contentOf(typed, now(o.store, o.entryId)?.content);
-    expect((await o.store.saveNow(o.buero, saved, o.entryId)).ok).toBe(true);
+    expect((await o.store.save(o.buero, saved, o.entryId)).ok).toBe(true);
     expect(filesNow(o.store, o.entryId)).toEqual(["Vertrag.pdf"]);
     expect(inputOf(saved).fields.some(isAttachment)).toBe(false);
   });

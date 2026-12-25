@@ -42,7 +42,22 @@ const servers = () => {
     };
     return server;
   };
-  return { serverFor, byVault, down };
+  /** Holds the next push to the vault, whose server someone asked before; `sent` once it is there */
+  const holdNextPush = (vault: string) => {
+    const real = byVault.get(vault);
+    if (!real) throw new Error("no server");
+    const { push } = real;
+    const gate = Promise.withResolvers<void>();
+    const sent = Promise.withResolvers<void>();
+    real.push = (async (record: Parameters<typeof push>[0]) => {
+      real.push = push;
+      sent.resolve();
+      await gate.promise;
+      return push(record);
+    }) as unknown as typeof push;
+    return { sent: sent.promise, release: gate.resolve };
+  };
+  return { serverFor, byVault, down, holdNextPush };
 };
 
 /** Jonas with the vaults Büro and Buchhaltung; Sparkasse, Telekom and a passkey lie in Büro */

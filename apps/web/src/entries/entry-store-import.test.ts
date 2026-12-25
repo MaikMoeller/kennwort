@@ -31,8 +31,13 @@ const code = (entryIdText: string, totp = DATEV): ImportWrite => ({
 const totpOf = (content: EntryContent | undefined) =>
   content?.fields.filter((f) => f.kind === "totp").map((f) => f.value);
 
-type Faults = { down?: boolean; refuse?: boolean; full?: boolean };
-/** One memory server per vault; `down` fails every request, `refuse` turns away one entry */
+type Faults = {
+  hold?: Promise<void> | undefined;
+  down?: boolean;
+  refuse?: boolean;
+  full?: boolean;
+};
+/** One memory server per vault; `hold` keeps a push waiting; `down` fails every request, `refuse` turns away one entry */
 const servers = (faults: Faults = {}) => {
   const byVault = new Map<string, SyncServer>();
   const pushed: string[] = [];
@@ -46,8 +51,9 @@ const servers = (faults: Faults = {}) => {
         return real.pull();
       },
       push: async (record) => {
-        if (faults.down) throw new TypeError("Failed to fetch");
         const id = encodeBytes(record.entryId);
+        if (faults.hold) await faults.hold;
+        if (faults.down) throw new TypeError("Failed to fetch");
         if (!pushed.includes(id)) pushed.push(id);
         // The second entry ever pushed is turned away, however often it is tried
         if (faults.refuse && pushed[1] === id) return { ok: false, current: undefined };
@@ -230,7 +236,7 @@ describe("saving imported entries", () => {
     expect(totpOf(store.entries()[0]?.content)).toEqual([DATEV]);
   });
 
-  it("leaves a change waiting for that login queued as it was when the server does not answer", async () => {
+  it("leaves a change on its way to that login as it was when the server does not answer", async () => {
     const w = await buero();
     const faults: Faults = {};
     const { serverFor, pushed } = servers(faults);
@@ -238,14 +244,19 @@ describe("saving imported entries", () => {
     await store.load(w.loaded.vaults, w.loaded.trust);
     const made = await store.save(w.vaultIdText, login("DATEV"));
     if (!made.ok) throw new Error(made.error);
+    // The import must neither drop nor change what is being saved
+    const { promise, resolve } = Promise.withResolvers<void>();
+    faults.hold = promise;
+    const change = store.save(w.vaultIdText, login("DATEV Lohn"), made.value);
+    await new Promise((r) => setTimeout(r, 0));
     faults.down = true;
-    // A change made offline waits in the queue; the import must neither drop nor change it
-    expect((await store.save(w.vaultIdText, login("DATEV Lohn"), made.value)).ok).toBe(false);
     expect(await store.saveImport(w.vaultIdText, [code(made.value)])).toEqual({
       ok: false,
       error: "unreachable",
     });
     faults.down = false;
+    resolve();
+    expect((await change).ok).toBe(true);
     const next = await store.save(w.vaultIdText, login("Router"));
     expect(next.ok).toBe(true);
     flush();

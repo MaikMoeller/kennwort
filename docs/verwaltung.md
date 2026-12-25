@@ -178,8 +178,8 @@ companies, the same again for each backup kept, and beside the database for up t
 [updates](updates.md).
 
 When a limit is reached, the server refuses, and the app says which one it is: when saving
-an entry (too large, too many versions, storage full) and when creating a vault. When storage is full, a refused change stays on the device
-and is saved as soon as there is room again. The server never deletes a version on its own: room
+an entry (too large, too many versions, storage full) and when creating a vault. A refused change is not saved, and nothing
+goes out later by itself: save it again once there is room. The server never deletes a version on its own: room
 is only made when entries are deleted permanently (then earlier versions are dropped, even above
 a full limit) or when you raise the limit and restart the server. An entry that has reached its
 maximum number of versions can no longer be changed; create it anew then.

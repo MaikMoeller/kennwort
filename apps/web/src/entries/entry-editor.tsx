@@ -9,9 +9,10 @@
 import { entryMark } from "@kennwort/client/entries/entry-icon.ts";
 import type { SaveError } from "@kennwort/client/entries/entry-store.ts";
 import { type EntryType, typeChoices, typeLabel } from "@kennwort/client/entries/entry-types.ts";
+import { saveErrorText } from "@kennwort/client/entries/save-error-text.ts";
 import { encodeBytes } from "@kennwort/core";
 import { randomBytes } from "@kennwort/crypto";
-import { Badge, Button, cn, Icon, Input, limitText, Mark, m } from "@kennwort/ui";
+import { Badge, Button, cn, Icon, Input, Mark, m } from "@kennwort/ui";
 import { Plus } from "@kennwort/ui/icons";
 import { createEffect, createSignal, createUniqueId, For, onSettled, Show } from "solid-js";
 import { paneGridClass, paneMainClass, sectionTitleClass } from "../frame/pane-layout.ts";
@@ -27,15 +28,11 @@ type Saved = { ok: true; value: string } | { ok: false; error: SaveError };
 export type EditorGuard = (check: (proceed: () => void) => boolean) => () => void;
 
 const errorText = (error: SaveError) =>
-  error === "gone"
-    ? m.entry_editor_gone()
-    : error === "read-only"
-      ? m.entry_editor_read_only()
-      : error === "rotation-due"
-        ? m.entry_editor_rotation_due()
-        : error === "unreachable"
-          ? m.entry_editor_unreachable()
-          : (limitText(error) ?? m.entry_editor_failed());
+  saveErrorText(error, {
+    gone: m.entry_editor_gone,
+    unreachable: m.entry_editor_unreachable,
+    "not-saved": m.entry_editor_failed,
+  });
 
 const newOwnField = (): InputField => ({
   id: `c-${encodeBytes(randomBytes(9))}`,

@@ -7,6 +7,7 @@
 import type { ShownEntry } from "@kennwort/client/entries/entries.ts";
 import type { SaveError } from "@kennwort/client/entries/entry-store.ts";
 import { TRASH_DAYS } from "@kennwort/client/entries/entry-trash.ts";
+import { saveErrorText } from "@kennwort/client/entries/save-error-text.ts";
 import { Button, Dialog, getLocale, Icon, IconButton, m, type Toasts } from "@kennwort/ui";
 import { Trash2 } from "@kennwort/ui/icons";
 import { createSignal, For, Show } from "solid-js";
@@ -44,21 +45,12 @@ export const trashOf = (entries: readonly TrashedEntry[], filter: ListFilter) =>
       ? entries.filter((entry) => entry.vault === filter.id)
       : [];
 
-const errorText = (error: SaveError) =>
-  error === "read-only"
-    ? m.trash_error_read_only()
-    : error === "rotation-due"
-      ? m.trash_error_rotation_due()
-      : error === "not-saved"
-        ? m.trash_error_not_saved()
-        : m.trash_error_unreachable();
-
 /** Why a write did not work; `text` in place of the reason where it was not all or nothing */
 export const ErrorNote = (props: { error: SaveError | undefined; text?: string | undefined }) => (
   <Show when={props.error}>
     {(error) => (
       <p role="alert" class="rounded-lg border border-danger px-3 py-2 text-[13px] text-danger">
-        {props.text ?? errorText(error())}
+        {props.text ?? saveErrorText(error())}
       </p>
     )}
   </Show>
@@ -260,7 +252,7 @@ const createTold = (deps: TrashDeps, toasts: Toasts) => {
       );
     const done = back.done ?? 0;
     toasts.show(
-      done > 0 ? m.trash_restored_partial({ done, count }) : errorText(back.error),
+      done > 0 ? m.trash_restored_partial({ done, count }) : saveErrorText(back.error),
       "danger",
     );
   };

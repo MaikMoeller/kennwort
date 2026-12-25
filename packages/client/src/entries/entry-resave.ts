@@ -36,7 +36,7 @@ const syncAll = async (
 ): Promise<ResaveDone> => {
   const done = await syncDevice(state, change);
   if (typeof done === "string") return { ok: false, error: done };
-  const { device, limit, blocked } = done.synced;
+  const { device, limit, blocked } = done;
   if (device.queue.length === 0) return { ok: true };
   if (blocked === "rotation-due") return { ok: false, error: blocked };
   return { ok: false, error: limit ?? "not-saved" };

@@ -21,7 +21,7 @@ const buero = async () => {
 };
 
 describe("entry store review 2 (K-306)", () => {
-  it("does not drop a second change to an entry when the first sync ends after the second failed", async () => {
+  it("drops no second change unsaid when the first sync ends after the second failed", async () => {
     const w = await buero();
     const inner = memoryServer();
     let holdPush: Promise<void> | undefined;
@@ -53,20 +53,26 @@ describe("entry store review 2 (K-306)", () => {
     });
     const one = store.save(w.vaultIdText, login("Sparkasse", "neu-1"), first.value);
     await new Promise((r) => setTimeout(r, 0));
-    // ... then the connection drops for change 2, which stays waiting on the device
+    // ... then the connection drops for change 2, which its person is told
     offline = true;
     const two = await store.save(w.vaultIdText, login("Sparkasse", "neu-2"), first.value);
     expect(two).toEqual({ ok: false, error: "unreachable" });
     offline = false;
     releasePush();
     expect((await one).ok).toBe(true);
-    // Back online: any next save syncs the queue, change 2 included
-    const other = await store.save(w.vaultIdText, login("DATEV", "x"));
-    expect(other.ok).toBe(true);
-    const laptop = createEntryStore(serverFor, w.c.session);
-    await laptop.load(w.loaded.vaults, w.loaded.trust);
-    flush();
-    const sparkasse = laptop.entries().find((e) => e.idText === first.value);
-    expect(sparkasse && loginOf(sparkasse.content).password).toBe("neu-2");
+    const passwordOn = async (device?: typeof store) => {
+      const laptop = createEntryStore(serverFor, w.c.session);
+      if (!device) await laptop.load(w.loaded.vaults, w.loaded.trust);
+      flush();
+      const sparkasse = (device ?? laptop).entries().find((e) => e.idText === first.value);
+      return sparkasse && loginOf(sparkasse.content).password;
+    };
+    // Back online: change 1 is there, and no other save sends change 2 behind anyone's back
+    expect((await store.save(w.vaultIdText, login("DATEV", "x"))).ok).toBe(true);
+    expect([await passwordOn(store), await passwordOn()]).toEqual(["neu-1", "neu-1"]);
+    // Saved again it is stored, not lost to change 1
+    const again = await store.save(w.vaultIdText, login("Sparkasse", "neu-2"), first.value);
+    expect(again.ok).toBe(true);
+    expect([await passwordOn(store), await passwordOn()]).toEqual(["neu-2", "neu-2"]);
   });
 });

@@ -3,10 +3,9 @@
  * entry (encrypted, signed and bound to entry, vault and version, P-09), but in one sync. A code
  * from an authenticator app can instead go into the field „Einmalcode“ of a login already there
  * (K-503 Teil 2): a new version of that login, built from the content as the device has it at that
- * moment, so a change waiting in the queue stays in, and refused when the login has another code
- * by then. What the server did not take leaves the queue at once, and a change that waited for
- * such a login before is queued again as it was: an import that stopped must not finish later,
- * behind the person's back, with entries they were told were not imported. The files the content
+ * moment, and refused when the login has another code by then. What
+ * the server did not take is not written later either (write-now.ts): an import that stopped must not
+ * finish behind the person's back with entries they were told were not imported. The files the content
  * names do not come along: they are sealed for the entry they lay in (F-16, #195). An import that
  * brings files uploads them first, for an entry ID it chose, and gives the fields that name them.
  */
@@ -23,7 +22,8 @@ import {
   withoutAttachments,
 } from "@kennwort/core";
 import { randomBytes } from "@kennwort/crypto";
-import type { SaveError, SyncEntries, VaultState } from "./entry-store.ts";
+import type { SaveError } from "./entry-store.ts";
+import type { WriteNow } from "./write-now.ts";
 
 /** The IDs of the entries stored, how many were not, and the server's limit that kept them out (#181) */
 export type Imported = { saved: string[]; unsaved: number; limit?: PushRefusal };
@@ -35,24 +35,7 @@ export type ImportWrite =
   | { kind: "new"; content: EntryContent; withFiles?: NewWithFiles | undefined }
   | { kind: "code"; entryIdText: string; totp: string };
 
-/** The queue as it was before for these entries: their new changes out, earlier ones back */
-export const queuedAsBefore = (
-  state: VaultState,
-  before: Device["queue"],
-  entryIds: readonly Uint8Array[],
-): VaultState => {
-  const ids = new Set(entryIds.map(idKey));
-  const ours = (op: Device["queue"][number]) => ids.has(idKey(op.entryId));
-  return {
-    ...state,
-    device: {
-      ...state.device,
-      queue: [...state.device.queue.filter((op) => !ours(op)), ...before.filter(ours)],
-    },
-  };
-};
-
-/** The content an entry has on the device now: its waiting change, or what was synced */
+/** The content the login has, with what an earlier write of the same import makes of it */
 const contentNow = (device: Device, entryId: Uint8Array) =>
   device.queue.find((op) => idKey(op.entryId) === idKey(entryId))?.content ??
   device.known.get(idKey(entryId))?.content;
@@ -77,17 +60,12 @@ const targetOf = (write: ImportWrite) => {
   return id.success ? id.data : undefined;
 };
 
-export const entryImport = (
-  syncEntries: SyncEntries,
-  current: (vaultIdText: string) => VaultState | undefined,
-  update: (vaultIdText: string, change: (state: VaultState) => VaultState) => void,
-) => ({
-  /** New entries and codes in one sync; on any failure none of them stays queued */
+export const entryImport = (writeNow: WriteNow) => ({
+  /** New entries and codes in one sync */
   saveImport: async (
     vaultIdText: string,
     writes: readonly ImportWrite[],
   ): Promise<{ ok: true; value: Imported } | { ok: false; error: SaveError }> => {
-    const before = current(vaultIdText)?.device.queue ?? [];
     const targets = writes.map(targetOf);
     const entryIds = targets.filter((id) => id !== undefined);
     /** The entries the change queued; a code that went to no login is not among them */
@@ -101,13 +79,9 @@ export const entryImport = (
         if (next !== d) written.push(id);
         return next;
       }, device);
-    const done = await syncEntries(vaultIdText, entryIds, queue);
-    if (!done.ok) {
-      update(vaultIdText, (s) => queuedAsBefore(s, before, entryIds));
-      return done;
-    }
+    const done = await writeNow(vaultIdText, entryIds, queue);
+    if (!done.ok) return done;
     const { unsaved, limit } = done.value;
-    if (unsaved.length > 0) update(vaultIdText, (s) => queuedAsBefore(s, before, unsaved));
     const left = new Set(unsaved.map(idKey));
     const saved = written.filter((id) => !left.has(idKey(id))).map(encodeBytes);
     const notSaved = writes.length - saved.length;

@@ -95,6 +95,7 @@ describe("entry store", () => {
     expect(await store.save(w.vaultIdText, changed, saved.value)).toEqual({
       ok: true,
       value: saved.value,
+      content: changed,
     });
     flush();
     const [after] = store.entries();
@@ -200,21 +201,21 @@ describe("entry store", () => {
     };
     const store = createEntryStore(() => server, w.c.session);
     await store.load(w.loaded.vaults, w.loaded.trust);
-    const first = await store.saveNow(w.vaultIdText, loginContent(sparkasse, names));
+    const first = await store.save(w.vaultIdText, loginContent(sparkasse, names));
     if (!first.ok) throw new Error(first.error);
     down = true;
     const changed = loginContent({ ...sparkasse, password: "verworfen" }, names);
-    expect(await store.saveNow(w.vaultIdText, changed, first.value)).toEqual({
+    expect(await store.save(w.vaultIdText, changed, first.value)).toEqual({
       ok: false,
       error: "unreachable",
     });
-    expect(await store.saveNow(w.vaultIdText, loginContent(sparkasse, names))).toEqual({
+    expect(await store.save(w.vaultIdText, loginContent(sparkasse, names))).toEqual({
       ok: false,
       error: "unreachable",
     });
     down = false;
     // Back online, another entry is saved: neither the change nor the new entry rides along
-    const datev = await store.saveNow(
+    const datev = await store.save(
       w.vaultIdText,
       loginContent({ ...sparkasse, title: "DATEV" }, names),
     );
@@ -233,16 +234,18 @@ describe("entry store", () => {
     ]);
   });
 
-  it("keeps a change that waited before the form's save failed", async () => {
+  it("keeps a change that is on its way while the form's save fails", async () => {
     const w = await buero();
     const inner = memoryServer();
     let down = false;
+    let hold: Promise<void> | undefined;
     const server: SyncServer = {
       pull: async () => {
         if (down) throw new TypeError("Failed to fetch");
         return inner.pull();
       },
       push: async (record) => {
+        await hold;
         if (down) throw new TypeError("Failed to fetch");
         return inner.push(record);
       },
@@ -251,13 +254,17 @@ describe("entry store", () => {
     await store.load(w.loaded.vaults, w.loaded.trust);
     const first = await store.save(w.vaultIdText, loginContent(sparkasse, names));
     if (!first.ok) throw new Error(first.error);
-    down = true;
-    // A favorite toggled offline waits, as before (save); the form's change after it does not
     const starred = { ...loginContent(sparkasse, names), favorite: true };
-    expect((await store.save(w.vaultIdText, starred, first.value)).ok).toBe(false);
+    const { promise, resolve } = Promise.withResolvers<void>();
+    hold = promise;
+    const favorite = store.save(w.vaultIdText, starred, first.value);
+    await new Promise((r) => setTimeout(r, 0));
+    down = true;
     const changed = { ...starred, title: "Verworfen" };
-    expect((await store.saveNow(w.vaultIdText, changed, first.value)).ok).toBe(false);
+    expect((await store.save(w.vaultIdText, changed, first.value)).ok).toBe(false);
     down = false;
+    resolve();
+    expect((await favorite).ok).toBe(true);
     expect(
       (await store.save(w.vaultIdText, loginContent({ ...sparkasse, title: "DATEV" }, names))).ok,
     ).toBe(true);
@@ -280,12 +287,11 @@ describe("entry store", () => {
     const store = createEntryStore(() => server, w.c.session);
     await store.load(w.loaded.vaults, w.loaded.trust);
     const refused = loginContent({ ...sparkasse, title: "Abgelehnt" }, names);
-    expect(await store.saveNow(w.vaultIdText, refused)).toEqual({ ok: false, error: "not-saved" });
-    expect(await store.saveNow(w.vaultIdText, refused)).toEqual({ ok: false, error: "not-saved" });
+    expect(await store.save(w.vaultIdText, refused)).toEqual({ ok: false, error: "not-saved" });
+    expect(await store.save(w.vaultIdText, refused)).toEqual({ ok: false, error: "not-saved" });
     refusing = false;
     expect(
-      (await store.saveNow(w.vaultIdText, loginContent({ ...sparkasse, title: "DATEV" }, names)))
-        .ok,
+      (await store.save(w.vaultIdText, loginContent({ ...sparkasse, title: "DATEV" }, names))).ok,
     ).toBe(true);
     const laptop = createEntryStore(() => server, w.c.session);
     await laptop.load(w.loaded.vaults, w.loaded.trust);

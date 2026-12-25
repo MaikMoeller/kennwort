@@ -37,8 +37,12 @@ vi.mock("@kennwort/client/entries/entry-store.ts", () => ({
     return {
       load: async () => setEntries(loaded.entries),
       entries,
-      save: async (vaultIdText: string, content: StoredEntry["content"]) => {
-        const saved = await loaded.save(vaultIdText, content);
+      startOf: async (_vault: string, _id: string, opened: unknown) => ({
+        ok: true,
+        value: opened,
+      }),
+      save: async (vaultIdText: string, content: StoredEntry["content"], idText?: string) => {
+        const saved = await loaded.save(vaultIdText, content, idText);
         if (saved.ok)
           setEntries([
             ...entries(),
@@ -253,6 +257,23 @@ describe("the passkey prompt saves a passkey", () => {
     expect(document.querySelector('[role="alert"]')?.textContent).toContain(
       "Das hat nicht geklappt",
     );
+  });
+
+  it("whose answer was lost with the second click, and gives the page the one that is stored", async () => {
+    loaded.save = vi.fn(async () => ({ ok: false, error: "unreachable", sent: {} }));
+    const { answers } = await show(createCeremony);
+    await click("Passkey speichern");
+    expect(answers).toEqual([]);
+    loaded.save.mockImplementation(async () => ({ ok: true, value: "new-id" }));
+    await click("Passkey speichern");
+    const calls = loaded.save.mock.calls as unknown as [string, StoredEntry["content"], string][];
+    const [first, second] = calls.map(([, content, id]) => [id, passkeyOf(content)] as const);
+    expect(first?.[0]).toEqual(expect.any(String));
+    expect(second).toEqual(first);
+    const [answer] = answers;
+    const id = first?.[1]?.credentialId;
+    expect(answers).toHaveLength(1);
+    expect(answer?.outcome === "credential" && answer.credential.id).toBe(id && encodeBytes(id));
   });
 
   it("not for an account it already holds, nor without a vault it may write", async () => {

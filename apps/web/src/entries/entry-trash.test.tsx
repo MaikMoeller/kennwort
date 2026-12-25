@@ -254,6 +254,13 @@ describe("the message after deleting", () => {
       tone: "danger",
     });
 
+    s.deps.restoreEntries.mockResolvedValueOnce({ ok: false, error: "storage" } as never);
+    s.trash.startDelete(bank);
+    flush();
+    await s.click("Löschen");
+    await s.undo();
+    expect(s.toasts.toasts().at(-1)?.text).toContain("Speicher eurer Firma");
+
     s.deps.restoreEntries.mockResolvedValueOnce({ ok: false, error: "unreachable" } as never);
     s.trash.startDeleteMany([bank, datev]);
     flush();

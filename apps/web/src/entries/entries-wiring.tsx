@@ -13,9 +13,8 @@ import {
 } from "@kennwort/client/entries/entries.ts";
 import type { EntryCopy } from "@kennwort/client/entries/entry-servers.ts";
 import { createEntryStore, type ServerFor } from "@kennwort/client/entries/entry-store.ts";
-import type { Unanswered } from "@kennwort/client/entries/lost-answers.ts";
-import { encodeBytes } from "@kennwort/core";
-import { randomBytes } from "@kennwort/crypto";
+import { newTries, saveTry, type Tries } from "@kennwort/client/entries/save-tries.ts";
+import type { EntryContent } from "@kennwort/core";
 import { m } from "@kennwort/ui";
 import { createEffect, createSignal, Show } from "solid-js";
 import type { Navigation } from "../navigation.ts";
@@ -31,31 +30,23 @@ import { contentOf, type EntryInput, inputOf, loginInput, newInput } from "./ent
  * also keeps its saves that got no answer, and a new entry its ID in each vault it was sent to: saved
  * again, it is the same entry and not a second one
  */
-type Editing = { initial: EntryInput; unanswered: Unanswered[] } & (
-  | { kind: "new"; ids: Map<string, string> }
+type Editing = { initial: EntryInput; tries: Tries } & (
+  | { kind: "new" }
   | { kind: "change"; opened: StoredEntry }
 );
 
 const newOf = (initial: EntryInput): Editing => ({
   kind: "new",
   initial,
-  unanswered: [],
-  ids: new Map(),
+  tries: newTries(),
 });
 
 const changeOf = (opened: StoredEntry): Editing => ({
   kind: "change",
   opened,
   initial: inputOf(opened.content),
-  unanswered: [],
+  tries: newTries(),
 });
-
-const idIn = (what: Editing, vaultIdText: string) => {
-  if (what.kind === "change") return what.opened.idText;
-  const id = what.ids.get(vaultIdText) ?? encodeBytes(randomBytes(16));
-  what.ids.set(vaultIdText, id);
-  return id;
-};
 
 /** The vaults a new entry may go to: this account may write there, and no rotation is due (P-11) */
 export const writableVaults = (vaults: VaultStore) => {
@@ -109,17 +100,13 @@ const saveInput = async (
   if (what.kind === "change" && !isThere) return { ok: false, error: "gone" } as const;
   const opened = what.kind === "change" ? what.opened : undefined;
   const vault = vaultIdText ?? opened?.vaultIdText ?? "";
-  const id = idIn(what, vault);
-  const start = await store.startOf(vault, id, opened, what.unanswered);
-  if (!start.ok) return start;
-  const from = start.value;
-  const content = contentOf(input, from?.content, Math.floor(Date.now() / 1000));
-  const saved = await store.saveNow(vault, content, id, from);
-  if (!saved.ok && saved.sent) what.unanswered.push(saved.sent);
-  if (!saved.ok || !from) return saved;
+  const make = (from: EntryContent | undefined) =>
+    contentOf(input, from, Math.floor(Date.now() / 1000));
+  const { saved, from, content } = await saveTry(store, what.tries, vault, opened, make);
+  if (!saved.ok || !from || !content) return saved;
   // Put into the trash at that very moment: the entry is not on screen any more, the form still is
   if (saved.content.trashedAt !== undefined) return { ok: false, error: "gone" } as const;
-  const before = [...(opened ? [opened] : []), ...what.unanswered].map((b) => b.content);
+  const before = [...(opened ? [opened] : []), ...what.tries.unanswered].map((b) => b.content);
   return { ...saved, lost: lostIn(before, content, saved.content) };
 };
 

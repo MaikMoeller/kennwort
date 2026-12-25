@@ -15,7 +15,6 @@ import {
   isAttachment,
   marksOf,
   moveOn,
-  type Pending,
   type Pulled,
   purgeVersion,
   withMarks,
@@ -23,7 +22,8 @@ import {
 } from "@kennwort/core";
 import { randomBytes } from "@kennwort/crypto";
 import { fileLabel } from "./entry-files.ts";
-import type { SaveError, SyncEntries, VaultState } from "./entry-store.ts";
+import type { SaveError, VaultState } from "./entry-store.ts";
+import type { WriteNow } from "./write-now.ts";
 
 /**
  * unreachable: no answer, also when the app locked. no-room: the company's storage for files, or
@@ -69,13 +69,16 @@ export type FileCarrier = {
  */
 const OPEN_UPLOADS = 10;
 
-/** The entry as the device knew it when the move began: its version and the change that waited */
-export type Seen = { version: number; queued: Pending | undefined };
-export type MovingEntry = { entryId: Uint8Array; to: Uint8Array; content: EntryContent } & Seen;
+/** The entry as the device knew it when the move began */
+export type MovingEntry = {
+  entryId: Uint8Array;
+  to: Uint8Array;
+  content: EntryContent;
+  version: number;
+};
 type Deps = {
-  syncEntries: SyncEntries;
+  writeNow: WriteNow;
   current: (vaultIdText: string) => VaultState | undefined;
-  update: (vaultIdText: string, change: (state: VaultState) => VaultState) => void;
   pullNow: (state: VaultState) => Promise<Pulled | undefined>;
   /** Ends the old entry if it is still the one that was moved; changed: it certainly is not */
   end: (entry: MovingEntry) => Promise<"ended" | "changed" | "gone" | "open">;
@@ -93,8 +96,6 @@ export type Arrival =
 
 const knownOf = (state: VaultState | undefined, entryId: Uint8Array) =>
   state?.device.known.get(idKey(entryId));
-const queuedOf = (state: VaultState | undefined, entryId: Uint8Array) =>
-  state?.device.queue.find((op) => idKey(op.entryId) === idKey(entryId));
 
 /** All an entry says but its marks, which any write may add to (P-11), whatever order its parts are in */
 const said = ({ toChange: _, ...content }: EntryContent) =>
@@ -145,10 +146,7 @@ const checkSource = async (deps: Deps, from: string, entry: MovingEntry) => {
   if (!before || !(await deps.pullNow(before))) return "unreachable";
   const now = deps.current(from);
   if (knownOf(now, entry.entryId)?.gone) return "gone";
-  return knownOf(now, entry.entryId)?.version === entry.version &&
-    queuedOf(now, entry.entryId) === entry.queued
-    ? undefined
-    : "changed";
+  return knownOf(now, entry.entryId)?.version === entry.version ? undefined : "changed";
 };
 
 /** The entry in the target: written version by version by this device alone, or not at all */
@@ -156,15 +154,7 @@ const targetEntry = (deps: Deps, vault: string, to: Uint8Array) => {
   const written = { version: 0 };
   const sent: EntryContent[] = [];
   const known = () => knownOf(deps.current(vault), to);
-  /** Nothing of a move waits on the device: the person hears that it was not done */
-  const sync = async (change: Parameters<SyncEntries>[2]) => {
-    const synced = await deps.syncEntries(vault, [to], change);
-    deps.update(vault, (s) => {
-      const queue = s.device.queue.filter((op) => idKey(op.entryId) !== idKey(to));
-      return { ...s, device: { ...s.device, queue } };
-    });
-    return synced;
-  };
+  const sync = (change: Parameters<WriteNow>[2]) => deps.writeNow(vault, [to], change);
   const holds = (content: EntryContent) => {
     const now = known();
     return now !== undefined && !now.gone && same(now.content, content);

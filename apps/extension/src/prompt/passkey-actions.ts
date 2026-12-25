@@ -8,6 +8,7 @@
  * browser's own WebAuthn, × ends it; neither needs the checks, since neither signs anything.
  */
 import type { EntryStore } from "@kennwort/client/entries/entry-store.ts";
+import { newTries, saveTry } from "@kennwort/client/entries/save-tries.ts";
 import { bytes } from "@kennwort/core";
 import {
   assertion,
@@ -68,11 +69,12 @@ export const createPasskeyActions = (deps: PasskeyActionDeps) => {
     }
   };
 
-  const save = async (vaultIdText: string): Promise<PasskeyAnswer | undefined> => {
+  /** The passkey of this ceremony: the entry's content, and what the page gets once it is saved */
+  const makePasskey = () => {
     const ceremony = deps.ceremony;
     const checked = coreCeremony(ceremony);
     const userHandle = ceremony.kind === "create" ? decoded(ceremony.user.id) : undefined;
-    if (ceremony.kind !== "create" || !checked || !userHandle || !deps.store) return undefined;
+    if (ceremony.kind !== "create" || !checked || !userHandle) return undefined;
     const key = newPasskeyKey();
     try {
       const credentialId = randomBytes(CREDENTIAL_ID_LENGTH);
@@ -87,11 +89,25 @@ export const createPasskeyActions = (deps: PasskeyActionDeps) => {
         credentialId,
         key,
       });
-      const saved = await deps.store.save(vaultIdText, content);
-      return saved.ok ? { outcome: "credential", credential: made.value } : undefined;
+      return { content, credential: made.value };
     } finally {
       key.fill(0);
     }
+  };
+
+  const tries = newTries();
+  /**
+   * Made once: a save without an answer may be stored all the same, and the next try must give the
+   * page the very passkey that is in the vault then
+   */
+  const kept: { passkey?: ReturnType<typeof makePasskey> } = {};
+  const save = async (vaultIdText: string): Promise<PasskeyAnswer | undefined> => {
+    kept.passkey ??= makePasskey();
+    const passkey = kept.passkey;
+    if (!passkey || !deps.store) return undefined;
+    const make = () => passkey.content;
+    const { saved } = await saveTry(deps.store, tries, vaultIdText, undefined, make);
+    return saved.ok ? { outcome: "credential", credential: passkey.credential } : undefined;
   };
 
   const sign = async (entryId: string): Promise<PasskeyAnswer | undefined> => {

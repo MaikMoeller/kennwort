@@ -1,6 +1,6 @@
 import type { EntryContent, Known } from "@kennwort/core";
 import { describe, expect, it } from "vitest";
-import { withPulled, withSynced } from "./device-merge.ts";
+import { withPulled } from "./device-merge.ts";
 
 // P-11: an entry's epoch never goes back, also where a pull or a sync that started from an older
 // device state meets the device as it is now. A load may pull from the device as it stood before a
@@ -32,11 +32,6 @@ describe("merging into the device as it is now", () => {
     expect(withPulled(device(rotated), device(forked)).known.get("e1")).toBe(rotated);
   });
 
-  it("and against a sync's", () => {
-    const now = device(rotated);
-    expect(withSynced(now, now, device(forked), 0).known.get("e1")).toBe(rotated);
-  });
-
   it("still takes a newer version of the same or a later epoch", () => {
     const later = known(3, 1, "later");
     expect(withPulled(device(rotated), device(later)).known.get("e1")).toBe(later);
@@ -62,11 +57,6 @@ describe("merging into a device that holds a tombstone", () => {
 
   it("keeps the entry gone against a pull's newer version that is no tombstone", () => {
     expect(withPulled(device(tombstone), device(playedBack)).known.get("e1")).toBe(tombstone);
-  });
-
-  it("and against a sync's", () => {
-    const now = device(tombstone);
-    expect(withSynced(now, now, device(playedBack), 0).known.get("e1")).toBe(tombstone);
   });
 
   it("still takes a newer tombstone, and a tombstone above an entry", () => {

@@ -31,7 +31,7 @@ const isBehind = (known: Known | undefined, epoch: number) =>
 
 export const entryRotation = ({ current, states, pullNow, syncDevice }: Deps) => ({
   /**
-   * After the vault's key rotated: every entry still in an earlier epoch, and every queued change,
+   * After the vault's key rotated: every entry still in an earlier epoch
    * written again under the new key. One a rotation already wrote anew gets no new version (a
    * catch-up after a rotation that did not write everything).
    */
@@ -45,14 +45,12 @@ export const entryRotation = ({ current, states, pullNow, syncDevice }: Deps) =>
     const pulled = current(vaultIdText) as VaultState;
     const epoch = pulled.vault.log.epoch;
     const done = await syncDevice(pulled, (device) => {
-      const waiting = new Set(device.queue.map((op) => idKey(op.entryId)));
-      const due = (op: Pending) =>
-        waiting.has(idKey(op.entryId)) || isBehind(device.known.get(idKey(op.entryId)), epoch);
+      const due = (op: Pending) => isBehind(device.known.get(idKey(op.entryId)), epoch);
       const rotated = rotateEntries(device, exposure);
       return { ...rotated, queue: rotated.queue.filter(due) };
     });
     if (typeof done === "string") return { ok: false, error: done };
-    const { device, limit } = done.synced;
+    const { device, limit } = done;
     return device.queue.length > 0
       ? { ok: false, error: limit ?? "not-saved" }
       : { ok: true, value: { before: pulled.device.known, after: device.known } };

@@ -21,10 +21,10 @@ import {
   trash,
 } from "@kennwort/core";
 import { randomBytes } from "@kennwort/crypto";
-import { queuedAsBefore } from "./entry-import.ts";
-import type { SaveError, SyncEntries, VaultState } from "./entry-store.ts";
-import { isTrashed, withoutTombstones } from "./entry-trash.ts";
+import type { SaveError, VaultState } from "./entry-store.ts";
+import { isTrashed } from "./entry-trash.ts";
 import type { Arrival, FileCarrier, FileMoveError, LeftCopy, MovingEntry } from "./move-files.ts";
+import type { WriteNow } from "./write-now.ts";
 
 /** again: writes what may be the last of the entry once more, and says how that went */
 type FilesLeft = {
@@ -50,7 +50,6 @@ export type Moved = {
   withoutFiles?: string[];
   filesLeft?: FilesLeft[];
 };
-type Synced = Extract<Awaited<ReturnType<SyncEntries>>, { ok: true }>["value"];
 type Saved<T> = { ok: true; value: T } | { ok: false; error: SaveError };
 
 /** The IDs that are IDs, once each */
@@ -60,35 +59,10 @@ const parsed = (entryIdTexts: readonly string[]) =>
     return id.success ? [id.data] : [];
   });
 
-const withoutQueued = (state: VaultState, entryIds: readonly Uint8Array[]): VaultState => {
-  const ids = new Set(entryIds.map(idKey));
-  const queue = state.device.queue.filter((op) => !ids.has(idKey(op.entryId)));
-  return { ...state, device: { ...state.device, queue } };
-};
-
 type StoreAccess = {
-  syncEntries: SyncEntries;
+  writeNow: WriteNow;
   current: (vaultIdText: string) => VaultState | undefined;
-  update: (vaultIdText: string, change: (state: VaultState) => VaultState) => void;
   pullNow: (state: VaultState) => Promise<Pulled | undefined>;
-};
-
-/**
- * Writes `change` for these entries in one sync. What the server did not take, or all of them when
- * it did not answer, leaves the queue as it was before: the person hears it was not done and may
- * leave it at that, so no later write of the vault sends it (as entry-trash.ts does for one entry)
- */
-const writeNow = async (
-  { syncEntries, current, update }: StoreAccess,
-  vaultIdText: string,
-  entryIds: readonly Uint8Array[],
-  change: (device: Device) => Device,
-): Promise<Saved<Synced>> => {
-  const before = current(vaultIdText)?.device.queue ?? [];
-  const synced = await syncEntries(vaultIdText, entryIds, change);
-  const unsaved = synced.ok ? synced.value.unsaved : entryIds;
-  update(vaultIdText, (state) => queuedAsBefore(state, before, unsaved));
-  return synced;
 };
 
 /** The entry as it leaves now, with the version its tombstone may end; nothing for one that is gone */
@@ -96,11 +70,8 @@ const leavingNow = (state: VaultState, entryId: Uint8Array): MovingEntry | undef
   const content = leaving(state.device, entryId, pastExposures(state.vault.entries));
   const version = state.device.known.get(idKey(entryId))?.version;
   if (!content || version === undefined) return undefined;
-  const queued = queuedFor(state, entryId);
-  return { entryId, to: randomBytes(16), content, version, queued };
+  return { entryId, to: randomBytes(16), content, version };
 };
-const queuedFor = (state: VaultState | undefined, entryId: Uint8Array) =>
-  state?.device.queue.find((op) => idKey(op.entryId) === idKey(entryId));
 
 /** How the entry in the old vault ended; gone: under a tombstone found there, not written now */
 type Ending = "ended" | "kept" | "gone";
@@ -110,19 +81,17 @@ const isGone = (device: Device | undefined, entryId: Uint8Array) =>
 
 /**
  * Tombstones in the old vault, each for the very version that moved: what someone wrote to an entry
- * since stays there, and so does a change that waits here. Says how each ended. Whose tombstone one
- * is that was there already cannot be told for sure: this account's devices sign alike, a rotation
+ * since stays there; a change that comes after finds the entry gone, and its person is told. Says how
+ * each ended. Whose tombstone one is that was there already cannot be told for sure: this account's devices sign alike, a rotation
  * signs anew, and an answer lost before a restart is forgotten. So the copy is never taken back.
  */
 const endOld = async (deps: StoreAccess, fromIdText: string, moved: readonly MovingEntry[]) => {
   const already = deps.current(fromIdText);
   const due = moved.filter(
-    (one) =>
-      already?.device.known.get(idKey(one.entryId))?.version === one.version &&
-      queuedFor(already, one.entryId) === one.queued,
+    (one) => already?.device.known.get(idKey(one.entryId))?.version === one.version,
   );
   const ids = due.map((one) => one.entryId);
-  const removed = await writeNow(deps, fromIdText, ids, (device) =>
+  const removed = await deps.writeNow(fromIdText, ids, (device) =>
     due.reduce((d, one) => purgeVersion(d, one.entryId, one.version), device),
   );
   const unsaved = new Set((removed.ok ? removed.value.unsaved : ids).map(idKey));
@@ -208,7 +177,7 @@ export const entryMove = (deps: StoreAccess) => ({
     toIdText: string,
     files?: FileCarrier,
   ): Promise<Saved<Moved>> => {
-    const { syncEntries, current, update } = deps;
+    const { writeNow, current } = deps;
     const from = current(fromIdText);
     if (!from || !current(toIdText)) return { ok: false, error: "unreachable" };
     if (fromIdText === toIdText) return { ok: false, error: "not-saved" };
@@ -220,14 +189,11 @@ export const entryMove = (deps: StoreAccess) => ({
       attachmentIds(m.content).length > 0 ? "holding" : "moving",
     );
     const targets = moving.map((m) => m.to);
-    const added = await syncEntries(toIdText, targets, (device) =>
+    const added = await writeNow(toIdText, targets, (device) =>
       moving.reduce((d, m) => moveIn(d, m.to, m.content), device),
     );
-    // What the target did not take must not arrive there later, with the entry still in the old vault
-    const notTaken = added.ok ? added.value.unsaved : targets;
-    update(toIdText, (state) => withoutQueued(state, notTaken));
     if (!added.ok) return added;
-    const left = new Set(notTaken.map(idKey));
+    const left = new Set(added.value.unsaved.map(idKey));
     const arrived = moving.filter((m) => !left.has(idKey(m.to)));
     const ending = await endOld(deps, fromIdText, arrived);
     const endedAs = (as: Ending) =>
@@ -260,7 +226,7 @@ export const entryMove = (deps: StoreAccess) => ({
       const known = state?.device.known.get(idKey(id));
       return known !== undefined && !known.gone && known.content.trashedAt === undefined;
     });
-    const synced = await writeNow(deps, vaultIdText, ids, (device) =>
+    const synced = await deps.writeNow(vaultIdText, ids, (device) =>
       ids.reduce((d, id) => trash(d, id, now), device),
     );
     if (!synced.ok) return synced;
@@ -280,8 +246,8 @@ export const entryMove = (deps: StoreAccess) => ({
     entryIdTexts: readonly string[],
   ): Promise<Saved<{ done: string[]; left: string[] }>> => {
     const ids = parsed(entryIdTexts);
-    const synced = await writeNow(deps, vaultIdText, ids, (device) =>
-      ids.reduce((d, id) => restore(d, id), withoutTombstones(device, ids)),
+    const synced = await deps.writeNow(vaultIdText, ids, (device) =>
+      ids.reduce((d, id) => restore(d, id), device),
     );
     if (!synced.ok) return synced;
     const unsaved = new Set(synced.value.unsaved.map(idKey));
