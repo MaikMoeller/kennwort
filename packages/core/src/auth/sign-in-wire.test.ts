@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { ChallengeAnswer, ChallengeRequest } from "../account/requests.ts";
 import { around, b, needsAllOf, raw, refuses } from "../sync/test/wire-cases.ts";
-import { ChallengeAnswer, ChallengeRequest, ChallengeWire, TokenWire } from "./sign-in-wire.ts";
+import { ChallengeWire, TokenWire } from "./sign-in-wire.ts";
 
 // P-02 on the wire, one schema for both sides (issue #169)
 describe("the sign-in on the wire", () => {

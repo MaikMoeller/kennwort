@@ -10,8 +10,9 @@ import {
   attachmentLength,
 } from "@kennwort/crypto";
 import { z } from "zod";
+import { UploadProgressWire } from "./attachment-answers.ts";
 import { bytes } from "./bytes.ts";
-import { ConflictWire, EntryRecord } from "./record.ts";
+import { EntryRecord } from "./record.ts";
 
 /**
  * An upload about to begin. Only a length some file is padded to: any other would tell the server
@@ -33,19 +34,11 @@ export const PushedRecord = EntryRecord.extend({
   attachments: z.array(bytes(ATTACHMENT_ID_LENGTH)).optional(),
 });
 
-/** An upload goes on with this chunk: the answer to its announcement and to every chunk */
-export const UploadProgressWire = z.object({ next: z.number().int().nonnegative() });
 /** Why a chunk was not stored: one before it is missing, or another one is there already */
 export const ChunkRefusedWire = z.union([
   UploadProgressWire.extend({ error: z.literal("order") }),
   z.object({ error: z.literal("different") }),
 ]);
-/** Files the pushed version names that the server does not have whole, so it stored nothing */
-export const MissingAttachmentsWire = ConflictWire.extend({
-  error: z.literal("attachments"),
-  missing: z.array(bytes(ATTACHMENT_ID_LENGTH)),
-});
-
 /** How many chunks a file of this padded length has */
 export const chunkTotal = (length: number) => Math.ceil(length / ATTACHMENT_CHUNK_LENGTH);
 

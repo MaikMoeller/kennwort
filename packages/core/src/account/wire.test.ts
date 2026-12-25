@@ -3,18 +3,16 @@ import { encodeBytes } from "../sync/bytes.ts";
 import { certificate, jonas } from "../sync/test/fixtures.ts";
 import { around, needsAllOf, refuses } from "../sync/test/wire-cases.ts";
 import { toWire } from "../sync/wire.ts";
+import { AccountKeysWire, InvitationCreatedWire, SetupWire } from "./answers.ts";
 import {
-  AccountKeysWire,
   AnnouncedWire,
   DevicesWire,
-  InvitationCreatedWire,
   InvitedWire,
   OpenInvitationsWire,
   PairingKeyWire,
   PollWire,
   RootGrantWire,
   SessionWire,
-  SetupWire,
   StaleWire,
   StoredWire,
 } from "./wire.ts";

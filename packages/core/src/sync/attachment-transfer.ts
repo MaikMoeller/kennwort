@@ -12,7 +12,8 @@ import {
 import type { z } from "zod";
 import { err, ok, type Result } from "../result.ts";
 import { LimitWire, type WireInput } from "../server/wire.ts";
-import { type AttachmentAnnouncement, UploadProgressWire } from "./attachment-wire.ts";
+import { UploadProgressWire } from "./attachment-answers.ts";
+import type { AttachmentAnnouncement } from "./attachment-wire.ts";
 import { encodeBytes } from "./bytes.ts";
 import { authorization, type Connection, unexpected, vaultUrl } from "./http.ts";
 

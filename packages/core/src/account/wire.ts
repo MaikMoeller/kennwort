@@ -1,7 +1,6 @@
 /** The account's answers from the server (K-303), parsed before the client unlocks anything */
 import { z } from "zod";
 import { bytes } from "../sync/bytes.ts";
-import { CertificateWire } from "../sync/wire.ts";
 
 export const StoredWire = z.object({
   accountId: bytes(16),
@@ -16,16 +15,7 @@ export const StoredWire = z.object({
   }),
 });
 
-/** GET /api/account/keys in full: the public keys and the certificate too, for other clients */
-export const AccountKeysWire = StoredWire.extend({
-  xwingPublicKey: bytes(1216),
-  edPublicKey: bytes(32),
-  certificate: CertificateWire.nullable(),
-});
-
 export const SessionWire = z.object({ accountId: z.string(), token: z.string().min(1) });
-/** The answer to a setup names the new company as well */
-export const SetupWire = SessionWire.extend({ companyId: z.string() });
 
 /** Adding a device (P-04): what the server answers the new device and the unlocked one */
 export const AnnouncedWire = z.object({ id: z.string().min(1), pollToken: z.string().min(1) });
@@ -65,8 +55,6 @@ export type DeviceEntry = z.infer<typeof DevicesWire>["devices"][number];
 
 /** An invitation made (K-304): the one-time token for the link; the server keeps only its hash */
 export const InvitedWire = z.object({ token: z.string().min(1), expiresAt: z.number() });
-/** The answer to it in full: the ID too, which the creating client picked itself */
-export const InvitationCreatedWire = InvitedWire.extend({ id: z.string() });
 
 /**
  * The company's open invitations (P-08), for its owners and admins: who each is for and until

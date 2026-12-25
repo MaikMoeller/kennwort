@@ -5,7 +5,8 @@
  */
 import { z } from "zod";
 import { LimitWire, type WireInput } from "../server/wire.ts";
-import { MissingAttachmentsWire, type PushedRecord } from "./attachment-wire.ts";
+import { MissingAttachmentsWire } from "./attachment-answers.ts";
+import type { PushedRecord } from "./attachment-wire.ts";
 import { bytes, encodeBytes } from "./bytes.ts";
 import type { SyncServer } from "./memory-server.ts";
 import { ConflictWire, EntryRecord, parseJson, recordToWire } from "./record.ts";

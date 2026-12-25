@@ -1,14 +1,13 @@
 // What client and server say to each other about an attached file (#195, F-16, P-29)
 import { describe, expect, it } from "vitest";
+import { MissingAttachmentsWire, UploadProgressWire } from "./attachment-answers.ts";
 import {
   AttachmentAnnouncement,
   ChunkRefusedWire,
   chunkIndex,
   chunkLength,
   chunkTotal,
-  MissingAttachmentsWire,
   PushedRecord,
-  UploadProgressWire,
 } from "./attachment-wire.ts";
 import { encodeBytes } from "./bytes.ts";
 import { recordToWire } from "./record.ts";

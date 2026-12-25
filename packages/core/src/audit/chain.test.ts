@@ -11,16 +11,15 @@ import {
   type AuditEvent,
   AuditExport,
   type AuditFields,
-  AuditPageWire,
   auditHash,
   CLIENT_ACTIONS,
-  ClientEventRequest,
   chainAudit,
   isClientAction,
   SERVER_ACTIONS,
   signAudit,
   verifyAudit,
 } from "./chain.ts";
+import { AuditPageWire, ClientEventRequest } from "./wire.ts";
 
 const company = "weber";
 const ids = { jonas: encodeBytes(jonas.id), anna: encodeBytes(anna.id) };

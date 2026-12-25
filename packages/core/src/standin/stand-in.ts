@@ -12,6 +12,7 @@ import { nameCommitment } from "../membership/vault-life.ts";
 import { idKey, type LogError, verifyLog } from "../membership/verify-log.ts";
 import { PushedRecord } from "../sync/attachment-wire.ts";
 import { encodeBytes } from "../sync/bytes.ts";
+import { LogAppend, VaultIdWire } from "../sync/log-append-wire.ts";
 import {
   type EntryRecord,
   isSignedBy,
@@ -19,7 +20,6 @@ import {
   parseJson,
   recordToWire,
 } from "../sync/record.ts";
-import { LogAppend, VaultIdWire } from "../sync/wire.ts";
 import { json, notFound } from "./answers.ts";
 import { isOverChunk, standInAttachments } from "./stand-in-attachments.ts";
 import { standInShares } from "./stand-in-shares.ts";

@@ -7,14 +7,9 @@
  */
 import { ed25519KeyPair, passphraseKeys, recoveryLoginSeed, sign } from "@kennwort/crypto";
 import type { z } from "zod";
+import type { ChallengeAnswer, ChallengeRequest, SignInWay } from "../account/requests.ts";
 import { encodeBytes } from "../sync/bytes.ts";
-import {
-  type ChallengeAnswer,
-  type ChallengeRequest,
-  ChallengeWire,
-  type SignInWay,
-  TokenWire,
-} from "./sign-in-wire.ts";
+import { ChallengeWire, TokenWire } from "./sign-in-wire.ts";
 
 export type SignInBody = z.input<typeof ChallengeRequest | typeof ChallengeAnswer>;
 export type Post = (path: string, body: SignInBody) => Promise<{ status: number; json: unknown }>;

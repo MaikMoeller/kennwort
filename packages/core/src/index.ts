@@ -1,5 +1,6 @@
 // Schemas, sync, the membership log and the import parsers, shared by every client and the server.
 
+export * from "./account/answers.ts";
 export {
   type AuditSeen,
   acceptAuditHead,
@@ -127,11 +128,9 @@ export {
   unlockWithRecoveryKey,
 } from "./account/unlock.ts";
 export {
-  AccountKeysWire,
   AnnouncedWire,
   type DeviceEntry,
   DevicesWire,
-  InvitationCreatedWire,
   InvitedWire,
   type OpenInvitation,
   OpenInvitationsWire,
@@ -140,7 +139,6 @@ export {
   PollWire,
   RootGrantWire,
   SessionWire,
-  SetupWire,
   StaleWire,
   StoredWire,
 } from "./account/wire.ts";
@@ -166,14 +164,12 @@ export {
   type AuditFields,
   type AuditHead,
   type AuditKey,
-  AuditPageWire,
   type AuditPartCheck,
   type AuditProblem,
   AuditText,
   auditHash,
   CLIENT_ACTIONS,
   type ClientAction,
-  ClientEventRequest,
   chainAudit,
   isCanonical,
   isClientAction,
@@ -190,6 +186,7 @@ export {
   headOf,
   isWhole,
 } from "./audit/stretch.ts";
+export * from "./audit/wire.ts";
 export {
   EnrolmentWire,
   OidcLinkWire,
@@ -277,6 +274,7 @@ export { isRangePrefix, parseRange } from "./leaks/range.ts";
 export * from "./links/index.ts";
 export * from "./membership/index.ts";
 export * from "./notifications/index.ts";
+export * from "./server/answers.ts";
 export * from "./server/wire.ts";
 export {
   type Attachment,
@@ -288,6 +286,7 @@ export {
   readAttachment,
   withoutAttachments,
 } from "./sync/attachment.ts";
+export * from "./sync/attachment-answers.ts";
 export {
   REMOVED_ATTACHMENT_SECONDS,
   removeAttachment,
@@ -342,6 +341,7 @@ export {
   parsedRecords,
   watchVault,
 } from "./sync/http.ts";
+export * from "./sync/log-append-wire.ts";
 export {
   memoryServer,
   type PushRefusal,

@@ -1,12 +1,13 @@
 /**
- * What a client sends about its account: setting up, enrolling, its keys and their changes, and a
+ * What a client sends about its account: setting up, enrolling, signing in, its keys and their changes, and a
  * pairing (P-02 to P-08, P-12). The server parses each body with these; the client's calls are
  * typed by them, so a body that lacks a field or has a wrong one does not compile.
  */
 import { z } from "zod";
 import { PolicyWire } from "../membership/policy.ts";
 import { bytes, encodeBytes } from "../sync/bytes.ts";
-import { CertificateWire, WRAPPED_VAULT_KEY_LENGTH } from "../sync/wire.ts";
+import { WRAPPED_VAULT_KEY_LENGTH } from "../sync/log-append-wire.ts";
+import { CertificateWire } from "../sync/wire.ts";
 
 /** A sealed AK or invitation secret: version, nonce, 32 bytes and the tag (F-01) */
 export const SEALED_SECRET_LENGTH = 1 + 24 + 32 + 16;
@@ -140,4 +141,20 @@ export const PairingAnswer = z.object({
   package: bytes(),
   /** The member an owner recovers (P-13); absent for a device of the answering account */
   accountId: z.string().min(1).max(64).optional(),
+});
+
+/** Which key signs in: the passphrase's, or the Recovery Key's (P-12) */
+export const SignInWay = z.enum(["passphrase", "recovery"]);
+export type SignInWay = z.infer<typeof SignInWay>;
+
+/** POST /auth/login-key/challenge */
+export const ChallengeRequest = z.object({
+  accountId: z.string().min(1).max(64),
+  way: SignInWay.default("passphrase"),
+});
+
+/** POST /auth/login-key/verify and DELETE /api/account: the signature that answers a challenge */
+export const ChallengeAnswer = z.object({
+  challengeId: z.string().min(1).max(64),
+  signature: bytes(65),
 });
