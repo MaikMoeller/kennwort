@@ -91,7 +91,7 @@ test.describe("moving entries", { tag: "@phone" }, () => {
     await expect(dialog).toBeHidden();
     // The app follows the entry to where it is now, with what it had
     await expect(heading(page, "Sparkasse")).toBeVisible();
-    await expect(page.getByText("Tresor Buchhaltung")).toBeVisible();
+    await expect(page.getByText("Login · Tresor Buchhaltung")).toBeVisible();
     await page.getByRole("button", { name: "Passwort aufdecken" }).click();
     await expect(page.getByText("Neu-2027!")).toBeVisible();
     await expect(page.getByText("Frühere Passwörter")).toBeVisible();
@@ -134,6 +134,21 @@ test.describe("moving entries", { tag: "@phone" }, () => {
     await dialog.getByLabel("Ziel-Tresor").selectOption({ label: "Buchhaltung" });
     await dialog.getByRole("button", { name: "Verschieben", exact: true }).click();
     await expect(dialog).toBeHidden();
+    await expect(page.getByText("2 Einträge sind jetzt im Tresor Buchhaltung.")).toBeVisible();
+    await expect(row(page, "Sparkasse")).toBeVisible();
+
+    // Two to the trash, and both back again with one button (#326)
+    await page.getByRole("button", { name: "Auswählen" }).click();
+    await list.getByRole("checkbox", { name: /Sparkasse/ }).check();
+    await list.getByRole("checkbox", { name: /Dublette/ }).check();
+    await page.getByRole("button", { name: "Löschen …" }).click();
+    await page
+      .getByRole("alertdialog", { name: "2 Einträge löschen?" })
+      .getByRole("button", { name: "Löschen", exact: true })
+      .click();
+    await expect(row(page, "Dublette")).toHaveCount(0);
+    await page.getByRole("button", { name: "Rückgängig" }).click();
+    await expect(row(page, "Dublette")).toBeVisible();
     await expect(row(page, "Sparkasse")).toBeVisible();
 
     await page.getByRole("button", { name: "Auswählen" }).click();

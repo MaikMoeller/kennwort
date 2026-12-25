@@ -9,7 +9,7 @@ import { ChevronRight } from "@kennwort/ui/icons";
 import { createUniqueId, For, Show } from "solid-js";
 import { alertClass } from "../blocks/blocks.tsx";
 import { TABLE_PARTS, type TablePart } from "./read-file.ts";
-import type { VendorChoice } from "./vendors.ts";
+import type { Vendor, VendorChoice } from "./vendors.ts";
 
 export const Alert = (props: { text: string | undefined }) => (
   <Show when={props.text}>
@@ -22,7 +22,7 @@ export const Alert = (props: { text: string | undefined }) => (
 );
 
 export const VendorStep = (props: {
-  choices: VendorChoice[];
+  vendors: Vendor[];
   onChoose: (choice: VendorChoice) => void;
 }) => (
   <div class={panelClass}>
@@ -30,14 +30,14 @@ export const VendorStep = (props: {
       {m.import_vendor_step()}
     </h2>
     <ul aria-labelledby="import-vendor" class="grid gap-1.5 sm:grid-cols-2">
-      <For each={props.choices}>
-        {(choice) => (
+      <For each={props.vendors}>
+        {(vendor) => (
           <li>
             <Button
               class="h-11 w-full justify-between md:h-10"
-              onClick={() => props.onChoose(choice)}
+              onClick={() => props.onChoose(vendor.formats[0])}
             >
-              {choice.label()}
+              {vendor.label()}
               <Icon icon={ChevronRight} class="text-muted-foreground" />
             </Button>
           </li>

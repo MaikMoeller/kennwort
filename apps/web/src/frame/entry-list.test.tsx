@@ -196,7 +196,7 @@ describe("EntryList: the rows there are", () => {
       () => (
         <EntryList
           nav={createNavigation(window)}
-          trash={{ count, open: () => {} }}
+          trash={{ count, total: () => 0, open: () => {} }}
           filter={route().filter}
           selected={route().selected}
           toasts={createToasts()}

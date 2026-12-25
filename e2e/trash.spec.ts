@@ -131,6 +131,47 @@ test.describe("the trash", { tag: "@phone" }, () => {
     }
   });
 
+  // #326: the message says what happened and takes it back, also without a mouse
+  test("Jonas takes a deletion back with the keyboard; the lock takes the offer away", async ({
+    page,
+  }) => {
+    test.slow();
+    await setUpCompany(page);
+    await openVaults(page);
+    await createVault(page, "Büro");
+    await toEntries(page);
+    await addToBuero(page, "Sparkasse");
+    const message = page
+      .getByRole("status")
+      .filter({ hasText: "„Sparkasse“ liegt im Papierkorb." });
+    const undo = message.getByRole("button", { name: "Rückgängig" });
+
+    const question = await deleteOpenEntry(page, "Sparkasse");
+    await page.keyboard.press("Tab");
+    await expect(question.getByRole("button", { name: "Löschen", exact: true })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(message).toBeVisible();
+    await expect(trashButton(page)).toBeVisible();
+    await axe(page);
+    await expect(async () => {
+      await page.keyboard.press("Tab");
+      await expect(undo).toBeFocused({ timeout: 100 });
+    }).toPass({ timeout: 8000, intervals: [0] });
+    await page.keyboard.press("Enter");
+    await expect(page.getByText("„Sparkasse“ ist wiederhergestellt.")).toBeVisible();
+    await expect(row(page, "Sparkasse")).toBeVisible();
+    await expect(trashButton(page)).toHaveCount(0);
+
+    await row(page, "Sparkasse").click();
+    await (await deleteOpenEntry(page, "Sparkasse"))
+      .getByRole("button", { name: "Löschen", exact: true })
+      .click();
+    await expect(undo).toBeVisible();
+    await page.getByRole("button", { name: "Sperren" }).filter({ visible: true }).click();
+    await expect(page.getByLabel("Passphrase")).toBeVisible();
+    await expect(page.getByText("Sparkasse")).toHaveCount(0);
+  });
+
   test("Anna, who may only read, sees neither „Löschen“ nor the trash", async ({
     page,
     browser,

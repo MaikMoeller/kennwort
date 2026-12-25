@@ -273,6 +273,37 @@ describe("several entries to the trash at once", () => {
     expect(w.inVault(w.store, w.buero)).toEqual(["Großhandel Portal", "Lexware", "Telekom"]);
   });
 
+  // #326: „Rückgängig“ after deleting
+  it("brings exactly these back in one step, and says which it could not", async () => {
+    const w = await twoVaults();
+    await w.store.trashEntries(w.buero, [w.bank, w.telekom, w.key]);
+    await w.store.purgeEntry(w.buero, w.key);
+    expect(await w.store.restoreEntries(w.buero, [w.bank, w.key, w.bank])).toEqual({
+      ok: true,
+      value: { done: [w.bank], left: [w.key] },
+    });
+    expect(w.inVault(w.store, w.buero)).toEqual(["Sparkasse"]);
+    expect(w.store.trashed().map((e) => e.content.title)).toEqual(["Telekom"]);
+  });
+
+  it("restores nothing later that the server did not take, nor for a reader", async () => {
+    const w = await twoVaults();
+    await w.store.trashEntries(w.buero, [w.bank]);
+    const reader = await w.open(w.readOnly(w.buero));
+    expect(await reader.restoreEntries(w.buero, [w.bank])).toEqual({
+      ok: false,
+      error: "read-only",
+    });
+    w.down.add(w.buero);
+    expect(await w.store.restoreEntries(w.buero, [w.bank])).toEqual({
+      ok: false,
+      error: "unreachable",
+    });
+    w.down.delete(w.buero);
+    expect((await w.store.save(w.buero, login("Lexware"))).ok).toBe(true);
+    expect(w.store.trashed().map((e) => e.content.title)).toEqual(["Sparkasse"]);
+  });
+
   it("writes nothing for someone who may only read", async () => {
     const w = await twoVaults();
     const reader = await w.open(w.readOnly(w.buero));

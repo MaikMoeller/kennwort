@@ -106,6 +106,58 @@ const choiceOf = (format: ImportFormat): VendorChoice => ({
   format,
 });
 
+/**
+ * The vendors as the page offers them, one button each, with the IDs of their formats: first what
+ * people come from most often, browsers and then the widespread managers, then the authenticator
+ * apps, last what few have (#326). The first format is the one that brings the most along.
+ */
+const VENDORS: [string, ...string[]][] = [
+  ["chrome-csv"],
+  ["firefox-csv"],
+  ["safari-csv"],
+  ["bitwarden-json", "bitwarden-zip", "bitwarden-csv"],
+  ["1password-1pux", "1password-csv"],
+  ["keepass-kdbx", "keepass-xml", "keepassxc-csv", "keepass-csv"],
+  ["lastpass-csv"],
+  ["dashlane-zip", "dashlane-csv"],
+  ["nordpass-csv"],
+  ["protonpass-zip", "protonpass-json"],
+  ["keeper-csv"],
+  ["enpass-json"],
+  ["passbolt-csv"],
+  ["tpm-csv"],
+  ["google-authenticator"],
+  ["aegis-json"],
+  ["2fas-json"],
+  ["kennwort-json"],
+  ["cxf-json"],
+  [TABLE],
+];
+
+export type Vendor = {
+  label: () => string;
+  /** At least one; the first is what the page suggests */
+  formats: [VendorChoice, ...VendorChoice[]];
+};
+
+/** The vendor's name alone; which file it is comes with the format */
+const vendorLabel = (choice: VendorChoice) =>
+  choice.format && !OWN_NAME[choice.id]
+    ? (NAMED[choice.id]?.() ?? choice.format.vendor)
+    : choice.label();
+
+export const vendors = (): Vendor[] => {
+  const byId = new Map(vendorChoices().map((choice) => [choice.id, choice]));
+  return VENDORS.flatMap((ids): Vendor[] => {
+    const [first, ...more] = ids.flatMap((id) => byId.get(id) ?? []);
+    return first ? [{ label: () => vendorLabel(first), formats: [first, ...more] }] : [];
+  });
+};
+
+/** Every format of the vendor this one belongs to */
+export const formatsBeside = (choice: VendorChoice): VendorChoice[] =>
+  vendors().find(({ formats }) => formats.some((format) => format.id === choice.id))?.formats ?? [];
+
 export const vendorChoices = (): VendorChoice[] => [
   ...IMPORT_FORMATS.map(choiceOf),
   {

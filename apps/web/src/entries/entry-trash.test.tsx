@@ -1,5 +1,5 @@
 import { type ShownEntry, shown } from "@kennwort/client/entries/entries.ts";
-import { setLocale } from "@kennwort/ui";
+import { createToasts, setLocale } from "@kennwort/ui";
 import { render } from "@solidjs/web";
 import { createSignal, flush } from "solid-js";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -49,6 +49,10 @@ const setup = (route: Route = { page: "entries", filter: { kind: "all" }, entry:
       value: { done: ids, left: [] as string[] },
     })),
     restoreEntry: vi.fn(ok),
+    restoreEntries: vi.fn(async (_vault: string, ids: string[]) => ({
+      ok: true as const,
+      value: { done: ids, left: [] as string[] },
+    })),
     purgeEntry: vi.fn(ok),
     vaultName: (id: string) => (id === "v1" ? "Büro" : "Buchhaltung"),
   } satisfies TrashDeps;
@@ -59,7 +63,8 @@ const setup = (route: Route = { page: "entries", filter: { kind: "all" }, entry:
   } as unknown as Navigation;
   const root = document.createElement("div");
   document.body.append(root);
-  const trash = createTrash(deps, nav);
+  const toasts = createToasts();
+  const trash = createTrash(deps, nav, toasts);
   dispose = render(() => trash.dialogs(), root);
   const button = (name: string) =>
     [...document.querySelectorAll("button")].find(
@@ -73,7 +78,14 @@ const setup = (route: Route = { page: "entries", filter: { kind: "all" }, entry:
     flush();
   };
   const dialogs = () => [...document.querySelectorAll("dialog")].map((d) => d.textContent ?? "");
-  return { deps, trash, went, click, button, dialogs, setTrashed };
+  /** What the messages say, and „Rückgängig“ of the last one */
+  const told = () => toasts.toasts().map((toast) => toast.text);
+  const undo = async () => {
+    toasts.toasts().at(-1)?.action?.run();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    flush();
+  };
+  return { deps, trash, went, click, button, dialogs, setTrashed, toasts, told, undo };
 };
 
 describe("„Löschen …“", () => {
@@ -174,6 +186,83 @@ describe("several entries chosen in the list", () => {
     s.trash.startDeleteMany([bank]);
     flush();
     expect(s.dialogs()[0]).toContain("„Sparkasse“ löschen?");
+  });
+});
+
+// #326
+describe("the message after deleting", () => {
+  const telekom = { ...bank, id: "e2", title: "Telekom" };
+  const datev = { ...bank, id: "e3", title: "DATEV", vault: "v2" };
+
+  it("names the entry, and „Rückgängig“ restores just this one", async () => {
+    const s = setup();
+    s.trash.startDelete(bank);
+    flush();
+    expect(s.told()).toEqual([]);
+    await s.click("Löschen");
+    expect(s.told()).toEqual(["„Sparkasse“ liegt im Papierkorb."]);
+    expect(s.toasts.toasts()[0]?.action?.label).toBe("Rückgängig");
+    await s.undo();
+    expect(s.deps.restoreEntries.mock.calls).toEqual([["v1", ["e1"]]]);
+    expect(s.told().at(-1)).toBe("„Sparkasse“ ist wiederhergestellt.");
+    expect(s.toasts.toasts().at(-1)?.action).toBeUndefined();
+  });
+
+  it("counts several, and „Rückgängig“ restores them in the vault of each", async () => {
+    const s = setup();
+    s.trash.startDeleteMany([bank, datev, telekom]);
+    flush();
+    await s.click("Löschen");
+    expect(s.told()).toEqual(["3 Einträge liegen im Papierkorb."]);
+    await s.undo();
+    expect(s.deps.restoreEntries.mock.calls).toEqual([
+      ["v1", ["e1", "e2"]],
+      ["v2", ["e3"]],
+    ]);
+    expect(s.told().at(-1)).toBe("3 Einträge sind wiederhergestellt.");
+  });
+
+  it("is about what went to the trash when not all did, and there is none when nothing did", async () => {
+    const s = setup();
+    s.deps.trashEntries.mockResolvedValueOnce({ ok: true, value: { done: ["e2"], left: ["e1"] } });
+    s.trash.startDeleteMany([bank, telekom]);
+    flush();
+    await s.click("Löschen");
+    await s.click("Abbrechen");
+    expect(s.told()).toEqual(["„Telekom“ liegt im Papierkorb."]);
+    await s.undo();
+    expect(s.deps.restoreEntries.mock.calls).toEqual([["v1", ["e2"]]]);
+
+    const none = setup();
+    none.deps.trashEntry.mockResolvedValueOnce({ ok: false, error: "read-only" } as never);
+    none.trash.startDelete(bank);
+    flush();
+    await none.click("Löschen");
+    await none.click("Abbrechen");
+    expect(none.told()).toEqual([]);
+  });
+
+  it("says why when nothing came back, and how many did when not all did", async () => {
+    const s = setup();
+    s.deps.restoreEntries.mockResolvedValueOnce({ ok: false, error: "read-only" } as never);
+    s.trash.startDelete(bank);
+    flush();
+    await s.click("Löschen");
+    await s.undo();
+    expect(s.toasts.toasts().at(-1)).toMatchObject({
+      text: "In diesem Tresor darfst du nur lesen.",
+      tone: "danger",
+    });
+
+    s.deps.restoreEntries.mockResolvedValueOnce({ ok: false, error: "unreachable" } as never);
+    s.trash.startDeleteMany([bank, datev]);
+    flush();
+    await s.click("Löschen");
+    await s.undo();
+    expect(s.toasts.toasts().at(-1)).toMatchObject({
+      text: "Nur 1 von 2 Einträgen sind wiederhergestellt. Die übrigen liegen noch im Papierkorb oder sind schon endgültig gelöscht.",
+      tone: "danger",
+    });
   });
 });
 

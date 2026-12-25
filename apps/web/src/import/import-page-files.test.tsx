@@ -15,6 +15,7 @@ import {
 import { attach, filesIn } from "../files/attached-move.test-kit.ts";
 import { type Office, office } from "../files/files.test-kit.ts";
 import type { Navigation } from "../navigation.ts";
+import { chooseFormat } from "./choose-format.test-kit.ts";
 import { ImportPage } from "./import-page.tsx";
 
 // #195: the page „Importieren“ with Kennwort's export that brings files
@@ -80,7 +81,7 @@ const chosen = (o: Office, format: string) => {
   expect(root.querySelector('[role="alert"]')?.textContent).toContain(
     "Kennwort hat sich während des Imports gesperrt und ihn abgebrochen. Fertig: 4 von 9.",
   );
-  press(root, format);
+  chooseFormat(root, format);
   return root;
 };
 /** Puts the file into the form; opened with a password where the format has one */

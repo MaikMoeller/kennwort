@@ -1,6 +1,6 @@
 import { type ShownEntry, shown } from "@kennwort/client/entries/entries.ts";
 import type { Moved } from "@kennwort/client/entries/entry-move.ts";
-import { setLocale } from "@kennwort/ui";
+import { createToasts, setLocale } from "@kennwort/ui";
 import { render } from "@solidjs/web";
 import { createSignal, flush } from "solid-js";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
@@ -56,7 +56,8 @@ const setup = (route: Route = { page: "entries", filter: { kind: "all" }, entry:
   } as unknown as Navigation;
   const root = document.createElement("div");
   document.body.append(root);
-  const move = createMove(deps, nav);
+  const toasts = createToasts();
+  const move = createMove(deps, nav, toasts);
   dispose = render(() => move.dialog(), root);
   const click = async (name: string) => {
     const found = [...document.querySelectorAll("button")].find(
@@ -69,7 +70,8 @@ const setup = (route: Route = { page: "entries", filter: { kind: "all" }, entry:
   };
   const options = () => [...document.querySelectorAll("option")].map((o) => o.textContent);
   const dialog = () => document.querySelector("dialog")?.textContent ?? "";
-  return { deps, move, went, click, options, dialog };
+  const told = () => toasts.toasts().map((toast) => toast.text);
+  return { deps, move, went, click, options, dialog, told };
 };
 
 describe("where entries can move to", () => {
@@ -150,6 +152,7 @@ describe("„Verschieben …“", () => {
     expect(s.deps.moveEntries).toHaveBeenCalledWith("v1", ["e1"], "v3", expect.anything());
     expect(document.querySelector("dialog")).toBeNull();
     expect(s.went).toEqual(["/vaults/v3/e1-neu"]);
+    expect(s.told()).toEqual(["„Sparkasse“ ist jetzt im Tresor Kunden-Zugänge."]);
   });
 
   it("moves several entries to the first vault offered and stays where it is", async () => {
@@ -160,6 +163,7 @@ describe("„Verschieben …“", () => {
     await s.click("Verschieben");
     expect(s.deps.moveEntries).toHaveBeenCalledWith("v1", ["e1", "e2"], "v2", expect.anything());
     expect(s.went).toEqual([]);
+    expect(s.told()).toEqual(["2 Einträge sind jetzt im Tresor Buchhaltung."]);
   });
 
   it("stays open and says why when nothing moved, and does nothing on „Abbrechen“", async () => {
@@ -172,6 +176,7 @@ describe("„Verschieben …“", () => {
     await s.click("Abbrechen");
     expect(document.querySelector("dialog")).toBeNull();
     expect(s.went).toEqual([]);
+    expect(s.told()).toEqual([]);
   });
 
   it("says so when the old vault still holds what was moved, then follows the entry", async () => {
@@ -412,7 +417,11 @@ describe("the target of a move", () => {
   it("never takes another target by itself when the one shown goes away (#274)", async () => {
     const s = setup();
     const [targets, setTargets] = createSignal(vaults);
-    const move = createMove({ ...s.deps, targets }, { route: () => ({}) } as unknown as Navigation);
+    const move = createMove(
+      { ...s.deps, targets },
+      { route: () => ({}) } as unknown as Navigation,
+      createToasts(),
+    );
     const root = document.createElement("div");
     document.body.append(root);
     const end = render(() => move.dialog(), root);

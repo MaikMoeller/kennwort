@@ -10,6 +10,7 @@ import {
   ShieldCheck,
   ShieldExclamationPoint,
   Star,
+  Trash2,
   TriangleExclamationPoint,
   Users,
 } from "@kennwort/ui/icons";
@@ -18,7 +19,7 @@ import { For, Show } from "solid-js";
 import { toChangeCount } from "../filter.ts";
 import type { Navigation } from "../navigation.ts";
 import type { ListFilter } from "../routes.ts";
-import { listedVaults } from "./entry-list.tsx";
+import { listedVaults, type TrashOfList } from "./entry-list.tsx";
 import { Link } from "./link.tsx";
 import type { ShownVault } from "./vault-access.tsx";
 
@@ -116,6 +117,7 @@ export const Sidebar = (props: {
   /** Whether the security overview (K-603) is there to link to */
   security?: boolean | undefined;
   companies?: CompanySwitch | undefined;
+  trash?: TrashOfList | undefined;
 }) => (
   <aside
     class="hidden w-58 shrink-0 flex-col border-r border-border bg-muted p-3 lg:flex"
@@ -172,6 +174,19 @@ export const Sidebar = (props: {
           <Icon icon={ShieldExclamationPoint} />
           <span class="flex-1 truncate">{m.nav_security()}</span>
         </Link>
+      </Show>
+      <Show when={props.trash?.total()}>
+        {(count) => (
+          <button
+            type="button"
+            class="flex items-center gap-2 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-accent"
+            onClick={() => props.trash?.open({ kind: "all" })}
+          >
+            <Icon icon={Trash2} />
+            <span class="flex-1 truncate">{m.trash_title()}</span>
+            <Badge variant="outline">{count()}</Badge>
+          </button>
+        )}
       </Show>
       <Heading>{m.nav_vaults()}</Heading>
       {/* By ID: a link built anew with every sync would lose the focus and a click under way */}

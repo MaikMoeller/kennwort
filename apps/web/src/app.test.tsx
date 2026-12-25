@@ -1,4 +1,4 @@
-import { setLocale } from "@kennwort/ui";
+import { createToasts, setLocale } from "@kennwort/ui";
 import type { JSX } from "@solidjs/web";
 import { render } from "@solidjs/web";
 import { flush } from "solid-js";
@@ -32,6 +32,7 @@ const open = (
     () => (
       <Frame
         nav={navigation}
+        toasts={createToasts()}
         onLock={() => {}}
         onLocale={() => {}}
         onAddDevice={() => {}}

@@ -192,9 +192,12 @@ entry has but cannot open them. The extension and the command line do not show f
 **⋯ → Delete …** in the entry asks for confirmation and then puts it in the **Trash** of its vault.
 It disappears from the list, search, “To change” and export, the extension no longer fills it in,
 and the CLI no longer finds it. On other devices that are open at the time, this happens immediately.
+A message then says what is in the trash. **Undo** in it brings back exactly that, for about twelve seconds;
+after that, or once you have locked Kennwort, restore it from the trash.
 
 Below the list of a vault (and below “All entries”), **Trash · N** appears as soon as there is something
-in it. It holds the deleted entries with their vault and the last day:
+in it. With a long list you get there faster through **Trash** in the sidebar or, on a phone, at the end of
+the vault choice above the list; both open the trash of all vaults. It holds the deleted entries with their vault and the last day:
 
 - **Restore** brings the entry back, with all its fields, earlier passwords, tags and
   its shares.
@@ -256,7 +259,7 @@ many are selected, with **Move …** and **Delete …** for all of them together
 import. **Select all** takes every entry the list shows, so search first to select only the matches. To select a run of
 rows, tick the first one, hold Shift and click the last one, or press Shift and the space bar on it. You can only select what you may change; **Done** ends the selection.
 If only some of them get through, the dialog says how many entries are in the trash or which ones were not
-moved; a second attempt sends only the remaining ones.
+moved; a second attempt sends only the remaining ones. After deleting, **Undo** in the message restores all that went to the trash.
 
 ## Favorites and tags { #favoriten-und-tags }
 

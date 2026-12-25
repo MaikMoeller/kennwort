@@ -128,7 +128,7 @@ test.describe("what becomes of an entry's files", { tag: "@phone" }, () => {
 
     const moved = await startMove(page);
     await expect(moved).toBeHidden();
-    await expect(page.getByText("Tresor Buchhaltung")).toBeVisible();
+    await expect(page.getByText("Login · Tresor Buchhaltung")).toBeVisible();
     await expect(heading(page, "Router Lager")).toBeVisible();
     await file(page, "Mietvertrag.txt", "ansehen").click();
     await expect(page.getByRole("dialog", { name: "Mietvertrag.txt" })).toContainText("bis 2028");

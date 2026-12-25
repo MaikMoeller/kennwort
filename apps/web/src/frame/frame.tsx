@@ -5,7 +5,7 @@
  */
 
 import type { ShownEntry } from "@kennwort/client/entries/entries.ts";
-import { createToasts, Icon, type Locale, m, Toaster, type Toasts } from "@kennwort/ui";
+import { Icon, type Locale, m, Toaster, type Toasts } from "@kennwort/ui";
 import { Lock } from "@kennwort/ui/icons";
 import type { JSX } from "@solidjs/web";
 import { Match, Show, Switch } from "solid-js";
@@ -31,6 +31,8 @@ import { TeamPage } from "./team-page.tsx";
 import type { ShownVault } from "./vault-access.tsx";
 
 type FrameProps = {
+  /** What was just done, on every page */
+  toasts: Toasts;
   nav: Navigation;
   onLock: () => void;
   onLocale: (locale: Locale) => void;
@@ -135,7 +137,6 @@ const PhoneHeader = (props: { bell: JSX.Element; onLock: () => void }) => (
 );
 
 export const Frame = (props: FrameProps) => {
-  const toasts = createToasts();
   const route = () => props.nav.route();
   /** The sidebar beside the pages it links to, so a click there stays in the same frame */
   const sidebar = () => (
@@ -145,6 +146,7 @@ export const Frame = (props: FrameProps) => {
       entries={props.entries?.()}
       security={Boolean(props.securityPage)}
       companies={props.companies}
+      trash={props.trash}
     />
   );
   return (
@@ -183,7 +185,7 @@ export const Frame = (props: FrameProps) => {
                   <main id="main-content" tabindex={-1} class="flex min-h-0 min-w-0 flex-1">
                     <EntryList
                       entries={props.entries?.()}
-                      toasts={toasts}
+                      toasts={props.toasts}
                       onNew={props.onNewEntry}
                       firstSteps={props.firstSteps}
                       waiting={props.waiting}
@@ -213,7 +215,7 @@ export const Frame = (props: FrameProps) => {
                       filter={entries().filter}
                       selected={entries().entry}
                       editor={props.editing?.() ? props.editor : undefined}
-                      toasts={toasts}
+                      toasts={props.toasts}
                     />
                   </main>
                 </>
@@ -226,6 +228,7 @@ export const Frame = (props: FrameProps) => {
                     vaults={props.vaults?.()}
                     entries={props.entries?.()}
                     companies={props.companies}
+                    trash={props.trash}
                   />
                   <main id="main-content" tabindex={-1} class="flex min-h-0 flex-1">
                     {shown()}
@@ -237,7 +240,7 @@ export const Frame = (props: FrameProps) => {
         </Match>
         <Match when={route().page === "generator"}>
           <main id="main-content" tabindex={-1} class="flex min-h-0 flex-1">
-            <GeneratorPage toasts={toasts} />
+            <GeneratorPage toasts={props.toasts} />
           </main>
         </Match>
         <Match when={route().page === "settings"}>
@@ -272,7 +275,7 @@ export const Frame = (props: FrameProps) => {
           <SettingsChild nav={props.nav}>{props.auditPage?.()}</SettingsChild>
         </Match>
         <Match when={route().page === "emergency" && props.emergencyPage}>
-          <SettingsChild nav={props.nav}>{props.emergencyPage?.(toasts)}</SettingsChild>
+          <SettingsChild nav={props.nav}>{props.emergencyPage?.(props.toasts)}</SettingsChild>
         </Match>
         <Match when={route().page === "links" && props.linksPage}>
           <main id="main-content" tabindex={-1} class="flex min-h-0 flex-1">
@@ -310,7 +313,7 @@ export const Frame = (props: FrameProps) => {
       </Switch>
       {props.notice?.()}
       <TabBar nav={props.nav} />
-      <Toaster toasts={toasts} />
+      <Toaster toasts={props.toasts} />
     </div>
   );
 };

@@ -2,6 +2,7 @@
  * The stores of an open account (app.tsx): the vaults, their entries, the shares, the exits, the
  * export and the one-time links, all for the account on screen.
  */
+
 import { httpServerFor } from "@kennwort/client/entries/entry-store.ts";
 import type { AccountApi, Api } from "@kennwort/client/session/api.ts";
 import type { AuditApi } from "@kennwort/client/session/audit-api.ts";
@@ -15,10 +16,12 @@ import type { PwnedApi } from "@kennwort/client/session/pwned-api.ts";
 import type { ShareApi } from "@kennwort/client/session/shares-api.ts";
 import type { VaultApi } from "@kennwort/client/session/vaults-api.ts";
 import { encodeBytes } from "@kennwort/core";
-import { createSignal, untrack } from "solid-js";
+import { createMemo, createSignal, untrack } from "solid-js";
 import type { PairDeps } from "./account/pair-page.tsx";
 import { renewEmergency } from "./emergency/emergency.ts";
 import { createEntries } from "./entries/entries-wiring.tsx";
+import { markToChange } from "./entries/to-change.ts";
+import { createToday } from "./entries/today.ts";
 import { exportDeps } from "./export/export-wiring.ts";
 import { createLinks } from "./links/links-wiring.tsx";
 import type { MembersDeps } from "./members/members.ts";
@@ -27,6 +30,7 @@ import type { Session } from "./session/session.ts";
 import { createSharing } from "./shares/shares-wiring.tsx";
 import { createExits } from "./vaults/exit.ts";
 import { createVaultStore, type VaultStore } from "./vaults/vault-store.ts";
+import { namedMarks, peopleOf } from "./vaults/vault-views.ts";
 
 export type AppApi = PairDeps &
   DevicesApi &
@@ -89,4 +93,22 @@ export const createStores = (props: {
   /** What is known of the entries: whether the first load ended, and whether a vault stayed silent */
   const loads = { ended: entriesLoaded, incomplete: entries.incomplete };
   return { entries, sharing, exits, store, exporting, links, loads };
+};
+
+/**
+ * Every entry this account sees, marked „Zum Ändern“ against all of them (K-306 part 5) and
+ * against the device's calendar day (#193)
+ */
+export const createAllEntries = ({
+  entries,
+  sharing,
+  store,
+}: Pick<ReturnType<typeof createStores>, "entries" | "sharing" | "store">) => {
+  const today = createToday();
+  return createMemo(() =>
+    markToChange(
+      namedMarks([...entries.entries(), ...sharing.entries()], peopleOf(store)),
+      today(),
+    ),
+  );
 };

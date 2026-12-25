@@ -53,7 +53,7 @@ const purgeDue = (device: Device, { entryId, version }: Known) => {
  * The device without tombstones that wait for these entries. One the server did not take must not
  * stay: the next write of the entry, the one that takes it out of the trash too, would send it
  */
-const withoutTombstones = (device: Device, entryIds: readonly Uint8Array[]): Device => {
+export const withoutTombstones = (device: Device, entryIds: readonly Uint8Array[]): Device => {
   const ids = new Set(entryIds.map(idKey));
   const queue = device.queue.filter((op) => !(op.gone && ids.has(idKey(op.entryId))));
   return queue.length === device.queue.length ? device : { ...device, queue };

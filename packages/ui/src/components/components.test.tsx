@@ -8,7 +8,7 @@ import { Combobox, matching } from "./combobox.tsx";
 import { Input, SearchInput } from "./input.tsx";
 import { List } from "./list.tsx";
 import { Tabs } from "./tabs.tsx";
-import { createToasts, TOAST_MS, Toaster } from "./toast.tsx";
+import { createToasts, TOAST_ACTION_MS, TOAST_MS, Toaster } from "./toast.tsx";
 import { Tooltip } from "./tooltip.tsx";
 
 // happy-dom has no Popover API; Playwright checks the real one (e2e/components.spec.ts)
@@ -405,6 +405,86 @@ describe("Toasts", () => {
     (root.querySelector('button[aria-label="Schließen"]') as HTMLButtonElement).click();
     flush();
     expect(toasts.toasts()).toEqual([]);
+  });
+});
+
+describe("Toasts with buttons", () => {
+  // #326: with the keyboard one landed on the body, and Tab started over at the top of the page
+  it("give the focus back to where it came from, else to the page", () => {
+    const toasts = createToasts();
+    const root = mount(() => (
+      <>
+        <main tabindex={-1}>
+          <button type="button">Liste</button>
+        </main>
+        <Toaster toasts={toasts} />
+      </>
+    ));
+    const list = root.querySelector("main button") as HTMLElement;
+    const shown = () => [...root.querySelectorAll<HTMLElement>("section button")];
+    const undo = { label: "Undo", run: () => {} };
+    toasts.show("Weg", "success", undefined, undo);
+    flush();
+    list.focus();
+    shown()[0]?.focus();
+    shown()[0]?.click();
+    flush();
+    expect(document.activeElement).toBe(list);
+
+    toasts.show("Weg", "success", undefined, undo);
+    flush();
+    shown()[1]?.focus();
+    list.remove();
+    shown()[1]?.click();
+    flush();
+    expect(document.activeElement).toBe(root.querySelector("main"));
+  });
+
+  // #326: undoing takes longer to reach than reading takes, above all with the keyboard
+  it("offer an action once, longer than a message without one stays", () => {
+    vi.useFakeTimers();
+    try {
+      const run = vi.fn();
+      const toasts = createToasts();
+      const root = mount(() => <Toaster toasts={toasts} />);
+      const action = () =>
+        [...root.querySelectorAll("button")].find((b) => b.textContent === "Rückgängig");
+      toasts.show("Gelöscht", "success", undefined, { label: "Rückgängig", run });
+      vi.advanceTimersByTime(TOAST_ACTION_MS - 1);
+      flush();
+      const button = action();
+      button?.click();
+      button?.click();
+      flush();
+      expect(run).toHaveBeenCalledTimes(1);
+      expect(toasts.toasts()).toEqual([]);
+
+      toasts.show("Gelöscht", "success", undefined, { label: "Rückgängig", run });
+      vi.advanceTimersByTime(TOAST_ACTION_MS);
+      flush();
+      expect(action()).toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // The button that had the focus goes with its message, and no focusout says so
+  it("expire again after one was closed with the focus in it", () => {
+    vi.useFakeTimers();
+    try {
+      const toasts = createToasts();
+      const root = mount(() => <Toaster toasts={toasts} />);
+      const id = toasts.show("Gelöscht");
+      flush();
+      root.querySelector("button")?.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+      toasts.dismiss(id);
+      toasts.show("Wiederhergestellt");
+      vi.advanceTimersByTime(TOAST_MS);
+      flush();
+      expect(toasts.toasts()).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

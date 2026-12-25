@@ -57,7 +57,7 @@ const AccessToastBar = (props: { toast: AccessToast | undefined; onDismiss: () =
                 props.onDismiss();
               }}
             >
-              {m.vault_access_toast_undo()}
+              {m.ui_undo()}
             </button>
           )}
         </Show>

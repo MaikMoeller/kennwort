@@ -27,7 +27,14 @@ export { Popover, type PopoverProps } from "./components/popover.tsx";
 export { Progress, type ProgressProps } from "./components/progress.tsx";
 export { selectClass } from "./components/select.ts";
 export { type Tab, Tabs, type TabsProps } from "./components/tabs.tsx";
-export { createToasts, TOAST_MS, type Toast, Toaster, type Toasts } from "./components/toast.tsx";
+export {
+  createToasts,
+  TOAST_ACTION_MS,
+  TOAST_MS,
+  type Toast,
+  Toaster,
+  type Toasts,
+} from "./components/toast.tsx";
 export { toggleVariants } from "./components/toggle.ts";
 export { Tooltip, type TooltipProps } from "./components/tooltip.tsx";
 export { TooltipIconButton } from "./components/tooltip-button.tsx";

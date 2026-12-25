@@ -1,5 +1,5 @@
 /**
- * Moving entries to another vault, and several to the trash at once (issue 176, P-09). A move
+ * Moving entries to another vault, and several to the trash or back at once (issue 176, P-09). A move
  * seals the entry anew under the target vault's key, as a new entry with a new ID there, with all
  * its content: fields, earlier passwords, tags, favorite, change marks, a passkey's key. Only once
  * the target took it does a tombstone end it in the vault it came from. An entry's ID does not come
@@ -17,11 +17,13 @@ import {
   type Pulled,
   pastExposures,
   purgeVersion,
+  restore,
   trash,
 } from "@kennwort/core";
 import { randomBytes } from "@kennwort/crypto";
 import { queuedAsBefore } from "./entry-import.ts";
 import type { SaveError, SyncEntries, VaultState } from "./entry-store.ts";
+import { isTrashed, withoutTombstones } from "./entry-trash.ts";
 import type { Arrival, FileCarrier, FileMoveError, LeftCopy, MovingEntry } from "./move-files.ts";
 
 /** again: writes what may be the last of the entry once more, and says how that went */
@@ -270,5 +272,24 @@ export const entryMove = (deps: StoreAccess) => ({
         left: synced.value.unsaved.map(encodeBytes),
       },
     };
+  },
+
+  /** Takes these entries of the vault out of its trash, in one sync; left: what stayed or is gone */
+  restoreEntries: async (
+    vaultIdText: string,
+    entryIdTexts: readonly string[],
+  ): Promise<Saved<{ done: string[]; left: string[] }>> => {
+    const ids = parsed(entryIdTexts);
+    const synced = await writeNow(deps, vaultIdText, ids, (device) =>
+      ids.reduce((d, id) => restore(d, id), withoutTombstones(device, ids)),
+    );
+    if (!synced.ok) return synced;
+    const unsaved = new Set(synced.value.unsaved.map(idKey));
+    const isBack = (id: Uint8Array) => {
+      const known = synced.value.device.known.get(idKey(id));
+      return known && !known.gone && !isTrashed(known.content) && !unsaved.has(idKey(id));
+    };
+    const { done = [], left = [] } = Object.groupBy(ids, (id) => (isBack(id) ? "done" : "left"));
+    return { ok: true, value: { done: done.map(encodeBytes), left: left.map(encodeBytes) } };
   },
 });

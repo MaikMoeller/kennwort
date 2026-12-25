@@ -103,6 +103,10 @@ Zeile „zum Ändern“ und bekommt einen Haken zum Abhaken. Am Handy rücken me
 mitnehmen“ mit der Gesamtgröße, an. Solange Dateien unterwegs sind, zeigt die Karte Balken, Namen der Datei und
 „Abbrechen“ und sagt, nach wie vielen Minuten ohne Eingabe sich Kennwort sperrt. Was fehlt, steht danach als Liste in einem Kasten in `--danger`, nach dem Grund geordnet: Datei und Eintrag.
 
+**Import, Anbieter wählen:** ein Knopf je Anbieter, die häufigsten zuerst (Browser, dann die verbreiteten Manager, dann
+Authenticator-Apps), „Andere Tabelle“ zuletzt. Hat einer mehrere Formate, steht über dem nächsten Schritt eine Auswahl,
+vorbelegt mit dem, das am meisten mitbringt. Am Ende ist „Einträge ansehen“ die Hauptaktion.
+
 **Fortschritt** (`Progress` in `packages/ui`): ein schmaler Balken, 6 px, rund, in `--primary` auf `--border`, hell und
 dunkel; nie der Balken des Browsers. Er hat immer einen Namen (`aria-label`), daneben steht der Stand in Worten.
 
@@ -111,7 +115,13 @@ Fokus) und legt den Eintrag in den Papierkorb seines Tresors. Unter der Liste ei
 unter „Alle Einträge“ steht dann, als Ghost-Knopf in `--muted-foreground` mit Papierkorb-Icon,
 „Papierkorb · N“; er öffnet einen Dialog mit einer Zeile je Eintrag (Titel, darunter Tresor und
 letzter Tag, rechts „Wiederherstellen“ und ein Icon-Knopf in `--danger` für „endgültig löschen“, der
-noch einmal fragt). Wer nur liest, sieht auch den Papierkorb nicht.
+noch einmal fragt). Damit er bei vielen Einträgen nicht erst ganz unten zu finden ist, führt ab `lg` auch „Papierkorb“ mit
+der Zahl in der Seitenleiste dorthin (alle Tresore), darunter der letzte Punkt der Tresorauswahl neben den Filter-Chips: ohne
+eigenen Platz. Ist er leer, fehlen alle drei. Wer nur liest, sieht auch den Papierkorb nicht.
+
+**Nach dem Löschen und Verschieben** sagt ein Toast, was passiert ist: „„Sparkasse“ liegt im Papierkorb.“ mit dem Knopf
+„Rückgängig“, der genau diese Einträge wiederherstellt, oder „„Sparkasse“ ist jetzt im Tresor Büro.“ Mit einem Knopf bleibt ein
+Toast 12 statt 5 Sekunden stehen. Beim Sperren und beim Wechsel der Firma verschwindet er.
 
 **Eintrag verschieben**: ein Dialog `md` mit dem Titel des Eintrags (oder „N Einträge
 verschieben“), einem Satz dazu, was Verschieben heißt, der Auswahl „Ziel-Tresor“ und „Verschieben“
@@ -335,7 +345,7 @@ Eigene Komponenten in `packages/ui`, ohne Bibliothek, auf nativen Elementen:
 | Menü, Popover, Tooltip | Popover-API, CSS Anchor Positioning | Tastatur selbst: Pfeile, Home/End, Esc; `aria-expanded` am Auslöser |
 | Disclosure | `<details>` mit `<summary>` | selten Gebrauchtes, eingeklappt: Chevron, der sich beim Öffnen dreht, die ganze Zeile klickbar, am Handy 44 px hoch; Tastatur und Zustand vom Browser |
 | Combobox | `<input>` + Popover | Rolle `combobox`, `aria-activedescendant`, Auswahl auf `click` |
-| Toast | eigener Bereich mit `aria-live="polite"` | verschwindet nicht, solange Fokus darin ist oder die Maus hineinbewegt wurde; eine neue Meldung zum selben Thema ersetzt die alte (Kopieren: es steht nie mehr als eine da, und sie sagt, was die Zwischenablage verliert); Fehler-Toasts mit `role="alert"` |
+| Toast | eigener Bereich mit `aria-live="polite"` | höchstens ein Knopf (`sm`, am Handy 44 px) vor dem ×; verschwindet nicht, solange Fokus darin ist oder die Maus hineinbewegt wurde; eine neue Meldung zum selben Thema ersetzt die alte (Kopieren: es steht nie mehr als eine da, und sie sagt, was die Zwischenablage verliert); Fehler-Toasts mit `role="alert"` |
 | Badge | `<span>` mit `badgeVariants` | wie shadcn: `rounded-md`, `px-2.5 py-0.5`, 12 px halbfett; `default`, `secondary`, `outline`, `destructive`, dazu `warning` („ändern“: dezent umrandet mit einem Punkt in `--warning`, keine gefüllte Pille; in den letzten 7 Tagen vor dem Ablauf eines Eintrags und danach `destructive`; in der Liste „Zum Ändern“ nur dann, sonst nähme es jedem Titel Platz) und `success` („Bestätigt“). Jedes Etikett, jede Rolle, jeder Status und jeder Zähler (in der Seitenleiste `outline`) nutzt sie; der Zähler an „Zum Ändern“ fehlt, solange er 0 wäre |
 | Filter-Chip | `toggleVariants` (wie shadcn Toggle/ToggleGroup) | `h-8`, `rounded-md`, Rahmen, `px-3`, 14 px; ausgewählt `bg-accent`, gelesen aus `aria-pressed` (Knopf), `aria-current="page"` (Link) oder `data-state="on"`. Unter `lg` im 44-px-Link, im Popup als Knopf mit `aria-pressed` |
 | Zähler an der Glocke | `CountDot` | kleiner runder Punkt in `--primary`, „99+“ ab 100; nur Anzeige, den Namen trägt der Link |

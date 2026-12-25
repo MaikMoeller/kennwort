@@ -28,9 +28,9 @@ import {
   importWithFiles,
 } from "./import-files.ts";
 import { DoneStep, PreviewStep, ProgressStep } from "./import-preview.tsx";
-import { QrStep } from "./import-qr.tsx";
-import { Alert, FileStep, MapStep, VendorStep } from "./import-steps.tsx";
-import { type UnlockRequest, UnlockStep } from "./import-unlock.tsx";
+import { type ChosenSource, SourceStep } from "./import-source.tsx";
+import { Alert, MapStep, VendorStep } from "./import-steps.tsx";
+import type { UnlockRequest } from "./import-unlock.tsx";
 import { openWithFiles } from "./open-export.ts";
 import type { Comparable } from "./preview.ts";
 import {
@@ -42,7 +42,7 @@ import {
   unlockExport,
 } from "./read-file.ts";
 import type { SaveBatch } from "./run.ts";
-import { isLocked, isQr, opensWhenEncrypted, type VendorChoice, vendorChoices } from "./vendors.ts";
+import { opensWhenEncrypted, type VendorChoice, vendors } from "./vendors.ts";
 
 export type ImportDeps = {
   /** The vaults this account may write in now: no reader's, none with a rotation due (P-11) */
@@ -57,14 +57,7 @@ export type ImportDeps = {
 
 type Step =
   | { step: "vendor" }
-  | {
-      step: "file";
-      choice: VendorChoice;
-      busy?: boolean;
-      error?: string;
-      /** A file the file step found password-protected: the unlock step asks for its password */
-      locked?: File | undefined;
-    }
+  | ({ step: "file" } & ChosenSource)
   | {
       step: "map";
       choice: VendorChoice;
@@ -90,7 +83,13 @@ type Step =
       file?: string | undefined;
       stop: () => void;
     }
-  | { step: "done"; outcome: FilesOutcome; weak: number; unplaced: FileSource["unplaced"] };
+  | {
+      step: "done";
+      vault: string;
+      outcome: FilesOutcome;
+      weak: number;
+      unplaced: FileSource["unplaced"];
+    };
 
 /** The step if it is this one, for a Match */
 const at = <K extends Step["step"]>(step: Step, kind: K) =>
@@ -165,7 +164,7 @@ const createImportRun = (
     // An entry that is there without all its files is not finished
     const part = endedInEntry(outcome) ? 1 : 0;
     lock.later(outcome.imported - part, total);
-    setStep({ step: "done", outcome, weak, unplaced: source?.unplaced ?? [] });
+    setStep({ step: "done", vault: vaultIdText, outcome, weak, unplaced: source?.unplaced ?? [] });
   };
 };
 
@@ -296,44 +295,21 @@ export const ImportPage = (props: { nav: Navigation; deps: ImportDeps }) => {
           <div class="grid gap-4">
             <Alert text={cutText(props.deps.files.lock)} />
             <VendorStep
-              choices={vendorChoices()}
+              vendors={vendors()}
               onChoose={(choice) => setStep({ step: "file", choice })}
             />
           </div>
         </Match>
         <Match when={at(step(), "file")}>
           {(file) => (
-            <Switch
-              fallback={
-                <FileStep
-                  choice={file().choice}
-                  busy={file().busy ?? false}
-                  error={file().error}
-                  onFile={(picked) => void onFile(file().choice, picked)}
-                  onBack={backToVendor}
-                />
-              }
-            >
-              <Match when={isQr(file().choice)}>
-                <QrStep
-                  choice={file().choice}
-                  busy={file().busy ?? false}
-                  error={file().error}
-                  onLinks={(text) => void onLinks(file().choice, text)}
-                  onBack={backToVendor}
-                />
-              </Match>
-              <Match when={isLocked(file().choice) || file().locked}>
-                <UnlockStep
-                  choice={file().choice}
-                  file={file().locked}
-                  busy={file().busy ?? false}
-                  error={file().error}
-                  onUnlock={(request) => void onUnlock(file().choice, request, file().locked)}
-                  onBack={backToVendor}
-                />
-              </Match>
-            </Switch>
+            <SourceStep
+              source={file()}
+              onChoose={(choice) => setStep({ step: "file", choice })}
+              onFile={(picked) => void onFile(file().choice, picked)}
+              onLinks={(text) => void onLinks(file().choice, text)}
+              onUnlock={(request) => void onUnlock(file().choice, request, file().locked)}
+              onBack={backToVendor}
+            />
           )}
         </Match>
         <Match when={at(step(), "map")}>
@@ -382,6 +358,7 @@ export const ImportPage = (props: { nav: Navigation; deps: ImportDeps }) => {
           {(done) => (
             <DoneStep
               nav={props.nav}
+              vault={done().vault}
               outcome={done().outcome}
               weak={done().weak}
               unplaced={done().unplaced}

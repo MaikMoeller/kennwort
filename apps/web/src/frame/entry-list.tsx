@@ -79,11 +79,15 @@ const chips = (entries: readonly ShownEntry[], security: boolean) => [
   ...(security ? [{ href: "/security", kind: "security", label: m.nav_security() }] : []),
 ];
 
+/** No vault has this ID: it opens the trash instead of a list */
+const TRASH = "trash";
+
 /** The way to one vault below lg: a native selection beside the chips, chosen by the URL like them */
 const VaultChoice = (props: {
   nav: Navigation;
   filter: ListFilter;
   vaults?: ShownVault[] | undefined;
+  trash?: TrashOfList | undefined;
 }) => {
   const chosen = () => (props.filter.kind === "vault" ? props.filter.id : "");
   return (
@@ -98,6 +102,7 @@ const VaultChoice = (props: {
         const id = event.currentTarget.value;
         // The URL says what is chosen: a guard (unsaved changes beside the list) may keep it
         event.currentTarget.value = chosen();
+        if (id === TRASH) return props.trash?.open({ kind: "all" });
         props.nav.go(
           routePath({ page: "entries", filter: id ? { kind: "vault", id } : { kind: "all" } }),
         );
@@ -113,6 +118,10 @@ const VaultChoice = (props: {
           </option>
         )}
       </For>
+      {/* Here it takes no room of its own; its link is below the list, far down with many entries */}
+      <Show when={props.trash?.total()}>
+        <option value={TRASH}>{m.trash_title()}</option>
+      </Show>
     </select>
   );
 };
@@ -123,6 +132,7 @@ const Filters = (props: {
   filter: ListFilter;
   chips: ReturnType<typeof chips>;
   vaults?: ShownVault[] | undefined;
+  trash?: TrashOfList | undefined;
 }) => (
   <nav aria-label={m.list_filters()} class="flex flex-wrap gap-2 lg:hidden">
     {/* By kind: a chip built anew with every sync would lose the focus and a click under way */}
@@ -143,7 +153,7 @@ const Filters = (props: {
         </Link>
       )}
     </For>
-    <VaultChoice nav={props.nav} filter={props.filter} vaults={props.vaults} />
+    <VaultChoice nav={props.nav} filter={props.filter} vaults={props.vaults} trash={props.trash} />
   </nav>
 );
 
@@ -190,6 +200,8 @@ const Rows = (props: {
 /** The trash of a list (issue 176): how many entries it holds and how to open it */
 export type TrashOfList = {
   count: (filter: ListFilter) => number;
+  /** How many the trash of every vault holds: the way there without the list (#326) */
+  total: () => number;
   open: (filter: ListFilter) => void;
 };
 
@@ -328,6 +340,7 @@ export const EntryList = (props: {
           filter={filter()}
           chips={chips(all(), props.security === true)}
           vaults={props.vaults}
+          trash={props.trash}
         />
       </div>
       <div class="min-h-0 flex-1 overflow-auto px-2 pb-2">

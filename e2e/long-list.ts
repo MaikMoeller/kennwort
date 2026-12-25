@@ -29,7 +29,11 @@ export const longList = async (page: Page) => {
   });
   await page.getByRole("button", { name: `${COUNT} Einträge importieren` }).click();
   await expect(page.getByText(`${COUNT} Einträge importiert.`)).toBeVisible({ timeout: 60_000 });
-  await page.getByRole("link", { name: "Einträge" }).filter({ visible: true }).first().click();
+  await page
+    .getByRole("link", { name: "Einträge", exact: true })
+    .filter({ visible: true })
+    .first()
+    .click();
   await expect(rows(page)).toHaveCount(COUNT);
   return owner;
 };

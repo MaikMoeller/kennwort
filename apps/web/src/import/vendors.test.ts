@@ -1,7 +1,7 @@
 import { IMPORT_FORMATS } from "@kennwort/core";
 import { setLocale } from "@kennwort/ui";
 import { afterEach, describe, expect, it } from "vitest";
-import { isLocked, isQr, opensWhenEncrypted, TABLE, vendorChoices } from "./vendors.ts";
+import { isLocked, isQr, opensWhenEncrypted, TABLE, vendorChoices, vendors } from "./vendors.ts";
 
 // K-501: the vendor step offers every format core reads, plus any table, in German and English
 afterEach(() => setLocale("de", { reload: false }));
@@ -10,6 +10,27 @@ describe("vendor choices", () => {
   it("lists every import format of core and the table last", () => {
     const ids = vendorChoices().map((choice) => choice.id);
     expect(ids).toEqual([...IMPORT_FORMATS.map((format) => format.id), TABLE]);
+  });
+
+  // #326: 28 buttons in no order; the ones people look for first stand first, and none is lost
+  it("offers each vendor once, the most common first, with every format somewhere", () => {
+    const labels = vendors().map((vendor) => vendor.label());
+    expect(labels.slice(0, 6)).toEqual([
+      "Chrome / Edge / Brave / Opera",
+      "Firefox",
+      "Safari / Apple Passwörter",
+      "Bitwarden",
+      "1Password",
+      "KeePass / KeePassXC",
+    ]);
+    expect(labels.at(-1)).toBe("Andere Tabelle (CSV)");
+    expect(new Set(labels).size).toBe(labels.length);
+    const offered = vendors().flatMap((vendor) => vendor.formats.map((format) => format.id));
+    expect(offered.toSorted()).toEqual(
+      vendorChoices()
+        .map((choice) => choice.id)
+        .toSorted(),
+    );
   });
 
   it("gives every choice a label and a how-to in both languages", () => {

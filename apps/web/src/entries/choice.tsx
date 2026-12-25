@@ -9,6 +9,7 @@ export const Choice = (props: {
   onChange: (value: string) => void;
   /** What stands there while nothing is chosen; the form asks for a choice then */
   unset?: string | undefined;
+  disabled?: boolean | undefined;
 }) => {
   // Labelled by ID, not by wrapping: a wrapped select adds its chosen option to its name
   const id = createUniqueId();
@@ -21,6 +22,7 @@ export const Choice = (props: {
         id={id}
         class={selectClass}
         value={props.value}
+        disabled={props.disabled}
         required={props.unset !== undefined}
         onChange={(event) => props.onChange(event.currentTarget.value)}
       >

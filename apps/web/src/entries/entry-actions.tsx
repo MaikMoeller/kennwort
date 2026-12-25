@@ -5,6 +5,7 @@
  */
 import type { ShownEntry } from "@kennwort/client/entries/entries.ts";
 import type { FileCarrier } from "@kennwort/client/entries/move-files.ts";
+import type { Toasts } from "@kennwort/ui";
 import type { Navigation } from "../navigation.ts";
 import type { VaultStore } from "../vaults/vault-store.ts";
 import { type createEntries, writableVaults } from "./entries-wiring.tsx";
@@ -19,14 +20,15 @@ export const createEntryActions = (
   store: VaultStore,
   vaultName: (id: string) => string,
   nav: Navigation,
+  toasts: Toasts,
   /** Takes attached files along to the target (#195) */
   carrier?: (watch: MoveWatch) => FileCarrier,
 ) => {
-  const trash = createTrash({ ...entries.trash, vaultName }, nav);
+  const trash = createTrash({ ...entries.trash, vaultName }, nav, toasts);
   const targets = () => writableVaults(store);
   const moveEntries = (from: string, ids: string[], to: string, watch?: MoveWatch) =>
     entries.moveEntries(from, ids, to, watch && carrier?.(watch));
-  const move = createMove({ targets, moveEntries }, nav);
+  const move = createMove({ targets, moveEntries }, nav, toasts);
   /** Moving is offered once there is a second vault to write in */
   const movable = () => targets().length > 1;
   return {
