@@ -18,7 +18,7 @@ import { attachmentChunks, companies } from "../db/schema.ts";
 import { backupDatabase, isIntact } from "./backup.ts";
 import { parseCommand, runCommand } from "./command.ts";
 import { lastBackupAt, recordBackup } from "./last-backup.ts";
-import { restoreDatabase } from "./restore.ts";
+import { interruptedRestore, restoreDatabase } from "./restore.ts";
 
 const scratch = () => mkdtempSync(join(tmpdir(), "kennwort-ops-"));
 
@@ -97,6 +97,41 @@ describe("backupDatabase", () => {
     expect(backupDatabase(join(dir, "none.db"), join(dir, "b.db")).ok).toBe(false);
     expect(backupDatabase(":memory:", join(dir, "b.db")).ok).toBe(false);
     expect(existsSync(join(dir, "b.db"))).toBe(false);
+  });
+});
+
+describe("interruptedRestore (#323)", () => {
+  const beside = (...names: string[]) => {
+    const dir = scratch();
+    for (const name of names) writeFileSync(join(dir, name), "");
+    return { dir, database: join(dir, "kennwort.db") };
+  };
+
+  it("finds what a cut-off restore left where the database is missing, the newest replaced one", () => {
+    const { dir, database } = beside("kennwort.db.replaced-999", "kennwort.db.replaced-1000");
+    expect(interruptedRestore(database)).toEqual({
+      replaced: join(dir, "kennwort.db.replaced-1000"),
+    });
+    // Cut off while copying onto a new server: there was no database to replace
+    const fresh = beside("kennwort.db.restoring-0123456789ab");
+    expect(interruptedRestore(fresh.database)).toEqual({ replaced: undefined });
+  });
+
+  it("finds nothing on a new server, beside a database or among files of other names", () => {
+    expect(interruptedRestore(beside().database)).toBeUndefined();
+    const whole = beside(
+      "kennwort.db",
+      "kennwort.db.replaced-1",
+      "kennwort.db.restoring-0123456789ab",
+    );
+    expect(interruptedRestore(whole.database)).toBeUndefined();
+    const others = beside(
+      "other.db.replaced-1",
+      "kennwort.db.replaced-old",
+      "kennwort.db.restoring-x",
+    );
+    expect(interruptedRestore(others.database)).toBeUndefined();
+    expect(interruptedRestore(":memory:")).toBeUndefined();
   });
 });
 

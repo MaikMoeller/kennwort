@@ -72,14 +72,19 @@ const isFile = (path: string) => {
 /**
  * Deletes all but the newest `keep` backups and gives the names it deleted. Only regular files
  * directly in the directory whose whole name is one this module writes: nothing else there, and
- * nothing outside it, is ever touched.
+ * nothing outside it, is ever touched. The one just written always stays. A name later than its
+ * comes from a clock that ran ahead (#323): that backup is older than it says and goes first, or
+ * it would push out every new one until its date has passed.
  */
-export const pruneBackups = (dir: string, keep: number) => {
-  const old = readdirSync(dir)
-    .filter((name) => BACKUP_NAME.test(name) && isFile(join(dir, name)))
+export const pruneBackups = (dir: string, keep: number, written: string) => {
+  const names = readdirSync(dir)
+    .filter((name) => name !== written && BACKUP_NAME.test(name) && isFile(join(dir, name)))
     .sort()
-    .reverse()
-    .slice(keep);
+    .reverse();
+  const old = [
+    ...names.filter((name) => name < written),
+    ...names.filter((name) => name > written),
+  ].slice(keep - 1);
   for (const name of old) rmSync(join(dir, name), { force: true });
   return old;
 };
@@ -145,14 +150,20 @@ const writeBackup = async (deps: AutoBackupDeps, dir: string, at: number) => {
 };
 
 /** How many backups past the retention were deleted; the backup is made whether or not that works */
-const deleteOld = (deps: AutoBackupDeps, dir: string) => {
+const deleteOld = (deps: AutoBackupDeps, dir: string, written: string) => {
   try {
-    return (deps.prune ?? pruneBackups)(dir, deps.settings.keep).length;
+    return (deps.prune ?? pruneBackups)(dir, deps.settings.keep, written).length;
   } catch (error) {
     deps.log("error", "old backups not deleted", { reason: (error as Error).name });
     return 0;
   }
 };
+
+/**
+ * Whether less than `span` has passed since `at`. Not so for a time still to come: the clock ran
+ * ahead when it was noted (#323), and waiting for it could take months.
+ */
+const within = (span: number, at: number, now: number) => at <= now && now - at < span;
 
 /** Makes the backup that is due; true when one was due and failed */
 const backUpWhenDue = async (deps: AutoBackupDeps) => {
@@ -160,8 +171,8 @@ const backUpWhenDue = async (deps: AutoBackupDeps) => {
   const now = deps.now();
   const last = lastBackupAt(db);
   const before = trouble(db);
-  const due = last === undefined || now - last >= settings.intervalMs;
-  const waiting = before?.kind === "backup-failed" && now - before.at < RETRY_MS;
+  const due = last === undefined || !within(settings.intervalMs, last, now);
+  const waiting = before?.kind === "backup-failed" && within(RETRY_MS, before.at, now);
   if (!settings.dir || !due || waiting) return waiting;
   // Cleared before the copy is taken, so no backup carries the note of a failure before it
   if (before) clearTrouble(db);
@@ -172,7 +183,7 @@ const backUpWhenDue = async (deps: AutoBackupDeps) => {
     return true;
   }
   noteBackup(db, now);
-  const deleted = deleteOld(deps, settings.dir);
+  const deleted = deleteOld(deps, settings.dir, backupName(now));
   log("info", "automatic backup written", { file: backupName(now), deleted });
   return false;
 };
@@ -184,7 +195,9 @@ export const runBackupCycle = async (deps: AutoBackupDeps) => {
   const { db, settings } = deps;
   const before = trouble(db);
   const now = deps.now();
-  const age = now - (lastBackupAt(db) ?? deps.startedAt);
+  const last = lastBackupAt(db);
+  // A time still to come says nothing about the age, as if no backup had been made
+  const age = now - (last !== undefined && last <= now ? last : deps.startedAt);
   const old = settings.maxAgeMs !== undefined && age > settings.maxAgeMs;
   const noted = before?.kind === "backup-old" ? before : undefined;
   // Noted once, when it begins: the time matters only for the next try after a failure

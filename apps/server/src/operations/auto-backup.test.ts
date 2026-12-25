@@ -209,7 +209,7 @@ describe("pruneBackups", () => {
     mkdirSync(join(dir, "kennwort-20260101T030000Z.db"));
     symlinkSync(outside, join(dir, "kennwort-20260102T030000Z.db"));
 
-    expect(pruneBackups(dir, 2)).toEqual([names[1], names[0]]);
+    expect(pruneBackups(dir, 2, names[3] ?? "")).toEqual([names[1], names[0]]);
     expect(readdirSync(dir).sort()).toEqual(
       [
         "kennwort-20260101T030000Z.db",

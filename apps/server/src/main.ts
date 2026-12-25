@@ -17,6 +17,7 @@ import { createProvider } from "./oidc/provider.ts";
 import { startBackups } from "./operations/auto-backup.ts";
 import { backupInProcess } from "./operations/backup-process.ts";
 import { parseCommand, runCommand } from "./operations/command.ts";
+import { interruptedRestore } from "./operations/restore.ts";
 import { PWNED_LIMIT } from "./pwned/routes.ts";
 import { upstreamRanges } from "./pwned/upstream.ts";
 import { shutdown } from "./shutdown.ts";
@@ -62,6 +63,16 @@ const {
 const log = createLog(logLevel, (line) => console.log(line));
 
 if (database !== ":memory:") mkdirSync(dirname(database), { recursive: true });
+// Never an empty database in place of one a restore had already set aside (#323)
+const interrupted = interruptedRestore(database);
+if (interrupted) {
+  log(
+    "error",
+    "a restore was cut off and the database is missing: run restore again with the backup, or with the replaced file to go back",
+    { database, replaced: interrupted.replaced },
+  );
+  process.exit(1);
+}
 const db = openDatabase(database);
 // Never on a newer schema, never a migration without a copy of the state before it (#187)
 const upgraded = upgradeDatabase(db, database, { now: Date.now, version: SERVER_VERSION });
