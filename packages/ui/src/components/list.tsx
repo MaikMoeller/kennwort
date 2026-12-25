@@ -5,6 +5,7 @@
 import type { JSX } from "@solidjs/web";
 import { createMemo, createProjection, createUniqueId, For, Show } from "solid-js";
 import { ariaBoolean } from "../lib/aria.ts";
+import { type Block, blocksOf } from "../lib/blocks.ts";
 import { cn } from "../lib/cn.ts";
 import { nextIndex } from "../lib/keys.ts";
 
@@ -32,17 +33,12 @@ export type ListProps = {
    * text. The fewer elements a long list has, the faster everything else on the page changes (#292)
    */
   near?: { from: number; to: number } | undefined;
+  /**
+   * The place of every option by its ID, while `items` are only a part of a list that is still being
+   * drawn (#293); without it they are the whole list
+   */
+  places?: ReadonlyMap<string, number> | undefined;
 };
-
-/**
- * So many options share a block, and the browser skips the blocks far from the screen. Skipping every
- * option by itself leaves the browser thousands of boxes to place and watch in each frame (#292)
- */
-const BLOCK = 16;
-const blocksOf = (items: ListItem[]) =>
-  Array.from({ length: Math.ceil(items.length / BLOCK) }, (_, i) =>
-    items.slice(i * BLOCK, (i + 1) * BLOCK),
-  );
 
 export const optionId = (base: string, id: string) => `${base}-${id}`;
 
@@ -119,9 +115,9 @@ const createRelease = () => {
 export const List = (props: ListProps) => {
   const base = createUniqueId();
   const selectedIndex = () => props.items.findIndex((item) => item.id === props.selected);
-  const blocks = createMemo(() => blocksOf(props.items));
+  const blocks = createMemo((before?: Block<ListItem>[]) => blocksOf(props.items, before));
   // A memo: the options read it, and a list made anew with as many items must not change them all
-  const size = createMemo(() => props.items.length);
+  const size = createMemo(() => props.places?.size ?? props.items.length);
   // Changed in place, so only the option that was chosen and the one that is now hear of it
   const chosen = createProjection<Record<string, boolean>>((draft) => {
     const { selected } = props;
@@ -130,13 +126,15 @@ export const List = (props: ListProps) => {
   }, {});
   const release = createRelease();
   const onKeyDown = (event: KeyboardEvent) => {
-    const next = nextIndex(event.key, selectedIndex(), props.items.length);
+    // By the whole list, also while only a part of it is drawn (#293)
+    const ids = props.places ? [...props.places.keys()] : props.items.map((item) => item.id);
+    const next = nextIndex(event.key, ids.indexOf(props.selected ?? ""), ids.length);
     if (next === undefined) return;
     event.preventDefault();
-    const item = props.items[next];
+    const id = ids[next] ?? "";
     release(event.currentTarget as HTMLElement);
-    if (item) props.onSelect(item.id);
-    document.getElementById(optionId(base, item?.id ?? ""))?.scrollIntoView?.({ block: "nearest" });
+    if (id) props.onSelect(id);
+    document.getElementById(optionId(base, id))?.scrollIntoView?.({ block: "nearest" });
   };
   return (
     // biome-ignore lint/a11y/useAriaActivedescendantWithTabindex: Biome looks for React's tabIndex; Solid writes the attribute tabindex, which is set here
@@ -159,11 +157,12 @@ export const List = (props: ListProps) => {
         if (item) props.onSelect(item.id);
       }}
     >
-      <For each={blocks()} keyed={false}>
-        {(block, at) => {
+      <For each={blocks()} keyed={(block) => block.id}>
+        {(block) => {
           const drawn = createMemo(() => {
             const { near } = props;
-            return !near || (at * BLOCK < near.to && (at + 1) * BLOCK > near.from);
+            const { start, items } = block();
+            return !near || (start < near.to && start + items.length > near.from);
           });
           return (
             // With --row from the caller a block has the height of its rows also before the browser has
@@ -173,16 +172,16 @@ export const List = (props: ListProps) => {
             // The column is as wide as the list: by itself it would keep the width the list had before
             <div
               role="none"
-              style={{ "--rows": String(block().length) }}
+              style={{ "--rows": String(block().items.length) }}
               class="grid h-[calc(var(--rows)*(var(--row)+0.125rem)-0.125rem)] grid-cols-[minmax(0,1fr)] gap-0.5 [content-visibility:auto] [contain-intrinsic-height:calc(var(--rows)*3.625rem-0.125rem)]"
             >
-              <For each={block()}>
+              <For each={block().items}>
                 {(item, i) => (
                   <Option
                     id={optionId(base, item.id)}
                     item={item}
                     chosen={chosen[item.id] === true}
-                    position={at * BLOCK + i() + 1}
+                    position={(props.places?.get(item.id) ?? block().start + i()) + 1}
                     size={size()}
                     drawn={drawn()}
                     class={props.optionClass}

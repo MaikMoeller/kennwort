@@ -27,9 +27,14 @@ export type FilesHost = {
 export const mayAttach = (entry: ShownEntry) =>
   entry.editable !== false && entry.sharedBy === undefined;
 
-/** Files taken out of the entry; through a share the server gives only those it names (P-10) */
+/**
+ * Files taken out of the entry that the server still has: the entry was worked out once, maybe days
+ * ago. Through a share the server gives only those it names (P-10)
+ */
 export const earlierFiles = (entry: ShownEntry) =>
-  entry.sharedBy === undefined ? (entry.removedFiles ?? []) : [];
+  entry.sharedBy === undefined
+    ? (entry.removedFiles ?? []).filter((file) => file.until * 1000 > Date.now())
+    : [];
 
 /** Takes files along when entries move; its parts are loaded with the first one that has any */
 const createCarrier = (connection: FileDeps["connection"], locked: AbortSignal) => {

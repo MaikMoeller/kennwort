@@ -1953,6 +1953,26 @@ In the web app and extension, `packages/client/src/entries/entry-store.ts` loads
 open vault with `pull` and `sync` from `packages/core` and checks every record against the
 checked log of the vault; unlocked contents are only in memory.
 
+**Checking without holding up the page** (#293): the checks of a large vault take seconds and run on
+the thread that also draws the page. Client and copy therefore work in portions of about 20 ms and
+give the page a turn after each (`inTurns` in `packages/core/src/sync/turns.ts`). This changes when a
+record is checked, not whether or in which order: a fetch still gives its result only when every
+record is checked, and nothing of it is shown before. The attack tests run a second time with a turn
+before every single record (project `in turns` in `vitest.config.ts`).
+
+- **No Web Worker**: it would need VKₑ of every vault and would hold every opened entry, a second
+  place in memory that locking has to empty. The portions reach the same without giving a key to
+  another context, and extension and phone app work the same way.
+- **Locking in between**: a person can now lock while a fetch is being checked. Before every record
+  the client asks whether the account that was open at the start still is (`lockedSince` in
+  `packages/client/src/entries/locked.ts`: AK is overwritten when locking, and another company has
+  another account ID). If not, the fetch ends, and what it had opened is dropped. The check for the
+  offline copy ends the same way and writes nothing. As everywhere, JavaScript cannot overwrite the
+  strings it had opened by then; they go with the next garbage collection.
+- **Changes in between** go into the device's state as it is when the fetch ends
+  (`packages/client/src/entries/device-merge.ts`), so neither a change the person saves meanwhile nor
+  one that a live message announces is lost.
+
 **Defends against:** E-11, E-12, E-13, E-14, E-15, E-16, E-17.
 
 ### P-10 Sharing a single entry { #p-10-einzelnen-eintrag-teilen }
@@ -3809,7 +3829,10 @@ what the device checks against, and a version that a member kept away from the r
 old key does not displace the newly encrypted one. The check uses the key of the record's epoch:
 After a key change ([P-11](#p-11-austritt-und-schlusselwechsel)), even a
 version that is not yet newly encrypted stays in the copy and readable offline, and the
-vault keys of all epochs come from `read:<path>` as they do online.
+vault keys of all epochs come from `read:<path>` as they do online. This check waits until no
+fetched vault is being checked for the screen any more, but not for a vault that has not answered,
+and runs in portions like the fetch itself; before writing, the client looks whether another tab
+has kept something meanwhile, and if so starts from that.
 
 **Keys renewed** ([P-12](#p-12-recovery-kit)): The device that renews deletes the copy and
 creates `keys` and `state` anew under the new keys; what the old keys opened is

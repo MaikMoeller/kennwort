@@ -11,11 +11,8 @@ import {
   type StoredEntry,
   shown,
 } from "@kennwort/client/entries/entries.ts";
-import {
-  createEntryStore,
-  type EntryCopy,
-  type ServerFor,
-} from "@kennwort/client/entries/entry-store.ts";
+import type { EntryCopy } from "@kennwort/client/entries/entry-servers.ts";
+import { createEntryStore, type ServerFor } from "@kennwort/client/entries/entry-store.ts";
 import { m } from "@kennwort/ui";
 import { createEffect, createSignal, Show } from "solid-js";
 import type { Navigation } from "../navigation.ts";
@@ -78,10 +75,21 @@ const saveInput = (
   return store.saveNow(vaultIdText ?? before?.vaultIdText ?? "", content, before?.idText);
 };
 
+/** Every stored entry as list and detail show it, worked out once and kept no longer than it (#293) */
+const shownOnce = () => {
+  const kept = new WeakMap<StoredEntry, ShownEntry>();
+  return (entry: StoredEntry) => {
+    const known = kept.get(entry) ?? shown(entry);
+    kept.set(entry, known);
+    return known;
+  };
+};
+
 export const createEntries = (serverFor: ServerFor, session: Session, copy?: EntryCopy) => {
   const store = createEntryStore(serverFor, session, copy);
   const [editing, setEditing] = createSignal<Editing>();
-  const entries = () => store.entries().map(shown);
+  const show = shownOnce();
+  const entries = () => store.entries().map(show);
   const storedOf = (id: string) => store.entries().find((e) => e.idText === id);
   const editor = (props: { nav: Navigation; vaults: VaultStore; offline?: boolean }) => {
     const close = (savedId?: string) => {
@@ -127,6 +135,8 @@ export const createEntries = (serverFor: ServerFor, session: Session, copy?: Ent
     load: store.load,
     entries,
     incomplete: store.incomplete,
+    /** The vaults whose entries are not all here, which the export must not take for all (#293) */
+    unready: store.unready,
     /** The entry keys, for sharing an entry and revoking a share (P-10) */
     keys: { keyOf: store.keyOf, refresh: store.refresh, rekey: store.rekey },
     /** After someone left: every entry written anew under the vault's new key (P-11) */

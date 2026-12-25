@@ -55,6 +55,7 @@ export const exportDeps = (
   session: Session,
   store: VaultStore,
   stored: () => StoredEntry[],
+  unready: () => string[],
 ): ExportPageDeps => ({
   allowed: () => mayExport(meOf(store, session)),
   vaults: () => {
@@ -68,6 +69,7 @@ export const exportDeps = (
         .map((entry) => entry.content),
     }));
   },
+  unready,
   audit: signedAudit(api, session, store, "export"),
   watchLock: lockWatch(session),
   save: (file) => download(file),

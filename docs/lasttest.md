@@ -105,7 +105,9 @@ CPU slowed down four times, once as a computer at full speed.
 Every run unlocks, types a word into the search key by key and clears it, scrolls through the list,
 opens five entries, and starts and unlocks again without a connection, from the offline copy. The
 time counts from the key press or click until the browser has painted the result. The share of
-Argon2id in unlocking is listed separately: it is slow on purpose.
+Argon2id in unlocking is listed separately: it is slow on purpose. The longest block is the longest
+task between the first request for the vaults and the last row, as the browser reports it (50 ms and
+more); Argon2id runs before that and is not part of it.
 
 ### Targets { #ziele-oberflaeche }
 
@@ -114,6 +116,7 @@ The median counts, not the worst value.
 | Measurement | Phone | Computer | Why |
 | --- | --- | --- | --- |
 | Unlock until the list shows, online and offline | 10 s | 2.5 s | After about ten seconds people turn to something else. On a computer it happens several times a day |
+| Loading the entries: longest block, online and offline | 100 ms | 100 ms | A key press or tap in between must not seem lost |
 | Search: key press until the result | 200 ms | 100 ms | Up to 100 ms feels immediate, up to 200 ms still quick |
 | Opening an entry | 200 ms | 100 ms | As for the search |
 | Scrolling: longest frame | 100 ms | 50 ms | One longer frame is seen as a jerk |
@@ -181,8 +184,31 @@ before and nine after, taken in turns under the same load (3 to 10):
 Still open: scrolling on the phone. In the traces its longest frame is mostly a single one in which
 the browser frees memory (55 to 80 ms) while new rows are made; most of the others stay under
 100 ms. Making the rows in smaller portions did not help. The list for choosing several entries still
-draws every row by itself and is not part of this measurement. And the signatures of all entries are
-checked on the thread that also draws the page.
+draws every row by itself and is not part of this measurement.
+
+### Loading without holding up the page { #laden-ohne-blockieren }
+
+After unlocking, the app checked and opened the records of a vault in one go and reacted to nothing
+meanwhile. Now it does so in portions of 20 ms
+([P-09](sicherheitsdesign.md#p-09-eintrage-speichern-und-lesen)), and the list makes its rows in
+portions too, 32 with every frame. Two rounds on 25 December 2026, each before and after one another
+on the same machine; other work next to them slowed the second one down. “Before” is also without the
+faster list from the section above:
+
+| Measurement | Phone before | Phone after | Computer before | Computer after |
+| --- | --- | --- | --- | --- |
+| Longest block, load 3 to 5 | 2,412 ms | **131 ms** | 636 ms | below 50 ms |
+| Longest block, load 6 to 11 | 6,010 ms | **225 ms** | 1,124 ms | below 50 ms |
+| Offline: longest block, load 3 to 5 | 2,810 ms | **125 ms** | 701 ms | below 50 ms |
+| Offline: longest block, load 6 to 11 | 5,282 ms | **187 ms** | 791 ms | 89 ms |
+| Unlock until every entry is there, load 3 to 5 | 9,456 ms | 12,521 ms | 2,593 ms | 3,133 ms |
+| Unlock until every entry is there, load 6 to 11 | 23,126 ms | 21,305 ms | 5,794 ms | 4,181 ms |
+
+The computer meets the target, the phone does not yet. The checks no longer appear among the long
+tasks of the profiles. What is left on the phone is, whenever a vault has loaded, working out the
+whole list anew (names, weak and reused passwords, order), the browser placing new rows, and freeing
+memory. Without other load, the last entry comes later than before, because the page now also draws
+while it loads; the first ones do not wait for that.
 
 ### Running it yourself { #oberflaeche-selbst-messen }
 

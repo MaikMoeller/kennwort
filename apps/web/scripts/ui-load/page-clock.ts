@@ -11,6 +11,8 @@ type Clock = {
   pressed: number;
   /** The time from each key press to the next painted frame, while a search is typed */
   keys: number[];
+  /** Tasks that kept the page from reacting for 50 ms or more */
+  long: { start: number; end: number }[];
   /** The next painted frame in which `done` holds */
   when: (done: () => boolean) => Promise<number>;
   waiting?: Promise<Seen>;
@@ -31,8 +33,12 @@ const install = () => {
     );
   const when = async (done: () => boolean): Promise<number> =>
     (await paint(done)) ?? (await when(done));
-  const clock: Clock = { pressed: 0, keys: [], when };
+  const clock: Clock = { pressed: 0, keys: [], long: [], when };
   (window as unknown as Clocked).loadTest = clock;
+  new PerformanceObserver((list) => {
+    for (const { startTime, duration } of list.getEntries())
+      clock.long.push({ start: startTime, end: startTime + duration });
+  }).observe({ type: "longtask" });
   const press = (event: Event) => {
     clock.pressed = event.timeStamp;
   };
@@ -65,6 +71,8 @@ export const watchList = (page: Page, count: number) =>
  * How long the list took since the last key press, and how much of it was Argon2id: it runs
  * between an answer that carries the salt (the challenge, the account's keys) and the request that
  * needs the derived key. Offline the challenge fails at once and the derivation follows it.
+ * blocked: the longest task while the vaults loaded, from their first request to the last entry; a
+ * task that began before counts from that request on. 0 when none took 50 ms.
  */
 export const listTimes = (page: Page) =>
   page.evaluate(async () => {
@@ -81,7 +89,18 @@ export const listTimes = (page: Page) =>
         ? sum + next.startTime - request.responseEnd
         : sum;
     }, 0);
-    return { first: seen.first - loadTest.pressed, all: seen.all - loadTest.pressed, argon };
+    const loading = requests.find((request) => request.name.endsWith("/api/vaults"));
+    if (!loading) throw new Error("the vaults were not requested");
+    // The observer hears of a task only after it ended
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    const blocked = Math.max(
+      0,
+      ...loadTest.long
+        .filter(({ start }) => start < seen.all)
+        .map(({ start, end }) => end - Math.max(start, loading.startTime)),
+    );
+    const { first, all } = seen;
+    return { first: first - loadTest.pressed, all: all - loadTest.pressed, argon, blocked };
   });
 
 /** Since the page was opened, the first painted frame with an element `selector` */

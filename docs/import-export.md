@@ -373,6 +373,8 @@ opens, out of Kennwort – as a backup, for a move or for an auditor.
   event `export` with scope and format into the [audit log](verwaltung.md#protokoll),
   and the server has to accept it; it accepts it only from owners and admins. Without an entry – for
   example offline – there is no export. So every export is in the audit log with who, what and when.
+- **Only what is complete**: As long as a chosen vault is not fully loaded, the page names it and the
+  export waits. If a vault does not load at all, export the others one by one.
 - **On the device only**: The file is made in the browser and goes straight to the download; Kennwort
   revokes the address of the file right after the click and overwrites the bytes with
   zeros. Nothing goes to the server except the audit event, neither an entry nor the passphrase.

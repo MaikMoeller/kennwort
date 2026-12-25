@@ -100,6 +100,7 @@ const run = async (page: Page, plans: VaultPlan[], count: number, add: Add, step
   add("unlock", online.first);
   add("unlock-all", online.all);
   add("unlock-argon", online.argon);
+  add("unlock-blocked", online.blocked);
   await step("search", () => search(page, plans, add));
   const frames = await step("scroll", () => scrollList(page, SCROLL.frames, SCROLL.step));
   add("scroll", Math.max(...frames));
@@ -111,6 +112,7 @@ const run = async (page: Page, plans: VaultPlan[], count: number, add: Add, step
   add("offline-unlock", offline.first);
   add("offline-unlock-all", offline.all);
   add("offline-argon", offline.argon);
+  add("offline-blocked", offline.blocked);
   await page.context().setOffline(false);
 };
 

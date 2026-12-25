@@ -7,6 +7,10 @@ export const MEASUREMENTS = {
   unlock: { label: "Unlock until the list shows", target: { phone: 10_000, computer: 2500 } },
   "unlock-all": { label: "Unlock until every entry is there" },
   "unlock-argon": { label: "… of it Argon2id" },
+  "unlock-blocked": {
+    label: "Loading the entries: longest block",
+    target: { phone: 100, computer: 100 },
+  },
   search: { label: "Search: key press until the result", target: { phone: 200, computer: 100 } },
   "search-cleared": { label: "Search emptied until the full list" },
   scroll: { label: "Scrolling: longest frame", target: { phone: 100, computer: 50 } },
@@ -18,6 +22,10 @@ export const MEASUREMENTS = {
   },
   "offline-unlock-all": { label: "Offline: unlock until every entry is there" },
   "offline-argon": { label: "… of it Argon2id" },
+  "offline-blocked": {
+    label: "Offline: loading the entries, longest block",
+    target: { phone: 100, computer: 100 },
+  },
 } as const satisfies Record<string, { label: string; target?: Record<ProfileId, number> }>;
 
 export type MeasurementId = keyof typeof MEASUREMENTS;
