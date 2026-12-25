@@ -25,16 +25,13 @@ import type { StateDeps } from "../session/state-sync.ts";
 export const withCertificates = (
   state: AccountState,
   checked: readonly Certificate[],
-): AccountState => {
-  let next = state;
-  for (const certificate of checked) {
+): AccountState =>
+  checked.reduce((known, certificate) => {
     const id = encodeBytes(certificate.accountId);
-    if (certificate.issuedAt <= (next.certificates[id] ?? 0)) continue;
-    const certificates = { ...next.certificates, [id]: certificate.issuedAt };
-    next = { ...knowBundle(next, id, certificateFingerprint(certificate)), certificates };
-  }
-  return next;
-};
+    if (certificate.issuedAt <= (known.certificates[id] ?? 0)) return known;
+    const certificates = { ...known.certificates, [id]: certificate.issuedAt };
+    return { ...knowBundle(known, id, certificateFingerprint(certificate)), certificates };
+  }, state);
 
 /**
  * Remembers the newest certificate per account of a list checked under this root. Written even when
