@@ -255,9 +255,10 @@ What the extension ensures here:
 - **Only in the page itself or a frame of the same origin**, as when filling in; the service worker takes the
   address from the browser's frame tree, not from the page.
 - **The password stays brief and volatile**: the content script passes it to the service
-  worker immediately and keeps nothing. The service worker holds it only in memory, never in a
-  storage area of the browser, offers it once to the page that has loaded in the same tab after the
-  sign-in, and hands it once to the bar; after that it no longer has it. If it is not collected,
+  worker immediately. To notice the end of the sign-in, it also keeps it in its own memory for at most
+  ten seconds, less if the password field disappears or you leave the page. The service worker holds
+  it only in memory, never in a storage area of the browser, offers it once to the page
+  that has loaded in the same tab after the sign-in, and hands it once to the bar; after that it no longer has it. If it is not collected,
   the service worker forgets it after a minute.
 - **The page cannot look inside**: like the inline menu, the bar is a page of the extension in
   a closed shadow DOM. It first opens invisibly, compares with your entries

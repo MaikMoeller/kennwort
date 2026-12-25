@@ -1,7 +1,8 @@
 /**
  * The content script's part in saving a login (K-404): it notices a sign-in or change-password
- * submit the user made, hands the login straight to the service worker and keeps nothing of it,
- * and in the top frame opens the save prompt when the worker has a login to offer.
+ * submit the user made, hands the login straight to the service worker, keeps it in memory itself
+ * for WATCH_MS at most to notice the end of the sign-in, and in the top frame opens the save prompt
+ * when the worker has a login to offer.
  *
  * A submit counts only when the browser delivered it (`isTrusted`) right after a real click or key
  * press of the user (ACTION_MS) on the login itself: in its form or on a button of that form, on
