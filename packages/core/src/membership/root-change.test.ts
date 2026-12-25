@@ -176,7 +176,7 @@ describe("confirming a change (acceptRootChange)", () => {
     ]);
   });
 
-  it("forgets which certificates it saw from the change on (#247)", () => {
+  it("forgets when it saw certificates from the change on, never whose keys it knows (#247)", () => {
     // Sandra kept the old root: with the server she dated Max's and Lea's certificates after it
     const bundle = (byte: number) => new Uint8Array(32).fill(byte);
     const state = {
@@ -188,7 +188,7 @@ describe("confirming a change (acceptRootChange)", () => {
     for (const changes of [[change()], [change(), next]]) {
       const accepted = acceptRootChange(state, changes);
       expect(accepted?.certificates).toEqual({ anna: NOW - 101 });
-      expect(accepted?.bundles).toEqual({ anna: bundle(1), tim: bundle(4) });
+      expect(accepted?.bundles).toEqual(state.bundles);
     }
   });
 

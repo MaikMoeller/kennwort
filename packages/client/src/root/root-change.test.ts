@@ -6,10 +6,12 @@ import {
   encodeBytes,
   KEY_BLOCK_PURPOSE,
   keyBlockFields,
+  mergeStates,
   type RootRotation,
   type Stored,
 } from "@kennwort/core";
 import {
+  bundleFingerprint,
   comparisonCode,
   ed25519KeyPair,
   openKeyBlock,
@@ -134,6 +136,23 @@ describe("an owner replaces the root (replaceRoot)", () => {
     expect(state.policy).toBe(1);
     expect(session.opened()?.keyBlock.rootFingerprint).toEqual(newPin);
     expect(blockRoot(jonas, blocks[0])).toEqual(newPin);
+  });
+
+  it("remembers whose keys it certified, so the devices still merge (#247)", async () => {
+    // Jonas renewed his keys on the phone; this laptop has not loaded the members since
+    const jonas = accountOf(root.secretKey);
+    const id = encodeBytes(jonas.accountId);
+    const laptop = openAccount(jonas, {
+      ...jonas.state,
+      certificates: { [id]: 500 },
+      bundles: { [id]: new Uint8Array(32).fill(5) },
+    });
+    expect((await replaceRoot(serverFor(jonas).api, laptop)).ok).toBe(true);
+    const state = laptop.opened()?.state as AccountState;
+    // The phone took the new certificate with its bundle from the member list
+    const { xwing, ed } = jonas.keyBlock;
+    const phone = { ...state, bundles: { [id]: bundleFingerprint(xwing.publicKey, ed.publicKey) } };
+    expect(mergeStates(state, phone).ok).toBe(true);
   });
 
   it("changes nothing without the root key, when the server refuses or serves another root", async () => {

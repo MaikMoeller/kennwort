@@ -112,6 +112,17 @@ describe("rememberCertificates", () => {
     expect(written.ok && mergeStates(knew.state(), written.value).ok).toBe(true);
   });
 
+  it.each([
+    ["the newer one first", [renewed, first]],
+    ["the earlier one first", [first, renewed]],
+  ])("keeps the newer of two certificates listed for one account, %s", async (_name, twice) => {
+    const device = laptop(emptyState(pin), emptyState(pin));
+    await device.remember(
+      twice.map((certificate) => ({ ...(listed[0] as MemberView), certificate })),
+    );
+    expect(device.state()).toMatchObject(knowing(renewed));
+  });
+
   it("changes nothing for a certificate older than the one known", async () => {
     const before = knowing(renewed);
     const knows = laptop(before, before);
