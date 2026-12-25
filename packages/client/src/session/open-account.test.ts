@@ -84,7 +84,11 @@ describe("stateUpdater", () => {
 
 // #247: a server that plays back certificates also refuses the state that would remember the newer
 describe("a write the server refuses", () => {
-  const refusedWrite = async (options?: { seen: boolean }, lock = false) => {
+  /** `meanwhile`: what is open once the server has refused; by default still the same account */
+  const refusedWrite = async (
+    options?: { seen: boolean },
+    meanwhile?: () => Opened | undefined,
+  ) => {
     const accountKey = newAccountKey();
     const { api } = fakeServer(accountKey);
     let current: Opened | undefined = {
@@ -101,7 +105,7 @@ describe("a write the server refuses", () => {
     const refusing: StateDeps = {
       ...api,
       writeState: async () => {
-        if (lock) current = undefined;
+        if (meanwhile) current = meanwhile();
         return { ok: false, stale: false };
       },
     };
@@ -132,8 +136,22 @@ describe("a write the server refuses", () => {
   });
 
   it("does not open an account anew that locked meanwhile", async () => {
-    const { here, onDisk } = await refusedWrite({ seen: true }, true);
+    const { here, onDisk } = await refusedWrite({ seen: true }, () => undefined);
     expect(here).toBeUndefined();
+    expect(onDisk?.certificates).toEqual({});
+  });
+
+  // K-605: Jonas switches to his other company while the server is still refusing
+  it("keeps nothing in another account that was opened meanwhile", async () => {
+    const other = new Uint8Array(32).fill(9);
+    const { here, onDisk } = await refusedWrite({ seen: true }, () => ({
+      accountId: new Uint8Array(16).fill(9),
+      accountKey: newAccountKey(),
+      keyBlock: newKeyBlock(other),
+      state: emptyState(other),
+      token: "t9",
+    }));
+    expect(here).toEqual(emptyState(other));
     expect(onDisk?.certificates).toEqual({});
   });
 });
