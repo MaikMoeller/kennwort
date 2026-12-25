@@ -54,7 +54,8 @@ export type HandoverDeps = {
   reduce: (vault: Vault, accountId: Uint8Array) => Promise<Changed>;
 };
 
-export type HandoverStep = "create" | "entries" | "customer" | "role";
+/** What failed; "gone" and "left": who was chosen is no member any more, before or after the vault was made */
+export type HandoverStep = "gone" | "create" | "entries" | "left" | "customer" | "role";
 export type HandoverOutcome =
   | { ok: true; value: { vaultIdText: string; written: number } }
   | { ok: false; step: HandoverStep; vaultIdText?: string };
@@ -62,25 +63,65 @@ export type HandoverOutcome =
 const vaultIn = (loaded: Loaded | undefined, idText: string) =>
   loaded?.vaults.find((vault) => vault.idText === idText);
 
+type Failed = Extract<HandoverOutcome, { ok: false }>;
+
+/** A new vault with the entries in it, still the installer's alone */
+const fillVault = async (
+  deps: HandoverDeps,
+  { vaultName, writes }: HandedOver,
+): Promise<{ ok: true; value: string } | Failed> => {
+  const made = await deps.create(vaultName);
+  if (!made.ok) return { ok: false, step: "create" };
+  const vaultIdText = made.value;
+  if (!vaultIn(await deps.reload(), vaultIdText)) return { ok: false, step: "create", vaultIdText };
+  const written = await runImport(deps.save(vaultIdText), writes, () => {});
+  return written.error ? { ok: false, step: "entries", vaultIdText } : made;
+};
+
+export type HandedOver = {
+  vaultName: string;
+  writes: readonly ImportWrite[];
+  /** The vault an earlier try made and filled, before it turned out that its customer had left */
+  filledIdText?: string | undefined;
+};
+
 export const runHandover = async (
   deps: HandoverDeps,
-  handover: { vaultName: string; writes: readonly ImportWrite[] },
+  handover: HandedOver,
   customer: Certificate,
   me: Uint8Array,
 ): Promise<HandoverOutcome> => {
-  const made = await deps.create(handover.vaultName);
-  if (!made.ok) return { ok: false, step: "create" };
+  const customerIn = (loaded: Loaded | undefined) =>
+    customers(loaded?.people ?? [], me).find(
+      (p) => idKey(p.accountId) === idKey(customer.accountId),
+    )?.certificate;
+  // The people as they are now, before anything is made and before each step that gives the vault
+  // away: writing takes time, and whoever left can never manage it
+  const before = await deps.reload();
+  if (before && !customerIn(before)) return { ok: false, step: "gone" };
+  const kept = handover.filledIdText;
+  // Not known whether the vault of the earlier try is still there: no second one on a guess
+  if (kept !== undefined && !before) return { ok: false, step: "customer", vaultIdText: kept };
+  const again = kept !== undefined && vaultIn(before, kept) !== undefined;
+  const made = again ? { ok: true as const, value: kept } : await fillVault(deps, handover);
+  if (!made.ok) return made;
   const vaultIdText = made.value;
-  const created = vaultIn(await deps.reload(), vaultIdText);
-  if (!created) return { ok: false, step: "create", vaultIdText };
-  const written = await runImport(deps.save(vaultIdText), handover.writes, () => {});
-  if (written.error) return { ok: false, step: "entries", vaultIdText };
-  const added = await deps.add(created, customer);
-  if (!added.ok) return { ok: false, step: "customer", vaultIdText };
+  const now = again ? before : await deps.reload();
+  const filled = vaultIn(now, vaultIdText);
+  if (!filled) return { ok: false, step: "customer", vaultIdText };
+  const taker = customerIn(now);
+  if (!taker) return { ok: false, step: "left", vaultIdText };
+  const manages = again && filled.log.members.get(idKey(taker.accountId))?.role === "manage";
+  const added = manages ? { ok: true as const } : await deps.add(filled, taker);
+  if (!added.ok)
+    return { ok: false, step: added.error === "left" ? "left" : "customer", vaultIdText };
   // The customer is a manager now; the installer's reduced role is signed on the log as it stands
-  const withCustomer = vaultIn(await deps.reload(), vaultIdText);
+  const after = await deps.reload();
+  const withCustomer = vaultIn(after, vaultIdText);
+  // Who left meanwhile manages nothing: the installer stays the one who does
+  if (withCustomer && !customerIn(after)) return { ok: false, step: "left", vaultIdText };
   const reduced = withCustomer && (await deps.reduce(withCustomer, me));
   if (!reduced?.ok) return { ok: false, step: "role", vaultIdText };
   await deps.reload();
-  return { ok: true, value: { vaultIdText, written: written.imported } };
+  return { ok: true, value: { vaultIdText, written: handover.writes.length } };
 };

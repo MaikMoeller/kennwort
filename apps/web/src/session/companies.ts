@@ -104,6 +104,8 @@ export type Handover = {
   target: string;
   vaultName: string;
   writes: ImportWrite[];
+  /** The new vault with all of them, kept for another customer when the first one had left */
+  filledIdText?: string;
 };
 
 /** A switch waits this long for the home's sign-in; a try without an answer must not hold it up */
@@ -231,6 +233,9 @@ export const createCompanies = (deps: CompaniesDeps, lock: CompaniesLock, update
     /** The vault on its way to another company, if one is */
     handover,
     startHandover: (value: Handover) => setHandover(value),
+    /** The new vault is filled, but who was to take it left: the next try goes on with it */
+    keepFilled: (filledIdText: string) =>
+      setHandover((now) => (now ? { ...now, filledIdText } : now)),
     /** Done, given up or locked: the decrypted contents are dropped */
     endHandover: () => setHandover(undefined),
     /** After the lock: no vault on its way, and the copy is the home's again */

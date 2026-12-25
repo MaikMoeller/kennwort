@@ -32,8 +32,11 @@ const refusal = (c: Env, share: Share, vaultId: string, entryId: string) => {
   if (encodeBytes(share.sharer) !== c.var.session.accountId)
     return [{ error: "forbidden" }, 403] as const;
   const recipient = encodeBytes(share.recipient);
-  if (recipient === c.var.session.accountId || !c.var.scope.account(recipient))
+  const account = c.var.scope.account(recipient);
+  if (recipient === c.var.session.accountId || !account)
     return [{ error: "invalid" }, 400] as const;
+  // Whoever left can never read it; leaving deleted the shares they had
+  if (account.leftAt !== null) return [{ error: "left" }, 400] as const;
   const newest = c.var.scope.versions(vaultId, entryId)?.at(-1);
   // Nothing to share: no such entry, or one deleted for good (P-09)
   if (!newest || isTombstone(newest)) return [notFound, 404] as const;

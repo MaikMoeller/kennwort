@@ -17,16 +17,22 @@ export const createLinks = (api: LinkApi, session: Session) => {
   return {
     start: (entry: ShownEntry) => setLinking(entry),
     dialog: (entries: () => readonly ShownEntry[]) => {
-      // The entry as it is now, so no replaced password goes out; as it was last once it is gone
+      // The entry as it is now, so no replaced password goes out
+      const now = createMemo(() => entries().find((e) => e.id === linking()?.id));
+      // Once it is gone, the dialog still names it as it was last
       const current = createMemo((last?: ShownEntry) => {
-        const id = linking()?.id;
-        if (id === undefined) return undefined;
-        return entries().find((e) => e.id === id) ?? (last?.id === id ? last : linking());
+        const opened = linking();
+        return opened && (now() ?? (last?.id === opened.id ? last : opened));
       });
       return (
         <Show when={current()}>
           {(entry) => (
-            <LinkDialog entry={entry()} deps={deps()} onClose={() => setLinking(undefined)} />
+            <LinkDialog
+              entry={entry()}
+              gone={now() === undefined}
+              deps={deps()}
+              onClose={() => setLinking(undefined)}
+            />
           )}
         </Show>
       );

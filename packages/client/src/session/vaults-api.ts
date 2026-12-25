@@ -13,7 +13,12 @@ import type { Call } from "./api.ts";
 
 type Schema<T> = { safeParse: (value: unknown) => { success: true; data: T } | { success: false } };
 export type ListedVault = ReturnType<typeof Listed.parse>["vaults"][number];
-export type Appended = "ok" | "stale" | "refused" | "unreachable";
+/** "left": the person to add is not in the company any more */
+export type Appended = "ok" | "stale" | "left" | "refused" | "unreachable";
+
+/** The server's answer when the person a member or a share is made for left the company */
+export const saysLeft = ({ status, json }: { status: number; json: unknown }) =>
+  status === 400 && (json as { error?: unknown } | undefined)?.error === "left";
 
 /** The server's answer at a limit: { error: "limit", limit: … } */
 const isLimit = (json: unknown) =>
@@ -73,6 +78,7 @@ export const vaultCalls = (call: Call) => ({
     const answer = await call("POST", `/api/vaults/${encodeBytes(entry.vaultId)}/log`, body, token);
     if (answer.status === 201) return "ok";
     if (answer.status === 409) return "stale";
+    if (saysLeft(answer)) return "left";
     return answer.status === 0 ? "unreachable" : "refused";
   },
 });

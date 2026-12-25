@@ -45,6 +45,7 @@ import { roleText } from "./vault-text.ts";
 const errorText = (error: ExitError) => {
   if (error === "stale") return m.vault_members_stale();
   if (error === "past") return m.vault_members_past();
+  if (error === "left") return m.vault_members_left();
   if (error === "uncertified-member") return m.vault_members_uncertified();
   if (error === "not-saved" || error === "rotation-due") return m.vault_members_rewrite_failed();
   return limitText(error) ?? m.vault_members_failed();

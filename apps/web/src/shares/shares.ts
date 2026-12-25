@@ -29,6 +29,7 @@ export type ShareError =
   | "locked"
   | "no-key"
   | "past"
+  | "left"
   | "unreachable"
   | "not-current"
   | "not-renewed";
@@ -126,7 +127,9 @@ export const shareWith = async (
   const key = keys.keyOf(vault.idText, entryIdText);
   if (!place || !key) return { ok: false, error: "no-key" };
   const share = makeShare(me.author, key.entryKey, person, place, { validUntil, time: seconds() });
-  return (await api.putShare(me.token, share)) ? { ok: true } : { ok: false, error: "unreachable" };
+  const stored = await api.putShare(me.token, share);
+  if (stored === "ok") return { ok: true };
+  return { ok: false, error: stored === "left" ? "left" : "unreachable" };
 };
 
 /**
@@ -168,7 +171,8 @@ export const revokeShare = async (
   const stored = await Promise.all(again.map((share) => api.putShare(me.token, share)));
   const deleted = await api.deleteShare(me.token, place.vaultId, place.entryId, recipient);
   if (!replaced) return { ok: false, error: "not-current" };
-  return stored.every(Boolean) && deleted ? { ok: true } : { ok: false, error: "unreachable" };
+  // Whoever left meanwhile needs no share any more
+  return !stored.includes("failed") && deleted ? { ok: true } : { ok: false, error: "unreachable" };
 };
 
 /** The name the company's member list gives an account, if any */

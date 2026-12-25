@@ -29,11 +29,13 @@ const alertClass = "rounded-lg border border-danger px-3 py-2 text-[13px] text-d
 const errorText = (error: ShareError) =>
   error === "past"
     ? m.vault_members_past()
-    : error === "not-renewed"
-      ? m.share_not_renewed()
-      : error === "not-current"
-        ? m.share_not_current()
-        : m.share_failed();
+    : error === "left"
+      ? m.share_left()
+      : error === "not-renewed"
+        ? m.share_not_renewed()
+        : error === "not-current"
+          ? m.share_not_current()
+          : m.share_failed();
 
 const ShareRow = (props: { name: string; share: Share; busy: boolean; onRemove: () => void }) => (
   <li class="flex flex-wrap items-center gap-2 px-3 py-2">

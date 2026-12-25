@@ -97,7 +97,11 @@ export const createHandover = (
               const me = props.session.opened()?.accountId;
               if (!me) return "create";
               const done = await runHandover(deps, handover(), customer, me);
-              if (!done.ok) return done.step;
+              if (!done.ok) {
+                if (done.step === "left" && done.vaultIdText)
+                  companies().keepFilled(done.vaultIdText);
+                return done.step;
+              }
               companies().endHandover();
               props.nav.go(`/vaults/${done.value.vaultIdText}`);
               return undefined;

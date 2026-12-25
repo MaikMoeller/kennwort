@@ -4,6 +4,10 @@
  */
 import { EntryRecord, encodeBytes, type Share, SharesWire, shareToWire } from "@kennwort/core";
 import type { Call } from "./api.ts";
+import { saysLeft } from "./vaults-api.ts";
+
+/** "left": the recipient is not in the company any more */
+type Stored = "ok" | "left" | "failed";
 
 const sharesPath = (vaultId: Uint8Array, entryId: Uint8Array) =>
   `/api/vaults/${encodeBytes(vaultId)}/entries/${encodeBytes(entryId)}/shares`;
@@ -14,9 +18,12 @@ const sharesOf = (answer: { status: number; json: unknown }) => {
 };
 
 export const shareCalls = (call: Call) => ({
-  putShare: async (token: string, share: Share) =>
-    (await call("PUT", sharesPath(share.vaultId, share.entryId), shareToWire(share), token))
-      .status === 200,
+  putShare: async (token: string, share: Share): Promise<Stored> => {
+    const path = sharesPath(share.vaultId, share.entryId);
+    const answer = await call("PUT", path, shareToWire(share), token);
+    if (answer.status === 200) return "ok";
+    return saysLeft(answer) ? "left" : "failed";
+  },
   entryShares: async (token: string, vaultId: Uint8Array, entryId: Uint8Array) =>
     sharesOf(await call("GET", sharesPath(vaultId, entryId), undefined, token)),
   deleteShare: async (

@@ -14,8 +14,10 @@ import { customers, type HandoverStep } from "./handover.ts";
 
 const stepText = (step: HandoverStep) =>
   ({
+    gone: m.handover_failed_gone(),
     create: m.handover_failed_create(),
     entries: m.handover_failed_entries(),
+    left: m.handover_failed_left(),
     customer: m.handover_failed_customer(),
     role: m.handover_failed_role(),
   })[step];

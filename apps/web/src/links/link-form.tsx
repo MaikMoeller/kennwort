@@ -65,6 +65,8 @@ const Select = (props: {
  */
 export const LinkOptionsForm = (props: {
   busy: boolean;
+  /** Nothing to make a link of any more */
+  disabled?: boolean | undefined;
   onSubmit: (options: LinkOptions) => void;
   children?: JSX.Element;
 }) => {
@@ -107,7 +109,7 @@ export const LinkOptionsForm = (props: {
         onInput={(event) => setPassphrase(event.currentTarget.value)}
       />
       <DialogFooter>
-        <Button type="submit" variant="primary" disabled={props.busy}>
+        <Button type="submit" variant="primary" disabled={props.busy || props.disabled}>
           {props.busy ? m.working() : m.link_create()}
         </Button>
       </DialogFooter>

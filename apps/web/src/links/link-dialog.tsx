@@ -5,7 +5,7 @@
 import type { ShownEntry } from "@kennwort/client/entries/entries.ts";
 import { linkContentOfEntry } from "@kennwort/core";
 import { Dialog, m } from "@kennwort/ui";
-import { createSignal, Show } from "solid-js";
+import { createSignal, Show, untrack } from "solid-js";
 import { LinkOptionsForm, MadeLinkView, makeErrorText } from "./link-form.tsx";
 import {
   type LinkOptions,
@@ -15,12 +15,25 @@ import {
   makeLink,
 } from "./links.ts";
 
-export const LinkDialog = (props: { entry: ShownEntry; deps: MakeDeps; onClose: () => void }) => {
+export const LinkDialog = (props: {
+  entry: ShownEntry;
+  /** Deleted, or taken away, while the dialog was open: no link of it any more */
+  gone?: boolean;
+  deps: MakeDeps;
+  onClose: () => void;
+}) => {
   const [busy, setBusy] = createSignal(false);
   const [error, setError] = createSignal<MakeError>();
   const [made, setMade] = createSignal<MadeLink>();
   const content = () => linkContentOfEntry(props.entry);
+  /** What the link would have carried when the dialog opened */
+  const first = untrack(() => JSON.stringify(content()));
+  const note = () => {
+    if (props.gone) return m.link_gone();
+    return JSON.stringify(content()) === first ? undefined : m.link_changed();
+  };
   const submit = async (options: LinkOptions) => {
+    if (props.gone) return;
     setBusy(true);
     const result = await makeLink(props.deps, content(), options);
     setBusy(false);
@@ -41,7 +54,11 @@ export const LinkDialog = (props: { entry: ShownEntry; deps: MakeDeps; onClose: 
             when={content().fields.length > 0}
             fallback={<p class="text-[13px] text-muted-foreground">{m.link_nothing()}</p>}
           >
-            <LinkOptionsForm busy={busy()} onSubmit={(options) => void submit(options)}>
+            <LinkOptionsForm
+              busy={busy()}
+              disabled={props.gone}
+              onSubmit={(options) => void submit(options)}
+            >
               <p class="text-[13px]">
                 {m.link_fields({
                   fields: content()
@@ -49,6 +66,13 @@ export const LinkDialog = (props: { entry: ShownEntry; deps: MakeDeps; onClose: 
                     .join(", "),
                 })}
               </p>
+              <Show when={note()}>
+                {(text) => (
+                  <p role="status" class="text-[13px] font-medium">
+                    {text()}
+                  </p>
+                )}
+              </Show>
               <Show when={error()}>
                 {(e) => (
                   <p

@@ -63,7 +63,7 @@ export const shareServer = (
       );
       if (same >= 0) shares.splice(same, 1);
       shares.push(share);
-      return true;
+      return "ok";
     },
     entryShares: async (_t, vaultId, entryId) =>
       shares.filter((s) => place(s) === at(vaultId, entryId)),

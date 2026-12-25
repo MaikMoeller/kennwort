@@ -1,4 +1,5 @@
 import { createEntryStore } from "@kennwort/client/entries/entry-store.ts";
+import type { ShareApi } from "@kennwort/client/session/shares-api.ts";
 import { loadVaults } from "@kennwort/client/vaults/vaults.ts";
 import { idKey } from "@kennwort/core";
 import { setLocale } from "@kennwort/ui";
@@ -20,7 +21,11 @@ afterEach(() => {
 const colleagueChosen = async () => {
   setLocale("de", { reload: false });
   const w = await sparkasseInBuero();
-  const api = { ...w.api, ...w.shares.api };
+  const api = {
+    ...w.api,
+    ...w.shares.api,
+    putShare: (...share: Parameters<ShareApi["putShare"]>) => w.shares.api.putShare(...share),
+  };
   const [vaults, setVaults] = createSignal<VaultsShown>({ state: "ready", ...w.loaded });
   const sharing = createSharing(api, w.c.session, w.store);
   const stored = w.store.entries()[0];
@@ -111,4 +116,16 @@ it("shares with nobody once the chosen person left the company, as the empty cho
   await reload(chosen);
   expect(select()?.value).toBe("");
   expect(button()?.disabled).toBe(true);
+});
+
+it("says that the chosen person is no longer in the company when the server refuses them", async () => {
+  const { w, root, button } = await colleagueChosen();
+  w.shares.api.putShare = async () => "left";
+  button()?.click();
+  await vi.waitFor(() => {
+    flush();
+    expect(root.querySelector('[role="alert"]')?.textContent).toBe(
+      "Diese Person ist nicht mehr in der Firma.",
+    );
+  });
 });
