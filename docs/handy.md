@@ -172,6 +172,19 @@ app or website; it is saved only when you tap **Save** there.
 Kennwort does not fill in one-time codes; you copy those from
 the entry.
 
+### Scanning QR codes with the camera { #kamera }
+
+Where Kennwort reads a QR code, for a [one-time code](eintraege.md#einmalcodes-totp) or the
+[export from Google Authenticator](import-export.md), you tap **Use camera** and Android asks once whether
+the app may use it. The picture stays on the phone and is not saved. The app never asks for the microphone.
+
+If you refuse, Kennwort says so, and you take a picture or screenshot of the code with **Choose image** instead.
+From Android 11 on, Android does not ask again after two refusals; on Android 8 to 10 it asks each time until
+you tick **Don't ask again**. After that you allow it under **Settings → Apps → Kennwort → Permissions →
+Camera**. A phone without a camera can install the app as well.
+
+For [connecting a new device](konto.md#neues-gerat-verbinden) the app has no scanner of its own: you paste the link.
+
 ### Clipboard and screen protection { #zwischenablage-und-bildschirmschutz }
 
 If you copy a password, a one-time code or another field, Kennwort clears the
@@ -274,6 +287,15 @@ Fingerprint and face need a real phone with Android 11 or later, too. A person c
     `PASSPHRASE_EVERY_MS` in `apps/web/src/mobile/biometric.ts` set to a few minutes: it asks for the
     passphrase after that. This checks the rule on the phone, not the number; a test checks the 7 days.
     Otherwise leave the phone on for 7 days without typing the passphrase.
+
+The camera and links to websites need a real phone as well. A person checks before a release:
+
+1. Edit a login, tap **Scan QR code → Use camera**: Android asks, and after allowing it the picture appears and
+   a setup code is read. Close the dialog: Android's camera dot goes out.
+2. Take the permission away in Android's settings, scan again and refuse twice (Android 11 or later):
+   each time the message appears, and **Choose image** reads a screenshot of the code. A third time the message comes without a question.
+3. Allow it again in the settings: the camera works without another question.
+4. Tap the website of an entry: it opens in the phone's browser, and Kennwort stays as it was.
 
 ### iOS on a Mac { #ios-auf-einem-mac }
 

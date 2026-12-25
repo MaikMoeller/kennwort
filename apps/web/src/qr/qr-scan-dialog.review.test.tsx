@@ -77,6 +77,20 @@ const show = () => {
 };
 
 describe("QrScanDialog (review)", () => {
+  it("says that the camera was refused and leaves choosing an image", async () => {
+    source.openCamera.mockResolvedValue(undefined);
+    const { root, cameraButton } = show();
+    cameraButton()?.click();
+    await vi.waitFor(() => {
+      flush();
+      expect(root.querySelector('[role="alert"]')?.textContent).toBe(
+        "Kennwort darf die Kamera nicht verwenden. Wähle stattdessen einen Screenshot.",
+      );
+    });
+    expect(root.querySelector('input[type="file"][accept="image/*"]')).not.toBeNull();
+    expect(cameraButton()?.disabled).toBe(false);
+  });
+
   it("stops the camera that opens only after the dialog was closed", async () => {
     const camera = deferred<MediaStream | undefined>();
     source.openCamera.mockReturnValue(camera.promise);

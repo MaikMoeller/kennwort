@@ -89,6 +89,11 @@ passkeys and to warn you. Its use of information complies with the
 including the Limited Use requirements: nothing is sold, used for advertising or creditworthiness, passed on
 to others or read by people at Kennwort.
 
+## The Android app { #android-app }
+
+The [Android app](handy.md#die-app) sends data only to your Kennwort server, too. It uses the camera only while you
+scan a QR code, after Android has asked you. The picture is read on the phone; it is neither saved nor sent.
+
 ## Download data { #daten-herunterladen }
 
 Under **Settings → Privacy → Download data** you download everything the server stores about your

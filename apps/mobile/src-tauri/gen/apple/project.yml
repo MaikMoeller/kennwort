@@ -44,6 +44,8 @@ targets:
       path: kennwort_mobile_iOS/Info.plist
       properties:
         LSRequiresIPhoneOS: true
+        # The QR scan (camera.rs); iOS shows it when it asks
+        NSCameraUsageDescription: Kennwort uses the camera to scan QR codes. The picture stays on this device.
         UILaunchStoryboardName: LaunchScreen
         UIRequiredDeviceCapabilities: [arm64, metal]
         UISupportedInterfaceOrientations:

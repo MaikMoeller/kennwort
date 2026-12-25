@@ -54,12 +54,13 @@ jobs:
       - run: bun run --cwd apps/mobile android:debug
       # #200: backup.test.ts once more, now on the manifest Gradle merged from the app's and its
       # libraries' and packed into the APK: no backup, no device transfer
-      - name: Backup rules in the merged manifest
+      # The same for camera.test.ts: no library makes the camera required or adds the microphone
+      - name: Backup and camera rules in the merged manifest
         run: |
           merged=$(find apps/mobile/src-tauri/gen/android/app/build/intermediates -path '*merged_manifest*' -name AndroidManifest.xml)
           test -n "$merged"
           for manifest in $merged; do
-            KENNWORT_ANDROID_MANIFEST="$PWD/$manifest" bunx vitest run apps/mobile/src/backup.test.ts
+            KENNWORT_ANDROID_MANIFEST="$PWD/$manifest" bunx vitest run apps/mobile/src/backup.test.ts apps/mobile/src/camera.test.ts
           done
       # K-802: the JVM unit tests of the Kotlin autofill logic (field detection, target, nothing
       # filled without an answer for exactly the pending request); after the APK build, which
