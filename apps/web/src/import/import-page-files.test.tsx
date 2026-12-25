@@ -64,6 +64,7 @@ const chosen = (o: Office, format: string) => {
   const deps = {
     vaults: () => [{ idText: o.books, name: "Buchhaltung" }],
     existing: () => [],
+    settled: () => true as const,
     save: () => o.store.saveImport,
     files: {
       connection: () => connectionOf(o),

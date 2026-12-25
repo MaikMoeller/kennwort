@@ -57,6 +57,7 @@ const show = (entries: ImportedEntry[], existing: Comparable[]) => {
         passkeysLeftOut={0}
         vaults={[{ idText: "buero", name: "Büro" }]}
         existing={() => existing}
+        settled={() => true}
         canWrite={true}
         onImport={(_, writes) => imported.push(writes)}
         onBack={() => {}}
@@ -145,6 +146,7 @@ it("never imports into another vault by itself when the one shown goes away (#27
         passkeysLeftOut={0}
         vaults={vaults()}
         existing={() => []}
+        settled={() => true}
         canWrite={true}
         onImport={(vault) => imported.push(vault)}
         onBack={() => {}}

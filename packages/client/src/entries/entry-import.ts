@@ -10,6 +10,7 @@
  * brings files uploads them first, for an entry ID it chose, and gives the fields that name them.
  */
 import {
+  AT_ONCE,
   addTotp,
   bytes,
   type Device,
@@ -61,7 +62,7 @@ const targetOf = (write: ImportWrite) => {
 };
 
 export const entryImport = (writeNow: WriteNow) => ({
-  /** New entries and codes in one sync */
+  /** New entries and codes in one sync, a few on their way at once (issue #339) */
   saveImport: async (
     vaultIdText: string,
     writes: readonly ImportWrite[],
@@ -79,7 +80,7 @@ export const entryImport = (writeNow: WriteNow) => ({
         if (next !== d) written.push(id);
         return next;
       }, device);
-    const done = await writeNow(vaultIdText, entryIds, queue);
+    const done = await writeNow(vaultIdText, entryIds, queue, undefined, AT_ONCE);
     if (!done.ok) return done;
     const { unsaved, limit } = done.value;
     const left = new Set(unsaved.map(idKey));

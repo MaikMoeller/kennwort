@@ -6,10 +6,12 @@
  */
 import type { LogState, Trust } from "../membership/verify-log.ts";
 import { idKey } from "../membership/verify-log.ts";
+import { atOnce } from "./at-once.ts";
 import { pushNaming } from "./attachment-claims.ts";
 import { markForChange, marksOf, settleMarks, withMarks } from "./change-marks.ts";
 import { type EntryContent, mergeContent } from "./content.ts";
 import type { PushRefusal, SyncServer } from "./memory-server.ts";
+import { newestOf } from "./newest.ts";
 import {
   type AcceptError,
   type Author,
@@ -20,6 +22,7 @@ import {
   sealTombstone,
   type VaultKeyring,
 } from "./record.ts";
+import { allRefused, refusedAbove } from "./refusals.ts";
 import { taking } from "./take.ts";
 import { inTurns } from "./turns.ts";
 import { joined } from "./waiting.ts";
@@ -275,29 +278,6 @@ const contentFor = (op: Pending, ctx: SyncContext, current: Known | undefined) =
     );
 };
 
-/** Every refusal once, from all pulls of one sync: a server must not hide one behind a retry */
-const allRefused = (lists: Refused[][]) => {
-  const seen = new Set<string>();
-  return lists.flat().filter((refusal) => {
-    const key = `${idKey(refusal.entryId)}:${refusal.version}:${refusal.error}`;
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-};
-
-/**
- * The highest version of the entry the device refused as written by someone who may not edit: a
- * re-save goes above it, or it would stay the newest version for good (P-09)
- */
-const refusedAbove = (refused: readonly Refused[], entryId: Uint8Array) =>
-  Math.max(
-    0,
-    ...refused
-      .filter((r) => r.error === "not-editor" && idKey(r.entryId) === idKey(entryId))
-      .map((r) => r.version),
-  );
-
 /**
  * Whether a change has nothing left to write. A tombstone: the device does not know the entry,
  * someone else deleted it meanwhile, or took it back out of the trash it was deleted from. Anything
@@ -335,65 +315,73 @@ const nextVersion = (
   return { record: sealRecord(author, ring, op.entryId, version, content, lastSeen, key), known };
 };
 
-/** Pushes one change as the next version, pulling and merging again when someone was faster */
+/** One sync: what the device knows by now, for every change under way, and all that was refused */
+type Run = { state: Pulled; seen: Refused[][] };
+
+const knowing = (run: Run, known: Map<string, Known>, refused = run.state.refused) => {
+  run.state = { ...run.state, device: { ...run.state.device, known }, refused };
+};
+
+/**
+ * Pushes one change as the next version, pulling and merging again when someone was faster; not once
+ * a change next to it has `failed`, which ends the sync as a whole
+ */
 const pushChange = async (
-  start: Pulled,
+  run: Run,
   op: Pending,
   server: SyncServer,
   ctx: SyncContext,
-  seen: Refused[][],
   locked: (() => boolean) | undefined,
-) => {
-  let state = start;
-  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
-    const current = state.device.known.get(idKey(op.entryId));
-    if (isSettled(op, current)) return { state, done: true, settled: true };
-    const version = Math.max(current?.version ?? 0, refusedAbove(state.refused, op.entryId)) + 1;
+  failed: () => boolean,
+): Promise<{ op: Pending; done: boolean; settled?: true; limit?: PushRefusal }> => {
+  for (let attempt = 0; attempt < MAX_ATTEMPTS && !failed(); attempt++) {
+    const { device, refused } = run.state;
+    const current = device.known.get(idKey(op.entryId));
+    if (isSettled(op, current)) return { op, done: true, settled: true };
+    const version = Math.max(current?.version ?? 0, refusedAbove(refused, op.entryId)) + 1;
     assertUnlocked(locked);
     const next = nextVersion(op, ctx, current, version);
     const pushed = await pushNaming(server, next.record, next.known.content, current?.content);
     if (pushed.ok) {
-      const known = new Map(state.device.known).set(idKey(op.entryId), next.known);
-      return { state: { ...state, device: { ...state.device, known } }, done: true };
+      knowing(run, new Map(run.state.device.known).set(idKey(op.entryId), next.known));
+      return { op, done: true };
     }
     // No conflict to pull and merge: the server takes no such record, whatever its version
-    if ("refused" in pushed) return { state, done: false, limit: pushed.refused };
-    state = await pull(state.device, server, ctx, locked);
-    seen.push(state.refused);
+    if ("refused" in pushed) return { op, done: false, limit: pushed.refused };
+    const again = await pull(run.state.device, server, ctx, locked);
+    // Changes next to this one may have been stored while it pulled: the answer may not have them
+    knowing(run, newestOf(run.state.device.known, again.device.known), again.refused);
+    run.seen.push(again.refused);
   }
-  return { state, done: false };
+  return { op, done: false };
 };
 
 /**
  * Pulls, then pushes every queued change; what the server keeps refusing stays queued. Once `locked`
- * holds it opens, seals and sends nothing more and rejects (P-03).
+ * holds it opens, seals and sends nothing more and rejects (P-03). One change goes out after the
+ * other, or `most` at once: each is of another entry.
  */
 export const sync = async (
   device: Device,
   server: SyncServer,
   ctx: SyncContext,
   locked?: () => boolean,
+  most = 1,
 ): Promise<Pulled> => {
-  let state: Pulled = await pull(device, server, ctx, locked);
+  const state = await pull(device, server, ctx, locked);
   // Never a new version under a key the log has moved on from: whoever left may hold it (E-26)
   if (ctx.ring.epoch !== ctx.log.epoch) return { ...state, blocked: "stale-key" };
   // Nor under the current key while a rotation is due: whoever left holds that one too (P-11)
   if (ctx.log.rotationDue) return { ...state, blocked: "rotation-due" };
-  const seen = [state.refused];
-  const left: Pending[] = [];
-  const limits: PushRefusal[] = [];
-  const settled: Uint8Array[] = [];
-  for (const op of state.device.queue) {
-    const result = await pushChange(state, op, server, ctx, seen, locked);
-    state = result.state;
-    if (!result.done) left.push(op);
-    if (result.limit) limits.push(result.limit);
-    if (result.settled) settled.push(op.entryId);
-  }
-  const [limit] = limits;
+  const run: Run = { state, seen: [state.refused] };
+  const ended = await atOnce(device.queue, most, (op, failed) =>
+    pushChange(run, op, server, ctx, locked, failed),
+  );
+  const limit = ended.find((e) => e.limit)?.limit;
+  const settled = ended.filter((e) => e.settled).map((e) => e.op.entryId);
   return {
-    device: { ...state.device, queue: left },
-    refused: allRefused(seen),
+    device: { ...run.state.device, queue: ended.filter((e) => !e.done).map((e) => e.op) },
+    refused: allRefused(run.seen),
     ...(limit ? { limit } : {}),
     ...(settled.length > 0 ? { settled } : {}),
   };

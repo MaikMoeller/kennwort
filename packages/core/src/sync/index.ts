@@ -1,4 +1,6 @@
 /** Entries on the device and on the server: sealing, syncing, trash, shares, attached files */
+
+export { AT_ONCE } from "./at-once.ts";
 export {
   type Attachment,
   attachFile,
@@ -74,6 +76,7 @@ export {
   type SyncServer,
 } from "./memory-server.ts";
 export { leaving, moveIn, moveOn } from "./move.ts";
+export { newestOf } from "./newest.ts";
 export {
   type AcceptError,
   type Author,

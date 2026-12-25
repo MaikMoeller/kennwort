@@ -10,13 +10,14 @@ import type { SaveError, Sending, SyncDevice, VaultState } from "./entry-store.t
 /**
  * Writes a change to several entries in one sync; gives the device, the entries the server did not
  * take, those whose change ended without a write of this device and the limit of the server that
- * kept one of them out, if any (#181)
+ * kept one of them out, if any (#181). One entry goes out after the other, or `most` at once
  */
 export type WriteNow = (
   vaultIdText: string,
   entryIds: readonly Uint8Array[],
   change: (device: Device) => Device,
   sending?: Sending,
+  most?: number,
 ) => Promise<
   | {
       ok: true;
@@ -44,13 +45,13 @@ export const writesNow = (deps: {
   ready: () => boolean;
   syncDevice: SyncDevice;
 }) => {
-  const writeNow: WriteNow = async (vaultIdText, entryIds, change, sending) => {
+  const writeNow: WriteNow = async (vaultIdText, entryIds, change, sending, most) => {
     const state = deps.current(vaultIdText);
     if (!state || !deps.ready()) return { ok: false, error: "unreachable" };
     if (state.vault.role === "read") return { ok: false, error: "read-only" };
     // Whoever left still holds the current key until a manager rotates it
     if (state.vault.log.rotationDue) return { ok: false, error: "rotation-due" };
-    const synced = await deps.syncDevice(state, change, sending);
+    const synced = await deps.syncDevice(state, change, sending, most);
     if (typeof synced === "string") return { ok: false, error: synced };
     const { device, limit, settled = [] } = synced;
     const refused = new Set(device.queue.map((op) => idKey(op.entryId)));

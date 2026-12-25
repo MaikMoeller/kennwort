@@ -49,6 +49,11 @@ export type ImportDeps = {
   vaults: () => TargetVault[];
   /** What the vault's entries are compared by for duplicates and codes (K-503 Teil 2) */
   existing: (vaultIdText: string) => Comparable[];
+  /**
+   * Whether `existing` has all that is stored: after a lost answer the vault is pulled first. False
+   * if the server does not answer
+   */
+  settled: (vaultIdText: string) => true | Promise<boolean>;
   /** Writes a batch through the entry store; missing while offline */
   save: () => ((vaultIdText: string, batch: ImportWrite[]) => ReturnType<SaveBatch>) | undefined;
   /** How the files of an export get into the vault */
@@ -332,6 +337,7 @@ export const ImportPage = (props: { nav: Navigation; deps: ImportDeps }) => {
               passkeysLeftOut={preview().passkeysLeftOut}
               vaults={props.deps.vaults()}
               existing={props.deps.existing}
+              settled={props.deps.settled}
               canWrite={props.deps.save() !== undefined}
               source={preview().source}
               lockMinutes={props.deps.files.lock?.minutes()}

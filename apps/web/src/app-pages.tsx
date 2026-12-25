@@ -102,7 +102,7 @@ export const importPage =
     store: VaultStore,
     entries: () => ShownEntry[],
     files: ImportDeps["files"],
-    save: ImportDeps["save"],
+    { save, settled }: Pick<ImportDeps, "save" | "settled">,
   ) =>
   () => {
     const deps: ImportDeps = {
@@ -110,6 +110,7 @@ export const importPage =
       existing: (vaultIdText) => entries().filter((e) => e.vault === vaultIdText),
       files,
       save,
+      settled,
     };
     return <ImportPage nav={nav} deps={deps} />;
   };

@@ -47,6 +47,7 @@ const deps = (over: Partial<ImportDeps> = {}) => {
   const all: ImportDeps = {
     vaults: () => VAULTS,
     existing: () => [],
+    settled: () => true as const,
     save: () => save,
     files: { connection: () => undefined, addFile: async () => ({ ok: false }) },
     ...over,

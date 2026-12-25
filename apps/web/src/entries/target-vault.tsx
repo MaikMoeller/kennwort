@@ -43,6 +43,7 @@ export const TargetChoice = (props: {
   target: ReturnType<typeof createTarget>;
   /** What to say when there is no vault to choose either */
   none: string;
+  disabled?: boolean | undefined;
 }) => (
   <div class="grid content-start gap-1">
     <Choice
@@ -51,6 +52,7 @@ export const TargetChoice = (props: {
       options={props.target.vaults().map((v) => ({ value: v.idText, label: v.name }))}
       onChange={props.target.choose}
       unset={m.target_vault_unset()}
+      disabled={props.disabled}
     />
     <Show when={props.target.missing()}>
       <p role="alert" class="text-[13px] text-danger">

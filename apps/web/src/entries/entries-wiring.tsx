@@ -11,7 +11,7 @@ import {
   type StoredEntry,
   shown,
 } from "@kennwort/client/entries/entries.ts";
-import { gatherChanges, namingLost } from "@kennwort/client/entries/entry-live.ts";
+import { gatherChanges } from "@kennwort/client/entries/entry-live.ts";
 import type { EntryCopy } from "@kennwort/client/entries/entry-servers.ts";
 import { createEntryStore, type ServerFor } from "@kennwort/client/entries/entry-store.ts";
 import { newTries, saveTry, type Tries } from "@kennwort/client/entries/save-tries.ts";
@@ -121,15 +121,30 @@ const shownOnce = () => {
   };
 };
 
-/** The entries and what to call when a vault has changed: by the live channel, or a lost answer */
-const liveStore = (serverFor: ServerFor, session: Session, copy?: EntryCopy) => {
-  const vaultChanged = gatherChanges((vaultIdText) => store.pullVault(vaultIdText));
-  const store = createEntryStore(namingLost(serverFor, vaultChanged), session, copy);
-  return { store, live: { vaultChanged, pullVault: store.pullVault } };
+/**
+ * The store, which pulls a vault anew once a write to it has ended without an answer: the server may
+ * have stored it, and its live channel tells every session but the one that wrote
+ */
+export const pullingStore = (serverFor: ServerFor, session: Session, copy?: EntryCopy) => {
+  const store = createEntryStore(
+    serverFor,
+    session,
+    copy,
+    (idText) => void store.pullVault(idText),
+  );
+  return store;
 };
 
+/** The import, and the live channel's news (P-21): a vault pulled anew, a burst of changes at once */
+const importAndLive = (store: ReturnType<typeof createEntryStore>) => ({
+  saveImport: store.saveImport,
+  settled: store.settled,
+  vaultChanged: gatherChanges(store.pullVault),
+  pullVault: store.pullVault,
+});
+
 export const createEntries = (serverFor: ServerFor, session: Session, copy?: EntryCopy) => {
-  const { store, live } = liveStore(serverFor, session, copy);
+  const store = pullingStore(serverFor, session, copy);
   const cutSave = createCutSave(session);
   const conflict = createConflictNotice();
   const [editing, setEditing] = createSignal<Editing>();
@@ -203,8 +218,6 @@ export const createEntries = (serverFor: ServerFor, session: Session, copy?: Ent
     moveEntries: store.moveEntries,
     /** Deletes for good what lay in the trash for longer than it keeps entries */
     purgeExpired: store.purgeExpired,
-    /** The live channel names a vault (P-21): pulled anew, a burst of changes at once */
-    ...live,
     /** The vaults and entries as this device knows them, for the exit report */
     seen: store.seen,
     /** Names an uploaded file in its entry, takes one out, and ticks one off (#195, P-29) */
@@ -221,7 +234,7 @@ export const createEntries = (serverFor: ServerFor, session: Session, copy?: Ent
     /** Whether the editor is open, so the frame shows it in the entry pane */
     editing: () => editing() !== undefined,
     /** New entries and codes for logins from an import, a batch in one sync (K-501, K-503) */
-    saveImport: store.saveImport,
+    ...importAndLive(store),
     startNew: () => setEditing(newOf(newInput("login"))),
     /** A login to save from the mobile app's autofill (K-802): saved only from the editor */
     startNewLogin: (login: LoginInput) => setEditing(newOf(loginInput(login))),
