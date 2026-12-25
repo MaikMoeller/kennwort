@@ -187,9 +187,9 @@ describe("confirm", () => {
     expect(state.ok && state.value.invitations).toEqual({
       [encodeBytes(invitation.id)]: encodeBytes(row.id),
     });
-    // Jonas's own came with the load before; Anna's stay with the invitation as well (#247)
+    // Jonas's own came with the load before (#247)
     expect(state.ok && Object.keys(state.value.bundles).sort()).toEqual(
-      [row.id, invitation.id, c.opened.accountId].map(encodeBytes).sort(),
+      [encodeBytes(row.id), encodeBytes(c.opened.accountId)].sort(),
     );
     expect(c.session.opened()?.state.invitations).toEqual({
       [encodeBytes(invitation.id)]: encodeBytes(row.id),

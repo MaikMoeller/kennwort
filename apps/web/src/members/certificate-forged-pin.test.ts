@@ -3,6 +3,8 @@
 // a later certificate Sandra made with that old root for keys of her own. Once Jonas has confirmed
 // the new root, nothing Sandra signed may count: with Anna's old invitation link and the same keys
 // the server must not get a certificate from him under the new root. He confirmed Anna's own keys.
+// An account's ID and an invitation's look alike, so a certificate for an "account" with the ID of
+// Anna's invitation must not help either.
 import { confirmRootChange } from "@kennwort/client/root/root-change.ts";
 import {
   certify,
@@ -17,7 +19,14 @@ import {
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { derive } from "../session/session.test-kit.ts";
 import type { Opened } from "../session/session.ts";
-import { annaRow, jonasCompany, loadListed, ownerRow, server } from "./members.test-kit.ts";
+import {
+  annaRow,
+  jonasCompany,
+  loadListed,
+  ownerRow,
+  type Row,
+  server,
+} from "./members.test-kit.ts";
 import { adoptRoot, confirm, loadMembers, type MembersDeps } from "./members.ts";
 
 const START = Date.UTC(2026, 11, 24, 9);
@@ -31,12 +40,15 @@ const at = (minutes: number) => {
   return ms / 1000;
 };
 
-it("certifies no keys the replaced root signed for a member whose own keys it confirmed", async () => {
+it.each([
+  ["for her", false],
+  ["for her and for an account named like her invitation", true],
+])("certifies no keys the replaced root signed %s", async (_name, invitationToo) => {
   const jonas = await jonasCompany();
   const oldRoot = jonas.opened.state.rootSecretKey as Uint8Array;
   const { companyId } = jonas.certificate;
   const { row, invitation } = annaRow(jonas);
-  const rows = [ownerRow(jonas), row];
+  const rows: Row[] = [ownerRow(jonas), row];
   const s = server(jonas, rows);
   const grants = new Map<string, Uint8Array>();
   const api: MembersDeps = {
@@ -76,21 +88,29 @@ it("certifies no keys the replaced root signed for a member whose own keys it co
     emptyState(jonas.opened.state.rootFingerprint),
     { derive },
   );
-  const bundle = {
-    accountId: row.id,
-    xwingPublicKey: upload.xwingPublicKey,
-    edPublicKey: upload.edPublicKey,
+  const keys = { xwingPublicKey: upload.xwingPublicKey, edPublicKey: upload.edPublicKey };
+  const later = at(20);
+  const forge = (accountId: Uint8Array): Row => {
+    const unsigned = { ...keys, accountId, companyId, role: "member" as const, issuedAt: later };
+    return {
+      ...row,
+      ...keys,
+      id: accountId,
+      invitation: null,
+      certificate: certify(oldRoot, unsigned),
+    };
   };
-  const forged = certify(oldRoot, { ...bundle, companyId, role: "member", issuedAt: at(20) });
-  rows[1] = { ...row, ...bundle, certificate: forged, invitation: null };
+  rows[1] = forge(row.id);
+  if (invitationToo) rows[2] = forge(invitation.id);
   await members();
 
   // Now it shows the change; Jonas compares the code with Petra, confirms and takes the new root
   at(30);
   await s.api.replaceRoot("t", rotation);
-  const mac = invitationMac(invitation.secret, invitation.id, bundle);
+  const mac = invitationMac(invitation.secret, invitation.id, { accountId: row.id, ...keys });
   const { id, sealedSecret } = invitation;
-  rows[1] = { ...row, ...bundle, invitation: { id, sealedSecret, mac } };
+  rows.length = 1;
+  rows[1] = { ...row, ...keys, invitation: { id, sealedSecret, mac } };
   const opened = jonas.session.opened() as Opened;
   const changed = await loadMembers(api, opened, jonas.session.updateState);
   if (changed.ok || changed.error !== "root-change") throw new Error("no change to confirm");
