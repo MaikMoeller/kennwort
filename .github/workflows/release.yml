@@ -90,10 +90,10 @@ jobs:
           set -euo pipefail
           mkdir -p release
           for target in linux-x64 linux-arm64; do
-            bun build --compile --minify --target="bun-$target" apps/server/src/main.ts --outfile "release/kennwort-server-$VERSION-$target"
+            bun build --compile --minify --no-compile-autoload-dotenv --no-compile-autoload-bunfig --target="bun-$target" apps/server/src/main.ts --outfile "release/kennwort-server-$VERSION-$target"
           done
           for target in linux-x64 linux-arm64 darwin-x64 darwin-arm64 windows-x64; do
-            bun build --compile --minify --target="bun-$target" apps/cli/src/main.ts --outfile "release/kennwort-$VERSION-$target"
+            bun build --compile --minify --no-compile-autoload-dotenv --no-compile-autoload-bunfig --target="bun-$target" apps/cli/src/main.ts --outfile "release/kennwort-$VERSION-$target"
           done
       - name: Web build as an archive that is the same on every build
         run: |

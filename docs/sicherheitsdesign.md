@@ -3615,7 +3615,10 @@ members with the role “edit” or “manage”. Otherwise colleagues without a
 see how many entries a vault has and when they change, or block the next real change with versions that every
 client discards. An open live stream checks the
 membership anew before every message and every ping and ends as soon as someone has been removed or
-their time has expired. The stand-in (`packages/core/src/standin/`) checks the same and accepts
+their time has expired. A sender decides how long the body of a request takes. So every route that takes one
+checks the session, the exit from the company and the role again once the body is there, in the same step
+as it writes; the check before it only spares the server bodies it would refuse anyway
+(`apps/server/src/tenancy/after-body.ts`). The stand-in (`packages/core/src/standin/`) checks the same and accepts
 log entries like the server: It runs `verifyLog` with the root key, the certificates and the
 clock of the company that it is given, accepts the genesis only from the account that created the vault,
 after that requires a manager by its clock, accepts a

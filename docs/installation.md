@@ -167,6 +167,7 @@ and is signed with the test key: good for trying out, not for production.
 The release contains `kennwort-server-<version>-linux-x64` and `-linux-arm64` as well as the web build
 as `kennwort-web-<version>.tar.gz`. You start the server with the same environment variables,
 for example as a systemd service under a user of its own, with `KENNWORT_WEB_ROOT` pointing to the unpacked
-web build and a reverse proxy in front.
+web build and a reverse proxy in front. The server reads settings only from its environment, not from an `.env`
+in its folder; under systemd, `EnvironmentFile=` names such a file.
 
 Next: [Backups](backup.md) and [Updates](updates.md).

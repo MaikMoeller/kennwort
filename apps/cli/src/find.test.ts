@@ -81,6 +81,13 @@ describe("which entry get means", () => {
     expect(findEntry(entries, "WLAN")).toEqual({ ok: false, error: "not-found" });
   });
 
+  it("takes what is written like an ID only as one, never as a title", () => {
+    const id = "Jd8vEjRWeJCrze8SNFZ4kA";
+    const named = { ...wlan, id: "id-other", title: id };
+    expect(findEntry([...entries, named], id)).toEqual({ ok: false, error: "no-such-entry-id" });
+    expect(findEntry([named, { ...datev, id }], id)).toEqual({ ok: true, value: { ...datev, id } });
+  });
+
   it("names the candidates when two entries share the title", () => {
     const twin = { ...wlan, id: "id-wlan-2" };
     expect(findEntry([...entries, twin], "WLAN Büro")).toEqual({

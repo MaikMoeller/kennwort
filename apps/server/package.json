@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "bun --watch src/main.ts",
-    "build": "bun build --compile --minify src/main.ts --outfile dist/kennwort-server",
+    "build": "bun build --compile --minify --no-compile-autoload-dotenv --no-compile-autoload-bunfig src/main.ts --outfile dist/kennwort-server",
     "test": "bun test",
     "smoke": "bun scripts/smoke.ts",
     "load": "bun scripts/load.ts",

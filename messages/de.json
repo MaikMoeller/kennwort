@@ -1266,6 +1266,7 @@
   "cli_error_logout_failed": "{path} ließ sich nicht löschen.",
   "cli_error_no_matches": "Keine Treffer.",
   "cli_error_not_found": "Kein Eintrag mit dieser ID oder diesem Titel: {value}. Suchen mit kennwort search",
+  "cli_error_no_such_entry_id": "{value} wurde als ID gelesen, und kein Eintrag hat sie. Ist es ein Titel, nimm die ID des Eintrags: kennwort search zeigt sie.",
   "cli_error_ambiguous": "Mehrere Einträge heißen „{value}“. Nimm die ID:",
   "cli_error_no_field": "Der Eintrag hat kein solches Feld: {value}. Felder: {fields}",
   "cli_error_empty_field": "Das Feld ist leer.",

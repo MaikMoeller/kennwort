@@ -8,6 +8,7 @@
 import type { ShownEntry, ShownField } from "@kennwort/client/entries/entries.ts";
 import { folded } from "@kennwort/client/search.ts";
 import { isAttachment, totpCode } from "@kennwort/core";
+import { isId } from "./id.ts";
 
 /** What the search compares the query with: title, username and every address */
 const searched = (entry: ShownEntry) => [
@@ -27,13 +28,17 @@ export const searchEntries = (entries: readonly ShownEntry[], query: string) => 
 
 export type Found =
   | { ok: true; value: ShownEntry }
-  | { ok: false; error: "not-found" }
+  | { ok: false; error: "not-found" | "no-such-entry-id" }
   | { ok: false; error: "ambiguous"; candidates: ShownEntry[] };
 
-/** The entry with this ID, else the one whose whole title it is; two such are named, not picked */
+/**
+ * The entry with this ID or, unless the text is written like an ID (id.ts), the one whose whole
+ * title it is; two such are named, not picked
+ */
 export const findEntry = (entries: readonly ShownEntry[], ref: string): Found => {
   const byId = entries.find((entry) => entry.id === ref);
   if (byId) return { ok: true, value: byId };
+  if (isId(ref)) return { ok: false, error: "no-such-entry-id" };
   const wanted = folded(ref.trim());
   const named = entries.filter((entry) => folded(entry.title) === wanted);
   const [only] = named;

@@ -186,7 +186,7 @@ const get = async (ref: string, options: Options, deps: CliDeps): Promise<Failur
           candidates: found.candidates,
           vaultNames: loaded.value.vaultNames,
         }
-      : { code: "not-found", value: ref };
+      : { code: found.error, value: ref };
   const picked = pickField(found.value, options.field);
   if (!picked.ok) return { code: "no-field", value: options.field ?? "", fields: picked.fields };
   const value = readField(picked.value, deps.now());

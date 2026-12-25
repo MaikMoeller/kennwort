@@ -1266,6 +1266,7 @@
   "cli_error_logout_failed": "{path} could not be deleted.",
   "cli_error_no_matches": "No matches.",
   "cli_error_not_found": "No entry with this ID or title: {value}. Search with kennwort search",
+  "cli_error_no_such_entry_id": "{value} was read as an ID, and no entry has it. If it is a title, use the ID of the entry: kennwort search shows it.",
   "cli_error_ambiguous": "Several entries are called “{value}”. Use the ID:",
   "cli_error_no_field": "The entry has no such field: {value}. Fields: {fields}",
   "cli_error_empty_field": "The field is empty.",

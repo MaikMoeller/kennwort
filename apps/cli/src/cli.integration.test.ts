@@ -50,7 +50,16 @@ const waitForHealth = async (deadline: number): Promise<void> => {
 beforeAll(async () => {
   const built = spawnSync(
     "bun",
-    ["build", "--compile", "--minify", "apps/cli/src/main.ts", "--outfile", binary],
+    [
+      "build",
+      "--compile",
+      "--minify",
+      "--no-compile-autoload-dotenv",
+      "--no-compile-autoload-bunfig",
+      "apps/cli/src/main.ts",
+      "--outfile",
+      binary,
+    ],
     { cwd: root, encoding: "utf8" },
   );
   if (built.status !== 0) throw new Error(`compile failed: ${built.stderr}`);

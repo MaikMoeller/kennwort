@@ -11,6 +11,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import type { Db } from "../db/database.ts";
 import { authPasskey, unlockPasskeys } from "../db/schema.ts";
+import { afterBody } from "../tenancy/after-body.ts";
 import type { TenantEnv } from "../tenancy/routes.ts";
 import { SEALED_ACCOUNT_KEY } from "./sealed.ts";
 
@@ -38,25 +39,28 @@ export const passkeyWays = (db: Db, accountId: string) =>
 
 export const unlockPasskeyRoutes = ({ db, now }: { db: Db; now: () => number }) =>
   new Hono<TenantEnv>()
-    .put("/account/unlock-passkeys", async (c) => {
-      const parsed = Upload.safeParse(await c.req.json().catch(() => undefined));
-      if (!parsed.success) return c.json({ error: "invalid" }, 400);
-      const { accountId } = c.var.session;
-      const passkey = ownPasskey(db, accountId, parsed.data.credentialId);
-      if (!passkey) return c.json({ error: "not-found" }, 404);
-      const inserted = db
-        .insert(unlockPasskeys)
-        .values({
-          passkeyId: passkey.id,
-          accountId,
-          sealed: Buffer.from(parsed.data.sealed),
-          createdAt: now(),
-        })
-        .onConflictDoNothing()
-        .returning()
-        .get();
-      return inserted ? c.json({ stored: true }, 201) : c.json({ error: "exists" }, 409);
-    })
+    .put(
+      "/account/unlock-passkeys",
+      afterBody((c, body) => {
+        const parsed = Upload.safeParse(body);
+        if (!parsed.success) return c.json({ error: "invalid" }, 400);
+        const { accountId } = c.var.session;
+        const passkey = ownPasskey(db, accountId, parsed.data.credentialId);
+        if (!passkey) return c.json({ error: "not-found" }, 404);
+        const inserted = db
+          .insert(unlockPasskeys)
+          .values({
+            passkeyId: passkey.id,
+            accountId,
+            sealed: Buffer.from(parsed.data.sealed),
+            createdAt: now(),
+          })
+          .onConflictDoNothing()
+          .returning()
+          .get();
+        return inserted ? c.json({ stored: true }, 201) : c.json({ error: "exists" }, 409);
+      }),
+    )
     .delete("/account/unlock-passkeys/:credentialId", (c) => {
       const credentialId = CredentialId.safeParse(c.req.param("credentialId"));
       if (!credentialId.success) return c.json({ error: "invalid" }, 400);

@@ -15,6 +15,7 @@ import { recordAudit } from "../audit/store.ts";
 import type { Db } from "../db/database.ts";
 import { accounts, invitations } from "../db/schema.ts";
 import { type Notify, noNotify } from "../notifications/notify.ts";
+import { afterBody, onlyRoles } from "../tenancy/after-body.ts";
 import type { TenantEnv } from "../tenancy/routes.ts";
 import type { Auth } from "./better-auth.ts";
 import type { ClientAddress, ClientEnv } from "./client-address.ts";
@@ -133,38 +134,44 @@ const openInvitationRoutes = ({ db, now }: InvitationDeps) =>
 
 /** POST /api/invitations */
 const createInvitationRoute = ({ db, now, random }: InvitationDeps) =>
-  new Hono<TenantEnv>().post("/invitations", async (c) => {
-    const me = manager(c);
-    if (!me) return c.json({ error: "forbidden" }, 403);
-    const parsed = InvitationRequest.safeParse(await c.req.json().catch(() => undefined));
-    if (!parsed.success) return c.json({ error: "invalid" }, 400);
-    const { id, sealedSecret, label } = parsed.data;
-    const token = encodeBytes(random(32));
-    const expiresAt = now() + INVITATION_MS;
-    const inserted = db
-      .insert(invitations)
-      .values({
-        id,
-        companyId: c.var.session.companyId,
-        createdBy: me.id,
-        tokenHash: hashToken(token),
-        expiresAt,
-        sealedSecret: Buffer.from(sealedSecret),
-        label,
-      })
-      .onConflictDoNothing()
-      .returning()
-      .get();
-    if (!inserted) return c.json({ error: "exists" }, 409);
-    c.var.scope.audit({
-      time: now(),
-      actor: me.id,
-      action: "invitation-created",
-      subject: id,
-      signature: new Uint8Array(),
-    });
-    return c.json({ id, token, expiresAt }, 201);
-  });
+  new Hono<TenantEnv>().post(
+    "/invitations",
+    afterBody(
+      (c, body) => {
+        const me = manager(c);
+        if (!me) return c.json({ error: "forbidden" }, 403);
+        const parsed = InvitationRequest.safeParse(body);
+        if (!parsed.success) return c.json({ error: "invalid" }, 400);
+        const { id, sealedSecret, label } = parsed.data;
+        const token = encodeBytes(random(32));
+        const expiresAt = now() + INVITATION_MS;
+        const inserted = db
+          .insert(invitations)
+          .values({
+            id,
+            companyId: c.var.session.companyId,
+            createdBy: me.id,
+            tokenHash: hashToken(token),
+            expiresAt,
+            sealedSecret: Buffer.from(sealedSecret),
+            label,
+          })
+          .onConflictDoNothing()
+          .returning()
+          .get();
+        if (!inserted) return c.json({ error: "exists" }, 409);
+        c.var.scope.audit({
+          time: now(),
+          actor: me.id,
+          action: "invitation-created",
+          subject: id,
+          signature: new Uint8Array(),
+        });
+        return c.json({ id, token, expiresAt }, 201);
+      },
+      onlyRoles("owner", "admin"),
+    ),
+  );
 
 /** /api/invitations: creating one, the open ones and revoking, for owners and admins of the session's company */
 export const invitationApiRoutes = (deps: InvitationDeps) =>

@@ -9,6 +9,7 @@ import type { Context } from "hono";
 import { Hono } from "hono";
 import type { Db } from "../db/database.ts";
 import { type Notify, noNotify } from "../notifications/notify.ts";
+import { afterBody } from "../tenancy/after-body.ts";
 import type { TenantEnv } from "../tenancy/routes.ts";
 import { roleIn } from "./routes.ts";
 
@@ -17,6 +18,11 @@ type Env = Context<TenantEnv>;
 
 const notFound = { error: "not-found" } as const;
 const mayShare = (role: string | undefined) => role === "edit" || role === "manage";
+
+const place = (c: Env) => ({
+  vaultId: c.req.param("vaultId") ?? "",
+  entryId: c.req.param("entryId") ?? "",
+});
 
 /** Why the server does not store this share for the entry in the path; undefined when it does */
 const refusal = (c: Env, share: Share, vaultId: string, entryId: string) => {
@@ -36,33 +42,40 @@ const refusal = (c: Env, share: Share, vaultId: string, entryId: string) => {
 
 export const shareRoutes = ({ db, now, notify = noNotify }: Deps) => {
   const seconds = () => Math.floor(now() / 1000);
+  /** Only who may change the entry hands out its key; a reader could not revoke it later */
+  const notSharing = (c: Env) => {
+    const role = roleIn(db, c, place(c).vaultId, now());
+    if (!role) return c.json(notFound, 404);
+    return mayShare(role) ? undefined : c.json({ error: "forbidden" }, 403);
+  };
   return new Hono<TenantEnv>()
-    .put("/vaults/:vaultId/entries/:entryId/shares", async (c) => {
-      const { vaultId, entryId } = c.req.param();
-      const role = roleIn(db, c, vaultId, now());
-      if (!role) return c.json(notFound, 404);
-      // Only who may change the entry hands out its key; a reader could not revoke it later
-      if (!mayShare(role)) return c.json({ error: "forbidden" }, 403);
-      const parsed = Share.safeParse(await c.req.json().catch(() => undefined));
-      if (!parsed.success) return c.json({ error: "invalid" }, 400);
-      const refused = refusal(c, parsed.data, vaultId, entryId);
-      if (refused) return c.json(refused[0], refused[1]);
-      const recipient = encodeBytes(parsed.data.recipient);
-      // A share made anew (a new key after a rotation) is no news to its recipient (K-602)
-      const known = c.var.scope
-        .shares(vaultId, entryId)
-        .some((share) => encodeBytes(share.recipient) === recipient);
-      c.var.scope.share(parsed.data, now());
-      if (!known)
-        notify({
-          companyId: c.var.session.companyId,
-          recipients: [recipient],
-          kind: "share-received",
-          subject: entryId,
-          actor: c.var.session.accountId,
-        });
-      return c.json({ stored: true });
-    })
+    .put(
+      "/vaults/:vaultId/entries/:entryId/shares",
+      afterBody((c, body) => {
+        const { vaultId, entryId } = place(c);
+        const notAllowed = notSharing(c);
+        if (notAllowed) return notAllowed;
+        const parsed = Share.safeParse(body);
+        if (!parsed.success) return c.json({ error: "invalid" }, 400);
+        const refused = refusal(c, parsed.data, vaultId, entryId);
+        if (refused) return c.json(refused[0], refused[1]);
+        const recipient = encodeBytes(parsed.data.recipient);
+        // A share made anew (a new key after a rotation) is no news to its recipient (K-602)
+        const known = c.var.scope
+          .shares(vaultId, entryId)
+          .some((share) => encodeBytes(share.recipient) === recipient);
+        c.var.scope.share(parsed.data, now());
+        if (!known)
+          notify({
+            companyId: c.var.session.companyId,
+            recipients: [recipient],
+            kind: "share-received",
+            subject: entryId,
+            actor: c.var.session.accountId,
+          });
+        return c.json({ stored: true });
+      }, notSharing),
+    )
     .get("/vaults/:vaultId/entries/:entryId/shares", (c) => {
       const { vaultId, entryId } = c.req.param();
       if (!roleIn(db, c, vaultId, now())) return c.json(notFound, 404);
@@ -70,9 +83,8 @@ export const shareRoutes = ({ db, now, notify = noNotify }: Deps) => {
     })
     .delete("/vaults/:vaultId/entries/:entryId/shares/:recipient", (c) => {
       const { vaultId, entryId, recipient } = c.req.param();
-      const role = roleIn(db, c, vaultId, now());
-      if (!role) return c.json(notFound, 404);
-      if (!mayShare(role)) return c.json({ error: "forbidden" }, 403);
+      const refused = notSharing(c);
+      if (refused) return refused;
       c.var.scope.unshare(vaultId, entryId, recipient);
       return c.json({ ok: true });
     })

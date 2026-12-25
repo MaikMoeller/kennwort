@@ -31,6 +31,7 @@ export type Failure =
     }
   | { code: PathCode; path: string }
   | { code: "not-found"; value: string }
+  | { code: "no-such-entry-id"; value: string }
   | {
       code: "ambiguous";
       value: string;
@@ -42,7 +43,13 @@ export type Failure =
 /** 0 done, 1 error, 2 wrong usage, 3 not confirmed, 4 not found (docs/cli.md) */
 export const EXIT = { ok: 0, failed: 1, usage: 2, notConfirmed: 3, notFound: 4 } as const;
 
-const NOT_FOUND = new Set<Failure["code"]>(["no-matches", "not-found", "ambiguous", "no-field"]);
+const NOT_FOUND = new Set<Failure["code"]>([
+  "no-matches",
+  "not-found",
+  "no-such-entry-id",
+  "ambiguous",
+  "no-field",
+]);
 
 export const exitOf = (failure: Failure): number =>
   failure.code === "usage"
@@ -94,6 +101,8 @@ export const describeFailure = (failure: Failure): string[] => {
       return [USAGE[failure.usage.kind]({ value: plain(failure.usage.value) })];
     case "not-found":
       return [m.cli_error_not_found({ value: plain(failure.value) })];
+    case "no-such-entry-id":
+      return [m.cli_error_no_such_entry_id({ value: plain(failure.value) })];
     case "ambiguous":
       return [
         m.cli_error_ambiguous({ value: plain(failure.value) }),

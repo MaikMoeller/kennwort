@@ -11,7 +11,7 @@
 import { bytes, encodeBytes } from "@kennwort/core";
 import { isSignedRekey } from "@kennwort/crypto";
 import { and, asc, eq, inArray, ne, or } from "drizzle-orm";
-import { type Context, Hono } from "hono";
+import { Hono } from "hono";
 import { z } from "zod";
 import type { Db } from "../db/database.ts";
 import {
@@ -30,6 +30,7 @@ import {
 } from "../db/schema.ts";
 import { type Notify, noNotify } from "../notifications/notify.ts";
 import { companyAccounts } from "../notifications/recipients.ts";
+import { afterBody } from "../tenancy/after-body.ts";
 import type { TenantEnv } from "../tenancy/routes.ts";
 import { SEALED_ACCOUNT_KEY } from "./sealed.ts";
 
@@ -165,9 +166,9 @@ const replace = (
   });
 
 /** PUT /api/account/rekey */
-const rekeyAccount =
-  (db: Db, now: () => number, notify: Notify) => async (c: Context<TenantEnv>) => {
-    const parsed = RekeyBody.safeParse(await c.req.json().catch(() => undefined));
+const rekeyAccount = (db: Db, now: () => number, notify: Notify) =>
+  afterBody((c, body) => {
+    const parsed = RekeyBody.safeParse(body);
     if (!parsed.success) return c.json({ error: "invalid" }, 400);
     const { accountId, sessionId } = c.var.session;
     const keys = db.select().from(accountKeys).where(eq(accountKeys.accountId, accountId)).get();
@@ -185,7 +186,7 @@ const rekeyAccount =
       actor: accountId,
     });
     return c.json({ stored: true });
-  };
+  });
 
 /** The certificates of bundles these accounts have replaced, as stored JSON, oldest first */
 export const supersededOf = (db: Db, accountIds: readonly string[]) => {

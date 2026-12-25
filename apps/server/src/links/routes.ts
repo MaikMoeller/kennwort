@@ -17,6 +17,7 @@ import type { ClientAddress, ClientEnv } from "../auth/client-address.ts";
 import type { Db } from "../db/database.ts";
 import { oneTimeLinks } from "../db/schema.ts";
 import { type Notify, noNotify } from "../notifications/notify.ts";
+import { afterBody } from "../tenancy/after-body.ts";
 import type { TenantEnv } from "../tenancy/routes.ts";
 
 /** Active links per account: enough for any team, a brake on filling the database */
@@ -71,34 +72,41 @@ const activeOf = (db: Db, accountId: string, at: number) =>
 /** For members: create, list and revoke their own links */
 export const linkApiRoutes = ({ db, now, random, allow }: Omit<LinkDeps, "address">) =>
   new Hono<TenantEnv>()
-    .post("/links", async (c) => {
-      const { accountId, companyId } = c.var.session;
-      if (!allow(`link-create:${accountId}`))
-        return privately(c.json({ error: "too-many-requests" }, 429));
-      const parsed = LinkCreate.safeParse(await c.req.json().catch(() => undefined));
-      if (!parsed.success) return privately(c.json({ error: "invalid" }, 400));
-      const at = now();
-      sweep(db, at);
-      if (activeOf(db, accountId, at) >= MAX_ACTIVE_LINKS)
-        return privately(c.json({ error: "too-many-links" }, 409));
-      const id = encodeBytes(random(16));
-      const fetchId = encodeBytes(random(16));
-      const { ciphertext, expiresInMs, maxFetches } = parsed.data;
-      const row = {
-        id,
-        fetchHash: fetchHash(fetchId),
-        companyId,
-        createdBy: accountId,
-        ciphertext: Buffer.from(ciphertext),
-        createdAt: at,
-        expiresAt: at + expiresInMs,
-        maxFetches,
-        remaining: maxFetches,
-      };
-      db.insert(oneTimeLinks).values(row).run();
-      audit(db, row, "link-created", at);
-      return privately(c.json({ id, fetchId, expiresAt: row.expiresAt }, 201));
-    })
+    .post(
+      "/links",
+      afterBody(
+        (c, body) => {
+          const { accountId, companyId } = c.var.session;
+          const parsed = LinkCreate.safeParse(body);
+          if (!parsed.success) return privately(c.json({ error: "invalid" }, 400));
+          const at = now();
+          sweep(db, at);
+          if (activeOf(db, accountId, at) >= MAX_ACTIVE_LINKS)
+            return privately(c.json({ error: "too-many-links" }, 409));
+          const id = encodeBytes(random(16));
+          const fetchId = encodeBytes(random(16));
+          const { ciphertext, expiresInMs, maxFetches } = parsed.data;
+          const row = {
+            id,
+            fetchHash: fetchHash(fetchId),
+            companyId,
+            createdBy: accountId,
+            ciphertext: Buffer.from(ciphertext),
+            createdAt: at,
+            expiresAt: at + expiresInMs,
+            maxFetches,
+            remaining: maxFetches,
+          };
+          db.insert(oneTimeLinks).values(row).run();
+          audit(db, row, "link-created", at);
+          return privately(c.json({ id, fetchId, expiresAt: row.expiresAt }, 201));
+        },
+        (c) =>
+          allow(`link-create:${c.var.session.accountId}`)
+            ? undefined
+            : privately(c.json({ error: "too-many-requests" }, 429)),
+      ),
+    )
     .get("/links", (c) => {
       const at = now();
       sweep(db, at);

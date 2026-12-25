@@ -20,6 +20,7 @@ import { z } from "zod";
 import { recordAudit } from "../audit/store.ts";
 import type { Db } from "../db/database.ts";
 import { accountKeys, loginKeys } from "../db/schema.ts";
+import { afterBody } from "../tenancy/after-body.ts";
 import type { TenantEnv } from "../tenancy/routes.ts";
 import { SEALED_ACCOUNT_KEY } from "./sealed.ts";
 
@@ -83,12 +84,15 @@ const swap = (db: Db, at: number, { accountId, companyId }: Account, change: Pas
   });
 
 export const passphraseRoutes = ({ db, now }: { db: Db; now: () => number }) =>
-  new Hono<TenantEnv>().put("/account/passphrase", async (c) => {
-    const parsed = PassphraseChange.safeParse(await c.req.json().catch(() => undefined));
-    if (!parsed.success) return c.json({ error: "invalid" }, 400);
-    const done = swap(db, now(), c.var.session, parsed.data);
-    if (done === "stored") return c.json({ stored: true });
-    if (done === "not-found") return c.json({ error: "not-found" }, 404);
-    if (done === "not-proven") return c.json({ error: "not-proven" }, 403);
-    return c.json({ error: "stale", stateCounter: done.stale }, 409);
-  });
+  new Hono<TenantEnv>().put(
+    "/account/passphrase",
+    afterBody((c, body) => {
+      const parsed = PassphraseChange.safeParse(body);
+      if (!parsed.success) return c.json({ error: "invalid" }, 400);
+      const done = swap(db, now(), c.var.session, parsed.data);
+      if (done === "stored") return c.json({ stored: true });
+      if (done === "not-found") return c.json({ error: "not-found" }, 404);
+      if (done === "not-proven") return c.json({ error: "not-proven" }, 403);
+      return c.json({ error: "stale", stateCounter: done.stale }, 409);
+    }),
+  );

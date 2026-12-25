@@ -22,6 +22,7 @@ import { hasDeposit } from "../account/company-recovery.ts";
 import type { Db } from "../db/database.ts";
 import { pairings } from "../db/schema.ts";
 import { type Notify, noNotify } from "../notifications/notify.ts";
+import { afterBody } from "../tenancy/after-body.ts";
 import type { TenantEnv } from "../tenancy/routes.ts";
 import type { Auth } from "./better-auth.ts";
 import type { ClientAddress, ClientEnv } from "./client-address.ts";
@@ -187,30 +188,33 @@ export const pairingApiRoutes = ({
         ? c.json({ publicKey: encodeBytes(row.publicKey) })
         : c.json({ error: "not-found" }, 404);
     })
-    .put("/pairings/:id", async (c) => {
-      const parsed = Answer.safeParse(await c.req.json().catch(() => undefined));
-      if (!parsed.success) return c.json({ error: "invalid" }, 400);
-      const target = answerFor(db, c.var, parsed.data);
-      if (typeof target !== "string") return c.json({ error: target.error }, target.status);
-      // The first answer wins; a pairing never changes hands afterwards
-      const answered = db
-        .update(pairings)
-        .set({
-          accountId: target,
-          answeredBy: c.var.session.accountId,
-          package: Buffer.from(parsed.data.package),
-        })
-        .where(
-          and(
-            eq(pairings.id, c.req.param("id")),
-            gt(pairings.expiresAt, now()),
-            isNull(pairings.package),
-          ),
-        )
-        .returning()
-        .get();
-      return answered ? c.json({ stored: true }) : c.json({ error: "not-found" }, 404);
-    })
+    .put(
+      "/pairings/:id",
+      afterBody((c, body) => {
+        const parsed = Answer.safeParse(body);
+        if (!parsed.success) return c.json({ error: "invalid" }, 400);
+        const target = answerFor(db, c.var, parsed.data);
+        if (typeof target !== "string") return c.json({ error: target.error }, target.status);
+        // The first answer wins; a pairing never changes hands afterwards
+        const answered = db
+          .update(pairings)
+          .set({
+            accountId: target,
+            answeredBy: c.var.session.accountId,
+            package: Buffer.from(parsed.data.package),
+          })
+          .where(
+            and(
+              eq(pairings.id, c.req.param("id") ?? ""),
+              gt(pairings.expiresAt, now()),
+              isNull(pairings.package),
+            ),
+          )
+          .returning()
+          .get();
+        return answered ? c.json({ stored: true }) : c.json({ error: "not-found" }, 404);
+      }),
+    )
     .post("/pairings/:id/confirm", (c) => {
       const id = c.req.param("id");
       const me = c.var.session.accountId;
