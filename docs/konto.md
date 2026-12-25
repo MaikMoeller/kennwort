@@ -201,9 +201,13 @@ of it does not open your account.
 ## Unlock { #entsperren }
 
 Your device remembers the account ID and Secret Key, never the passphrase. To unlock, the passphrase is
-therefore enough. On a new device you choose **Another account** and enter the account ID, Secret Key and
-passphrase, or you scan the QR code on the recovery kit; after that, this device knows
-your account too.
+therefore enough. On a new device, or for an account other than the remembered one, you choose **Another
+account** and enter the account ID, Secret Key and passphrase, or you scan the QR code on the recovery kit.
+
+A device remembers one account. If you open another one, it forgets the previous one: to get back into that
+account on this device, you need **its recovery kit**, because the passphrase alone is not enough any more. **Back to the
+remembered account** changes nothing. If the device cannot remember the account you opened, because its storage is
+full, Kennwort says so and goes on remembering the previous one.
 
 If something is wrong, the message only names what you entered. If a known device says the passphrase is
 wrong although it is right, your keys were probably [renewed](#schlussel-erneuern) on another
@@ -272,7 +276,8 @@ browser, system and when they were last active; your current one is marked **Thi
   nothing more from the server until it signs in again – and for that it needs your passphrase.
 - **Sign out this device** locks Kennwort and makes the device forget the account ID and Secret Key.
   After that it shows the welcome page again; to unlock you need the recovery kit or another
-  device.
+  device. If you renewed your keys and have not saved the new sheet yet, Kennwort asks first: without it you may
+  no longer get into your account.
 
 ## Change the passphrase { #passphrase-andern }
 
@@ -361,8 +366,13 @@ What else happens:
 - Shares of single entries and emergency access that you gave are no longer valid; give them
   again. Otherwise whoever has your old keys from the old sheet could forge some in your name.
   Shares and emergency access given to you end as well; the others give them to you again.
-- If Kennwort locks before the new sheet is on screen, unlock with your passphrase as usual. **Renew keys** then
-  says that you do not have the new sheet yet: renew the keys once more.
+- If Kennwort locks or the connection breaks before the new sheet is on screen, unlock on this device with your
+  passphrase as usual: it finds out which keys count. **Renew keys** then says that you do not have the new sheet
+  yet: renew the keys once more.
+- Until you confirm that you saved the new sheet, this device also keeps your new Secret Key when someone opens
+  another account on it. To get back in, choose **Another account** on this device and enter your account
+  ID, the Secret Key from the **old** sheet and your passphrase; keep the old sheet until then. On any other device
+  the old sheet opens nothing any more.
 - If company recovery is on, your device deposits your new access again right away.
 - If you are an owner or admin, the old sheet also had access to the company key and, for an
   owner, to the key for company recovery. Create that one anew under **Members** with

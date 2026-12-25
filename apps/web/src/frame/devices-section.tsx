@@ -5,7 +5,7 @@
 
 import type { DevicesApi } from "@kennwort/client/session/devices-api.ts";
 import type { DeviceEntry } from "@kennwort/core";
-import { Button, m, panelClass, panelTitleClass } from "@kennwort/ui";
+import { Button, Dialog, m, panelClass, panelTitleClass } from "@kennwort/ui";
 import { useQuery, useQueryClient } from "@tanstack/solid-query";
 import { createEffect, createSignal, For, Loading, Show } from "solid-js";
 import { queryKeys } from "../queries.ts";
@@ -39,9 +39,34 @@ const DeviceRow = (props: { device: DeviceEntry; busy: boolean; onRemove: () => 
   </li>
 );
 
+/** The question before the only device with the new Secret Key forgets it */
+const SignOutDialog = (props: { onCancel: () => void; onConfirm: () => void }) => (
+  <Dialog
+    open
+    onClose={() => props.onCancel()}
+    title={m.devices_kit_missing_title()}
+    description={m.devices_kit_missing_text()}
+    variant="destructive"
+    size="sm"
+    role="alertdialog"
+    footer={
+      <>
+        <Button autofocus onClick={() => props.onCancel()}>
+          {m.ui_cancel()}
+        </Button>
+        <Button variant="danger" onClick={() => props.onConfirm()}>
+          {m.devices_kit_missing_confirm()}
+        </Button>
+      </>
+    }
+  />
+);
+
 export const DevicesSection = (props: {
   token: string;
   api: DevicesApi;
+  /** A renewal's new recovery kit is not saved yet (P-12): signing out may cost the account */
+  kitMissing: () => boolean;
   /** This device was signed out: the app forgets the account */
   onSignedOut: () => void;
 }) => {
@@ -55,6 +80,7 @@ export const DevicesSection = (props: {
     };
   });
   const [busy, setBusy] = createSignal(false);
+  const [asked, setAsked] = createSignal<DeviceEntry>();
   const [failed, setFailed] = createSignal(false);
   const reload = () => client.invalidateQueries({ queryKey: queryKeys.devices });
   // The list belongs to the token it was loaded with: another sign-in loads it anew. The token
@@ -65,6 +91,7 @@ export const DevicesSection = (props: {
     { defer: true },
   );
   const remove = async (device: DeviceEntry) => {
+    setAsked(undefined);
     setBusy(true);
     setFailed(false);
     const removed = await props.api.removeDevice(props.token, device.id);
@@ -73,6 +100,8 @@ export const DevicesSection = (props: {
     if (device.current) return props.onSignedOut();
     await reload();
   };
+  const ask = (device: DeviceEntry) =>
+    device.current && props.kitMissing() ? setAsked(device) : void remove(device);
   return (
     <section aria-labelledby="devices-title" class={panelClass}>
       <h2 id="devices-title" class={panelTitleClass}>
@@ -91,13 +120,18 @@ export const DevicesSection = (props: {
             <ul class="divide-y divide-border rounded-xl border border-border">
               <For each={list()}>
                 {(device) => (
-                  <DeviceRow device={device} busy={busy()} onRemove={() => remove(device)} />
+                  <DeviceRow device={device} busy={busy()} onRemove={() => ask(device)} />
                 )}
               </For>
             </ul>
           )}
         </Show>
       </Loading>
+      <Show when={asked()}>
+        {(device) => (
+          <SignOutDialog onCancel={() => setAsked(undefined)} onConfirm={() => remove(device())} />
+        )}
+      </Show>
       <Show when={failed()}>
         <p role="alert" class={alertClass}>
           {m.devices_remove_failed()}

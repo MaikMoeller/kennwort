@@ -46,6 +46,32 @@ describe("renewAccount", () => {
     expect(uploads).toEqual([]);
   });
 
+  it("sends nothing when the device cannot keep the new Secret Key", async () => {
+    const { c, api, uploads } = await renewalServer();
+    const before = c.session.opened();
+    const renewal: typeof c.session.renewal = (...a) => ({
+      ...c.session.renewal(...a),
+      keep: () => false,
+    });
+    const full = { ...c.session, renewal };
+    expect(await renewAccount(api, full, undefined, PASSPHRASE, derive)).toEqual({
+      ok: false,
+      error: "not-kept",
+    });
+    expect(uploads).toEqual([]);
+    expect(c.session.opened()).toBe(before);
+  });
+
+  it("shows the new kit when only the answer was lost and the server says what it holds", async () => {
+    const { c, api } = await renewalServer();
+    const rekey: typeof api.rekey = async (token, upload) => {
+      await api.rekey(token, upload);
+      return "unreachable" as never;
+    };
+    const renewed = await renewAccount({ ...api, rekey }, c.session, undefined, PASSPHRASE, derive);
+    expect(renewed.ok && renewed.value.keys.secretKey).toEqual(c.session.device()?.secretKey);
+  });
+
   it("does nothing while the account is locked", async () => {
     const { c, api } = await renewalServer();
     c.session.lock();

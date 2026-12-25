@@ -1,103 +1,12 @@
 // P-12, P-03: the renewal asks the server; whatever was locked or opened meanwhile, no account opens
 // by itself afterwards, and this device unlocks with the passphrase under the new Secret Key
-import { renewKeys } from "@kennwort/client/account/renewal.ts";
 import { type AccountUpload, encodeBytes } from "@kennwort/core";
-import { overwritten } from "@kennwort/crypto";
 import { flush } from "solid-js";
 import { describe, expect, it } from "vitest";
-import { memoryKeyValue } from "../offline/key-value.ts";
-import { createLocalCopy } from "../offline/local-copy.ts";
 import { readDevice } from "./device.ts";
-import { derive, fakeApi, memory, PASSPHRASE } from "./session.test-kit.ts";
-import { createSession } from "./session.ts";
+import { device, gone, INVITATION, OTHER, unlocksAgain } from "./renewed.test-kit.ts";
+import { PASSPHRASE } from "./session.test-kit.ts";
 import { stateServer } from "./state-server.test-kit.ts";
-
-const OTHER = "Rohr Zange Ventil Kessel";
-const INVITATION = {
-  id: "BQUFBQUFBQUFBQUFBQUFBQ",
-  token: "einladung",
-  rootFingerprint: new Uint8Array(32).fill(7),
-  secret: new Uint8Array(32).fill(8),
-};
-
-/** Jonas's account unlocked on a device with an offline copy, and one renewal of its keys */
-const device = async () => {
-  const uploads: AccountUpload[] = [];
-  const base = fakeApi();
-  const net = { down: false, keys: async () => {} };
-  const api = {
-    ...base,
-    setup: async (...a: Parameters<typeof base.setup>) => {
-      uploads.push(a[2]);
-      return base.setup(...a);
-    },
-    accept: async (...a: Parameters<typeof base.accept>) => {
-      uploads.push(a[2]);
-      return base.accept(...a);
-    },
-    signIn: async (...a: Parameters<typeof base.signIn>) =>
-      net.down ? { ok: false as const, error: "unreachable" as const } : base.signIn(...a),
-    keys: async (token: string) => {
-      const stored = await base.keys(token);
-      await net.keys();
-      return stored;
-    },
-  };
-  const storage = memory();
-  const copy = createLocalCopy(memoryKeyValue());
-  const session = createSession({ api, storage, derive, copy });
-  const settled = async () => {
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    await copy.settled();
-    flush();
-  };
-  const made = await session.setUp("richtiger-code", PASSPHRASE);
-  if (!made.ok) throw new Error(made.error);
-  session.lock();
-  expect((await session.unlock(PASSPHRASE)).ok).toBe(true);
-  await settled();
-  /** `meanwhile` happens once the server took the new keys and before its answer is here */
-  const renew = async (meanwhile: () => unknown) => {
-    const from = session.opened();
-    const secretKey = session.device()?.secretKey;
-    if (!from || !secretKey) throw new Error("locked");
-    const server = {
-      ...base,
-      auditAction: async () => true,
-      rekey: async (...a: Parameters<typeof base.rekey>) => {
-        const answer = await base.rekey(...a);
-        await meanwhile();
-        flush();
-        return answer;
-      },
-    };
-    const input = { passphrase: PASSPHRASE, secretKey, rings: [], derive, me: undefined };
-    const renewed = await renewKeys(server, from, input);
-    if (!renewed.ok) throw new Error(renewed.error);
-    const newSecretKey = renewed.value.secretKey.slice();
-    const onScreen = await session.renewed(renewed.value, from);
-    await settled();
-    return { from, next: renewed.value.opened, onScreen, newSecretKey };
-  };
-  const id = encodeBytes(made.value.accountId);
-  return { session, storage, copy, net, uploads, renew, settled, id, made: made.value };
-};
-type Device = Awaited<ReturnType<typeof device>>;
-
-/** With the passphrase only: with the server, and from the offline copy */
-const unlocksAgain = async ({ session, net, settled }: Device, newKey: Uint8Array) => {
-  for (const down of [true, false]) {
-    net.down = down;
-    expect(await session.unlock(PASSPHRASE)).toEqual({ ok: true, value: true });
-    flush();
-    expect(session.opened()?.keyBlock.ed.publicKey).toEqual(newKey);
-    await settled();
-    session.lock();
-    flush();
-  }
-};
-const gone = (opened: { accountKey: Uint8Array; keyBlock: { ed: { secretKey: Uint8Array } } }) =>
-  overwritten(opened.accountKey) && overwritten(opened.keyBlock.ed.secretKey);
 
 describe("the keys renewed while something else happens on the device", () => {
   it("opens the account under its new keys while it is still open", async () => {
@@ -171,7 +80,7 @@ describe("the keys renewed while something else happens on the device", () => {
     await unlocksAgain(d, next.keyBlock.ed.publicKey);
   });
 
-  it("leaves another account open and offers the renewed one after its lock", async () => {
+  it("leaves another account open; the renewed one opens with its old kit and the passphrase", async () => {
     const d = await device();
     const { next, onScreen, newSecretKey } = await d.renew(async () => {
       d.session.lock();
@@ -187,8 +96,11 @@ describe("the keys renewed while something else happens on the device", () => {
     expect(await d.copy.keys(d.id)).toBeUndefined();
     d.session.lock();
     flush();
-    expect(d.session.device()).toEqual({ accountId: d.id, secretKey: newSecretKey });
-    expect((await d.session.unlock(PASSPHRASE)).ok).toBe(true);
+    // The remembered account is never replaced: nobody told its person to keep the kit at hand
+    expect(d.session.device()?.accountId).toBe(other);
+    const oldKit = [d.made.secretKey, d.id] as const;
+    expect((await d.session.unlock(PASSPHRASE, ...oldKit)).ok).toBe(true);
+    expect(readDevice(d.storage)).toEqual({ accountId: d.id, secretKey: newSecretKey });
     await d.settled();
     d.session.lock();
     await unlocksAgain(d, next.keyBlock.ed.publicKey);

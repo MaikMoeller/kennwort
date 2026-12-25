@@ -25,3 +25,5 @@ export const createCutShort = () => {
     },
   };
 };
+
+export type CutShort = ReturnType<typeof createCutShort>;

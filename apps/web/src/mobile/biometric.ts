@@ -238,6 +238,8 @@ const unlocker = (
     // The state this device kept saw the served box replaced: the server plays it back (E-07)
     if (playedBack(merged.state, stored)) return over(record, "passphrase-changed");
     if (parts.opened()) return fail("locked");
+    // The box ended meanwhile, as after a renewal (P-12): what it opened are the old keys
+    if (!same(record, records.own())) return fail("passphrase-needed");
     // Without the server there is no token yet, as after the passphrase: the app counts as offline
     const online = stored === served;
     const opened = { ...merged, accountId: stored.accountId, token: online ? token : "" };

@@ -31,8 +31,13 @@ const sameAccount = (a: Opened, b: Opened) => encodeBytes(a.accountId) === encod
  * the timer must start the moment an account opens (review of K-304). Besides the account on
  * screen it keeps the home account, the one unlocked with the passphrase: with several companies
  * (K-605, P-27) the account on screen may be another company's, and the way back is the home's.
+ * `onLock` runs whenever the open account is dropped, `onLocked` only if no other one follows.
  */
-export const createLock = (deps: LockDeps, onLock: () => void = () => {}) => {
+export const createLock = (
+  deps: LockDeps,
+  onLock: () => void = () => {},
+  onLocked: () => void = () => {},
+) => {
   const [opened, setOpenedSignal] = createSignal<Opened>();
   const [home, setHomeSignal] = createSignal<Opened>();
   const schedule = deps.schedule ?? ((run, ms) => setTimeout(run, ms));
@@ -57,13 +62,17 @@ export const createLock = (deps: LockDeps, onLock: () => void = () => {}) => {
     setOpenedSignal(value);
     if (value && homeNow && sameAccount(value, homeNow)) setHome(value);
   };
-  const lock = () => {
+  const drop = () => {
     cancel(timer);
     wipe(current);
     wipe(homeNow);
     setHome(undefined);
     setOpened(undefined);
     onLock();
+  };
+  const lock = () => {
+    drop();
+    onLocked();
   };
   // Clamped to the lock time: Date.now follows the wall clock, and one set back would otherwise
   // put the last use in the future and keep the account open longer
@@ -89,7 +98,7 @@ export const createLock = (deps: LockDeps, onLock: () => void = () => {}) => {
   };
   // Another account opened while one is unlocked (setup or invitation) drops the first one properly
   const open = (value: Opened) => {
-    lock();
+    drop();
     setHome(value);
     setOpened(value);
     touch();

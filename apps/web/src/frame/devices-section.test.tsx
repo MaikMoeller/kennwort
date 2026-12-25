@@ -38,8 +38,10 @@ const mount = async (view: () => JSX.Element) => {
   await settle();
   return root;
 };
-const show = (api: DevicesApi, onSignedOut = () => {}) =>
-  mount(() => <DevicesSection token="tok" api={api} onSignedOut={onSignedOut} />);
+const show = (api: DevicesApi, onSignedOut = () => {}, kitMissing = false) =>
+  mount(() => (
+    <DevicesSection token="tok" api={api} kitMissing={() => kitMissing} onSignedOut={onSignedOut} />
+  ));
 const buttons = (root: ParentNode) => [...root.querySelectorAll("button")];
 const rows = (root: ParentNode) => [...root.querySelectorAll("li")].map((li) => li.textContent);
 
@@ -120,6 +122,7 @@ describe("DevicesSection", () => {
     const [token, setToken] = createSignal("tok");
     const root = await mount(() => (
       <DevicesSection
+        kitMissing={() => false}
         token={token()}
         api={{ devices, removeDevice: async () => true }}
         onSignedOut={() => {}}
@@ -131,5 +134,51 @@ describe("DevicesSection", () => {
     await settle();
     expect(devices).toHaveBeenLastCalledWith("tok-2");
     expect(rows(root)).toHaveLength(1);
+  });
+});
+
+describe("DevicesSection while the new recovery kit is missing (P-12)", () => {
+  const ask = async () => {
+    const removeDevice = vi.fn(async () => true);
+    const onSignedOut = vi.fn();
+    const root = await show(
+      { devices: async () => [here, phone], removeDevice },
+      onSignedOut,
+      true,
+    );
+    buttons(root)[0]?.click();
+    await settle();
+    const dialog = root.querySelector('[role="alertdialog"]') as HTMLElement;
+    const press = async (text: string) => {
+      buttons(dialog)
+        .find((b) => b.textContent === text)
+        ?.click();
+      await settle();
+    };
+    return { root, removeDevice, onSignedOut, dialog, press };
+  };
+
+  it("asks before it signs this device out; cancelling is the default and changes nothing", async () => {
+    const { root, removeDevice, onSignedOut, dialog, press } = await ask();
+    expect(dialog.textContent).toContain(
+      "Dir fehlt noch dein neues Notfall-Blatt. Meldest du dieses Gerät jetzt ab, kommst du vielleicht nicht mehr an dein Konto.",
+    );
+    expect(dialog.querySelector("[autofocus]")?.textContent).toBe("Abbrechen");
+    expect(removeDevice).not.toHaveBeenCalled();
+    await press("Abbrechen");
+    expect(root.querySelector('[role="alertdialog"]')).toBeNull();
+    expect(removeDevice).not.toHaveBeenCalled();
+    expect(onSignedOut).not.toHaveBeenCalled();
+  });
+
+  it("signs out when told to anyway, and asks nothing for another device", async () => {
+    const { root, removeDevice, onSignedOut, press } = await ask();
+    await press("Trotzdem abmelden");
+    expect(removeDevice).toHaveBeenCalledWith("tok", "s-here");
+    expect(onSignedOut).toHaveBeenCalledOnce();
+    buttons(root)[1]?.click();
+    await settle();
+    expect(root.querySelector('[role="alertdialog"]')).toBeNull();
+    expect(removeDevice).toHaveBeenLastCalledWith("tok", "s-phone");
   });
 });

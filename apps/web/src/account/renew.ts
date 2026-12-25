@@ -109,7 +109,7 @@ export const renewAccount = async (
     secretKey: device.secretKey,
     rings: loaded?.vaults.flatMap((v) => [v.ring, ...v.older]) ?? [],
     companyId: me?.certificate?.companyId,
-    derive,
+    ...session.renewal(opened.accountId, device.secretKey, derive),
     me: members.ok ? members.value.me : me,
   });
   if (!renewed.ok) return renewed;

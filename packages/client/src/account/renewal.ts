@@ -18,7 +18,7 @@ import {
   signAudit,
   unlockWithPassphrase,
 } from "@kennwort/core";
-import { constantTimeEqual, randomBytes } from "@kennwort/crypto";
+import { constantTimeEqual, overwritten, randomBytes } from "@kennwort/crypto";
 import type { Api } from "../session/api.ts";
 import type { Opened } from "../session/open-account.ts";
 import type { RecoveryApi } from "../session/recovery-api.ts";
@@ -30,7 +30,11 @@ export type RenewalError =
   | "damaged"
   | "refused"
   | "conflict"
-  | "unconfirmed";
+  | "unconfirmed"
+  /** Whether the server took the new keys is not known: the next unlock shows it */
+  | "unclear"
+  /** The device could not keep the new Secret Key: nothing was sent */
+  | "not-kept";
 
 /**
  * Whether nobody has confirmed the account yet. Its keys stay until then: the invitation is bound
@@ -48,6 +52,9 @@ export type Renewed = {
   stored: Stored;
 };
 
+/** What the device keeps before the server is asked; every renewal makes a new salt */
+export type NewSecretKey = { secretKey: Uint8Array; accountSalt: Uint8Array };
+
 export type RenewalInput = {
   passphrase: string;
   /** The Secret Key this device unlocks with now */
@@ -57,6 +64,11 @@ export type RenewalInput = {
   /** The company, to sign the renewal into the audit log (P-20); none, no entry */
   companyId?: Uint8Array | undefined;
   derive?: Derive | undefined;
+  /**
+   * Keeps the new Secret Key on the device before the server is asked, until it is clear which one
+   * counts: the answer may never come. False if it could not
+   */
+  keep: (made: NewSecretKey) => boolean;
   /** The account's own row in the members list, as this device checked it (isUnconfirmed) */
   me: Pick<MemberView, "status"> | undefined;
 };
@@ -72,6 +84,42 @@ const storedOf = (accountId: Uint8Array, made: Rekeyed): Stored => ({
   unlock: made.upload.unlock,
 });
 
+const wipe = (made: Rekeyed) => {
+  for (const key of [made.accountKey, made.secretKey, made.recoveryKey, made.keyBlock.ed.secretKey])
+    key.fill(0);
+};
+
+/** Whether the server holds these new keys; undefined while it does not say */
+const holds = async (api: RenewalApi, token: string, { upload }: Rekeyed) => {
+  const stored = await api.keys(token);
+  return (
+    stored &&
+    constantTimeEqual(stored.accountSalt, upload.accountSalt) &&
+    constantTimeEqual(stored.unlock.passphrase, upload.unlock.passphrase)
+  );
+};
+
+/**
+ * Sends the new keys, kept on the device before. An answer other than a yes may be wrong about it:
+ * the connection broke after the server took them, or something in between sent the request twice.
+ * So the server is asked what it holds
+ */
+const send = async (
+  api: RenewalApi,
+  token: string,
+  made: Rekeyed,
+  keep: RenewalInput["keep"],
+): Promise<"ok" | RenewalError | "stale"> => {
+  const { accountSalt } = made.upload;
+  if (!keep({ secretKey: made.secretKey, accountSalt })) return "not-kept";
+  const answer = await api.rekey(token, made.upload);
+  if (answer === "ok" || answer === "unconfirmed") return answer;
+  const held = await holds(api, token, made);
+  if (held) return "ok";
+  // A request without an answer may still be on its way
+  return held === undefined || answer === "unreachable" ? "unclear" : answer;
+};
+
 /** One attempt on top of the state the server holds now; "stale" when another device wrote first */
 const attempt = async (
   api: RenewalApi,
@@ -86,7 +134,10 @@ const attempt = async (
   const own = constantTimeEqual(now.value.accountKey, opened.accountKey);
   // This copy of AK only showed whose box it is: the open account keeps its own
   now.value.accountKey.fill(0);
-  if (!own) return { ok: false, error: "wrong-passphrase" };
+  // The passphrase is right, but these are other keys than the open account's: renewed since. An
+  // account locked meanwhile has no keys any more to compare with
+  if (!own)
+    return { ok: false, error: overwritten(opened.accountKey) ? "wrong-passphrase" : "unclear" };
   const state = mergeStates(opened.state, now.value.state);
   if (!state.ok) return { ok: false, error: "damaged" };
   const made = rekeyAccount(
@@ -95,8 +146,10 @@ const attempt = async (
     input.rings,
     input.derive ? { derive: input.derive } : {},
   );
-  const answer = await api.rekey(opened.token, made.upload);
-  return answer === "ok" ? { ok: true, value: made } : { ok: false, error: answer };
+  const answer = await send(api, opened.token, made, input.keep);
+  if (answer === "ok") return { ok: true, value: made };
+  wipe(made);
+  return { ok: false, error: answer };
 };
 
 /** The renewal signed into the audit log with the new key, once (P-20) */

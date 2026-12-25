@@ -6,6 +6,7 @@
  * or the account state no longer names is forgotten here.
  */
 import type { Call } from "@kennwort/client/session/api.ts";
+import { closeAccount } from "@kennwort/client/session/closing.ts";
 import type { Opened, UpdateState } from "@kennwort/client/session/open-account.ts";
 import {
   type PasskeyDevice,
@@ -19,7 +20,7 @@ import {
 import type { StateDeps } from "@kennwort/client/session/state-sync.ts";
 import { activeSalt, bytes } from "@kennwort/core";
 import { createSignal } from "solid-js";
-import type { DeviceAccount } from "./device.ts";
+import { type DeviceAccount, readDevice, sameDevice } from "./device.ts";
 import { type AccountCopy, keepAccount, withKeptState } from "./offline-unlock.ts";
 
 type Storage = Pick<globalThis.Storage, "getItem" | "setItem" | "removeItem">;
@@ -132,6 +133,7 @@ export const createPasskeyUnlock = (deps: PasskeySessionDeps, parts: Parts) => {
       const using = platform();
       const passkey = offered();
       if (!using || !passkey) return unsupported;
+      const before = readDevice(deps.storage);
       const result = await flows.unlock(using, passkey);
       if (!result.ok) {
         if (result.error === "passkey-removed") forget();
@@ -145,6 +147,15 @@ export const createPasskeyUnlock = (deps: PasskeySessionDeps, parts: Parts) => {
         merged.accountKey.fill(0);
         forget();
         await signOutSession(using.call, opened.token);
+        return { ok: false as const, error: "passkey-removed" as PasskeyError };
+      }
+      // Renewed meanwhile, here or in another tab (P-12), or another account is on this device now:
+      // these keys are the old ones, and their boxes must not come into the copy again
+      if (
+        offered()?.credentialId !== passkey.credentialId ||
+        !sameDevice(before, readDevice(deps.storage))
+      ) {
+        closeAccount(merged);
         return { ok: false as const, error: "passkey-removed" as PasskeyError };
       }
       parts.open(merged);

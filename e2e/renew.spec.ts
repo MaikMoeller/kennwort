@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page } from "@playwright/test";
-import { newDevice, setUpCompany, test, unlock } from "./account.ts";
+import { newDevice, PASSPHRASE, setUpCompany, test, unlock } from "./account.ts";
 import {
   addVaultMembers,
   annaJoins,
@@ -159,5 +159,75 @@ test.describe("renewing the account's keys", { tag: "@phone" }, () => {
         timeout: 20_000,
       },
     );
+  });
+
+  test("the server took the new keys but its answer never came: the passphrase still unlocks and a new kit follows", async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await setUpCompany(page);
+    await openSettings(page);
+    await page.getByRole("tab", { name: "Konto" }).click();
+    await page.getByRole("button", { name: "Schlüssel erneuern" }).click();
+    // Its own passphrase field follows the lock screen's
+    const backToRenewal = async () => {
+      await page.getByLabel("Passphrase").fill(PASSPHRASE);
+      await page.getByRole("button", { name: "Entsperren", exact: true }).click();
+      await expect(heading(page, "Schlüssel erneuern")).toBeVisible({ timeout: 20_000 });
+    };
+    // The connection breaks once the request got there
+    await page.route("**/api/account/rekey", async (route) => {
+      expect((await route.fetch()).status()).toBe(200);
+      await page.route("**/api/account/keys", (keys) => keys.abort());
+      await route.abort();
+    });
+    await page.getByLabel("Passphrase").fill(PASSPHRASE);
+    await page.getByRole("button", { name: "Schlüssel jetzt erneuern" }).click();
+    await expect(page.getByRole("alert")).toContainText("Es ist unklar, ob der Server", {
+      timeout: 20_000,
+    });
+    await page.unrouteAll();
+
+    // Signing this device out now could cost the account: the app asks first
+    const signOut = async () => {
+      await openSettings(page);
+      await page.getByRole("tab", { name: "Geräte und Anmeldung" }).click();
+      await page.getByRole("button", { name: "Dieses Gerät abmelden" }).click();
+    };
+    await signOut();
+    const question = page.getByRole("alertdialog", { name: "Dieses Gerät abmelden?" });
+    await expect(question).toContainText("Dir fehlt noch dein neues Notfall-Blatt.");
+    await expect(question.getByRole("button", { name: "Abbrechen" })).toBeFocused();
+    await axe(page);
+    await question.getByRole("button", { name: "Abbrechen" }).click();
+    await expect(question).toBeHidden();
+
+    await page.getByRole("tab", { name: "Konto" }).click();
+    await page.getByRole("button", { name: "Schlüssel erneuern" }).click();
+    await page.reload();
+    await page.getByRole("button", { name: "Anderes Konto" }).click();
+    await expect(page.getByLabel("Konto-ID")).toBeVisible();
+    await axe(page);
+    await page.getByRole("button", { name: "Zurück zum gemerkten Konto" }).click();
+    await expect(page.getByLabel("Konto-ID")).toBeHidden();
+    await backToRenewal();
+    await expect(page.getByRole("alert")).toContainText("Das Erneuern deiner Schlüssel wurde");
+    await page.getByLabel("Passphrase").fill(PASSPHRASE);
+    await page.getByRole("button", { name: "Schlüssel jetzt erneuern" }).click();
+    await expect(page.getByTestId("recovery-key")).toHaveText(/^R1-/, { timeout: 20_000 });
+    await expect(page.getByText("Deine neuen Schlüssel sind bestätigt.")).toBeVisible();
+    await page.reload();
+    await backToRenewal();
+    await expect(page.getByRole("alert")).toContainText("Das Erneuern deiner Schlüssel wurde");
+    await page.getByLabel("Passphrase").fill(PASSPHRASE);
+    await page.getByRole("button", { name: "Schlüssel jetzt erneuern" }).click();
+    await expect(page.getByTestId("recovery-key")).toBeVisible({ timeout: 20_000 });
+    await page.getByRole("checkbox").check();
+    await page.getByRole("button", { name: "Weiter" }).click();
+    await signOut();
+    await expect(
+      page.getByRole("button", { name: "Mit einem anderen Gerät verbinden" }),
+    ).toBeVisible();
+    expect(await page.evaluate(() => Object.keys(localStorage))).not.toContain("kennwort-device");
   });
 });

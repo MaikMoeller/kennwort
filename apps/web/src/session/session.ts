@@ -4,35 +4,14 @@
  * nothing usable lingers once the references are gone.
  */
 import type { AccountApi } from "@kennwort/client/session/api.ts";
-import { closeAccount } from "@kennwort/client/session/closing.ts";
 import { type Opened, stateUpdater } from "@kennwort/client/session/open-account.ts";
-import {
-  LOCK_AFTER_MS,
-  type Outcome,
-  playedBack,
-  type SessionError,
-  signInAndUnlock as signInAndUnlockOnline,
-} from "@kennwort/client/session/unlock.ts";
-import {
-  bytes,
-  createAccount,
-  type Derive,
-  emptyState,
-  encodeBytes,
-  type Stored,
-} from "@kennwort/core";
+import { LOCK_AFTER_MS, type Outcome, type SessionError } from "@kennwort/client/session/unlock.ts";
+import { createAccount, type Derive, emptyState, encodeBytes } from "@kennwort/core";
 import { rootFingerprint } from "@kennwort/crypto";
-import { createSignal } from "solid-js";
 import type { BiometricParts, BiometricUnlock } from "../mobile/biometric.ts";
 import { createCompanies } from "./companies.ts";
-import { createCutShort } from "./cut-short.ts";
-import {
-  type DeviceAccount,
-  forgetDevice,
-  readDevice,
-  rememberDevice,
-  sameDevice,
-} from "./device.ts";
+import { type CutShort, createCutShort } from "./cut-short.ts";
+import { type DeviceMemory, deviceMemory } from "./device-memory.ts";
 import {
   type Enrolled,
   finishEnrolment,
@@ -45,11 +24,11 @@ import {
   type AccountCopy,
   keepAccount,
   keepFromServer,
-  unlockFromCopy,
   withKeptState,
   withServedState,
 } from "./offline-unlock.ts";
-import { createPasskeyUnlock, type PasskeyPlatform } from "./passkey.ts";
+import { createPasskeyUnlock, type PasskeyPlatform, type PasskeyUnlock } from "./passkey.ts";
+import { unlockWith } from "./passphrase-unlock.ts";
 import { recoverAccount } from "./recover.ts";
 import { openRenewed } from "./renewed.ts";
 import { followingPassphrase, stateChanges } from "./state-changes.ts";
@@ -80,37 +59,6 @@ export type SessionDeps = {
   passkeys?: PasskeyPlatform;
   /** Fingerprint or face, only in the Android app (#277, P-30) */
   biometric?: ((parts: BiometricParts) => BiometricUnlock) | undefined;
-};
-
-type Unlock = { opened: Opened; stored?: Stored };
-
-/**
- * Signs in with the sign-in key (P-02), loads the ciphertexts and opens them (P-03), with the state
- * this device kept merged in. A server that does not answer at all leaves the offline copy. A box
- * of AK that the merged state saw replaced by a new passphrase is played back: locked (issue #185).
- */
-const signInAndUnlock = async (
-  deps: SessionDeps,
-  accountId: Uint8Array,
-  passphrase: string,
-  secretKey: Uint8Array,
-): Promise<Outcome<Unlock>> => {
-  const { api, copy, derive } = deps;
-  // The same sign-in and unlock as the extension's (packages/client/src/session/unlock.ts)
-  const online = await signInAndUnlockOnline(api, accountId, passphrase, secretKey, derive);
-  if (!online.ok && online.error === "unreachable") {
-    if (!copy) return { ok: false, error: "unexpected" };
-    const opened = await unlockFromCopy(copy, accountId, passphrase, secretKey, derive);
-    return opened.ok ? { ok: true, value: { opened: opened.value } } : opened;
-  }
-  if (!online.ok) return online;
-  const { opened, stored } = online.value;
-  const value = await withKeptState(copy, accountId, opened);
-  if (playedBack(value.state, stored)) {
-    opened.accountKey.fill(0);
-    return { ok: false, error: "rolled-back" };
-  }
-  return { ok: true, value: { opened: { ...opened, ...value }, stored } };
 };
 
 const reconnectWith = async (
@@ -162,68 +110,6 @@ const oneAtATime = (opened: () => Opened | undefined, run: () => Promise<boolean
   };
 };
 
-/** What the device remembers of its account (device.ts); the copy of another account goes first */
-const deviceMemory = (deps: SessionDeps) => {
-  const [device, setDevice] = createSignal<DeviceAccount | undefined>(readDevice(deps.storage));
-  const remember = (accountId: Uint8Array, secretKey: Uint8Array) => {
-    rememberDevice(deps.storage, accountId, secretKey);
-    setDevice(readDevice(deps.storage));
-    void deps.copy?.useAccount(encodeBytes(accountId));
-  };
-  const later = { waiting: false };
-  /**
-   * An account renewed while another one is open (renewed.ts): on the device at once, or its new
-   * Secret Key would be lost, but shown only after the lock, as the open account's pages use this one
-   */
-  const rememberAfterLock = (accountId: Uint8Array, secretKey: Uint8Array) => {
-    rememberDevice(deps.storage, accountId, secretKey);
-    later.waiting = true;
-  };
-  const locked = () => {
-    if (later.waiting) setDevice(readDevice(deps.storage));
-    later.waiting = false;
-  };
-  return { device, setDevice, remember, rememberAfterLock, locked };
-};
-
-/**
- * Unlocks with the passphrase and the Secret Key this device remembers, or the account ID and
- * Secret Key typed on a new device; the device then remembers them
- */
-const unlockWith = (
-  deps: SessionDeps,
-  device: () => DeviceAccount | undefined,
-  remember: (accountId: Uint8Array, secretKey: Uint8Array) => void,
-  open: (value: Opened) => void,
-  typed: ((opened: Opened, stored: Stored | undefined) => Promise<void>) | undefined,
-) => {
-  const unlock = async (
-    passphrase: string,
-    secretKey?: Uint8Array,
-    accountIdText?: string,
-  ): Promise<Outcome<true>> => {
-    const known = device();
-    const before = readDevice(deps.storage);
-    const key = secretKey ?? known?.secretKey;
-    const id = bytes(16).safeParse(accountIdText ?? known?.accountId);
-    if (!key || !id.success) return { ok: false, error: "wrong-passphrase" };
-    const result = await signInAndUnlock(deps, id.data, passphrase, key);
-    // Renewed meanwhile (renewed.ts): the key used here is the old one and must not come back
-    const after = readDevice(deps.storage);
-    if (after?.accountId === encodeBytes(id.data) && !sameDevice(before, after)) {
-      if (result.ok) closeAccount(result.value.opened);
-      return unlock(passphrase, after.secretKey, after.accountId);
-    }
-    if (!result.ok) return result;
-    remember(id.data, key);
-    open(result.value.opened);
-    if (result.value.stored) void keepAccount(deps.copy, result.value.stored, result.value.opened);
-    void typed?.(result.value.opened, result.value.stored);
-    return { ok: true, value: true };
-  };
-  return unlock;
-};
-
 /**
  * The lock with the home account and the further companies of the account (K-605), dropped
  * together: with every lock goes a vault on its way to another company, which holds decrypted
@@ -231,13 +117,11 @@ const unlockWith = (
  */
 const accountsInMemory = (
   deps: SessionDeps,
-  { device, locked }: Pick<ReturnType<typeof deviceMemory>, "device" | "locked">,
+  { device, locked }: DeviceMemory,
+  cutShort: CutShort,
 ) => {
   let reset = () => {};
-  const lock = createLock(deps, () => {
-    reset();
-    locked();
-  });
+  const lock = createLock(deps, () => reset(), locked);
   const updateState = followingPassphrase(
     deps.api,
     deps.copy,
@@ -253,17 +137,41 @@ const accountsInMemory = (
   const companies = createCompanies({ ...deps, reconnect: again }, lock, updateState);
   reset = companies.reset;
   /** The lock time that holds now, and what the lock cut short (#195) */
-  const told = { lockAfter: lock.lockAfter, cutShort: createCutShort() };
+  const told = { lockAfter: lock.lockAfter, cutShort };
   return { ...lock, updateState, companies, reconnect: again, biometric, told };
 };
 
+/**
+ * This device signed out (K-303, device list): locked, it no longer knows the account, and its
+ * offline copy is gone (K-308 part b)
+ */
+const signOutWith =
+  (
+    { copy }: SessionDeps,
+    memory: DeviceMemory,
+    { lock, biometric }: Pick<ReturnType<typeof accountsInMemory>, "lock" | "biometric">,
+    passkey: Pick<PasskeyUnlock, "forget">,
+  ) =>
+  () => {
+    // Open but not remembered, as another account is: the copy is this one's all the same
+    const notRemembered = memory.device() === undefined;
+    const own = memory.signOut();
+    lock();
+    // Another tab opened another account since: what the device keeps is that one's
+    if (own || notRemembered) void copy?.forget();
+    if (!own) return;
+    passkey.forget();
+    void biometric?.end();
+  };
+
 export const createSession = (deps: SessionDeps) => {
-  const memory = deviceMemory(deps);
-  const { device, setDevice, remember } = memory;
-  const accounts = accountsInMemory(deps, memory);
+  const cutShort = createCutShort();
+  const memory = deviceMemory(deps, cutShort);
+  const { device, remember } = memory;
+  const accounts = accountsInMemory(deps, memory, cutShort);
   const { opened, setOpened, lock, touch, open, setLockAfter, updateState } = accounts;
   const { companies, reconnect, biometric, renew } = accounts;
-  const passkey = createPasskeyUnlock(deps, { opened, open, updateState, device });
+  const passkey = createPasskeyUnlock(deps, { ...memory, opened, open, updateState });
   /** Opened with a token from the server: its ciphertexts are kept for unlocking offline */
   const openAndKeep = (value: Opened) => {
     open(value);
@@ -317,7 +225,7 @@ export const createSession = (deps: SessionDeps) => {
       const token = oidcOutcome(await deps.api.enrolOidc(ticket, account.upload));
       return enrolled(account, token, (t) => deps.api.uploadKeys(t, account.upload));
     },
-    unlock: unlockWith(deps, device, remember, open, biometric?.passphraseTyped),
+    unlock: unlockWith(deps, memory, { open, passkey, biometric }),
     /** The passphrase is forgotten: the Recovery Key opens the account and is renewed (recover.ts) */
     recover: async (
       recoveryKey: Uint8Array,
@@ -334,6 +242,7 @@ export const createSession = (deps: SessionDeps) => {
       return { ok: true, value: keys };
     },
     renewed: openRenewed({ ...memory, copy: deps.copy, renew, passkey, biometric }),
+    ...memory.forRenewal,
     /** Unlocking with a passkey (K-707) */
     passkey,
     /** Unlocking with fingerprint or face in the Android app (#277) */
@@ -357,18 +266,7 @@ export const createSession = (deps: SessionDeps) => {
     },
     /** Several companies in one account (K-605): the home's, the further ones and the switch */
     companies,
-    /**
-     * This device signed out (K-303, device list): locked, it no longer knows the account, and its
-     * offline copy is gone (K-308 part b)
-     */
-    forget: () => {
-      lock();
-      forgetDevice(deps.storage);
-      passkey.forget();
-      void biometric?.end();
-      setDevice(undefined);
-      void deps.copy?.forget();
-    },
+    forget: signOutWith(deps, memory, accounts, passkey),
     accountIdText: () => {
       const value = opened();
       return value ? encodeBytes(value.accountId) : device()?.accountId;

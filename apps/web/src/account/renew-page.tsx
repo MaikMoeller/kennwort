@@ -23,6 +23,8 @@ const renewErrorText = (error: RenewError) =>
     unreachable: m.renew_unreachable(),
     damaged: m.renew_damaged(),
     refused: m.renew_refused(),
+    unclear: m.renew_unclear(),
+    "not-kept": m.renew_not_kept(),
     conflict: m.renew_conflict(),
     unconfirmed: m.renew_unconfirmed(),
     locked: m.error_unexpected(),
@@ -166,7 +168,12 @@ export const RenewPage = (props: {
           when={done()}
           fallback={
             <RenewForm
-              error={error() ?? (told.cut("kit") && m.kit_cut_by_lock())}
+              error={
+                error() ??
+                ((told.cut("kit") || props.session.kitMissing()) && !busy()
+                  ? m.kit_cut_by_lock()
+                  : undefined)
+              }
               unconfirmed={unconfirmed()}
               busy={busy()}
               passphrase={passphrase()}
@@ -186,7 +193,10 @@ export const RenewPage = (props: {
                   keys={made().keys}
                   company={companyName(props.session)}
                   remembered={isRemembered(props.session, made().keys)}
-                  onDone={() => props.nav.go("/settings")}
+                  onDone={() => {
+                    props.session.kitSaved();
+                    props.nav.go("/settings");
+                  }}
                 />
               </section>
             </>

@@ -74,6 +74,7 @@ export const devicesFor =
           <DevicesSection
             token={token()}
             api={props.api}
+            kitMissing={props.session.kitMissing}
             onSignedOut={() => {
               props.session.forget();
               props.nav.replace("/entries");

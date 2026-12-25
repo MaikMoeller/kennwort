@@ -382,6 +382,33 @@ describe("what turns it off", () => {
     expect(second.biometric.state()).toEqual(off("renewed"));
   });
 
+  it("renewed keys while the finger's unlock is under way: the old ones open nothing", async () => {
+    const { session, biometric, server, copy, made, turnedOn, idle } = await jonasPhone();
+    await turnedOn();
+    await biometric.unlock();
+    flush();
+    const opened = session.opened();
+    const stored = await server.keys("signed-in-0");
+    if (!opened || !stored) throw new Error("not open");
+    const renewed = {
+      opened: { ...opened, accountKey: Uint8Array.from(opened.accountKey) },
+      stored,
+      secretKey: made.secretKey,
+      recoveryKey: made.recoveryKey,
+    };
+    session.lock();
+    flush();
+    const { state } = copy;
+    copy.state = async (id) => {
+      copy.state = state;
+      await session.renewed(renewed, opened);
+      return state(id);
+    };
+    expect(await biometric.unlock()).toEqual(needed);
+    await idle();
+    expect(session.opened()).toBeUndefined();
+  });
+
   it("another account opened on the phone; only the key of its own account opens a box", async () => {
     const { session, phone, turnedOn, storage, idle, accountId } = await jonasPhone();
     await turnedOn();
