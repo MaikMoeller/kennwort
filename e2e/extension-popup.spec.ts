@@ -126,6 +126,8 @@ for (const { locale, colorScheme, text } of cases) {
         timeout: 30_000,
       });
       await expect(popup.getByRole("listitem")).toHaveCount(3);
+      // The same letter before a login as in the web app (#271)
+      await expect(forPortal.getByText("G", { exact: true })).toBeVisible();
       await expect(popup.getByText(PORTAL_PASSWORD)).toHaveCount(0);
       await expectNoAxeViolations(popup);
 

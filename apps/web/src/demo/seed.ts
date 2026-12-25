@@ -110,15 +110,22 @@ const enrolColleague = (
   return { id, certificate };
 };
 
-/** A login of demo.json as the content the editor would write */
+/** An entry of demo.json, a login or the Wi-Fi, as the content the editor would write */
 export const contentOf = (entry: (typeof data.entries)[number]): EntryContent => ({
-  type: "login",
+  type: entry.ssid === undefined ? "login" : "wifi",
   title: entry.title,
-  fields: [
-    { id: "username", name: m.field_username(), value: entry.username, kind: "text" },
-    { id: "password", name: m.field_password(), value: entry.password, kind: "secret" },
-    { id: "website", name: m.field_website(), value: entry.website, kind: "url" },
-  ],
+  fields:
+    entry.ssid === undefined
+      ? [
+          { id: "username", name: m.field_username(), value: entry.username, kind: "text" },
+          { id: "password", name: m.field_password(), value: entry.password, kind: "secret" },
+          { id: "website", name: m.field_website(), value: entry.website, kind: "url" },
+        ]
+      : [
+          { id: "ssid", name: m.field_ssid(), value: entry.ssid, kind: "text" },
+          { id: "password", name: m.field_password(), value: entry.password, kind: "secret" },
+          { id: "security", name: m.field_security(), value: entry.security, kind: "text" },
+        ],
   tags: [],
   favorite: entry.favorite,
   history: [],

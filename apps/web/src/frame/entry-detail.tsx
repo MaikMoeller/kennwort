@@ -4,10 +4,10 @@
  */
 
 import type { ShownEntry } from "@kennwort/client/entries/entries.ts";
-import { entryIcon } from "@kennwort/client/entries/entry-icon.ts";
+import { entryMark } from "@kennwort/client/entries/entry-icon.ts";
 import { typeLabel } from "@kennwort/client/entries/entry-types.ts";
 import { EXPIRES_FIELD } from "@kennwort/core";
-import { Button, buttonClass, cn, getLocale, Icon, Menu, m, type Toasts } from "@kennwort/ui";
+import { Button, buttonClass, cn, getLocale, Icon, Mark, Menu, m, type Toasts } from "@kennwort/ui";
 import {
   ArrowLeft,
   ArrowLeftRight,
@@ -114,7 +114,7 @@ const Detail = (props: {
     <div class={paneMainClass}>
       <div class="flex items-center gap-3">
         <span class="grid size-12 shrink-0 place-items-center rounded-xl border border-border md:size-10">
-          <Icon icon={entryIcon[props.entry.type]} size={22} />
+          <Mark mark={entryMark(props.entry)} size={22} class="text-[22px] md:text-lg" />
         </span>
         <div class="grid min-w-0 flex-1 gap-0.5">
           <h1 class="truncate text-[22px] font-semibold md:text-lg">{props.entry.title}</h1>

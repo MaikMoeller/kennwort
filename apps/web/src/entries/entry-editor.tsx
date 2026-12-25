@@ -6,12 +6,12 @@
  * Ctrl or Cmd+Enter saves, and leaving with unsaved changes asks first.
  */
 
-import { entryIcon } from "@kennwort/client/entries/entry-icon.ts";
+import { entryMark } from "@kennwort/client/entries/entry-icon.ts";
 import type { SaveError } from "@kennwort/client/entries/entry-store.ts";
 import { type EntryType, typeChoices, typeLabel } from "@kennwort/client/entries/entry-types.ts";
 import { encodeBytes } from "@kennwort/core";
 import { randomBytes } from "@kennwort/crypto";
-import { Badge, Button, cn, Icon, Input, limitText, m } from "@kennwort/ui";
+import { Badge, Button, cn, Icon, Input, limitText, Mark, m } from "@kennwort/ui";
 import { Plus } from "@kennwort/ui/icons";
 import { createEffect, createSignal, createUniqueId, For, onSettled, Show } from "solid-js";
 import { paneGridClass, paneMainClass, sectionTitleClass } from "../frame/pane-layout.ts";
@@ -269,7 +269,7 @@ export const EntryEditor = (props: {
           <div class={paneMainClass}>
             <div class="flex items-center gap-3">
               <span class="grid size-12 shrink-0 place-items-center rounded-xl border border-border md:size-10">
-                <Icon icon={entryIcon[input().type]} size={22} />
+                <Mark mark={entryMark(input())} size={22} class="text-[22px] md:text-lg" />
               </span>
               <div class="grid min-w-0 flex-1 gap-0.5">
                 <h1 id={titleId} class="truncate text-[22px] font-semibold md:text-lg">

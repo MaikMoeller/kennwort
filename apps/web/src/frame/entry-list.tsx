@@ -6,7 +6,7 @@
  */
 
 import type { ShownEntry } from "@kennwort/client/entries/entries.ts";
-import { entryIcon } from "@kennwort/client/entries/entry-icon.ts";
+import { entryMark } from "@kennwort/client/entries/entry-icon.ts";
 import {
   Badge,
   Button,
@@ -14,6 +14,7 @@ import {
   cn,
   Icon,
   type ListItem,
+  Mark,
   m,
   SearchInput,
   selectClass,
@@ -165,11 +166,15 @@ const rowOf = (entry: ShownEntry, nameOf: (vaultId: string) => string): ListItem
       {entry.subtitle}
     </>
   ),
-  leading: () => (
-    <span class="grid size-10 shrink-0 place-items-center rounded-lg border border-border md:size-8">
-      <Icon icon={entryIcon[entry.type]} />
-    </span>
-  ),
+  leading: () => {
+    // Found once: written into the JSX, each of its uses would look through the title again
+    const mark = entryMark(entry);
+    return (
+      <span class="grid size-10 shrink-0 place-items-center rounded-lg border border-border md:size-8">
+        <Mark mark={mark} />
+      </span>
+    );
+  },
   // Red in the last week before an entry expires and after it (#193)
   trailing: toChange(entry)
     ? () => <Badge tone={expiresUrgently(entry) ? "danger" : "warning"}>{m.badge_change()}</Badge>

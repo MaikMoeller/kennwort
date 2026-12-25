@@ -27,16 +27,26 @@ const field = (
   kind,
 });
 
-/** The demo's logins in the shape of the real entries: type and fields */
+/** The demo's entries in the shape of the real entries: type and fields */
 export const entries: ShownEntry[] = data.entries.map((entry) => {
-  const fields: ShownEntry["fields"] = [
-    field("username", m.field_username, entry.username, "text"),
-    field("password", m.field_password, entry.password, "secret"),
-    field("website", m.field_website, entry.website, "url"),
-  ];
+  const password = field("password", m.field_password, entry.password, "secret");
+  const fields: ShownEntry["fields"] =
+    entry.ssid === undefined
+      ? [
+          field("username", m.field_username, entry.username, "text"),
+          password,
+          field("website", m.field_website, entry.website, "url"),
+        ]
+      : [
+          field("ssid", m.field_ssid, entry.ssid, "text"),
+          password,
+          field("security", m.field_security, entry.security, "text"),
+        ];
   return {
     ...entry,
-    type: "login",
+    username: entry.username ?? "",
+    website: entry.website ?? "",
+    type: entry.ssid === undefined ? "login" : "wifi",
     fields,
     subtitle: subtitleOf(fields),
     tags: [],

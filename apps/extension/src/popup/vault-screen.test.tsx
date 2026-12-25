@@ -142,6 +142,12 @@ const search = (root: HTMLElement, text: string) => {
 };
 
 describe("the open popup", () => {
+  it("shows the letter of each login before its title, hidden from screen readers (#271)", async () => {
+    const { root } = await show(undefined);
+    const marks = [...root.querySelectorAll('li > span > span[aria-hidden="true"]')];
+    expect(marks.map((mark) => mark.textContent)).toEqual(["B", "G"]);
+  });
+
   it.each(["de", "en"] as const)(
     "shows the entries for the page's host first, in %s",
     async (locale) => {

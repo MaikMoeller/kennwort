@@ -264,3 +264,37 @@ describe("EntryEditor without a connection", () => {
     expect(e.alerts()).toEqual(["In diesem Tresor darfst du nur lesen."]);
   });
 });
+
+// #271: the head is that of the open entry, so nothing changes when the editor opens
+describe("EntryEditor: what stands before the title", () => {
+  it("is the letter of the title as it is typed, and the icon of a kind that has one", () => {
+    setLocale("de", { reload: false });
+    const root = document.createElement("div");
+    document.body.append(root);
+    dispose = render(
+      () => (
+        <EntryEditor
+          title="Neuer Eintrag"
+          initial={{ ...newInput("login"), title: "DATEV" }}
+          vaults={[{ idText: "v", name: "Büro" }]}
+          onSave={async () => ({ ok: true, value: "e-1" })}
+          onClose={() => {}}
+        />
+      ),
+      root,
+    );
+    flush();
+    const mark = () => root.querySelector('span[aria-hidden="true"]')?.textContent;
+    expect(mark()).toBe("D");
+    const title = root.querySelector("input[required]") as HTMLInputElement;
+    title.value = "bank";
+    title.dispatchEvent(new Event("input", { bubbles: true }));
+    flush();
+    expect(mark()).toBe("B");
+    const type = root.querySelectorAll("select")[1] as HTMLSelectElement;
+    type.value = "wifi";
+    type.dispatchEvent(new Event("change", { bubbles: true }));
+    flush();
+    expect(mark()).toBeUndefined();
+  });
+});

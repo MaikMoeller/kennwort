@@ -38,13 +38,14 @@ Each kind comes with its own fields:
 | API key | Key, Address |
 | Identity | Name, Email, Phone, Address |
 
-Kennwort shows secret fields – password, card number, security code, PIN, keys – as dots
-until you reveal them. In the list, the first filled-in field that is not secret stands below the
-title, such as the username or the network name. Next to an address such as **Website**,
-**Open** opens the page in a new tab, but only addresses with `http` or `https`; Kennwort opens an address
-without a scheme in front, such as `sparkasse.de`, with `https`. Everything else stays text to
-copy, including an address with a user name before the `@` (`sparkasse.de@beispiel.de` leads to
-`beispiel.de`).
+Kennwort shows secret fields – password, card number, security code, PIN, keys – as dots until you
+reveal them. In the list, the first filled-in field that is not secret stands below the title, such as
+the username or the network name. A login shows the first letter of its title in front, every other kind
+its own icon; Kennwort loads no website logos, because that would reveal where you have accounts. Next
+to an address such as **Website**, **Open** opens the page in a new tab, but only addresses with `http`
+or `https`; Kennwort opens an address without a scheme in front, such as `sparkasse.de`, with `https`.
+Everything else stays text to copy, including an address with a user name before the `@`
+(`sparkasse.de@beispiel.de` leads to `beispiel.de`).
 
 **Custom fields:** with **Add field**, an entry gets further fields with a name of their own
 and a kind: text, secret, address (URL), email, multi-line text or one-time code (TOTP). You remove

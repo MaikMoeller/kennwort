@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page } from "@playwright/test";
 import { setUpCompany, test } from "./account.ts";
+import { addEntry } from "./entries.ts";
 
 // K-306 part 2: every type brings its fields, and an entry can have fields of its own
 test.use({ locale: "de-DE" });
@@ -83,5 +84,18 @@ test.describe("entry types", { tag: "@phone" }, () => {
     await expect(page.getByRole("option", { name: /Firmenkarte/ })).toContainText(
       "Weber Haustechnik",
     );
+  });
+
+  test("a login shows its first letter in list and entry, and is read as before (#271)", async ({
+    page,
+  }) => {
+    await setUpCompany(page);
+    await addEntry(page, { title: "ölhandel", username: "weber" });
+    const head = page.locator("div:has(> div > h1)");
+    await expect(head.getByText("Ö", { exact: true })).toBeVisible();
+    await page.getByRole("link", { name: "Einträge" }).filter({ visible: true }).first().click();
+    const row = page.getByRole("listbox").getByRole("option");
+    await expect(row.getByText("Ö", { exact: true })).toBeVisible();
+    await expect(row).toHaveAccessibleName(/^ölhandel/);
   });
 });

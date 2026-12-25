@@ -71,7 +71,7 @@ const growText = async (page: Page, mouse: boolean) => {
       const misplaced = () =>
         button(page, "Passwort", title).evaluate((el, name) => {
           const options = [...document.querySelectorAll('[role="option"]')];
-          const row = options.find((o) => o.textContent?.startsWith(name));
+          const row = options.find((o) => o.querySelector(".truncate")?.textContent === name);
           const at = (e?: Element | null) => e?.getBoundingClientRect() ?? new DOMRect();
           const inRow = (e?: Element | null) =>
             at(e).height > 0 && at(e).top >= at(row).top && at(e).bottom <= at(row).bottom;

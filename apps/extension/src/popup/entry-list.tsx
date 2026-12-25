@@ -6,8 +6,8 @@
  * holds (#183), as the web app's detail does; the key behind it shows nowhere.
  */
 import type { ShownEntry } from "@kennwort/client/entries/entries.ts";
-import { entryIcon } from "@kennwort/client/entries/entry-icon.ts";
-import { copyText, Icon, IconButton, m, type Toasts } from "@kennwort/ui";
+import { entryMark } from "@kennwort/client/entries/entry-icon.ts";
+import { copyText, Icon, IconButton, Mark, m, type Toasts } from "@kennwort/ui";
 import { Clock, type IconNode, KeyRound, Star, User } from "@kennwort/ui/icons";
 import { createUniqueId, For, Show } from "solid-js";
 import { CodeLine } from "../totp/code-line.tsx";
@@ -45,7 +45,7 @@ const CopyButton = (props: {
 const EntryRow = (props: { entry: ShownEntry; toasts: Toasts; codes: Codes }) => (
   <li class="group flex items-center gap-2.5 rounded-lg px-2 py-2 transition-colors hover:bg-accent">
     <span class="grid size-8 shrink-0 place-items-center rounded-lg border border-border bg-background">
-      <Icon icon={entryIcon[props.entry.type]} size={15} />
+      <Mark mark={entryMark(props.entry)} size={15} class="text-sm" />
     </span>
     <span class="grid min-w-0 flex-1">
       <span class="flex items-center gap-1 truncate text-[13px] font-medium">

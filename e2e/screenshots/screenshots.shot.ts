@@ -1,6 +1,6 @@
 /**
  * K-705: the screenshots of README.md and docs/index.md, taken against the e2e server
- * with the test data of Weber Haustechnik. Jonas sets up the company once, saves a few logins, adds
+ * with the test data of Weber Haustechnik. Jonas sets up the company once, saves a few logins and the Wi-Fi, adds
  * the vault “Office” and Anna joins (a notification); then every screen is taken on the desktop and
  * on a phone, light and dark, at deviceScaleFactor 2, and the extension's popup at 360 × 600.
  * The entries are made in the German app, with the helpers of the other tests; every picture shows
@@ -46,8 +46,8 @@ const LOGINS = [
     password: "sommer2019",
     website: "https://datev.test",
   },
-  { title: "Office Wi-Fi", username: "Weber-Buero", password: "Heizung-Wasser-Licht-42" },
 ];
+const WIFI = { title: "Office Wi-Fi", ssid: "Weber-Buero", password: "Heizung-Wasser-Licht-42" };
 
 const schemes = ["light", "dark"] as const;
 const layouts = {
@@ -70,6 +70,19 @@ const screens = (entry: string) => [
   { name: "notifications", path: "/notifications" },
   { name: "settings", path: "/settings" },
 ];
+
+/** The office Wi-Fi, an entry of its own kind; the app then shows it */
+const addWifi = async (page: Page) => {
+  await page.getByRole("button", { name: "Neu", exact: true }).click();
+  const form = page.getByRole("form", { name: "Neuer Eintrag" });
+  await form.getByLabel("Art", { exact: true }).selectOption({ label: "WLAN" });
+  await form.getByLabel("Titel").fill(WIFI.title);
+  await form.getByLabel("Netzwerkname").fill(WIFI.ssid);
+  await form.getByLabel("Passwort", { exact: true }).fill(WIFI.password);
+  await form.getByLabel("Sicherheit").fill("WPA3");
+  await form.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: WIFI.title })).toBeVisible();
+};
 
 type Company = { device: string; accountId: string; secretKey: string; entry: string };
 
@@ -95,6 +108,7 @@ const setUpWeber = async (browser: Browser): Promise<Company> => {
   await unlock(page);
   const ids: string[] = [];
   for (const login of LOGINS) ids.push(await addEntry(page, login));
+  await addWifi(page);
   await page.getByRole("button", { name: "Favorit" }).click();
   await openVaults(page);
   await page

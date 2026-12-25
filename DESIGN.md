@@ -56,6 +56,11 @@ einziges Merkmal: dazu immer Text oder Icon.
 - Radien: 6 px Knöpfe und Zeilen, 7–8 px Eingabefelder und Icons, 10–12 px Karten und Menüs,
   rund nur für Avatare und den Zähler an der Glocke; Badges und Filter-Chips 6 px (`rounded-md`, wie shadcn).
 - Icons: lucide (die Daten aus `lucide`, gezeichnet von `Icon` in `packages/ui`, weil `lucide-solid` Solid 1 braucht), 16 px am Desktop, 18–22 px am Handy, Strich 2; neue Icons kommen über `@kennwort/ui/icons`.
+- **Zeichen eines Eintrags** (`entryMark`, `Mark`): Ein Login zeigt den ersten sichtbaren Buchstaben seines Titels
+  (auch Ziffer, Emoji oder andere Schrift, groß, wo ein Zeichen daraus wird; Anführungszeichen und Klammern davor
+  zählen nicht), jede andere Art ihr Icon, ein Login ohne lesbaren Titel den Schlüssel. Gleich in Liste, Eintrag, Editor und Popup; halbfett in `--foreground` im selben
+  Rahmen wie die Icons, 14 px in der Liste (16 px am Handy), 18 px im Kopf des Eintrags (22 px am Handy). Reine
+  Zierde (`aria-hidden`), keine Farbe je Eintrag, nie das Logo der Website: Es zu laden, verriete, wo jemand Konten hat.
 
 ## Aufbau
 
@@ -69,7 +74,7 @@ führt), Suche (`/`), unter `lg`, wo die Seitenleiste fehlt, die Filter-Chips un
 des Handys (auch hier 44 px hoch), und Einträgen (rechts in der Zeile Icon-Knöpfe, 28 px, die Benutzername und
 Passwort kopieren, sichtbar bei Hover und Tastaturfokus; ihr Platz ist immer frei, damit nichts springt und
 „ändern“ stehen bleibt) · Detail mit
-Kopfzeile in einer Reihe (Icon, Titel, darunter Art, Tresor und letzte Änderung; rechts Stern,
+Kopfzeile in einer Reihe (Zeichen, Titel, darunter Art, Tresor und letzte Änderung; rechts Stern,
 „Bearbeiten“ als einzige Hauptaktion und „⋯“ mit Teilen, Einmal-Link, Etikett und, nur für wer
 bearbeiten darf, zuletzt „Verschieben …“ und „Löschen …“, nur dieses in `--danger`, als Menü auf der Popover-API), Feldkarte (höchstens `max-w-2xl`, Zeilen mindestens 56 px hoch, Kopieren und Aufdecken
 als Ghost-Icon-Knöpfe mit Tooltip; eine Adresse, die sich mit `http`/`https` öffnen lässt (auch
@@ -98,7 +103,7 @@ beide erst mit einer Auswahl benutzbar.
 
 **Eintrag bearbeiten und anlegen**: kein Dialog, sondern ein Formular an Ort und Stelle im Bereich
 des Eintrags, mittig in derselben Spalte wie die Anzeige (nichts springt beim Öffnen; zwei Spalten nur, wenn der Eintrag Zugriff und Verlauf zeigt), mit demselben Kopf
-(Symbol, Titel) und denselben Abschnitten (Überschrift klein in Großbuchstaben, darunter eine Karte mit einer Zeile je Feld, Trennlinien und grauen Labels wie in der Anzeige);
+(Zeichen, Titel) und denselben Abschnitten (Überschrift klein in Großbuchstaben, darunter eine Karte mit einer Zeile je Feld, Trennlinien und grauen Labels wie in der Anzeige);
 am Handy ein eigener Screen ohne Liste. Titel (`h1`, „Neuer Eintrag“ oder „Eintrag
 bearbeiten“) mit dem Tastenhinweis darunter (erst ab `md`, wie das Kürzel der Suche: am Handy gibt es
 keine Tastatur dafür), dann Panels: Allgemein (Tresor und Art beim Anlegen,
@@ -203,7 +208,7 @@ schmale Kopfzeile mit der Mitteilungen-Glocke (bei offenem Konto; 44 px, Zähler
 daneben dem Schloss zum Sperren (44 px), großer Titel, Suchfeld,
 Filter-Chips („Alle“, „Favoriten“, „Zum Ändern · 3“, „Mit mir geteilt“ wie in der Seitenleiste) und
 daneben die Auswahl „Alle Tresore“ für einen einzelnen Tresor,
-Liste mit 40-px-Icons, jede Zeile mit dem Namen ihres Tresors (bei einem mit mir geteilten Eintrag „Geteilt von …“) vor dem Benutzernamen und rechts, immer sichtbar, einem Knopf „Kopieren“ für das Passwort (44 px; ebenso auf jedem breiten Bildschirm ohne Hover, etwa einem Tablet); Eintrag mit Zurück-Link, großem Icon, Feldkarte; unten Tab-Leiste mit 5 Tabs
+Liste mit Zeichen im 40-px-Rahmen, jede Zeile mit dem Namen ihres Tresors (bei einem mit mir geteilten Eintrag „Geteilt von …“) vor dem Benutzernamen und rechts, immer sichtbar, einem Knopf „Kopieren“ für das Passwort (44 px; ebenso auf jedem breiten Bildschirm ohne Hover, etwa einem Tablet); Eintrag mit Zurück-Link, großem Zeichen, Feldkarte; unten Tab-Leiste mit 5 Tabs
 (Einträge, Generator, „Links“ für die Einmal-Links, Team, Einstellungen; gleich breit, außer ein
 Name braucht mehr, abgeschnitten wird keiner) und Safe-Area-Abstand.
 Berührungsziele mindestens 44 px. Der Hinweis „Offline – nur lesen“ schwebt hier nicht: Er ist ein

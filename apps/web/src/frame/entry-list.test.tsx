@@ -122,3 +122,41 @@ describe("EntryList: choosing several entries", () => {
     expect(button("Auswählen")).toBeUndefined();
   });
 });
+
+// #271: a login's letter is decoration, so what a screen reader reads of the row stays as it was
+describe("EntryList: what stands before an entry", () => {
+  it("is the first letter of a login and the icon of any other kind, both hidden", () => {
+    setLocale("de", { reload: false });
+    const one = (type: "login" | "wifi", title: string) =>
+      shown({
+        idText: title,
+        vaultIdText: "v",
+        role: "edit",
+        version: 1,
+        content: { type, title, fields: [], tags: [], favorite: false, history: [] },
+      });
+    const root = document.createElement("div");
+    document.body.append(root);
+    dispose = render(
+      () => (
+        <EntryList
+          nav={createNavigation(window)}
+          filter={{ kind: "all" }}
+          selected={undefined}
+          toasts={createToasts()}
+          entries={[one("login", "sparkasse"), one("wifi", "WLAN Büro")]}
+        />
+      ),
+      root,
+    );
+    flush();
+    const [login, wifi] = [...root.querySelectorAll('[role="option"]')];
+    const mark = login?.querySelector('span[aria-hidden="true"]');
+    expect(mark?.textContent).toBe("S");
+    mark?.remove();
+    expect(login?.textContent).not.toMatch(/^S/);
+    expect(login?.querySelector("svg")).toBeNull();
+    expect(wifi?.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+    expect(wifi?.querySelector('span[aria-hidden="true"]')).toBeNull();
+  });
+});
