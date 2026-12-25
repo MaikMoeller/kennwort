@@ -5,7 +5,7 @@
  */
 import { assertNotOverwritten, constantTimeEqual, open, overwritten, seal } from "@kennwort/crypto";
 import { z } from "zod";
-import { forgetSinceRetired, type RetiredRoot, successorOf } from "../membership/root-change.ts";
+import { capAtRootChange, type RetiredRoot, successorOf } from "../membership/root-change.ts";
 import { err, ok, type Result } from "../result.ts";
 import { bytes, encodeBytes } from "../sync/bytes.ts";
 import { parseJson } from "../sync/record.ts";
@@ -27,7 +27,11 @@ export const AccountState = z.object({
   rootFingerprint: bytes(32),
   /** The company root's private key, only in an owner's state (P-07; further owners: K-304) */
   rootSecretKey: bytes(32).optional(),
-  /** Bundle fingerprints of accounts the client has seen, by account ID */
+  /**
+   * Bundle fingerprints of accounts the client has seen, by account ID: the newest certificate's.
+   * Beside them, by invitation ID, the bundle this account certified for it, which no certificate
+   * replaces (#247, P-08)
+   */
   bundles: z.record(z.string(), bytes(32)),
   /** The newest state of each membership log, by vault ID */
   logs: z.record(z.string(), Remembered),
@@ -266,8 +270,8 @@ export const mergeStates = (
   const retiredRoots = mergeRetired(mine.retiredRoots, theirs.retiredRoots);
   const root = retiredRoots && newerRoot(mine, theirs, retiredRoots);
   if (!retiredRoots || !root) return err("other-root");
-  const seenHere = forgetSinceRetired(mine, retiredRoots);
-  const seenThere = forgetSinceRetired(theirs, retiredRoots);
+  const seenHere = capAtRootChange(mine, retiredRoots);
+  const seenThere = capAtRootChange(theirs, retiredRoots);
   const bundles = mergeBundles(seenHere, seenThere);
   if (!bundles) return err("other-bundle");
   const logs = newerLogs(mine.logs, theirs.logs);

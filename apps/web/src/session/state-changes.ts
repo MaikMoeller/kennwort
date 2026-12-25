@@ -46,10 +46,12 @@ export const followingOtherDevices =
 /**
  * The account after its passphrase changed (issue #185), with the same AK and session: its state
  * names the replaced box, and the offline copy gets the new box, so the old passphrase opens it no
- * more. Locked or another account on screen meanwhile: the next unlock fetches both.
+ * more. That state was merged with the server's too, so the member list follows it as above. Locked
+ * or another account on screen meanwhile: the next unlock fetches both.
  */
 const openChanged =
   (
+    api: Pick<MembersApi, "members">,
     copy: AccountCopy | undefined,
     opened: () => Opened | undefined,
     setOpened: (value: Opened) => void,
@@ -61,9 +63,11 @@ const openChanged =
     const value = { ...latest, state: merged.ok ? merged.value : next.state };
     setOpened(value);
     await keepAccount(copy, stored, value);
+    if (copy && hasNewerCertificate(value.state, latest.state)) await api.members(value.token);
   };
 
 export const stateChanges = (
+  api: Pick<MembersApi, "members">,
   copy: AccountCopy | undefined,
   opened: () => Opened | undefined,
   setOpened: (value: Opened) => void,
@@ -72,5 +76,5 @@ export const stateChanges = (
   /** Changes the account state and writes it back merged with the server's (state-sync.ts) */
   updateState,
   /** After a new passphrase (issue #185) */
-  passphraseChanged: openChanged(copy, opened, setOpened),
+  passphraseChanged: openChanged(api, copy, opened, setOpened),
 });

@@ -151,7 +151,7 @@ does not exist.
 | E-02 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/membership/invitation.test.ts`, `packages/core/src/membership/members.enrolled.test.ts`, `apps/server/src/adversary/oidc-attacks.test.ts` | MAC does not match; through the identity provider only an account without a certificate until the codes are compared |
 | E-03 | `apps/server/src/adversary/oidc-attacks.test.ts`, `e2e/oidc.spec.ts` | no session, no key: the identity provider is not a key service |
 | E-04 | `packages/core/src/adversary/emergency.test.ts`, `packages/client/src/emergency/emergency.test.ts` | waiting time running, objected to, not one's own request, replayed |
-| E-05 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/adversary/root-check.test.ts`, `packages/core/src/adversary/emergency.test.ts`, `apps/server/src/account/emergency.test.ts`, `packages/core/src/adversary/name-swap.test.ts`, `apps/server/src/adversary/name-attacks.test.ts`, `apps/web/src/members/certificate-rollback.test.ts` | uncertified author, not for me; swapped names: the signed name stays with the key, one that is only claimed is shown as “Name unconfirmed”; an earlier certificate replayed (name, role): invalid |
+| E-05 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/adversary/root-check.test.ts`, `packages/core/src/adversary/emergency.test.ts`, `apps/server/src/account/emergency.test.ts`, `packages/core/src/adversary/name-swap.test.ts`, `apps/server/src/adversary/name-attacks.test.ts`, `apps/web/src/members/certificate-rollback.test.ts`, `apps/web/src/members/certificate-pin.test.ts`, `apps/web/src/members/certificate-forged-pin.test.ts`, `apps/web/src/members/certificate-renewed-pin.test.ts` | uncertified author, not for me; swapped names: the signed name stays with the key, one that is only claimed is shown as “Name unconfirmed”; an earlier certificate replayed (name, role): invalid |
 | E-06 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/membership/verify-log.test.ts`, `packages/core/src/adversary/account-deletion.test.ts`, `packages/core/src/adversary/handover.test.ts`, `packages/core/src/membership/vault-life.test.ts`, `apps/server/src/adversary/vault-life-attacks.test.ts` | not a manager, wrong signature; also for renaming and deleting a vault |
 | E-07 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/membership/verify-log.test.ts`, `packages/core/src/adversary/exit.test.ts`, `packages/core/src/adversary/account-deletion.test.ts`, `packages/core/src/adversary/handover.test.ts`, `apps/web/src/session/offline-unlock.test.ts`, `apps/extension/src/account/popup-restart.test.ts`, `apps/server/src/adversary/passphrase-attacks.test.ts`, `apps/web/src/session/session-passphrase.test.ts`, `packages/core/src/account/change-passphrase.test.ts`, `apps/extension/src/account/popup-account.test.ts`, `apps/cli/src/account.test.ts`, `apps/server/src/adversary/vault-life-attacks.test.ts`, `apps/web/src/vaults/vault-life.test.ts` | gap, rollback, newer or unknown epoch; replayed name, faked or withdrawn deletion of a vault; a retired wrapped AK after a new passphrase: retired, stays locked |
 | E-08 | `packages/core/src/membership/verify-log.test.ts`, `packages/core/src/adversary/epoch-order.test.ts`, `packages/core/src/adversary/handover.test.ts`, `packages/core/src/account/merge-fork.test.ts` | fork, older epoch, not an editor |
@@ -1577,14 +1577,15 @@ has let through.
 - **Remembering certificates.** When a client loads the members, it remembers in the account state, for
   each account, the newest valid certificate it has seen, together with its bundle (`rememberCertificates` in
   `packages/client/src/root/certificates.ts`). The web app does so for the members page, the vaults,
-  emergency access, “Add device” and after renewing one's own keys, the extension and the command line with
-  the vaults.
+  emergency access and “Add device”, and after an owner or admin renews their own keys; the extension and the
+  command line do so with the vaults.
     - An older one that the server replays afterwards no longer counts, neither for name and role nor for
       accepting a root key: the account is then invalid, and nobody wraps anything to it.
     - Only a certificate signed by the root key in force is remembered: with a
-      replaced one, whoever kept it could displace the real one. For the same reason the account state
-      forgets, once a new root key is confirmed, the time of every certificate from the change on
-      (`forgetSinceRetired`). The bundles stay, so that nobody passes off other keys for a known account.
+      replaced one, whoever kept it could displace the real one. For the same reason, once a new root key is
+      confirmed, the account state counts every certificate from the change on as seen just before it
+      (`capAtRootChange`): a real new one is never earlier than the change. The keys an account confirmed for
+      an invitation it remembers separately, and no certificate replaces them ([P-08](#p-08-einladung)).
     - If the server does not accept the account state, what the device has seen still counts as long as the
       account stays open there, and after that where the device keeps the account state itself (the home
       account's offline copy, extension, command line).
@@ -1858,10 +1859,11 @@ check (step 4). An invitation always makes an employee: the client certifies the
 no matter what the server claims. Only an owner gives a higher role, in a separate step.
 Only someone who has the root key can certify. An invitation certifies exactly one account:
 before the client uploads the certificate, it remembers invitation and account in the account state (and
-the bundle's fingerprint among the known bundles). In doing so it checks against the account state
+the bundle's fingerprint among the known bundles, for the account and once more for the invitation, where no
+later certificate replaces it; an invitation confirmed before this version has only the first). In doing so it checks against the account state
 that it has just merged with the server's, so also against what other devices of the
 account have remembered: if the server shows a second account with the same invitation, for example with someone
-who has seen the link, or if the account state knows a different bundle for the account, the
+who has seen the link, or if the account state knows a different bundle for the account or for the invitation, the
 client refuses and writes nothing. It calls two
 accounts with the same invitation in one list not trustworthy. The name that the
 inviter typed in is signed into the certificate by their client when confirming (F-06 v2,
@@ -3883,8 +3885,8 @@ and runs in portions like the fetch itself; before writing, the client looks whe
 has kept something meanwhile, and if so starts from that.
 
 **Another device saw a newer certificate** ([P-07](#p-07-firmen-wurzelschlussel-und-zertifikate)): An open
-device learns of it with the next account state it writes, and fetches the member list for its copy anew
-(`followingOtherDevices` in `apps/web/src/session/state-changes.ts`). Otherwise the copy would still hold
+device learns of it with the next account state it writes, also with a new passphrase, and fetches the member
+list for its copy anew (`apps/web/src/session/state-changes.ts`). Otherwise the copy would still hold
 the earlier certificate, which the account state refuses, and without the server every vault whose log
 names that member would stay shut.
 

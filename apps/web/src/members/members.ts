@@ -283,9 +283,12 @@ const certifyAgainst = (
   const invitation = encodeBytes(pending.invitation.id);
   const typed = state.invitationNames[invitation];
   const free = typed !== undefined && !isNameTaken(views, pending.accountId, typed);
-  const known = state.bundles[encodeBytes(pending.accountId)];
+  // Both must match: whoever kept a replaced root could have put other keys in place of the account's
+  // (#247), and the account may have replaced the ones the invitation brought (P-12)
+  const known = [state.bundles[invitation], state.bundles[encodeBytes(pending.accountId)]];
   const fingerprint = bundleFingerprint(pending.xwingPublicKey, pending.edPublicKey);
-  if (known && !constantTimeEqual(known, fingerprint)) return { ok: false, error: "other-keys" };
+  if (known.some((bundle) => bundle && !constantTimeEqual(bundle, fingerprint)))
+    return { ok: false, error: "other-keys" };
   return certifyInvited(
     {
       accountKey: opened.accountKey,
@@ -301,13 +304,12 @@ const certifyAgainst = (
 
 const remembering = (state: AccountState, pending: PendingMember): AccountState => {
   const member = encodeBytes(pending.accountId);
+  const invitation = encodeBytes(pending.invitation.id);
+  const fingerprint = bundleFingerprint(pending.xwingPublicKey, pending.edPublicKey);
   return {
     ...state,
-    invitations: { ...state.invitations, [encodeBytes(pending.invitation.id)]: member },
-    bundles: {
-      ...state.bundles,
-      [member]: bundleFingerprint(pending.xwingPublicKey, pending.edPublicKey),
-    },
+    invitations: { ...state.invitations, [invitation]: member },
+    bundles: { ...state.bundles, [member]: fingerprint, [invitation]: fingerprint },
   };
 };
 

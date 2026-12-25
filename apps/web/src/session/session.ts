@@ -262,7 +262,7 @@ export const createSession = (deps: SessionDeps) => {
     void biometric?.end();
     return finishEnrolment(account, token, upload, remember, openAndKeep);
   };
-  const changes = stateChanges(deps.copy, opened, setOpened, updateState);
+  const changes = stateChanges(deps.api, deps.copy, opened, setOpened, updateState);
 
   return {
     opened,
