@@ -1,0 +1,63 @@
+/**
+ * The pages with a file of their own (#275), so the app starts without them: those opened rarely,
+ * and the large ones. A page of a few kilobytes stays in the start file: a request of its own
+ * would cost more than it saves. The signed release lists every file (P-16), so the service worker
+ * has them all for offline use.
+ */
+import { lazyPart } from "./lazy-part.tsx";
+
+export const ImportPage = lazyPart(() =>
+  import("../import/import-page.tsx").then((file) => file.ImportPage),
+);
+export const ExportPage = lazyPart(() =>
+  import("../export/export-page.tsx").then((file) => file.ExportPage),
+);
+export const AuditSection = lazyPart(() =>
+  import("../audit/audit-wiring.tsx").then((file) => file.AuditSection),
+);
+export const EmergencyPage = lazyPart(() =>
+  import("../emergency/emergency-page.tsx").then((file) => file.EmergencyPage),
+);
+export const PrivacyPage = lazyPart(() =>
+  import("../privacy/privacy-page.tsx").then((file) => file.PrivacyPage),
+);
+export const SecurityPage = lazyPart(() =>
+  import("../security/security-page.tsx").then((file) => file.SecurityPage),
+);
+export const MembersPage = lazyPart(() =>
+  import("../members/members-page.tsx").then((file) => file.MembersPage),
+);
+export const VaultsPage = lazyPart(() =>
+  import("../vaults/vaults-page.tsx").then((file) => file.VaultsPage),
+);
+
+const pages = [
+  ImportPage,
+  ExportPage,
+  AuditSection,
+  EmergencyPage,
+  PrivacyPage,
+  SecurityPage,
+  MembersPage,
+  VaultsPage,
+];
+
+/**
+ * Loads everything the app loads later. An open tab then holds all of its own version, however
+ * many updates the server and the service worker go through meanwhile, and a page opens without a
+ * wait. What fails here is tried again when it is needed.
+ */
+export const preloadParts = () =>
+  Promise.allSettled([
+    ...pages.map((page) => page.preload()),
+    // The generator's word list and the QR reader (packages/ui generator/make.ts, qr/qr.ts)
+    import("@kennwort/core/words"),
+    import("jsqr"),
+  ]);
+
+/** Once the first page is on screen and the browser has nothing else to do; Safari has no idle call */
+export const preloadWhenIdle = () => {
+  const run = () => void preloadParts();
+  if ("requestIdleCallback" in globalThis) requestIdleCallback(run, { timeout: 5000 });
+  else setTimeout(run, 1000);
+};

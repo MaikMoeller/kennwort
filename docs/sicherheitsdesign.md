@@ -2577,7 +2577,8 @@ Sequence of steps:
    checked cache that is still there. As long as a version is in force, none of this goes to the network: what
    no checked cache has, the service worker answers with an error (404, for a
    navigation 503). A tab that is several versions behind then gets an error instead of
-   unchecked code and has to reload.
+   unchecked code and has to reload. This is rare: once idle after the first page, every tab loads
+   all files of its version that the start does not need, and holds them until it is closed.
 3. **Paths of the server**: requests of the app to `/api` and `/auth` go to the server unchanged.
    A navigation there, for example through a link in an email, and every navigation that is not a GET,
    for example a form submitted by a foreign page, would otherwise run as a document of the server,

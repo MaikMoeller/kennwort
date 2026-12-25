@@ -8,11 +8,10 @@ import { getLocale, resumeClearing } from "@kennwort/ui";
 import { render } from "@solidjs/web";
 import { createSignal } from "solid-js";
 import { App, type AutofillHost } from "./app.tsx";
-import { tauriInvoke } from "./mobile/native-send.ts";
-import { startInApp } from "./mobile/start.tsx";
 import { createNavigation, takeStartFragment } from "./navigation.ts";
 import { indexedDbKeyValue } from "./offline/idb.ts";
 import { createLocalCopy } from "./offline/local-copy.ts";
+import { preloadWhenIdle } from "./parts/parts.ts";
 import { browserWebAuthn } from "./session/passkey.ts";
 import { createSession } from "./session/session.ts";
 import { watchForUpdates } from "./sw/register.ts";
@@ -60,9 +59,12 @@ if (root) {
       ),
       root,
     );
+    preloadWhenIdle();
   };
-  // In the mobile app the server is the one set up at the first start (mobile/start.tsx)
-  if (import.meta.env.MODE === "mobile") void startInApp(root, tauriInvoke(), start);
+  // In the mobile app the server is the one set up at the first start (mobile/start.tsx). Imported
+  // here and not above, so the web build leaves all of it out, with the autofill's domain list
+  if (import.meta.env.MODE === "mobile")
+    void import("./mobile/start.tsx").then(({ startInApp }) => startInApp(root, start));
   else start(fetch);
   // Only a production build has a signed release to check (P-16); the dev server has none, and the
   // mobile app's build (Vite mode "mobile", K-801) is updated by its store, never by a worker

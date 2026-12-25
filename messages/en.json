@@ -370,6 +370,8 @@
   "offline_never": "No sync on this device yet.",
   "update_ready": "A new version is ready, checked and signed.",
   "update_reload": "Reload",
+  "part_loading": "Loading …",
+  "part_failed": "This part of Kennwort could not be loaded. Check the connection. There may also be a new version.",
   "nav_shared": "Shared with me",
   "detail_shared_by": "Shared by {name}",
   "share_title": "Share {title}",

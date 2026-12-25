@@ -4,6 +4,7 @@ import { render } from "@solidjs/web";
 import { flush } from "solid-js";
 import { afterEach, describe, expect, it } from "vitest";
 import { createNavigation } from "../navigation.ts";
+import { SecurityPage } from "../parts/parts.ts";
 import type { Session } from "../session/session.ts";
 import type { VaultStore } from "../vaults/vault-store.ts";
 import { createSecurity, type SecurityWiring } from "./security-wiring.tsx";
@@ -20,6 +21,8 @@ const HOUR = 60 * 60 * 1000;
 
 const switchedOffOver = async (state: AccountState) => {
   setLocale("de");
+  // The page has a file of its own (#275): there before it is opened, as in an idle app
+  await SecurityPage.preload();
   const changes: ((state: AccountState) => AccountState)[] = [];
   const session = {
     opened: () => ({ token: "t", state }),

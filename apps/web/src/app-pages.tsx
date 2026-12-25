@@ -10,22 +10,20 @@ import type { Toasts } from "@kennwort/ui";
 import { onSettled, Show } from "solid-js";
 import { PasskeySection } from "./account/passkey-section.tsx";
 import { openTarget } from "./deep-link.ts";
-import { EmergencyPage } from "./emergency/emergency-page.tsx";
+import type { EmergencyPageApi } from "./emergency/emergency-page.tsx";
 import { writableVaults } from "./entries/entries-wiring.tsx";
 import { DevicesSection } from "./frame/devices-section.tsx";
-import { type ImportDeps, ImportPage } from "./import/import-page.tsx";
+import type { ImportDeps } from "./import/import-page.tsx";
 import type { InvitationLinks } from "./members/invitation-links.ts";
 import type { MemberExits } from "./members/member-exit.tsx";
-import { MembersPage } from "./members/members-page.tsx";
 import type { Navigation } from "./navigation.ts";
 import { OidcSection } from "./oidc/oidc-section.tsx";
+import { AuditSection, EmergencyPage, ImportPage, MembersPage, VaultsPage } from "./parts/parts.ts";
 import type { Session } from "./session/session.ts";
 import { NoAccess } from "./vaults/no-access.tsx";
 import { requestAccess, vaultIdOf } from "./vaults/vault-members.ts";
 import type { VaultStore } from "./vaults/vault-store.ts";
-import { VaultsPage } from "./vaults/vaults-page.tsx";
 
-type EmergencyApi = Parameters<typeof EmergencyPage>[0]["api"];
 type MembersApi = Parameters<typeof MembersPage>[0]["api"];
 type VaultsProps = Parameters<typeof VaultsPage>[0];
 type DevicesApi = Parameters<typeof DevicesSection>[0]["api"] &
@@ -63,6 +61,15 @@ export const devicesFor = (props: { api: DevicesApi; session: Session; nav: Navi
     )}
   </Show>
 );
+
+/** The log (#184) with the open account and who may read it */
+export const auditPage =
+  (
+    props: Pick<Parameters<typeof AuditSection>[0], "api" | "session">,
+    store: VaultStore,
+    allowed: () => boolean,
+  ) =>
+  () => <AuditSection api={props.api} session={props.session} store={store} allowed={allowed} />;
 
 /** The import (K-501) with where it may write, what is there already, and the write */
 export const importPage =
@@ -110,7 +117,7 @@ export const vaultsPage =
 
 /** Konto → Notfallzugriff (K-307 part d) with the vaults it may grant and the frame's toasts */
 export const emergencyPage =
-  (props: { api: EmergencyApi; session: Session }, vaults: () => Vault[] | undefined) =>
+  (props: { api: EmergencyPageApi; session: Session }, vaults: () => Vault[] | undefined) =>
   (toasts: Toasts) => (
     <EmergencyPage api={props.api} session={props.session} vaults={vaults} toasts={toasts} />
   );

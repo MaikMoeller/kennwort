@@ -197,6 +197,8 @@ for (const { locale, colorScheme, text } of cases) {
       await expect(again.getByRole("searchbox", { name: text.search })).toBeVisible({
         timeout: 30_000,
       });
+      // Loading ends with the company's lock time, which sets the alarm anew: only then ring it
+      await expect(forSubdomain).toContainText(text.noMatches, { timeout: 30_000 });
       await (await extensionWorker(context)).evaluate(() =>
         (globalThis as unknown as { chrome: Chrome }).chrome.alarms.create("kennwort-lock", {
           when: Date.now() + 500,

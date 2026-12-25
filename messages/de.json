@@ -370,6 +370,8 @@
   "offline_never": "Noch kein Abgleich auf diesem Gerät.",
   "update_ready": "Neue Version bereit, geprüft und signiert.",
   "update_reload": "Neu laden",
+  "part_loading": "Wird geladen …",
+  "part_failed": "Dieser Teil von Kennwort konnte nicht geladen werden. Prüfe die Verbindung. Vielleicht gibt es auch eine neue Version.",
   "nav_shared": "Mit mir geteilt",
   "detail_shared_by": "Geteilt von {name}",
   "share_title": "{title} teilen",

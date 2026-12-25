@@ -6,10 +6,10 @@
 import type { AppApi } from "../app-stores.ts";
 import { download } from "../export/export.ts";
 import type { Navigation } from "../navigation.ts";
+import { PrivacyPage } from "../parts/parts.ts";
 import type { Session } from "../session/session.ts";
 import type { VaultStore } from "../vaults/vault-store.ts";
 import { type DeleteOutcome, deleteAccount } from "./deletion.ts";
-import { PrivacyPage } from "./privacy-page.tsx";
 
 export type PrivacyWiring = {
   nav: Navigation;

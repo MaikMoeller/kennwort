@@ -18,10 +18,11 @@ import {
 import { mayExport } from "../export/export.ts";
 import { meOf } from "../export/export-wiring.ts";
 import type { Navigation } from "../navigation.ts";
+import { SecurityPage } from "../parts/parts.ts";
 import type { Session } from "../session/session.ts";
 import type { VaultStore } from "../vaults/vault-store.ts";
 import { createLeaks } from "./leaks.ts";
-import { type SecurityDeps, SecurityPage } from "./security-page.tsx";
+import type { SecurityDeps } from "./security-page.tsx";
 
 export type SecurityWiring = {
   api: PwnedApi & StateDeps;

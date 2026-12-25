@@ -21,6 +21,7 @@ import { renewPage } from "./account/renew-route.tsx";
 import { SetupPage } from "./account/setup-page.tsx";
 import { readDeviceLink, UnlockPage, WelcomePage } from "./account/unlock-page.tsx";
 import {
+  auditPage,
   devicesFor,
   emergencyPage,
   importPage,
@@ -30,7 +31,6 @@ import {
   vaultsPage,
 } from "./app-pages.tsx";
 import { type AppApi, createStores } from "./app-stores.ts";
-import { auditPage } from "./audit/audit-wiring.tsx";
 import { CompaniesPage } from "./companies/companies-page.tsx";
 import { type CompanySwitcher, createCompanySwitch } from "./companies/company-switch.ts";
 import { nameRows } from "./companies/name-rows.tsx";
@@ -38,7 +38,6 @@ import { EmergencyNotice } from "./emergency/emergency-notice.tsx";
 import { createEntryActions } from "./entries/entry-actions.tsx";
 import { markToChange } from "./entries/to-change.ts";
 import { createToday } from "./entries/today.ts";
-import { ExportPage } from "./export/export-page.tsx";
 import { Frame } from "./frame/frame.tsx";
 import { createHandover } from "./handover/handover-wiring.tsx";
 import { createLabels } from "./labels/label-wiring.tsx";
@@ -53,6 +52,7 @@ import { OfflineNotice } from "./offline/offline-notice.tsx";
 import { createOfflineView } from "./offline/offline-view.ts";
 import { OidcPage } from "./oidc/oidc-page.tsx";
 import { createOidcName } from "./oidc/sign-in-button.tsx";
+import { ExportPage } from "./parts/parts.ts";
 import { ApplyPolicy } from "./policy/policy-section.tsx";
 import { privacyPage } from "./privacy/privacy-wiring.tsx";
 import { createAccountQueries } from "./queries.ts";
