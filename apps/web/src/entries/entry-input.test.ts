@@ -69,7 +69,7 @@ describe("entry input", () => {
     ]);
   });
 
-  it("writes the content back with the shown names, trimmed title, URLs and e-mails", () => {
+  it("writes the content back under the stored names, trimmed title, URLs and e-mails", () => {
     const input = inputOf(wifi);
     const changed = {
       ...input,
@@ -82,13 +82,31 @@ describe("entry input", () => {
       ...wifi,
       title: "Büro-WLAN 2",
       fields: [
-        { id: "ssid", name: "Netzwerkname", value: "Weber-Buero", kind: "text" },
-        { id: "password", name: "Passwort", value: "Rohr-2026", kind: "secret" },
-        { id: "security", name: "Sicherheit", value: "WPA3", kind: "text" },
+        { id: "ssid", name: "Network name", value: "Weber-Buero", kind: "text" },
+        { id: "password", name: "Password", value: "Rohr-2026", kind: "secret" },
+        { id: "security", name: "Security", value: "WPA3", kind: "text" },
         { id: "c-router", name: "Router", value: "https://router.lan", kind: "url" },
         { id: "x-totp", name: "Einmalcode", value: "otpauth://totp/x", kind: "totp" },
       ],
     });
+  });
+
+  it("takes nothing the person left alone for a change: a merge would keep it over another's", () => {
+    // Spaces another app stored, and only one of the type's fields
+    const stored: EntryContent = {
+      ...wifi,
+      fields: [
+        { id: "password", name: "Password", value: "Rohr-2026", kind: "secret" },
+        { id: "c-router", name: " Router ", value: " https://router.lan ", kind: "url" },
+      ],
+    };
+    const input = inputOf(stored);
+    expect(contentOf(input, stored)).toEqual(stored);
+    const typed = input.fields.map((f) => (f.id === "ssid" ? { ...f, value: "Weber" } : f));
+    expect(contentOf({ ...input, fields: typed }, stored).fields).toEqual([
+      { id: "ssid", name: "Netzwerkname", value: "Weber", kind: "text" },
+      ...stored.fields,
+    ]);
   });
 
   it("keeps tags, favorite and history of the stored entry, and starts a new one without", () => {

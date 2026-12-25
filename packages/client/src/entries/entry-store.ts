@@ -13,6 +13,7 @@
 import {
   type Connection,
   type Device,
+  type EntryRecord,
   emptyDevice,
   httpServer,
   idKey,
@@ -47,6 +48,7 @@ import { holdsUnknown, storedIn, unreadyIn } from "./entry-shown.ts";
 import { entryTrash, isExpired, isTrashed } from "./entry-trash.ts";
 import { entryWrites } from "./entry-writes.ts";
 import { lockedSince, ownAccount } from "./locked.ts";
+import { telling } from "./lost-answers.ts";
 
 /** `signal` ends the requests of a write the lock does not wait for any longer */
 export type ServerFor = (token: string, vaultId: Uint8Array, signal?: AbortSignal) => SyncServer;
@@ -72,7 +74,8 @@ export type VaultState = {
 /**
  * rotation-due: someone left and the vault key is not rotated yet, so nothing is written (P-11).
  * too-large, versions, storage: the server's limits (#181); missing-file: a file the change adds is
- * not on the server (P-29); the change stays queued
+ * not on the server (P-29); the change stays queued. gone: someone deleted the entry for good or
+ * moved it meanwhile, so there is nothing to change
  */
 export type SaveError =
   | "locked"
@@ -80,12 +83,16 @@ export type SaveError =
   | "unreachable"
   | "not-saved"
   | "rotation-due"
+  | "gone"
   | PushRefusal;
+/** Told of every record a sync sends, before it does */
+export type Sending = (record: EntryRecord) => void;
 /** Queues a change to one entry and syncs it at once; gives the device as the sync left it */
 export type SyncChange = (
   vaultIdText: string,
   entryId: Uint8Array,
   change: (device: Device) => Device,
+  sending?: Sending,
 ) => Promise<{ ok: true; value: Device } | { ok: false; error: SaveError }>;
 /**
  * Queues a change to several entries in one sync; gives the device, the entries still queued, those
@@ -96,6 +103,7 @@ export type SyncEntries = (
   vaultIdText: string,
   entryIds: readonly Uint8Array[],
   change: (device: Device) => Device,
+  sending?: Sending,
 ) => Promise<
   | {
       ok: true;
@@ -129,6 +137,7 @@ const contextOf = (session: Session, vault: Vault, trust: Trust): SyncContext | 
 export type SyncDevice = (
   state: VaultState,
   change: (device: Device) => Device,
+  sending?: Sending,
 ) => Promise<"locked" | "unreachable" | { queued: Device; synced: Pulled }>;
 
 /** Pulling and syncing one vault under its context as things are now; nothing while locked */
@@ -169,14 +178,15 @@ const vaultSync = (deps: {
    * Syncs the device a change makes of the vault's state, and keeps what the sync left. A lock
    * meanwhile leaves it two seconds (closing.ts)
    */
-  const syncDevice: SyncDevice = async (state, change) => {
+  const syncDevice: SyncDevice = async (state, change, sending) => {
     const opened = session.opened();
-    return opened ? writing(opened, (write) => syncWhile(write, state, change)) : "locked";
+    return opened ? writing(opened, (write) => syncWhile(write, state, change, sending)) : "locked";
   };
   const syncWhile = async (
     write: Writing,
     state: VaultState,
     change: (device: Device) => Device,
+    sending: Sending | undefined,
   ): ReturnType<SyncDevice> => {
     const open = openOf(state, write);
     if (!open) return "locked";
@@ -184,7 +194,9 @@ const vaultSync = (deps: {
     const queued = change(state.device);
     // The very device that is sent: withSynced knows the ops it took by their identity
     update(state.vault.idText, (s) => ({ ...s, device: queued }));
-    const synced = await sync(queued, server, ctx, write.ended).catch(() => undefined);
+    const synced = await sync(queued, telling(server, sending), ctx, write.ended).catch(
+      () => undefined,
+    );
     if (!synced) return write.ended() ? "locked" : "unreachable";
     update(state.vault.idText, (s) => ({
       ...s,
@@ -204,13 +216,13 @@ const entrySyncs = (deps: {
 }) => {
   const { current, syncDevice } = deps;
   /** Queues a change to entries and syncs it at once; what the server did not take stays queued */
-  const syncEntries: SyncEntries = async (vaultIdText, entryIds, change) => {
+  const syncEntries: SyncEntries = async (vaultIdText, entryIds, change, sending) => {
     const state = current(vaultIdText);
     if (!state || !deps.trust()) return { ok: false, error: "unreachable" };
     if (state.vault.role === "read") return { ok: false, error: "read-only" };
     // Not even queued: whoever left still holds the current key until a manager rotates it
     if (state.vault.log.rotationDue) return { ok: false, error: "rotation-due" };
-    const done = await syncDevice(state, change);
+    const done = await syncDevice(state, change, sending);
     if (typeof done === "string") return { ok: false, error: done };
     const { device, limit, settled = [] } = done.synced;
     const queued = new Set(device.queue.map((op) => idKey(op.entryId)));
@@ -219,8 +231,8 @@ const entrySyncs = (deps: {
   };
 
   /** Queues a change to one entry and syncs it at once; it stays queued if the server failed */
-  const syncChange: SyncChange = async (vaultIdText, entryId, change) => {
-    const done = await syncEntries(vaultIdText, [entryId], change);
+  const syncChange: SyncChange = async (vaultIdText, entryId, change, sending) => {
+    const done = await syncEntries(vaultIdText, [entryId], change, sending);
     if (!done.ok) return done;
     const { device, unsaved, limit } = done.value;
     return unsaved.length > 0
@@ -337,7 +349,7 @@ export const createEntryStore = (serverFor: ServerFor, onScreen: Session, copy?:
     ...trash,
     trashed,
     refresh,
-    ...entryWrites(syncChange, current, update),
+    ...entryWrites(syncChange, current, update, (state) => serverNow(state)?.server),
     ...entryFiles(syncChange, current, update),
     ...entryImport(syncEntries, current, update),
     ...entryRotation({ current, states, pullNow, syncDevice }),

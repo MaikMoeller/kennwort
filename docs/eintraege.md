@@ -114,12 +114,16 @@ In an entry, **Edit** opens the same form in place, with the current
 values. The bar with **Cancel** and **Save** stays at the bottom; Esc cancels,
 Ctrl+Enter (Cmd+Enter on a Mac) saves. If you changed something, Kennwort asks before you leave
 whether it should discard the changes. The kind of a
-saved entry stays. If the entry or its vault is deleted meanwhile, or you lose access, the form
+saved entry stays. If the entry is deleted or moved meanwhile, its vault is deleted, or you lose access, the form
 stays open with what you typed, and **Save** says that nothing was saved. Every change
-becomes a new version; earlier versions are kept on the server. If two devices
-changed the same entry at the same time, Kennwort merges both states without
-silently discarding either. In a vault in which you may only read, **Edit** is
+becomes a new version; earlier versions are kept on the server. In a vault in which you may only read, **Edit** is
 grayed out.
+
+If someone else saves the same entry while your form is open, Kennwort merges both: what only one of you changed
+is taken. If you both changed the same field, the version saved first stays, and after **Save** a notice says what became of
+yours: a secret value is under [Earlier passwords](#fruhere-passworter), other values are in the notice itself, for you to copy. You enter the
+key of a one-time code again if yours is the right one. If you both renamed the same field, yours stays in the entry as
+a field of its own next to the other one.
 
 You type secret fields hidden; the eye next to the field shows what is in it and hides it
 again.

@@ -47,6 +47,7 @@ export const EntryContent = z.object({
 });
 
 export type Field = z.infer<typeof Field>;
+type HistoryItem = z.infer<typeof HistoryItem>;
 export type EntryContent = z.infer<typeof EntryContent>;
 
 // Two fields are the same when name, value and kind are; an absent field is only like another absent one
@@ -86,6 +87,26 @@ const mergeHistory = (lists: EntryContent["history"][]) => {
     seen.add(key);
     return true;
   });
+};
+
+const itemKey = (item: HistoryItem) => JSON.stringify(item);
+const valueKey = (item: HistoryItem) => JSON.stringify([item.fieldId, item.value]);
+
+/**
+ * A side's history without what the other side replaced earlier: a value of the base both replaced,
+ * or one this device replaced in a save whose answer was lost, is one earlier value, not two
+ */
+const withoutTold = (
+  base: EntryContent["history"],
+  side: EntryContent["history"],
+  other: EntryContent["history"],
+) => {
+  const before = new Set(base.map(itemKey));
+  const isNew = (item: HistoryItem) => !before.has(itemKey(item));
+  const told = new Map(other.filter(isNew).map((item) => [valueKey(item), item.replacedAt]));
+  return side.filter(
+    (item) => !isNew(item) || item.replacedAt <= (told.get(valueKey(item)) ?? item.replacedAt),
+  );
 };
 
 /** The losing side's value of a scalar both changed, for the history */
@@ -133,7 +154,11 @@ export const mergeContent = (
     fields,
     tags: mergeTags(base.tags, mine.tags, theirs.tags),
     favorite: mergeScalar(base.favorite, mine.favorite, theirs.favorite),
-    history: mergeHistory([theirs.history, mine.history, lost]),
+    history: mergeHistory([
+      withoutTold(base.history, theirs.history, mine.history),
+      withoutTold(base.history, mine.history, theirs.history),
+      lost,
+    ]),
     ...inTrash(mergeScalar(base.trashedAt, mine.trashedAt, theirs.trashedAt)),
   };
   return withMarks(merged, mergeMarks(base, mine, theirs, fields));

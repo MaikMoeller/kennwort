@@ -22,6 +22,7 @@ import {
 } from "./record.ts";
 import { taking } from "./take.ts";
 import { inTurns } from "./turns.ts";
+import { joined } from "./waiting.ts";
 
 /**
  * An entry as the device knows it; key is the entry key it was opened or sealed with, kept only in
@@ -38,6 +39,8 @@ export type Known = {
 };
 /** Someone who left: their account (base64url), when, and the epochs whose vault key they held */
 export type Exposure = { account: string; at: number; epochs: readonly number[] };
+/** A version of an entry a change started from */
+export type EditBase = { version: number; content: EntryContent };
 /**
  * A change; base is the version it started from, absent for a new entry. rekey seals it under a
  * new entry key, whatever key a pull brings meanwhile: revoking a share (P-10). exposedTo marks the
@@ -47,7 +50,7 @@ export type Exposure = { account: string; at: number; epochs: readonly number[] 
  */
 export type Pending = {
   entryId: Uint8Array;
-  base: { version: number; content: EntryContent } | undefined;
+  base: EditBase | undefined;
   content: EntryContent;
   rekey?: true;
   gone?: true;
@@ -97,21 +100,36 @@ const carryMarks = (previous: EntryContent | undefined, content: EntryContent) =
 
 /**
  * Queues a change; a second change to the same entry before a sync keeps the first one's base. An
- * entry that is gone, or about to be, takes no change
+ * entry that is gone, or about to be, takes no change. `from` is the version the person saw when
+ * they began, for a form that was open while the device pulled a newer one: the sync then merges
+ * against it, and what they left alone does not count as theirs (issue #321). A change that waited
+ * goes along with it (waiting.ts).
  */
-export const edit = (device: Device, entryId: Uint8Array, content: EntryContent): Device => {
+export const edit = (
+  device: Device,
+  entryId: Uint8Array,
+  content: EntryContent,
+  from?: EditBase,
+  now = Math.floor(Date.now() / 1000),
+): Device => {
   const queued = device.queue.find((op) => idKey(op.entryId) === idKey(entryId));
   const known = device.known.get(idKey(entryId));
   if (queued?.gone || known?.gone) return device;
   if (queued) {
-    const next = carryMarks(queued.content, content);
+    const next = from
+      ? joined(
+          { base: queued.base ?? from, content: queued.content },
+          { base: from, content: carryMarks(from.content, content) },
+          now,
+        )
+      : { content: carryMarks(queued.content, content) };
     return {
       ...device,
-      queue: device.queue.map((op) => (op === queued ? { ...op, content: next } : op)),
+      queue: device.queue.map((op) => (op === queued ? { ...op, ...next } : op)),
     };
   }
-  const base = known && { version: known.version, content: known.content };
-  const op = { entryId, base, content: carryMarks(known?.content, content) };
+  const base = from ?? (known && { version: known.version, content: known.content });
+  const op = { entryId, base, content: carryMarks(base?.content, content) };
   return { ...device, queue: [...device.queue, op] };
 };
 

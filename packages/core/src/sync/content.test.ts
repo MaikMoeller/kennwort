@@ -89,6 +89,30 @@ describe("mergeContent", () => {
     expect(merged.history).toEqual([old]);
   });
 
+  it("names a value both sides replaced once, with the time it was replaced first", () => {
+    const item = (value: string, replacedAt: number) => ({
+      fieldId: "password",
+      value,
+      replacedAt,
+    });
+    const base = { ...bank, history: [item("a", 9), item("a", 1)] };
+    const side = (...more: ReturnType<typeof item>[]) => ({
+      ...base,
+      history: [...base.history, ...more],
+    });
+    const both = (mine: number, theirs: number) =>
+      mergeContent(base, side(item("b", mine), item("c", 30)), side(item("b", theirs)), now)
+        .history;
+    expect(both(20, 25)).toEqual([...base.history, item("b", 20), item("c", 30)]);
+    expect(both(25, 20)).toEqual([...base.history, item("b", 20), item("c", 30)]);
+    expect(both(20, 20)).toEqual([...base.history, item("b", 20), item("c", 30)]);
+    // An earlier value the base had already is no news from either side
+    expect(mergeContent(base, side(item("a", 5)), base, now).history).toEqual([
+      ...base.history,
+      item("a", 5),
+    ]);
+  });
+
   it("does not put an empty lost value into the history", () => {
     const merged = merge(withField(bank, "password", ""), withField(bank, "password", "theirs"));
     expect(merged.history).toEqual([]);

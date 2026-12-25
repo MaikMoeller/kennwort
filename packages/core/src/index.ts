@@ -317,6 +317,7 @@ export {
 } from "./sync/content.ts";
 export {
   type Device,
+  type EditBase,
   type Exposure,
   edit,
   emptyDevice,

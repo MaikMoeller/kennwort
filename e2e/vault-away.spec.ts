@@ -76,7 +76,9 @@ test.describe("a vault that goes away", { tag: "@phone" }, () => {
     await deleteVault(page, "Büro");
     await expect(async () => {
       await save.click();
-      await expect(anna.getByText(/^Nicht gespeichert: Der Eintrag oder/)).toBeVisible({
+      await expect(
+        anna.getByText(/^Nicht gespeichert: Der Eintrag wurde gelöscht oder/),
+      ).toBeVisible({
         timeout: 500,
       });
     }).toPass({ timeout: 15_000 });

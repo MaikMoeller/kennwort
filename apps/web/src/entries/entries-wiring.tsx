@@ -13,19 +13,49 @@ import {
 } from "@kennwort/client/entries/entries.ts";
 import type { EntryCopy } from "@kennwort/client/entries/entry-servers.ts";
 import { createEntryStore, type ServerFor } from "@kennwort/client/entries/entry-store.ts";
+import type { Unanswered } from "@kennwort/client/entries/lost-answers.ts";
+import { encodeBytes } from "@kennwort/core";
+import { randomBytes } from "@kennwort/crypto";
 import { m } from "@kennwort/ui";
 import { createEffect, createSignal, Show } from "solid-js";
 import type { Navigation } from "../navigation.ts";
 import type { Session } from "../session/session.ts";
 import type { VaultStore } from "../vaults/vault-store.ts";
 import { createCutSave } from "./cut-save.tsx";
+import { createConflictNotice, lostIn } from "./edit-conflict.tsx";
 import { EntryEditor } from "./entry-editor.tsx";
 import { contentOf, type EntryInput, inputOf, loginInput, newInput } from "./entry-input.ts";
 
-/** What the editor opened with: the form starts from it, a sync while editing leaves it be */
-type Editing =
-  | { kind: "new"; initial: EntryInput }
-  | { kind: "change"; entry: ShownEntry; initial: EntryInput };
+/**
+ * What the editor opened with: the form starts from it, a sync while editing leaves it be. It
+ * also keeps its saves that got no answer, and a new entry its ID in each vault it was sent to: saved
+ * again, it is the same entry and not a second one
+ */
+type Editing = { initial: EntryInput; unanswered: Unanswered[] } & (
+  | { kind: "new"; ids: Map<string, string> }
+  | { kind: "change"; opened: StoredEntry }
+);
+
+const newOf = (initial: EntryInput): Editing => ({
+  kind: "new",
+  initial,
+  unanswered: [],
+  ids: new Map(),
+});
+
+const changeOf = (opened: StoredEntry): Editing => ({
+  kind: "change",
+  opened,
+  initial: inputOf(opened.content),
+  unanswered: [],
+});
+
+const idIn = (what: Editing, vaultIdText: string) => {
+  if (what.kind === "change") return what.opened.idText;
+  const id = what.ids.get(vaultIdText) ?? encodeBytes(randomBytes(16));
+  what.ids.set(vaultIdText, id);
+  return id;
+};
 
 /** The vaults a new entry may go to: this account may write there, and no rotation is due (P-11) */
 export const writableVaults = (vaults: VaultStore) => {
@@ -61,18 +91,35 @@ const openedVault = (nav: Navigation) => {
   return route.page === "entries" && route.filter.kind === "vault" ? route.filter.id : undefined;
 };
 
-/** Saves what the editor holds, now or not at all: the form keeps it, nothing waits on the device */
+/**
+ * Saves what the editor holds, now or not at all: the form keeps it, nothing waits on the device. A
+ * change starts from the entry as the form opened with it, so what someone else saved meanwhile is
+ * merged in, whether this device heard of it before the save or not (issue #321). After a save
+ * without an answer it starts from that one if the server has it.
+ */
 const saveInput = async (
   store: ReturnType<typeof createEntryStore>,
   what: Editing,
-  before: StoredEntry | undefined,
+  isThere: boolean,
   input: EntryInput,
   vaultIdText: string | undefined,
 ) => {
   // Deleted or taken away while it was being changed: nothing to write to
-  if (what.kind === "change" && !before) return { ok: false, error: "gone" } as const;
-  const content = contentOf(input, before?.content, Math.floor(Date.now() / 1000));
-  return store.saveNow(vaultIdText ?? before?.vaultIdText ?? "", content, before?.idText);
+  if (what.kind === "change" && !isThere) return { ok: false, error: "gone" } as const;
+  const opened = what.kind === "change" ? what.opened : undefined;
+  const vault = vaultIdText ?? opened?.vaultIdText ?? "";
+  const id = idIn(what, vault);
+  const start = await store.startOf(vault, id, opened, what.unanswered);
+  if (!start.ok) return start;
+  const from = start.value;
+  const content = contentOf(input, from?.content, Math.floor(Date.now() / 1000));
+  const saved = await store.saveNow(vault, content, id, from);
+  if (!saved.ok && saved.sent) what.unanswered.push(saved.sent);
+  if (!saved.ok || !from) return saved;
+  // Put into the trash at that very moment: the entry is not on screen any more, the form still is
+  if (saved.content.trashedAt !== undefined) return { ok: false, error: "gone" } as const;
+  const before = [...(opened ? [opened] : []), ...what.unanswered].map((b) => b.content);
+  return { ...saved, lost: lostIn(before, content, saved.content) };
 };
 
 /** Every stored entry as list and detail show it, worked out once and kept no longer than it (#293) */
@@ -88,6 +135,7 @@ const shownOnce = () => {
 export const createEntries = (serverFor: ServerFor, session: Session, copy?: EntryCopy) => {
   const store = createEntryStore(serverFor, session, copy);
   const cutSave = createCutSave(session);
+  const conflict = createConflictNotice();
   const [editing, setEditing] = createSignal<Editing>();
   const show = shownOnce();
   const entries = () => store.entries().map(show);
@@ -104,7 +152,8 @@ export const createEntries = (serverFor: ServerFor, session: Session, copy?: Ent
         const route = props.nav.route();
         return (
           what !== undefined &&
-          (route.page !== "entries" || (what.kind === "change" && route.entry !== what.entry.id))
+          (route.page !== "entries" ||
+            (what.kind === "change" && route.entry !== what.opened.idText))
         );
       },
       (away) => {
@@ -114,7 +163,13 @@ export const createEntries = (serverFor: ServerFor, session: Session, copy?: Ent
     return (
       <Show when={editing()} keyed>
         {(what) => {
-          const stored = () => (what.kind === "change" ? storedOf(what.entry.id) : undefined);
+          const isThere = () => what.kind === "new" || storedOf(what.opened.idText) !== undefined;
+          const save = async (input: EntryInput, vaultIdText: string | undefined) => {
+            conflict.clear();
+            const saved = await saveInput(store, what, isThere(), input, vaultIdText);
+            if (saved.ok && "lost" in saved) conflict.tell(saved.lost);
+            return saved;
+          };
           return (
             <EntryEditor
               guard={props.nav.setGuard}
@@ -124,9 +179,7 @@ export const createEntries = (serverFor: ServerFor, session: Session, copy?: Ent
               vaults={what.kind === "new" ? writableVaults(props.vaults) : undefined}
               opened={openedVault(props.nav)}
               loading={props.vaults.shown().state === "loading"}
-              onSave={(input, vaultIdText) =>
-                cutSave.watch(saveInput(store, what, stored(), input, vaultIdText))
-              }
+              onSave={(input, vaultIdText) => cutSave.watch(save(input, vaultIdText))}
               onClose={close}
             />
           );
@@ -167,21 +220,19 @@ export const createEntries = (serverFor: ServerFor, session: Session, copy?: Ent
     editor,
     /** After unlocking: the lock came before a save of the editor was through */
     cutSaveNotice: cutSave.notice,
+    /** After a save someone else had changed the same field for: which values are not the entry's */
+    conflictNotice: conflict.notice,
     /** Whether the editor is open, so the frame shows it in the entry pane */
     editing: () => editing() !== undefined,
     /** New entries and codes for logins from an import, a batch in one sync (K-501, K-503) */
     saveImport: store.saveImport,
-    startNew: () => setEditing({ kind: "new", initial: newInput("login") }),
+    startNew: () => setEditing(newOf(newInput("login"))),
     /** A login to save from the mobile app's autofill (K-802): saved only from the editor */
-    startNewLogin: (login: LoginInput) => setEditing({ kind: "new", initial: loginInput(login) }),
+    startNewLogin: (login: LoginInput) => setEditing(newOf(loginInput(login))),
     /** The entry as stored when "Ändern" was pressed is what the form starts from */
     startChange: (entry: ShownEntry) => {
-      const before = storedOf(entry.id);
-      setEditing({
-        kind: "change",
-        entry,
-        initial: before ? inputOf(before.content) : newInput("login"),
-      });
+      const opened = storedOf(entry.id);
+      if (opened) setEditing(changeOf(opened));
     },
     /** Marks an entry as a favorite or no longer, saved and synced like any change */
     toggleFavorite: (entry: ShownEntry) => {

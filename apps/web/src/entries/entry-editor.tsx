@@ -22,13 +22,11 @@ import { type EntryInput, type InputField, withType } from "./entry-input.ts";
 import { TagsInput } from "./entry-tags.tsx";
 import { createTarget, TargetChoice, type TargetVault } from "./target-vault.tsx";
 
-/** `gone`: the entry changed here, or its vault, is not there any more */
-type EditorError = SaveError | "gone";
-type Saved = { ok: true; value: string } | { ok: false; error: EditorError };
+type Saved = { ok: true; value: string } | { ok: false; error: SaveError };
 /** Set before a link leaves the page; returns its removal (Navigation.setGuard) */
 export type EditorGuard = (check: (proceed: () => void) => boolean) => () => void;
 
-const errorText = (error: EditorError) =>
+const errorText = (error: SaveError) =>
   error === "gone"
     ? m.entry_editor_gone()
     : error === "read-only"
@@ -114,7 +112,7 @@ const createSaving = (opts: {
   save: () => Promise<Saved>;
   onSaved: (id: string) => void;
 }) => {
-  const [failed, setFailed] = createSignal<EditorError>();
+  const [failed, setFailed] = createSignal<SaveError>();
   const [busy, setBusy] = createSignal(false);
   // Back online that try is history: its message must not come up now that the server answers
   createEffect(opts.offline, (offline) => {
