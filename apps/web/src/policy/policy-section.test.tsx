@@ -6,6 +6,7 @@ import { flush } from "solid-js";
 import { afterEach, describe, expect, it } from "vitest";
 import { jonasCompany, server } from "../members/members.test-kit.ts";
 import { withQueries } from "../queries.test-kit.tsx";
+import { createQueryClient, queryKeys } from "../queries.ts";
 import { PolicySection } from "./policy-section.tsx";
 
 // K-304 part 4: the company policy on the members page, in German
@@ -25,15 +26,21 @@ const show = async (canEdit: boolean, policy: (root: Uint8Array) => Policy | nul
   const c = await jonasCompany();
   const s = server(c, []);
   const saved: Policy[] = [];
+  let gate = Promise.resolve();
+  let answersAfterSave = Number.POSITIVE_INFINITY;
   let served = policy(c.opened.state.rootSecretKey ?? new Uint8Array());
   const api = {
     ...s.api,
-    company: async () => ({
-      id: COMPANY,
-      rootPublicKey: c.rootPublicKey,
-      policy: served,
-      recoveryPublicKey: null,
-    }),
+    company: async () => {
+      await gate;
+      if (saved.length > 0 && answersAfterSave-- <= 0) return undefined;
+      return {
+        id: COMPANY,
+        rootPublicKey: c.rootPublicKey,
+        policy: served,
+        recoveryPublicKey: null,
+      };
+    },
     savePolicy: async (_t: string, next: Policy) => {
       saved.push(next);
       served = next;
@@ -42,13 +49,48 @@ const show = async (canEdit: boolean, policy: (root: Uint8Array) => Policy | nul
   };
   const root = document.createElement("div");
   document.body.append(root);
+  const client = createQueryClient();
   dispose = render(
-    () => withQueries(() => <PolicySection session={c.session} api={api} canEdit={canEdit} />),
+    () =>
+      withQueries(() => <PolicySection session={c.session} api={api} canEdit={canEdit} />, client),
     root,
   );
   flush();
   await settle();
-  return { root, saved };
+  /** The policy loads again; the server answers once the returned function runs */
+  const reload = async () => {
+    const answer = Promise.withResolvers<void>();
+    gate = answer.promise;
+    void client.invalidateQueries({ queryKey: queryKeys.policy });
+    await settle();
+    return answer.resolve;
+  };
+  /** The server saves the next policy, applies it, and then no longer answers which is in force */
+  const awayAfterSave = () => {
+    answersAfterSave = 1;
+  };
+  /** Another device saved a policy */
+  const serve = (next: Policy) => {
+    served = next;
+  };
+  return { root, saved, reload, awayAfterSave, serve, rootKey: c.opened.state.rootSecretKey };
+};
+
+const enter = (root: HTMLElement, value: string) => {
+  const field = root.querySelector<HTMLInputElement>("input[type=number]");
+  if (!field) throw new Error("no field");
+  field.value = value;
+  field.dispatchEvent(new Event("input", { bubbles: true }));
+  flush();
+  return field;
+};
+const submit = (root: HTMLElement) =>
+  root
+    .querySelector("form")
+    ?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+const loadedAgain = async () => {
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  await settle();
 };
 
 describe("PolicySection", () => {
@@ -82,6 +124,55 @@ describe("PolicySection", () => {
     expect(root.querySelector('[role="status"]')?.textContent).toBe(
       "Gespeichert. Die neue Zeit gilt auf allen Geräten.",
     );
+  });
+
+  it("saves what an owner typed while the policy was loading again", async () => {
+    const { root, saved, reload } = await show(true);
+    const field = root.querySelector<HTMLInputElement>("input[type=number]");
+    if (!field) throw new Error("no field");
+    const answer = await reload();
+    field.value = "1";
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    flush();
+    answer();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    await settle();
+    expect(field.value).toBe("1");
+    root
+      .querySelector("form")
+      ?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await settle();
+    expect(saved.map((p) => p.lockAfterMinutes)).toEqual([1]);
+    expect(field.value).toBe("1");
+  });
+
+  it("keeps the saved time in the field when the policy does not load again", async () => {
+    const { root, saved, awayAfterSave } = await show(true);
+    const field = enter(root, "1");
+    awayAfterSave();
+    submit(root);
+    await loadedAgain();
+    expect(saved.map((p) => p.lockAfterMinutes)).toEqual([1]);
+    expect(field.value).toBe("1");
+  });
+
+  it("shows the time another device set once its own is saved", async () => {
+    const { root, saved, serve, reload, rootKey } = await show(true);
+    const field = enter(root, "3");
+    submit(root);
+    await loadedAgain();
+    if (!rootKey || !saved[0]) throw new Error("not saved");
+    serve(
+      signPolicy(rootKey, {
+        companyId: bytes(16).parse(COMPANY),
+        version: 2,
+        lockAfterMinutes: 7,
+        companyRecovery: { enabled: false },
+      }),
+    );
+    (await reload())();
+    await loadedAgain();
+    expect(field.value).toBe("7");
   });
 
   it("saves nothing outside one to sixty minutes", async () => {

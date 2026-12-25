@@ -1,6 +1,7 @@
 import {
   applyPolicy,
   loadPolicy,
+  type PolicyAccount,
   type PolicyDeps,
   saveLockTime,
 } from "@kennwort/client/policy/policy.ts";
@@ -90,6 +91,50 @@ describe("applyPolicy", () => {
     // The same version again writes nothing
     await applyPolicy(s.api, j.session);
     expect(s.state.current().stateCounter).toBe(1);
+  });
+
+  // Red CI on main: the answer of the load at the start arrived while a save wrote the account state
+  it("keeps a saved lock time when an older answer arrives before the state is written", async () => {
+    const j = await jonas();
+    const s = companyServer(j);
+    const gate = Promise.withResolvers<void>();
+    const older = await s.api.company("token-1");
+    const slow = applyPolicy(
+      { ...s.api, company: () => gate.promise.then(() => older) },
+      j.session,
+    );
+    const saving: PolicyDeps = {
+      ...s.api,
+      writeState: async (...args) => {
+        gate.resolve();
+        expect(await slow).toEqual({ ok: false, error: "older" });
+        return s.api.writeState(...args);
+      },
+    };
+    expect(await saveLockTime(saving, j.session, 1)).toBe(true);
+    expect(j.scheduled.at(-1)).toBe(60_000);
+    j.session.touch();
+    expect(j.scheduled.at(-1)).toBe(60_000);
+  });
+
+  it("does not bring one account's newer policy to the next account on the device", async () => {
+    const j = await jonas();
+    const s = companyServer(j, signed(j.root, 5, 60));
+    let current = j.opened;
+    const set: number[] = [];
+    const session: PolicyAccount = {
+      opened: () => current,
+      setLockAfter: (ms) => set.push(ms),
+      updateState: async () => ({ ok: false, error: "unreachable" }),
+    };
+    await applyPolicy(s.api, session);
+    current = {
+      ...j.opened,
+      accountId: new Uint8Array(16).fill(9),
+      state: { ...j.opened.state, policy: 0, policyLock: 2 },
+    };
+    await applyPolicy({ ...s.api, company: async () => undefined }, session);
+    expect(set).toEqual([60 * 60_000, 2 * 60_000]);
   });
 
   it("keeps ten minutes while the company has no policy", async () => {
