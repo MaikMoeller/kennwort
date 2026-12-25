@@ -16,13 +16,14 @@ import { type KitContent as KitData, kitPdf } from "../kit/kit-pdf.ts";
 import { canPrint, KitSheet } from "../kit/kit-sheet.tsx";
 import { saveFile } from "../kit/save.ts";
 import type { Navigation } from "../navigation.ts";
+import { ownServer } from "../own-server.ts";
 import type { NewKeys, Session } from "../session/session.ts";
 import { Card } from "./form.tsx";
 
 /** The kit for these keys, in the language the app speaks */
 const kitOf = (keys: NewKeys, company: string | undefined): KitData => ({
   company,
-  server: location.origin,
+  server: ownServer(),
   accountId: encodeBytes(keys.accountId),
   secretKey: formatSecretKey(keys.secretKey),
   recoveryKey: formatRecoveryKey(keys.recoveryKey),

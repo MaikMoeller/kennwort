@@ -69,6 +69,9 @@ as for any other app. Its content security policy therefore still allows no conn
 any host. For a **different server** you delete the app's data (on Android
 **Settings → Apps → Kennwort → Storage → Clear data**) and set it up anew.
 
+The recovery kit, invitation links, one-time links and labels made in the app carry the address of
+this server, so they open on any other device.
+
 New notifications and changes by others arrive **live**, as in the web app. For this, too, it is
 not the interface that opens the connection but the core of the app: only to the two live streams of
 the configured server, without a redirect, and each message may be at most 4 KiB in size and

@@ -45,7 +45,7 @@ const inApp = (invoke: Invoke): InApp => ({
 
 export const startInApp = async (
   root: HTMLElement,
-  start: (send: typeof fetch, app: InApp) => void,
+  start: (send: typeof fetch, server: string, app: InApp) => void,
   invoke: Invoke | undefined = tauriInvoke(),
 ) => {
   // Outside the Tauri shell nothing can reach a server: no IPC, and connect-src is 'self'
@@ -53,14 +53,14 @@ export const startInApp = async (
   const app = inApp(invoke);
   const server = appServer(invoke);
   const stored = await server.stored();
-  if (stored) return start(appFetch(stored, invoke), app);
+  if (stored) return start(appFetch(stored, invoke), stored, app);
   const dispose = render(
     () => (
       <ServerSetup
         server={server}
         onReady={(origin) => {
           dispose();
-          start(appFetch(origin, invoke), app);
+          start(appFetch(origin, invoke), origin, app);
         }}
       />
     ),
