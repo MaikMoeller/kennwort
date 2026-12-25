@@ -187,6 +187,20 @@ describe("replacing the unlock ways", () => {
     await expectUnchanged(o, before);
   });
 
+  it("refuses an account state that skips a counter, though the Recovery Key signed it", async () => {
+    const o = await owner();
+    const { accountKey, accountId, state, secretKey, recoveryKey } = o.owner;
+    const before = await storedOf(o, o.token);
+    const account = { accountKey, accountId, state, stateCounter: 4, replaced: [] };
+    const { upload } = renewUnlock(account, NEW, secretKey, recoveryKey, { derive: quick });
+    const answer = await putUnlock(o, unlockToWire(upload));
+    expect([answer.status, await answer.json()]).toEqual([
+      409,
+      { error: "stale", stateCounter: 0 },
+    ]);
+    await expectUnchanged(o, before);
+  });
+
   it("refuses a renewal for an account without keys or without a recovery sign-in key", async () => {
     const early = await ownerWithKeys("setup-code-of-weber-haustechnik", OLD, false);
     const { accountId, accountKey, state, secretKey, recoveryKey } = early.owner;
