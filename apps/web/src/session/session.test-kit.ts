@@ -23,7 +23,11 @@ export const PASSPHRASE = "Heizung Wasser Licht Kupfer";
 
 /** A server in memory: stores the upload, signs in only with the right sign-in key */
 export const fakeApi = (overrides: Partial<Api> = {}) => {
-  const accounts = new Map<string, AccountUpload>();
+  /** What the server holds: the upload, and later states under their own counter */
+  const accounts = new Map<
+    string,
+    Omit<AccountUpload, "stateCounter"> & Pick<Stored, "stateCounter">
+  >();
   const api: Api = {
     setup: async (code, _companyId, upload) => {
       if (code !== "richtiger-code") return { ok: false, error: "wrong-code" };

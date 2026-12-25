@@ -4,13 +4,17 @@
  */
 import {
   type ClientAction,
+  type ClientEventRequest,
+  type DepositWire,
   depositToWire,
   encodeBytes,
   HeldDepositWire,
+  type PairingAnswer,
   type Policy,
   type RecoveryBundle,
   RecoveryBundleWire,
   RecoveryGrantWire,
+  type RecoveryKeyUpload,
   recoveryKeyToWire,
 } from "@kennwort/core";
 import type { Deposit } from "@kennwort/crypto";
@@ -25,7 +29,7 @@ export const recoveryCalls = (call: Call) => ({
     grants: { accountId: Uint8Array; grant: Uint8Array }[],
   ) =>
     (
-      await call(
+      await call<typeof RecoveryKeyUpload>(
         "PUT",
         "/api/company/recovery-key",
         recoveryKeyToWire(policy, publicKey, grants),
@@ -45,8 +49,14 @@ export const recoveryCalls = (call: Call) => ({
     return answer.status === 200 && parsed.success ? parsed.data.deposit : undefined;
   },
   saveDeposit: async (token: string, deposit: Deposit) =>
-    (await call("PUT", "/api/account/recovery-deposit", depositToWire(deposit), token)).status ===
-    200,
+    (
+      await call<typeof DepositWire>(
+        "PUT",
+        "/api/account/recovery-deposit",
+        depositToWire(deposit),
+        token,
+      )
+    ).status === 200,
   /** What an owner needs to recover a member: the deposit and the sealed key block and state */
   memberRecovery: async (
     token: string,
@@ -69,7 +79,7 @@ export const recoveryCalls = (call: Call) => ({
     accountId: Uint8Array,
   ) =>
     (
-      await call(
+      await call<typeof PairingAnswer>(
         "PUT",
         `/api/pairings/${encodeURIComponent(pairingId)}`,
         { package: encodeBytes(pkg), accountId: encodeBytes(accountId) },
@@ -84,7 +94,7 @@ export const recoveryCalls = (call: Call) => ({
     signature: Uint8Array,
   ) =>
     (
-      await call(
+      await call<typeof ClientEventRequest>(
         "POST",
         "/api/audit",
         { action, subject, signature: encodeBytes(signature) },

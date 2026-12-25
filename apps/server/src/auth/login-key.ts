@@ -7,15 +7,23 @@
  * have a purpose of their own, so one never counts for the other.
  */
 import { createHmac } from "node:crypto";
-import { bytes, encodeBytes } from "@kennwort/core";
+import {
+  bytes,
+  ChallengeAnswer,
+  ChallengeRequest,
+  ChallengeWire,
+  encodeBytes,
+  type SignInWay,
+  TokenWire,
+} from "@kennwort/core";
 import { verify } from "@kennwort/crypto";
 import { and, eq, gt } from "drizzle-orm";
 import { type Context, Hono } from "hono";
-import { z } from "zod";
 import type { Db } from "../db/database.ts";
 import { loginChallenges, loginKeys } from "../db/schema.ts";
 import type { Notify } from "../notifications/notify.ts";
 import type { Authenticate } from "../tenancy/session.ts";
+import { refuse, reply } from "../web/reply.ts";
 import type { Auth } from "./better-auth.ts";
 import { addressKey, type ClientAddress, type ClientEnv } from "./client-address.ts";
 import { startSession } from "./devices.ts";
@@ -30,18 +38,11 @@ import {
 import { noSecurityEvents, type SecurityEvents } from "./security-events.ts";
 
 const CHALLENGE_MS = 2 * 60 * 1000;
-const Way = z.enum(["passphrase", "recovery"]);
-type Way = z.infer<typeof Way>;
-const ChallengeRequest = z.object({
-  accountId: z.string().min(1).max(64),
-  way: Way.default("passphrase"),
-});
 /** The signature's purpose per way (F-03) */
-export const LOGIN_PURPOSE: Record<Way, string> = {
+export const LOGIN_PURPOSE: Record<SignInWay, string> = {
   passphrase: "login",
   recovery: "login-recovery",
 };
-const VerifyRequest = z.object({ challengeId: z.string().min(1).max(64), signature: bytes(65) });
 
 /**
  * The body of a request that says it is JSON. A page of another site can make a person's browser
@@ -99,9 +100,9 @@ export const loginKeyRoutes = (deps: LoginKeyDeps) => {
   return new Hono()
     .post("/challenge", async (c) => {
       if (!allow(`challenge:${addressKey(address(c.req.raw, c.env as ClientEnv))}`))
-        return c.json({ error: "too-many-requests" }, 429);
+        return refuse(c, "too-many-requests", 429);
       const parsed = ChallengeRequest.safeParse(await jsonBody(c));
-      if (!parsed.success) return c.json({ error: "invalid" }, 400);
+      if (!parsed.success) return refuse(c, "invalid", 400);
       const key = db
         .select()
         .from(loginKeys)
@@ -121,13 +122,13 @@ export const loginKeyRoutes = (deps: LoginKeyDeps) => {
           expiresAt: now() + CHALLENGE_MS,
         })
         .run();
-      return c.json({ challengeId: id, challenge, accountSalt });
+      return reply(c, ChallengeWire, { challengeId: id, challenge, accountSalt });
     })
     .post("/verify", async (c) => {
       if (!allow(`verify:${addressKey(address(c.req.raw, c.env as ClientEnv))}`))
-        return c.json({ error: "too-many-requests" }, 429);
-      const parsed = VerifyRequest.safeParse(await jsonBody(c));
-      if (!parsed.success) return c.json({ error: "invalid" }, 400);
+        return refuse(c, "too-many-requests", 429);
+      const parsed = ChallengeAnswer.safeParse(await jsonBody(c));
+      if (!parsed.success) return refuse(c, "invalid", 400);
       const at = now();
       const challenge = db
         .delete(loginChallenges)
@@ -137,14 +138,13 @@ export const loginKeyRoutes = (deps: LoginKeyDeps) => {
         .returning()
         .get();
       // A challenge that confirms a deletion (K-607) never signs anyone in
-      if (!challenge || challenge.way === "delete")
-        return c.json({ error: "unknown-challenge" }, 401);
+      if (!challenge || challenge.way === "delete") return refuse(c, "unknown-challenge", 401);
       const { accountId } = challenge;
       const origin = await originOf(deps, accountId, c.req.raw, c.env as ClientEnv);
       const attempt = { accountId, address: address(c.req.raw, c.env as ClientEnv) };
       if (isLocked(db, accountId, origin, at)) {
         security.signInWhileLocked(attempt);
-        return c.json({ error: "locked" }, 423);
+        return refuse(c, "locked", 423);
       }
       const key = db.select().from(loginKeys).where(eq(loginKeys.accountId, accountId)).get();
       const publicKey = challenge.way === "recovery" ? key?.recoveryPublicKey : key?.publicKey;
@@ -161,10 +161,10 @@ export const loginKeyRoutes = (deps: LoginKeyDeps) => {
       if (!signed) {
         const locked = failedSignIn(deps, accountId, origin, at);
         security.signInFailed({ ...attempt, way: challenge.way, at, locked });
-        return c.json({ error: "denied" }, 401);
+        return refuse(c, "denied", 401);
       }
       clearFailures(db, accountId, origin);
       const session = await startSession(deps, accountId, c.req.raw);
-      return session ? c.json({ token: session.token }) : c.json({ error: "internal" }, 500);
+      return session ? reply(c, TokenWire, { token: session.token }) : refuse(c, "internal", 500);
     });
 };

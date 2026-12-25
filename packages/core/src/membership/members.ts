@@ -28,6 +28,9 @@ export const CompanyWire = z.object({
   rootChanges: z.array(RootChangeWire).optional(),
 });
 
+/** GET /api/company in full: when the company was set up as well, ms */
+export const CompanyAnswerWire = CompanyWire.extend({ createdAt: z.number().int() });
+
 export const MembersWire = z.object({
   members: z.array(
     z.object({

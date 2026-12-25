@@ -27,10 +27,16 @@ export const AnnouncedWire = z.object({ id: z.string().min(1), pollToken: z.stri
 export const PollWire = z.discriminatedUnion("state", [
   z.object({ state: z.literal("waiting") }),
   z.object({ state: z.literal("answered"), code: z.string().regex(/^\d{6}$/) }),
-  z.object({ state: z.literal("confirmed"), package: bytes(), token: z.string().min(1) }),
+  z.object({
+    state: z.literal("confirmed"),
+    package: bytes(),
+    token: z.string().min(1),
+    /** Whose session it is; the device takes the account from the package it opens */
+    accountId: z.string().optional(),
+  }),
 ]);
 export type PollAnswer = z.infer<typeof PollWire>;
-// An X-Wing public key (F-02)
+/** An X-Wing public key (F-02): announced by the new device, loaded by the unlocked one */
 export const PairingKeyWire = z.object({ publicKey: bytes(1216) });
 
 /** The device list (K-303): sessions of the account, the one asking marked */

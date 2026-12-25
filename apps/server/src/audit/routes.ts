@@ -8,7 +8,7 @@
  * a day (#181): both keep one request, and one account, from costing the server more than a page of
  * memory or a bounded part of the disk.
  */
-import { AuditText, bytes, CLIENT_ACTIONS, toWire } from "@kennwort/core";
+import { AuditPageWire, CLIENT_ACTIONS, ClientEventRequest, SeqWire, toWire } from "@kennwort/core";
 import { Hono } from "hono";
 import { z } from "zod";
 import type { Db } from "../db/database.ts";
@@ -16,6 +16,7 @@ import { AUDIT_EVENTS_PER_DAY } from "../limits/limits.ts";
 import { afterBody } from "../tenancy/after-body.ts";
 import type { TenantEnv } from "../tenancy/routes.ts";
 import type { CompanyScope } from "../tenancy/scope.ts";
+import { refuse, reply } from "../web/reply.ts";
 import { signedWithCurrentKey } from "./current-key.ts";
 import { refusalOf } from "./export-access.ts";
 
@@ -51,27 +52,20 @@ const pageBefore = (scope: CompanyScope, before: number | "end", limit: number) 
   return { events, previous: events[0]?.seq || null };
 };
 
-const ClientEventRequest = z.object({
-  action: z.enum(CLIENT_ACTIONS),
-  subject: AuditText.pipe(z.string().min(1).max(200)),
-  signature: bytes(65),
-});
-
 export const auditRoutes = ({ db, now }: { db: Db; now: () => number }) =>
   new Hono<TenantEnv>()
     .get("/audit", (c) => {
       const me = c.var.scope.account(c.var.session.accountId);
-      if (!me || (me.role !== "owner" && me.role !== "admin"))
-        return c.json({ error: "forbidden" }, 403);
+      if (!me || (me.role !== "owner" && me.role !== "admin")) return refuse(c, "forbidden", 403);
       const query = PageQuery.safeParse(c.req.query());
-      if (!query.success) return c.json({ error: "invalid" }, 400);
+      if (!query.success) return refuse(c, "invalid", 400);
       const limit = Math.min(query.data.limit, AUDIT_PAGE.max);
       const { from = 0, before } = query.data;
       const { events, ...place } =
         before === undefined
           ? pageFrom(c.var.scope, from, limit)
           : pageBefore(c.var.scope, before, limit);
-      return c.json({
+      return reply(c, AuditPageWire, {
         companyId: c.var.session.companyId,
         events: events.map((event) => toWire(event)),
         ...place,
@@ -81,22 +75,22 @@ export const auditRoutes = ({ db, now }: { db: Db; now: () => number }) =>
       "/audit",
       afterBody((c, body) => {
         const parsed = ClientEventRequest.safeParse(body);
-        if (!parsed.success) return c.json({ error: "invalid" }, 400);
+        if (!parsed.success) return refuse(c, "invalid", 400);
         const { action, subject, signature } = parsed.data;
         const who = {
           companyId: c.var.session.companyId,
           role: c.var.scope.account(c.var.session.accountId)?.role,
         };
         const refused = refusalOf(db, who, action, subject);
-        if (refused) return c.json({ error: refused }, REFUSAL_STATUS[refused]);
+        if (refused) return refuse(c, refused, REFUSAL_STATUS[refused]);
         // A signed action happens once; the same subject again would read as a replay (P-20)
-        if (c.var.scope.auditHas(action, subject)) return c.json({ error: "duplicate" }, 409);
+        if (c.var.scope.auditHas(action, subject)) return refuse(c, "duplicate", 409);
         const at = now();
         const today = c.var.scope.auditCount(c.var.session.accountId, CLIENT_ACTIONS, at - DAY_MS);
-        if (today >= AUDIT_EVENTS_PER_DAY) return c.json({ error: "too-many-requests" }, 429);
+        if (today >= AUDIT_EVENTS_PER_DAY) return refuse(c, "too-many-requests", 429);
         const { accountId, companyId } = c.var.session;
         if (!signedWithCurrentKey(db, { companyId, actor: accountId, action, subject, signature }))
-          return c.json({ error: "bad-signature" }, 403);
+          return refuse(c, "bad-signature", 403);
         const event = c.var.scope.audit({
           time: at,
           actor: c.var.session.accountId,
@@ -104,6 +98,6 @@ export const auditRoutes = ({ db, now }: { db: Db; now: () => number }) =>
           subject,
           signature,
         });
-        return c.json({ seq: event.seq }, 201);
+        return reply(c, SeqWire, { seq: event.seq }, 201);
       }),
     );

@@ -4,12 +4,14 @@ import {
   VaultKeysWire as Keys,
   VaultListWire as Listed,
   VaultLogWire as Log,
+  type LogAppend,
   type LogEntry,
   VaultRequestsWire as Requests,
   toWire,
+  type VaultIdWire,
   type WrappedKey,
 } from "@kennwort/core";
-import type { Call } from "./api.ts";
+import type { Call, EmptyBody } from "./api.ts";
 
 type Schema<T> = { safeParse: (value: unknown) => { success: true; data: T } | { success: false } };
 export type ListedVault = ReturnType<typeof Listed.parse>["vaults"][number];
@@ -46,7 +48,12 @@ export const vaultCalls = (call: Call) => ({
     token: string,
     vaultId: Uint8Array,
   ): Promise<"ok" | "taken" | "limit" | "failed"> => {
-    const answer = await call("POST", "/api/vaults", { id: encodeBytes(vaultId) }, token);
+    const answer = await call<typeof VaultIdWire>(
+      "POST",
+      "/api/vaults",
+      { id: encodeBytes(vaultId) },
+      token,
+    );
     if (answer.status === 201) return "ok";
     if (answer.status === 409) return "taken";
     return answer.status === 403 && isLimit(answer.json) ? "limit" : "failed";
@@ -75,7 +82,12 @@ export const vaultCalls = (call: Call) => ({
           }
         : {}),
     };
-    const answer = await call("POST", `/api/vaults/${encodeBytes(entry.vaultId)}/log`, body, token);
+    const answer = await call<typeof LogAppend>(
+      "POST",
+      `/api/vaults/${encodeBytes(entry.vaultId)}/log`,
+      body,
+      token,
+    );
     if (answer.status === 201) return "ok";
     if (answer.status === 409) return "stale";
     if (saysLeft(answer)) return "left";
@@ -86,7 +98,8 @@ export const vaultCalls = (call: Call) => ({
 /** Access requests (K-305 part 4): the server keeps them, only a manager's add gives access */
 export const requestCalls = (call: Call) => ({
   requestAccess: async (token: string, vaultId: Uint8Array) =>
-    (await call("POST", `/api/vaults/${encodeBytes(vaultId)}/requests`, {}, token)).status === 201,
+    (await call<EmptyBody>("POST", `/api/vaults/${encodeBytes(vaultId)}/requests`, {}, token))
+      .status === 201,
   vaultRequests: async (token: string, vaultId: Uint8Array) =>
     parsed(
       Requests,

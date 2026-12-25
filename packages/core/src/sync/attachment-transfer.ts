@@ -9,18 +9,19 @@ import {
   type AttachmentSecret,
   attachmentChunks,
 } from "@kennwort/crypto";
-import { z } from "zod";
+import type { z } from "zod";
 import { err, ok, type Result } from "../result.ts";
+import { LimitWire, type WireInput } from "../server/wire.ts";
+import { UploadProgressWire } from "./attachment-answers.ts";
+import type { AttachmentAnnouncement } from "./attachment-wire.ts";
 import { encodeBytes } from "./bytes.ts";
 import { authorization, type Connection, unexpected, vaultUrl } from "./http.ts";
 
 /** Which limit of the server keeps the file out */
 export type UploadRefusal = z.infer<typeof Limit>["limit"];
-const Limit = z.object({
-  error: z.literal("limit"),
-  limit: z.enum(["attachment-size", "attachments", "open-attachments"]),
+const Limit = LimitWire.extend({
+  limit: LimitWire.shape.limit.extract(["attachment-size", "attachments", "open-attachments"]),
 });
-const Progress = z.object({ next: z.number().int().nonnegative() });
 
 /** What the person sees of a transfer, and how it stops: the fetch then rejects */
 export type TransferOptions = {
@@ -48,13 +49,15 @@ export const uploadAttachment = async (
   const announced = await connection.fetch(url, {
     method: "POST",
     headers: { ...authorization(connection), "content-type": "application/json" },
-    body: JSON.stringify({ id: encodeBytes(id), length }),
+    body: JSON.stringify({ id: encodeBytes(id), length } satisfies WireInput<
+      typeof AttachmentAnnouncement
+    >),
     ...stopping(options),
   });
   const body: unknown = await announced.json().catch(() => undefined);
   const limit = Limit.safeParse(body);
   if (limit.success) return err(limit.data.limit);
-  const progress = Progress.safeParse(body);
+  const progress = UploadProgressWire.safeParse(body);
   if (!announced.ok || !progress.success) throw unexpected("announce", announced.status);
   options.onProgress?.(progress.data.next, chunks.length);
   for (const [index, chunk] of chunks.entries()) {

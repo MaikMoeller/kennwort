@@ -4,6 +4,7 @@
  * role, or its session ended. Every route under /api that takes a body goes through here.
  */
 import type { Context } from "hono";
+import { refuse } from "../web/reply.ts";
 import type { TenantEnv } from "./routes.ts";
 
 type Env = Context<TenantEnv>;
@@ -22,7 +23,7 @@ const after =
     const refused = before?.(c);
     if (refused) return refused;
     const body = await read(c);
-    if (!c.var.stillSignedIn()) return c.json({ error: "unauthenticated" }, 401);
+    if (!c.var.stillSignedIn()) return refuse(c, "unauthenticated", 401);
     return handle(c, body);
   };
 
@@ -36,5 +37,5 @@ export const onlyRoles =
   (...roles: ("owner" | "admin" | "member")[]) =>
   (c: Env) => {
     const role = c.var.scope.account(c.var.session.accountId)?.role;
-    return role && roles.includes(role) ? undefined : c.json({ error: "forbidden" }, 403);
+    return role && roles.includes(role) ? undefined : refuse(c, "forbidden", 403);
   };

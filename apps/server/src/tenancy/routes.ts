@@ -1,5 +1,7 @@
 /** The company routes under /api; each reads only through the session's company scope */
+import { AccountsWire, AccountWire, CompanyAnswerWire, PolicyWire } from "@kennwort/core";
 import { Hono } from "hono";
+import { refuse, reply, storedJson } from "../web/reply.ts";
 import type { CompanyScope } from "./scope.ts";
 import type { Session } from "./session.ts";
 
@@ -22,18 +24,18 @@ export const companyRoutes = () =>
     .get("/company", (c) => {
       const company = c.var.scope.company();
       return company
-        ? c.json({
+        ? reply(c, CompanyAnswerWire, {
             id: company.id,
             createdAt: company.createdAt,
             rootPublicKey: company.rootPublicKey,
-            policy: company.policy ? JSON.parse(company.policy) : null,
+            policy: company.policy ? storedJson(PolicyWire, company.policy) : null,
             recoveryPublicKey: company.recoveryPublicKey,
             rootChanges: c.var.scope.rootChanges(),
           })
-        : c.json({ error: "not-found" }, 404);
+        : refuse(c, "not-found", 404);
     })
-    .get("/accounts", (c) => c.json(c.var.scope.accounts().map(publicAccount)))
+    .get("/accounts", (c) => reply(c, AccountsWire, c.var.scope.accounts().map(publicAccount)))
     .get("/accounts/:accountId", (c) => {
       const account = c.var.scope.account(c.req.param("accountId"));
-      return account ? c.json(publicAccount(account)) : c.json({ error: "not-found" }, 404);
+      return account ? reply(c, AccountWire, publicAccount(account)) : refuse(c, "not-found", 404);
     });

@@ -9,30 +9,25 @@
  */
 import {
   bytes,
+  DoneWire,
   encodeBytes,
   PASSPHRASE_CHANGE_PURPOSE,
+  PassphraseChange,
   passphraseChangeFields,
+  StaleWire,
 } from "@kennwort/core";
 import { verify } from "@kennwort/crypto";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
-import { z } from "zod";
+import type { z } from "zod";
 import { recordAudit } from "../audit/store.ts";
 import type { Db } from "../db/database.ts";
 import { accountKeys, loginKeys } from "../db/schema.ts";
 import { afterBody } from "../tenancy/after-body.ts";
 import type { TenantEnv } from "../tenancy/routes.ts";
-import { SEALED_ACCOUNT_KEY } from "./sealed.ts";
+import { refuse, reply } from "../web/reply.ts";
 
-const PassphraseChange = z.object({
-  accountSalt: bytes(16),
-  loginPublicKey: bytes(32),
-  unlockPassphrase: bytes(SEALED_ACCOUNT_KEY),
-  state: bytes(),
-  stateCounter: z.number().int().positive(),
-  proof: bytes(65),
-});
-type PassphraseChange = z.infer<typeof PassphraseChange>;
+type Change = z.infer<typeof PassphraseChange>;
 
 type Account = { accountId: string; companyId: string };
 type Swapped = "stored" | "not-found" | "not-proven" | { stale: number };
@@ -41,7 +36,7 @@ type Swapped = "stored" | "not-found" | "not-proven" | { stale: number };
  * Proof, counter, swap and audit event in one transaction: two changes at once cannot both count,
  * and none is stored without its line in the log
  */
-const swap = (db: Db, at: number, { accountId, companyId }: Account, change: PassphraseChange) =>
+const swap = (db: Db, at: number, { accountId, companyId }: Account, change: Change) =>
   db.transaction((tx): Swapped => {
     const login = tx.select().from(loginKeys).where(eq(loginKeys.accountId, accountId)).get();
     const keys = tx.select().from(accountKeys).where(eq(accountKeys.accountId, accountId)).get();
@@ -88,11 +83,11 @@ export const passphraseRoutes = ({ db, now }: { db: Db; now: () => number }) =>
     "/account/passphrase",
     afterBody((c, body) => {
       const parsed = PassphraseChange.safeParse(body);
-      if (!parsed.success) return c.json({ error: "invalid" }, 400);
+      if (!parsed.success) return refuse(c, "invalid", 400);
       const done = swap(db, now(), c.var.session, parsed.data);
-      if (done === "stored") return c.json({ stored: true });
-      if (done === "not-found") return c.json({ error: "not-found" }, 404);
-      if (done === "not-proven") return c.json({ error: "not-proven" }, 403);
-      return c.json({ error: "stale", stateCounter: done.stale }, 409);
+      if (done === "stored") return reply(c, DoneWire, { stored: true });
+      if (done === "not-found") return refuse(c, "not-found", 404);
+      if (done === "not-proven") return refuse(c, "not-proven", 403);
+      return reply(c, StaleWire, { error: "stale", stateCounter: done.stale }, 409);
     }),
   );

@@ -8,19 +8,24 @@
  * are still the client's to check (P-09).
  */
 import {
-  bytes,
+  AgesWire,
+  ConflictWire,
+  DoneWire,
   type EntryRecord,
   encodeBytes,
   isSignedBy,
   isTombstone,
+  LimitWire,
+  MissingAttachmentsWire,
   PushedRecord,
+  RecordsWire,
   recordToWire,
+  VaultIdWire,
 } from "@kennwort/core";
 import { eq } from "drizzle-orm";
 import type { Context } from "hono";
 import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
-import { z } from "zod";
 import type { Db } from "../db/database.ts";
 import { accountKeys } from "../db/schema.ts";
 import {
@@ -33,6 +38,7 @@ import {
 import type { NotificationHub } from "../notifications/notify.ts";
 import { afterBody } from "../tenancy/after-body.ts";
 import type { TenantEnv } from "../tenancy/routes.ts";
+import { refuse, reply } from "../web/reply.ts";
 import type { Hub, LiveChange } from "./hub.ts";
 import { currentEpoch, currentMembers } from "./vault-chain.ts";
 
@@ -47,10 +53,6 @@ export type SyncDeps = {
   limits: Limits;
   usage: UsageMeter;
 };
-
-const VaultRequest = z.object({ id: bytes(16) });
-
-const notFound = { error: "not-found" } as const;
 
 /** The current members of a vault of the session's company by its stored log (K-305) */
 const membersIn = (db: Db, c: Context<TenantEnv>, vaultId: string, now: number) =>
@@ -89,6 +91,29 @@ const signedByAuthor = (db: Db, record: EntryRecord) => {
   );
 };
 
+type Refused = {
+  current?: EntryRecord | undefined;
+  epoch?: boolean;
+  missing?: string[];
+  deleted?: boolean;
+};
+/** Why a record was not stored, with the version the server holds */
+const conflict = (c: Context<TenantEnv>, refused: Refused) => {
+  const current = refused.current ? recordToWire(refused.current) : null;
+  // A record in another epoch than the log's: an older key may be with someone who left
+  if (refused.epoch) return reply(c, ConflictWire, { error: "epoch", current }, 409);
+  // Files it names that are not here whole, or files a tombstone says nothing of (P-29)
+  if (refused.missing)
+    return reply(
+      c,
+      MissingAttachmentsWire,
+      { error: "attachments", missing: refused.missing, current },
+      409,
+    );
+  // An entry above a tombstone: what was deleted for good does not come back (P-09)
+  return reply(c, ConflictWire, refused.deleted ? { error: "deleted", current } : { current }, 409);
+};
+
 /**
  * Stores the next version of an entry. A client that knows files names beside it every file the
  * version names (P-29); that claims and releases files, so like a tombstone it takes its author's
@@ -98,8 +123,8 @@ const putRecord = ({ db, hub, accounts, now, limits, usage }: SyncDeps) => {
   // A reader or a non-member could only fill the history with versions clients refuse
   const notWriting = (c: Context<TenantEnv>, members: Members) => {
     const role = members.get(c.var.session.accountId)?.role;
-    if (!role) return c.json(notFound, 404);
-    return role === "edit" || role === "manage" ? undefined : c.json({ error: "forbidden" }, 403);
+    if (!role) return refuse(c, "not-found", 404);
+    return role === "edit" || role === "manage" ? undefined : refuse(c, "forbidden", 403);
   };
   return afterBody(
     (c, body) => {
@@ -109,15 +134,15 @@ const putRecord = ({ db, hub, accounts, now, limits, usage }: SyncDeps) => {
       if (refused) return refused;
       const parsed = PushedRecord.safeParse(body);
       if (!parsed.success || encodeBytes(parsed.data.vaultId) !== vaultId)
-        return c.json({ error: "invalid" }, 400);
+        return refuse(c, "invalid", 400);
       const { attachments, ...record } = parsed.data;
       const named = attachments?.map(encodeBytes);
       // Signed as someone else: the client would refuse it anyway, the server does not store it
       if (encodeBytes(record.author) !== c.var.session.accountId)
-        return c.json({ error: "forbidden" }, 403);
-      if (isTombstone(record) && named?.length) return c.json({ error: "invalid" }, 400);
+        return refuse(c, "forbidden", 403);
+      if (isTombstone(record) && named?.length) return refuse(c, "invalid", 400);
       if ((isTombstone(record) || named) && !signedByAuthor(db, record))
-        return c.json({ error: "forbidden" }, 403);
+        return refuse(c, "forbidden", 403);
       const { companyId } = c.var.session;
       const used = usage.bytes(companyId);
       const room = {
@@ -126,20 +151,9 @@ const putRecord = ({ db, hub, accounts, now, limits, usage }: SyncDeps) => {
         rewriteBytes: REWRITE_STORAGE_FACTOR * limits.companyBytes - used,
       };
       const appended = c.var.scope.append(record, now(), currentEpoch(db, vaultId), room, named);
-      if (!appended) return c.json(notFound, 404);
-      if ("limit" in appended) return c.json(limitReached(appended.limit), 403);
-      if (!appended.stored) {
-        const current = appended.current ? recordToWire(appended.current) : null;
-        // A record in another epoch than the log's: an older key may be with someone who left
-        if (appended.epoch) return c.json({ error: "epoch", current }, 409);
-        // Files it names that are not here whole, or files a tombstone says nothing of (P-29)
-        if (appended.missing)
-          return c.json({ error: "attachments", missing: appended.missing, current }, 409);
-        // An entry above a tombstone: what was deleted for good does not come back (P-09)
-        return appended.deleted
-          ? c.json({ error: "deleted", current }, 409)
-          : c.json({ current }, 409);
-      }
+      if (!appended) return refuse(c, "not-found", 404);
+      if ("limit" in appended) return reply(c, LimitWire, limitReached(appended.limit), 403);
+      if (!appended.stored) return conflict(c, appended);
       usage.add(companyId, appended.bytes);
       const audience = audienceOf(c, members);
       hub.publish(vaultId, {
@@ -149,7 +163,7 @@ const putRecord = ({ db, hub, accounts, now, limits, usage }: SyncDeps) => {
       });
       // One stream per account serves every vault: an app with many vaults needs no more (P-21)
       for (const accountId of audience) accounts?.publish(accountId, { vault: vaultId });
-      return c.json({ stored: true });
+      return reply(c, DoneWire, { stored: true });
     },
     (c) => notWriting(c, membersIn(db, c, c.req.param("vaultId") ?? "", now())),
   );
@@ -161,13 +175,13 @@ export const syncRoutes = (deps: SyncDeps) => {
     .post(
       "/vaults",
       afterBody((c, body) => {
-        const parsed = VaultRequest.safeParse(body);
-        if (!parsed.success) return c.json({ error: "invalid" }, 400);
+        const parsed = VaultIdWire.safeParse(body);
+        if (!parsed.success) return refuse(c, "invalid", 400);
         const id = encodeBytes(parsed.data.id);
         const at = now();
         const created = c.var.scope.createVault(id, at, c.var.session.accountId, limits);
-        if (created === "taken") return c.json({ error: "taken" }, 409);
-        if (created !== "created") return c.json(limitReached(created), 403);
+        if (created === "taken") return refuse(c, "taken", 409);
+        if (created !== "created") return reply(c, LimitWire, limitReached(created), 403);
         c.var.scope.audit({
           time: at,
           actor: c.var.session.accountId,
@@ -175,28 +189,32 @@ export const syncRoutes = (deps: SyncDeps) => {
           subject: id,
           signature: new Uint8Array(),
         });
-        return c.json({ id }, 201);
+        return reply(c, VaultIdWire, { id }, 201);
       }),
     )
     .get("/vaults/:vaultId/records", (c) => {
-      if (!roleIn(db, c, c.req.param("vaultId"), now())) return c.json(notFound, 404);
+      if (!roleIn(db, c, c.req.param("vaultId"), now())) return refuse(c, "not-found", 404);
       const records = c.var.scope.latest(c.req.param("vaultId"));
-      return records ? c.json(records.map(recordToWire)) : c.json(notFound, 404);
+      return records
+        ? reply(c, RecordsWire, records.map(recordToWire))
+        : refuse(c, "not-found", 404);
     })
     .get("/vaults/:vaultId/ages", (c) => {
       const vaultId = c.req.param("vaultId");
-      if (!roleIn(db, c, vaultId, now())) return c.json(notFound, 404);
-      return c.json(c.var.scope.ages(vaultId, now()));
+      if (!roleIn(db, c, vaultId, now())) return refuse(c, "not-found", 404);
+      return reply(c, AgesWire, c.var.scope.ages(vaultId, now()));
     })
     .get("/vaults/:vaultId/entries/:entryId/versions", (c) => {
-      if (!roleIn(db, c, c.req.param("vaultId"), now())) return c.json(notFound, 404);
+      if (!roleIn(db, c, c.req.param("vaultId"), now())) return refuse(c, "not-found", 404);
       const records = c.var.scope.versions(c.req.param("vaultId"), c.req.param("entryId"));
-      return records ? c.json(records.map(recordToWire)) : c.json(notFound, 404);
+      return records
+        ? reply(c, RecordsWire, records.map(recordToWire))
+        : refuse(c, "not-found", 404);
     })
     .put("/vaults/:vaultId/records", limitRecord, putRecord(deps))
     .get("/vaults/:vaultId/events", (c) => {
       const vaultId = c.req.param("vaultId");
-      if (!roleIn(db, c, vaultId, now())) return c.json(notFound, 404);
+      if (!roleIn(db, c, vaultId, now())) return refuse(c, "not-found", 404);
       return streamSSE(c, async (stream) => {
         // Someone removed, or whose time ran out, hears nothing more: checked before every
         // change and every ping, and then the stream ends (review of the members-only sync).

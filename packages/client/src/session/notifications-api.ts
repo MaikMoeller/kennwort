@@ -10,6 +10,7 @@ import {
   NotificationList as NotificationListSchema,
   NotificationPrefs,
   PushKey,
+  type PushSubscriptionWire,
   parseSse,
 } from "@kennwort/core";
 import type { Call } from "./api.ts";
@@ -33,7 +34,7 @@ export const notificationCalls = (call: Call) => ({
     return answer.status === 200 && parsed.success ? parsed.data : undefined;
   },
   setNotificationPrefs: (token: string, prefs: NotificationPrefs) =>
-    ok(call("PUT", "/api/notifications/preferences", prefs, token)),
+    ok(call<typeof NotificationPrefs>("PUT", "/api/notifications/preferences", prefs, token)),
   /** The server's VAPID key; undefined where push is not set up */
   pushKey: async (token: string): Promise<Uint8Array | undefined> => {
     const answer = await call("GET", "/api/push/key", undefined, token);
@@ -42,9 +43,9 @@ export const notificationCalls = (call: Call) => ({
   },
   /** Only the push service's address goes out: the push is empty, its keys are not needed */
   subscribePush: (token: string, endpoint: string) =>
-    ok(call("PUT", "/api/push/subscription", { endpoint }, token)),
+    ok(call<typeof PushSubscriptionWire>("PUT", "/api/push/subscription", { endpoint }, token)),
   unsubscribePush: (token: string, endpoint: string) =>
-    ok(call("DELETE", "/api/push/subscription", { endpoint }, token)),
+    ok(call<typeof PushSubscriptionWire>("DELETE", "/api/push/subscription", { endpoint }, token)),
 });
 
 export type NotificationApi = ReturnType<typeof notificationCalls>;

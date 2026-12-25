@@ -7,7 +7,7 @@
  * holds (a new key comes with its own route); one with recovery off drops the key, its grants and
  * every deposit.
  */
-import { encodeBytes, PolicyWire, policyToWire } from "@kennwort/core";
+import { encodeBytes, PolicySavedWire, PolicyWire, policyToWire } from "@kennwort/core";
 import { recoveryFingerprint } from "@kennwort/crypto";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
@@ -15,6 +15,7 @@ import type { Db } from "../db/database.ts";
 import { companies } from "../db/schema.ts";
 import { afterBody, onlyRoles } from "../tenancy/after-body.ts";
 import type { TenantEnv } from "../tenancy/routes.ts";
+import { refuse, reply } from "../web/reply.ts";
 import { bytesOf, dropRecovery, freshPolicy } from "./company-recovery.ts";
 
 /** The fingerprint of the recovery key the server holds, as text; empty without one */
@@ -28,19 +29,18 @@ export const policyRoutes = ({ db, now }: { db: Db; now: () => number }) =>
     "/company/policy",
     afterBody((c, body) => {
       const { scope, session } = c.var;
-      if (scope.account(session.accountId)?.role !== "owner")
-        return c.json({ error: "forbidden" }, 403);
+      if (scope.account(session.accountId)?.role !== "owner") return refuse(c, "forbidden", 403);
       const parsed = PolicyWire.safeParse(body);
-      if (!parsed.success) return c.json({ error: "invalid" }, 400);
+      if (!parsed.success) return refuse(c, "invalid", 400);
       const policy = parsed.data;
       const company = scope.company();
       const fresh = freshPolicy(company, policy);
-      if (fresh === "invalid") return c.json({ error: "invalid" }, 400);
-      if (fresh === "stale") return c.json({ error: "stale" }, 409);
+      if (fresh === "invalid") return refuse(c, "invalid", 400);
+      if (fresh === "stale") return refuse(c, "stale", 409);
       const recovery = policy.companyRecovery;
       const held = heldFingerprint(company?.recoveryPublicKey ?? null);
       if (recovery.enabled && encodeBytes(recovery.fingerprint) !== held)
-        return c.json({ error: "invalid" }, 400);
+        return refuse(c, "invalid", 400);
       db.transaction((tx) => {
         tx.update(companies)
           .set({
@@ -58,6 +58,6 @@ export const policyRoutes = ({ db, now }: { db: Db; now: () => number }) =>
         subject: String(policy.version),
         signature: new Uint8Array(),
       });
-      return c.json({ version: policy.version });
+      return reply(c, PolicySavedWire, { version: policy.version });
     }, onlyRoles("owner")),
   );

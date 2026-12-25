@@ -2,10 +2,12 @@ import { describe, expect, it } from "vitest";
 import { recordToWire, sealRecord } from "../sync/record.ts";
 import { fullGrant, GRANTED_AT, grantTo, jonas, ring, sandra } from "../sync/test/emergency.ts";
 import { bank, logEntries } from "../sync/test/fixtures.ts";
+import { refuses } from "../sync/test/wire-cases.ts";
 import { toWire } from "../sync/wire.ts";
 import { signStatement } from "./emergency.ts";
 import {
   EmergencyListWire,
+  EmergencyRequestedWire,
   EmergencyVaultsWire,
   grantToWire,
   packagesToWire,
@@ -99,5 +101,12 @@ describe("emergency access on the wire", () => {
     expect(EmergencyVaultsWire.parse(json(wire))).toEqual({ vaults: [vault] });
     const noKeys = { vaults: [{ ...wire.vaults[0], keys: [{ epoch: 0 }] }] };
     expect(EmergencyVaultsWire.safeParse(json(noKeys)).success).toBe(false);
+  });
+});
+
+describe("EmergencyRequestedWire", () => {
+  it("says when the packages come out", () => {
+    expect(EmergencyRequestedWire.parse({ releaseAt: 5 })).toEqual({ releaseAt: 5 });
+    refuses(EmergencyRequestedWire, { releaseAt: 0 }, { releaseAt: [-1, 0.5, undefined] });
   });
 });

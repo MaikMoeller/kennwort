@@ -12,14 +12,15 @@
  * anew under AK, which the server cannot open.
  */
 import {
-  bytes,
   type Certificate,
   CertificateWire,
   CLOCK_SKEW_SECONDS,
+  DoneWire,
   encodeBytes,
   isCertified,
   isSignedPolicy,
   KEY_BLOCK_PURPOSE,
+  KeyBlockUpdate,
   keyBlockFields,
   PolicyWire,
   policyToWire,
@@ -29,7 +30,7 @@ import {
 import { isSignedRootChange, recoveryFingerprint, verify } from "@kennwort/crypto";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { Hono } from "hono";
-import { z } from "zod";
+import type { z } from "zod";
 import type { Db } from "../db/database.ts";
 import {
   accountKeys,
@@ -43,6 +44,7 @@ import { type Notify, noNotify } from "../notifications/notify.ts";
 import { companyAccounts } from "../notifications/recipients.ts";
 import { afterBody, onlyRoles } from "../tenancy/after-body.ts";
 import type { TenantEnv } from "../tenancy/routes.ts";
+import { refuse, reply } from "../web/reply.ts";
 import { bytesOf } from "./company-recovery.ts";
 
 type Company = typeof companies.$inferSelect;
@@ -176,13 +178,12 @@ const ROTATION_STATUS = { invalid: 400, stale: 409 } as const;
 const putRoot = (db: Db, now: () => number, notify: Notify) =>
   afterBody((c, body) => {
     const { scope, session } = c.var;
-    if (scope.account(session.accountId)?.role !== "owner")
-      return c.json({ error: "forbidden" }, 403);
+    if (scope.account(session.accountId)?.role !== "owner") return refuse(c, "forbidden", 403);
     const parsed = RootRotationWire.safeParse(body);
     const company = scope.company();
-    if (!parsed.success || !company) return c.json({ error: "invalid" }, 400);
+    if (!parsed.success || !company) return refuse(c, "invalid", 400);
     const refused = refusal(db, company, parsed.data, Math.floor(now() / 1000));
-    if (refused) return c.json({ error: refused }, ROTATION_STATUS[refused]);
+    if (refused) return refuse(c, refused, ROTATION_STATUS[refused]);
     storeRotation(db, now(), company, parsed.data);
     scope.audit({
       time: now(),
@@ -198,12 +199,8 @@ const putRoot = (db: Db, now: () => number, notify: Notify) =>
       kind: "root-changed",
       actor: session.accountId,
     });
-    return c.json({ changed: true });
+    return reply(c, DoneWire, { changed: true });
   }, onlyRoles("owner"));
-
-// A sealed key block: version, nonce, three 32-byte keys each with its length, and the tag (F-01)
-const SEALED_KEY_BLOCK = 1 + 24 + 3 * (4 + 32) + 16;
-const KeyBlockUpdate = z.object({ keyBlock: bytes(SEALED_KEY_BLOCK), proof: bytes(65) });
 
 /**
  * PUT /api/account/key-block: the account's key block under AK, written anew after a root change,
@@ -213,20 +210,20 @@ const KeyBlockUpdate = z.object({ keyBlock: bytes(SEALED_KEY_BLOCK), proof: byte
 const putKeyBlock = (db: Db, now: () => number) =>
   afterBody((c, body) => {
     const parsed = KeyBlockUpdate.safeParse(body);
-    if (!parsed.success) return c.json({ error: "invalid" }, 400);
+    if (!parsed.success) return refuse(c, "invalid", 400);
     const { accountId } = c.var.session;
     const keys = db.select().from(accountKeys).where(eq(accountKeys.accountId, accountId)).get();
-    if (!keys) return c.json({ error: "not-found" }, 404);
+    if (!keys) return refuse(c, "not-found", 404);
     const fields = keyBlockFields(accountId, parsed.data.keyBlock);
     if (!verify(new Uint8Array(keys.edPublicKey), parsed.data.proof, KEY_BLOCK_PURPOSE, ...fields))
-      return c.json({ error: "not-proven" }, 403);
+      return refuse(c, "not-proven", 403);
     const stored = db
       .update(accountKeys)
       .set({ keyBlock: Buffer.from(parsed.data.keyBlock), updatedAt: now() })
       .where(eq(accountKeys.accountId, c.var.session.accountId))
       .returning()
       .get();
-    return stored ? c.json({ stored: true }) : c.json({ error: "not-found" }, 404);
+    return stored ? reply(c, DoneWire, { stored: true }) : refuse(c, "not-found", 404);
   });
 
 export const rootRoutes = ({

@@ -3,10 +3,11 @@
  * the session's company: a grant between accounts of another company does not exist here, nor one
  * with an account that left.
  */
-import { EmergencyGrant } from "@kennwort/core";
+import { EmergencyGrant, Statement } from "@kennwort/core";
 import { aliasedTable, and, eq, isNull } from "drizzle-orm";
 import type { Db } from "../db/database.ts";
 import { accounts, emergencyGrants, emergencyRevocations } from "../db/schema.ts";
+import { storedJson } from "../web/reply.ts";
 
 export type GrantRow = typeof emergencyGrants.$inferSelect;
 export type ReleaseState = "none" | "waiting" | "objected" | "released";
@@ -28,12 +29,12 @@ export const releaseState = (row: GrantRow, now: number): ReleaseState => {
 /** A grant as GET /api/emergency lists it, without its packages */
 export const listed = (row: GrantRow) => {
   const at = releaseAt(row);
-  const json = (text: string | null) => (text === null ? null : JSON.parse(text));
+  const statement = (text: string | null) => (text === null ? null : storedJson(Statement, text));
   return {
-    grant: JSON.parse(row.grant),
-    request: json(row.request),
-    objection: json(row.objection),
-    approval: json(row.approval),
+    grant: storedJson(EmergencyGrant, row.grant),
+    request: statement(row.request),
+    objection: statement(row.objection),
+    approval: statement(row.approval),
     releaseAt: at === null ? null : Math.floor(at / 1000),
   };
 };
@@ -74,7 +75,7 @@ export const emergencyStore = (db: Db, companyId: string) => {
         .innerJoin(grantor, eq(grantor.id, emergencyRevocations.grantor))
         .where(and(eq(grantor.companyId, companyId), eq(emergencyRevocations.grantee, to)))
         .all()
-        .map(({ statement }) => JSON.parse(statement)),
+        .map(({ statement }) => storedJson(Statement, statement)),
     /** Stores a grant; the caller has checked the accounts are of this company */
     put: (row: GrantRow) =>
       db

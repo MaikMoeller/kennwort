@@ -3,6 +3,7 @@
  * and per company and account what one member, or whoever stole a session, can store. Without
  * them one account could fill the disk for every company on the server.
  */
+import type { LimitWire, WireInput } from "@kennwort/core";
 import {
   ATTACHMENT_CHUNK_LENGTH,
   ATTACHMENT_CHUNK_OVERHEAD,
@@ -10,6 +11,7 @@ import {
 } from "@kennwort/crypto";
 import type { MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import { refuse } from "../web/reply.ts";
 
 /** No request body is larger; Caddy (docker/Caddyfile) and Bun.serve refuse the same before */
 export const MAX_BODY_BYTES = 2 * 1024 * 1024;
@@ -65,18 +67,11 @@ export const openAttachmentBytes = (
 ) => Math.max(limits.companyAttachmentBytes / 4, attachmentLength(limits.attachmentBytes));
 
 /** Which limit kept a request out; the clients name it to the person */
-export type LimitName =
-  | "vaults"
-  | "account-vaults"
-  | "versions"
-  | "storage"
-  | "attachment-size"
-  | "attachments"
-  | "open-attachments";
+export type LimitName = WireInput<typeof LimitWire>["limit"];
 export const limitReached = (limit: LimitName) => ({ error: "limit", limit }) as const;
 
 const tooLarge = (maxSize: number): MiddlewareHandler =>
-  bodyLimit({ maxSize, onError: (c) => c.json({ error: "too-large" }, 413) });
+  bodyLimit({ maxSize, onError: (c) => refuse(c, "too-large", 413) });
 
 /** Before every route: a declared length over the limit is refused unread, a stream cut off */
 export const limitBody = tooLarge(MAX_BODY_BYTES);

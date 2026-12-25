@@ -42,6 +42,18 @@ export const EntryRecord = z.object({
 });
 export type EntryRecord = z.infer<typeof EntryRecord>;
 
+/** The newest record of every entry of a vault, or every version of one entry */
+export const RecordsWire = z.array(EntryRecord);
+
+/**
+ * PUT …/records, a conflict: the version the server holds, if any. `error` says "epoch" or
+ * "deleted" where it is more than a newer version; clients go by `current`
+ */
+export const ConflictWire = z.object({
+  error: z.string().optional(),
+  current: EntryRecord.nullable(),
+});
+
 /** A record as JSON for the wire; EntryRecord.parse reads it back */
 export const recordToWire = (record: EntryRecord) => toWire(record);
 

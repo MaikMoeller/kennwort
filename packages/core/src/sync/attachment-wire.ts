@@ -10,6 +10,7 @@ import {
   attachmentLength,
 } from "@kennwort/crypto";
 import { z } from "zod";
+import { UploadProgressWire } from "./attachment-answers.ts";
 import { bytes } from "./bytes.ts";
 import { EntryRecord } from "./record.ts";
 
@@ -33,6 +34,11 @@ export const PushedRecord = EntryRecord.extend({
   attachments: z.array(bytes(ATTACHMENT_ID_LENGTH)).optional(),
 });
 
+/** Why a chunk was not stored: one before it is missing, or another one is there already */
+export const ChunkRefusedWire = z.union([
+  UploadProgressWire.extend({ error: z.literal("order") }),
+  z.object({ error: z.literal("different") }),
+]);
 /** How many chunks a file of this padded length has */
 export const chunkTotal = (length: number) => Math.ceil(length / ATTACHMENT_CHUNK_LENGTH);
 

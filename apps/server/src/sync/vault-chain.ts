@@ -22,7 +22,7 @@ import { supersededOf } from "../account/rekey.ts";
 import type { Db } from "../db/database.ts";
 import { accountKeys, accounts, companies, rootChanges, vaultLog } from "../db/schema.ts";
 
-type Member = { role: string; validUntil: number };
+type Member = { role: LogEntry["role"]; validUntil: number };
 
 /**
  * Who is in the vault by the stored entries, each of which passed verifyLog when it came. A

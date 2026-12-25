@@ -1,5 +1,6 @@
 // Schemas, sync, the membership log and the import parsers, shared by every client and the server.
 
+export * from "./account/answers.ts";
 export {
   type AuditSeen,
   acceptAuditHead,
@@ -35,6 +36,7 @@ export {
   type NewAccount,
   type NewCompany,
 } from "./account/create.ts";
+export * from "./account/deletion-wire.ts";
 export {
   EmergencySeen,
   isReplayed,
@@ -79,6 +81,7 @@ export {
   removePasskey,
   UnlockPasskeys,
 } from "./account/passkeys.ts";
+export { PrivacyExportWire } from "./account/privacy-wire.ts";
 export {
   type Current,
   derivedPersonalVault,
@@ -102,6 +105,7 @@ export {
   type UnlockUpload,
   unlockToWire,
 } from "./account/renew.ts";
+export * from "./account/requests.ts";
 export { isRetiredBox, mergeRetiredUnlock, retiredBoxId } from "./account/retired-unlock.ts";
 export {
   LeakCheckChoice,
@@ -186,7 +190,9 @@ export {
   headOf,
   isWhole,
 } from "./audit/stretch.ts";
+export * from "./audit/wire.ts";
 export {
+  EnrolmentWire,
   OidcLinkWire,
   OidcProviderWire,
   type OidcStatus,
@@ -203,11 +209,13 @@ export {
   loginKeyPair,
   type Post,
   recoveryLoginKeyPair,
+  type SignInBody,
   type SignInResult,
   signInWithLoginKey,
   signInWithPassphrase,
   signInWithRecoveryKey,
 } from "./auth/sign-in.ts";
+export * from "./auth/sign-in-wire.ts";
 export {
   dayOf,
   daysUntil,
@@ -272,6 +280,8 @@ export { isRangePrefix, parseRange } from "./leaks/range.ts";
 export * from "./links/index.ts";
 export * from "./membership/index.ts";
 export * from "./notifications/index.ts";
+export * from "./server/answers.ts";
+export * from "./server/wire.ts";
 export * from "./sync/index.ts";
 export {
   base32Decode,

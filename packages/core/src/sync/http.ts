@@ -3,26 +3,24 @@
  * to pull. Every answer is parsed against the schemas before the device checks signatures; a
  * record that does not parse is left out, and if the device knew it, pull reports it as missing.
  */
-import { ATTACHMENT_ID_LENGTH } from "@kennwort/crypto";
 import { z } from "zod";
+import { LimitWire, type WireInput } from "../server/wire.ts";
+import { MissingAttachmentsWire } from "./attachment-answers.ts";
+import type { PushedRecord } from "./attachment-wire.ts";
 import { bytes, encodeBytes } from "./bytes.ts";
 import type { SyncServer } from "./memory-server.ts";
-import { EntryRecord, parseJson, recordToWire } from "./record.ts";
+import { ConflictWire, EntryRecord, parseJson, recordToWire } from "./record.ts";
 import { parseSse } from "./sse.ts";
 import { inTurns } from "./turns.ts";
+import { AgesWire } from "./wire.ts";
 
 export type Connection = { fetch: typeof fetch; baseUrl: string; token: string };
 
-const Conflict = z.object({ current: z.unknown() });
 /** A limit of the server that keeps this record out (#181) */
-const Limit = z.object({ error: z.literal("limit"), limit: z.enum(["versions", "storage"]) });
-/** Files the version names that the server does not have whole, so it stored nothing (P-29) */
-const Missing = z.object({
-  error: z.literal("attachments"),
-  missing: z.array(bytes(ATTACHMENT_ID_LENGTH)),
-});
+const Limit = LimitWire.extend({ limit: LimitWire.shape.limit.extract(["versions", "storage"]) });
+/** The files alone: what they need uploaded does not depend on a readable current version (P-29) */
+const Missing = MissingAttachmentsWire.omit({ current: true });
 const Change = z.object({ entryId: bytes(16), version: z.number().int().positive() });
-const Ages = z.array(Change.extend({ seconds: z.number().int() }));
 const ParsedChange = z.object({ ok: z.literal(true), value: Change });
 export type LiveEvent = { type: "ready" } | ({ type: "change" } & z.infer<typeof Change>);
 
@@ -64,7 +62,7 @@ export const httpServer = (connection: Connection, vaultId: Uint8Array): SyncSer
       body: JSON.stringify({
         ...recordToWire(record),
         ...(attachments && { attachments: attachments.map(encodeBytes) }),
-      }),
+      } satisfies WireInput<typeof PushedRecord>),
     });
     if (response.ok) return { ok: true };
     // Too large for the server, or for a proxy in front of it that answers in its own words
@@ -75,9 +73,8 @@ export const httpServer = (connection: Connection, vaultId: Uint8Array): SyncSer
     if (response.status !== 409) throw unexpected("push", response.status);
     const files = Missing.safeParse(body);
     if (files.success) return { ok: false, missing: files.data.missing };
-    const conflict = Conflict.safeParse(body);
-    const current = EntryRecord.safeParse(conflict.success ? conflict.data.current : undefined);
-    return { ok: false, current: current.success ? current.data : undefined };
+    const conflict = ConflictWire.safeParse(body);
+    return { ok: false, current: conflict.data?.current ?? undefined };
   },
   versions: async (entryId) => {
     const url = `${vaultUrl(connection, vaultId)}/entries/${encodeBytes(entryId)}/versions`;
@@ -90,7 +87,7 @@ export const httpServer = (connection: Connection, vaultId: Uint8Array): SyncSer
       headers: authorization(connection),
     });
     if (!response.ok) throw unexpected("ages", response.status);
-    return Ages.parse(await response.json());
+    return AgesWire.parse(await response.json());
   },
 });
 

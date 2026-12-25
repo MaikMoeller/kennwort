@@ -9,6 +9,7 @@ export {
   readAttachment,
   withoutAttachments,
 } from "./attachment.ts";
+export * from "./attachment-answers.ts";
 export {
   REMOVED_ATTACHMENT_SECONDS,
   removeAttachment,
@@ -21,13 +22,7 @@ export {
   type UploadRefusal,
   uploadAttachment,
 } from "./attachment-transfer.ts";
-export {
-  AttachmentAnnouncement,
-  chunkIndex,
-  chunkLength,
-  chunkTotal,
-  PushedRecord,
-} from "./attachment-wire.ts";
+export * from "./attachment-wire.ts";
 export { bytes, bytesUpTo, encodeBytes, MAX_FIELD_BYTES } from "./bytes.ts";
 export {
   ChangeMark,
@@ -70,6 +65,7 @@ export {
   parsedRecords,
   watchVault,
 } from "./http.ts";
+export * from "./log-append-wire.ts";
 export {
   type Age,
   memoryServer,
@@ -81,6 +77,7 @@ export { leaving, moveIn, moveOn } from "./move.ts";
 export {
   type AcceptError,
   type Author,
+  ConflictWire,
   type EntryKey,
   EntryRecord,
   entryKeyFor,
@@ -89,6 +86,7 @@ export {
   type Opened,
   openRecord,
   openRecordWithKey,
+  RecordsWire,
   recordOpener,
   recordToWire,
   sealRecord,
@@ -112,12 +110,4 @@ export { parseSse, type SseEvent } from "./sse.ts";
 export { tickOff } from "./tick-off.ts";
 export { purge, purgeVersion, restore, trash } from "./trash.ts";
 export { inTurns } from "./turns.ts";
-export {
-  CertificateWire,
-  LogEntryWire,
-  toWire,
-  VaultKeysWire,
-  VaultListWire,
-  VaultLogWire,
-  VaultRequestsWire,
-} from "./wire.ts";
+export * from "./wire.ts";

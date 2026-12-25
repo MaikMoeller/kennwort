@@ -10,11 +10,16 @@
 import {
   bytes,
   DepositWire,
+  DoneWire,
   encodeBytes,
+  HeldDepositWire,
   isSignedPolicy,
   type Policy,
+  PolicySavedWire,
   PolicyWire,
   policyToWire,
+  RecoveryBundleWire,
+  RecoveryGrantWire,
   RecoveryKeyUpload,
 } from "@kennwort/core";
 import { isSignedDeposit, recoveryFingerprint } from "@kennwort/crypto";
@@ -31,6 +36,7 @@ import {
 } from "../db/schema.ts";
 import { afterBody, onlyRoles } from "../tenancy/after-body.ts";
 import type { TenantEnv } from "../tenancy/routes.ts";
+import { refuse, reply } from "../web/reply.ts";
 
 type Company = typeof companies.$inferSelect;
 
@@ -104,14 +110,13 @@ const storeKey = (db: Db, at: number, company: Company, upload: Upload) =>
 const putRecoveryKey = (db: Db, now: () => number) =>
   afterBody((c, body) => {
     const { scope, session } = c.var;
-    if (scope.account(session.accountId)?.role !== "owner")
-      return c.json({ error: "forbidden" }, 403);
+    if (scope.account(session.accountId)?.role !== "owner") return refuse(c, "forbidden", 403);
     const parsed = RecoveryKeyUpload.safeParse(body);
-    if (!parsed.success) return c.json({ error: "invalid" }, 400);
+    if (!parsed.success) return refuse(c, "invalid", 400);
     const upload = parsed.data;
     const company = scope.company();
     const fresh = freshPolicy(company, upload.policy);
-    if (fresh === "stale") return c.json({ error: "stale" }, 409);
+    if (fresh === "stale") return refuse(c, "stale", 409);
     const recovery = upload.policy.companyRecovery;
     if (
       fresh ||
@@ -119,7 +124,7 @@ const putRecoveryKey = (db: Db, now: () => number) =>
       encodeBytes(recovery.fingerprint) !== encodeBytes(recoveryFingerprint(upload.publicKey)) ||
       !grantsFitOwners(db, session.companyId, upload.grants)
     )
-      return c.json({ error: "invalid" }, 400);
+      return refuse(c, "invalid", 400);
     storeKey(db, now(), company as Company, upload);
     scope.audit({
       time: now(),
@@ -128,7 +133,7 @@ const putRecoveryKey = (db: Db, now: () => number) =>
       subject: String(upload.policy.version),
       signature: new Uint8Array(),
     });
-    return c.json({ version: upload.policy.version });
+    return reply(c, PolicySavedWire, { version: upload.policy.version });
   }, onlyRoles("owner"));
 
 /** PUT /api/account/recovery-deposit: the account's own deposit, signed by it for the key in force */
@@ -136,7 +141,7 @@ const putDeposit = (db: Db, now: () => number) =>
   afterBody((c, body) => {
     const { scope, session } = c.var;
     const parsed = DepositWire.safeParse(body);
-    if (!parsed.success) return c.json({ error: "invalid" }, 400);
+    if (!parsed.success) return refuse(c, "invalid", 400);
     const recoveryKey = bytesOf(scope.company()?.recoveryPublicKey, 1216);
     const keys = db
       .select()
@@ -145,13 +150,12 @@ const putDeposit = (db: Db, now: () => number) =>
       .get();
     const companyId = bytesOf(session.companyId, 16);
     const accountId = bytesOf(session.accountId, 16);
-    if (!recoveryKey || !keys || !companyId || !accountId)
-      return c.json({ error: "no-recovery" }, 409);
+    if (!recoveryKey || !keys || !companyId || !accountId) return refuse(c, "no-recovery", 409);
     const place = { companyId, accountId };
     const fingerprint = recoveryFingerprint(recoveryKey);
     // The server checks what it can: a deposit by this account for the key it holds
     if (!isSignedDeposit(new Uint8Array(keys.edPublicKey), parsed.data, place, fingerprint))
-      return c.json({ error: "invalid" }, 400);
+      return refuse(c, "invalid", 400);
     const row = {
       pkg: Buffer.from(parsed.data.pkg),
       commitment: Buffer.from(parsed.data.commitment),
@@ -162,7 +166,7 @@ const putDeposit = (db: Db, now: () => number) =>
       .values({ accountId: session.accountId, ...row })
       .onConflictDoUpdate({ target: recoveryDeposits.accountId, set: row })
       .run();
-    return c.json({ stored: true });
+    return reply(c, DoneWire, { stored: true });
   });
 
 const depositOf = (db: Db, accountId: string) =>
@@ -177,15 +181,14 @@ const depositJson = (row: typeof recoveryDeposits.$inferSelect) => ({
 /** GET /api/members/:id/recovery: an owner loads what it needs to recover a member */
 const memberRecovery = (db: Db) => (c: Context<TenantEnv>) => {
   const { scope, session } = c.var;
-  if (scope.account(session.accountId)?.role !== "owner")
-    return c.json({ error: "forbidden" }, 403);
+  if (scope.account(session.accountId)?.role !== "owner") return refuse(c, "forbidden", 403);
   const member = scope.account(c.req.param("id") ?? "");
   const deposit = member && member.leftAt === null ? depositOf(db, member.id) : undefined;
   const keys = deposit
     ? db.select().from(accountKeys).where(eq(accountKeys.accountId, deposit.accountId)).get()
     : undefined;
-  if (!deposit || !keys) return c.json({ error: "not-found" }, 404);
-  return c.json({
+  if (!deposit || !keys) return refuse(c, "not-found", 404);
+  return reply(c, RecoveryBundleWire, {
     deposit: depositJson(deposit),
     keyBlock: encodeBytes(keys.keyBlock),
     state: encodeBytes(keys.state),
@@ -206,14 +209,14 @@ export const companyRecoveryRoutes = ({ db, now }: { db: Db; now: () => number }
         .where(eq(recoveryGrants.accountId, c.var.session.accountId))
         .get();
       return grant
-        ? c.json({ recoveryGrant: encodeBytes(grant.wrapped) })
-        : c.json({ error: "not-found" }, 404);
+        ? reply(c, RecoveryGrantWire, { recoveryGrant: encodeBytes(grant.wrapped) })
+        : refuse(c, "not-found", 404);
     })
     .get("/account/recovery-deposit", (c) => {
       const deposit = depositOf(db, c.var.session.accountId);
       return deposit
-        ? c.json({ deposit: depositJson(deposit) })
-        : c.json({ error: "not-found" }, 404);
+        ? reply(c, HeldDepositWire, { deposit: depositJson(deposit) })
+        : refuse(c, "not-found", 404);
     })
     .put("/account/recovery-deposit", putDeposit(db, now))
     .get("/members/:id/recovery", memberRecovery(db));

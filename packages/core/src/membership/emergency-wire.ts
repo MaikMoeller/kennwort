@@ -78,6 +78,9 @@ export const Statement = z.object({
 export type Statement = z.infer<typeof Statement>;
 export const statementToWire = (statement: Statement) => toWire(statement);
 
+/** The answer to a request: when the packages come out unless the grantor objects, in seconds */
+export const EmergencyRequestedWire = z.object({ releaseAt: count });
+
 /** PUT /api/emergency/:grantee: the grant and its packages */
 export const GrantUpload = z.object({ grant: EmergencyGrant, packages: EmergencyPackages });
 

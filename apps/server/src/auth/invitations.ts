@@ -7,16 +7,24 @@
  * the link's token matches nothing any more.
  */
 import { createHash, timingSafeEqual } from "node:crypto";
-import { bytes, encodeBytes } from "@kennwort/core";
+import {
+  AcceptRequest,
+  DoneWire,
+  encodeBytes,
+  InvitationCreatedWire,
+  InvitationRequest,
+  OpenInvitationsWire,
+  SessionWire,
+} from "@kennwort/core";
 import { and, asc, eq, gt, isNull } from "drizzle-orm";
 import { type Context, Hono } from "hono";
-import { z } from "zod";
 import { recordAudit } from "../audit/store.ts";
 import type { Db } from "../db/database.ts";
 import { accounts, invitations } from "../db/schema.ts";
 import { type Notify, noNotify } from "../notifications/notify.ts";
 import { afterBody, onlyRoles } from "../tenancy/after-body.ts";
 import type { TenantEnv } from "../tenancy/routes.ts";
+import { refuse, reply } from "../web/reply.ts";
 import type { Auth } from "./better-auth.ts";
 import type { ClientAddress, ClientEnv } from "./client-address.ts";
 import { startSession } from "./devices.ts";
@@ -27,28 +35,6 @@ export const INVITATION_MS = 7 * 24 * 60 * 60 * 1000;
 const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 const sameHash = (a: string, b: string) =>
   a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
-
-const AcceptRequest = z.object({
-  token: z.string().min(1).max(128),
-  // The device picks its account ID (16 random bytes), so it can derive its sign-in key for it first
-  accountId: bytes(16).transform((id) => encodeBytes(id)),
-  loginPublicKey: bytes(32),
-  accountSalt: bytes(16),
-});
-
-// The creating client picks the ID, so it can seal the invitation secret to it before asking (P-08)
-const InvitationRequest = z.object({
-  id: bytes(16).transform((id) => encodeBytes(id)),
-  // F-01 around the 32-byte secret: version, nonce, secret and tag
-  sealedSecret: bytes(1 + 24 + 32 + 16),
-  /** Who it is for, shown in the member list; plain text the server sees, like any account data */
-  label: z
-    .string()
-    .trim()
-    .min(1)
-    .max(64)
-    .refine((text) => !/\p{Cc}/u.test(text)),
-});
 
 export type InvitationDeps = {
   db: Db;
@@ -62,8 +48,6 @@ type AcceptDeps = InvitationDeps & {
   address: ClientAddress;
   notify?: Notify;
 };
-
-const InvitationId = bytes(16).transform((id) => encodeBytes(id));
 
 /** Not accepted and not expired: what a link can still be used for */
 const isOpen = (at: number) => and(isNull(invitations.acceptedAt), gt(invitations.expiresAt, at));
@@ -85,14 +69,14 @@ const openInvitationRoutes = ({ db, now }: InvitationDeps) =>
   new Hono<TenantEnv>()
     .get("/invitations", (c) => {
       const me = manager(c);
-      if (!me) return c.json({ error: "forbidden" }, 403);
+      if (!me) return refuse(c, "forbidden", 403);
       const rows = db
         .select()
         .from(invitations)
         .where(and(eq(invitations.companyId, c.var.session.companyId), isOpen(now())))
         .orderBy(asc(invitations.expiresAt), asc(invitations.id))
         .all();
-      return c.json({
+      return reply(c, OpenInvitationsWire, {
         invitations: rows.map((row) => ({
           id: row.id,
           label: row.label ?? "",
@@ -104,8 +88,8 @@ const openInvitationRoutes = ({ db, now }: InvitationDeps) =>
     })
     .delete("/invitations/:id", (c) => {
       const me = manager(c);
-      if (!me) return c.json({ error: "forbidden" }, 403);
-      const id = InvitationId.safeParse(c.req.param("id"));
+      if (!me) return refuse(c, "forbidden", 403);
+      const id = InvitationRequest.shape.id.safeParse(c.req.param("id"));
       const at = now();
       // Another company's invitation is not found, like one that does not exist
       const gone = id.success
@@ -121,7 +105,7 @@ const openInvitationRoutes = ({ db, now }: InvitationDeps) =>
             .returning()
             .get()
         : undefined;
-      if (!gone) return c.json({ error: "not-found" }, 404);
+      if (!gone) return refuse(c, "not-found", 404);
       c.var.scope.audit({
         time: at,
         actor: me.id,
@@ -129,7 +113,7 @@ const openInvitationRoutes = ({ db, now }: InvitationDeps) =>
         subject: gone.id,
         signature: new Uint8Array(),
       });
-      return c.json({ ok: true });
+      return reply(c, DoneWire, { ok: true });
     });
 
 /** POST /api/invitations */
@@ -139,9 +123,9 @@ const createInvitationRoute = ({ db, now, random }: InvitationDeps) =>
     afterBody(
       (c, body) => {
         const me = manager(c);
-        if (!me) return c.json({ error: "forbidden" }, 403);
+        if (!me) return refuse(c, "forbidden", 403);
         const parsed = InvitationRequest.safeParse(body);
-        if (!parsed.success) return c.json({ error: "invalid" }, 400);
+        if (!parsed.success) return refuse(c, "invalid", 400);
         const { id, sealedSecret, label } = parsed.data;
         const token = encodeBytes(random(32));
         const expiresAt = now() + INVITATION_MS;
@@ -159,7 +143,7 @@ const createInvitationRoute = ({ db, now, random }: InvitationDeps) =>
           .onConflictDoNothing()
           .returning()
           .get();
-        if (!inserted) return c.json({ error: "exists" }, 409);
+        if (!inserted) return refuse(c, "exists", 409);
         c.var.scope.audit({
           time: now(),
           actor: me.id,
@@ -167,7 +151,7 @@ const createInvitationRoute = ({ db, now, random }: InvitationDeps) =>
           subject: id,
           signature: new Uint8Array(),
         });
-        return c.json({ id, token, expiresAt }, 201);
+        return reply(c, InvitationCreatedWire, { id, token, expiresAt }, 201);
       },
       onlyRoles("owner", "admin"),
     ),
@@ -190,17 +174,17 @@ export const acceptInvitationRoute = ({
 }: AcceptDeps) =>
   new Hono().post("/invitations/:id/accept", async (c) => {
     if (!allow(`accept:${address(c.req.raw, c.env as ClientEnv)}`))
-      return c.json({ error: "too-many-requests" }, 429);
+      return refuse(c, "too-many-requests", 429);
     const parsed = AcceptRequest.safeParse(await c.req.json().catch(() => undefined));
-    if (!parsed.success) return c.json({ error: "invalid" }, 400);
+    if (!parsed.success) return refuse(c, "invalid", 400);
     const at = now();
     const id = c.req.param("id");
     // The token first: without it, nothing about accounts is answered (review of K-203)
     const found = db.select().from(invitations).where(eq(invitations.id, id)).get();
     if (!found || !sameHash(found.tokenHash, hashToken(parsed.data.token)))
-      return c.json({ error: "invalid-invitation" }, 410);
+      return refuse(c, "invalid-invitation", 410);
     if (db.select().from(accounts).where(eq(accounts.id, parsed.data.accountId)).get())
-      return c.json({ error: "account-exists" }, 409);
+      return refuse(c, "account-exists", 409);
     // Claimed in one statement: of two requests with the same token, only one gets past this
     const open = db
       .update(invitations)
@@ -210,7 +194,7 @@ export const acceptInvitationRoute = ({
       )
       .returning()
       .get();
-    if (!open) return c.json({ error: "invalid-invitation" }, 410);
+    if (!open) return refuse(c, "invalid-invitation", 410);
     const user = await enrol(
       db,
       auth,
@@ -225,7 +209,7 @@ export const acceptInvitationRoute = ({
     // Lost a race for the same account ID: the invitation goes back, so it can be used again
     if (!user) {
       db.update(invitations).set({ acceptedAt: null }).where(eq(invitations.id, open.id)).run();
-      return c.json({ error: "account-exists" }, 409);
+      return refuse(c, "account-exists", 409);
     }
     recordAudit(db, {
       companyId: open.companyId,
@@ -245,6 +229,6 @@ export const acceptInvitationRoute = ({
     });
     const session = await startSession({ db, auth, now }, user.id, c.req.raw, true);
     return session
-      ? c.json({ accountId: user.id, token: session.token }, 201)
-      : c.json({ error: "internal" }, 500);
+      ? reply(c, SessionWire, { accountId: user.id, token: session.token }, 201)
+      : refuse(c, "internal", 500);
   });

@@ -1,16 +1,22 @@
 /** Members and invitations (K-304): the server keeps and hands out, the client checks (members.ts) */
 import {
   type Certificate,
+  type CertificateWire,
   CompanyWire,
   encodeBytes,
+  type InvitationRequest,
   InvitedWire,
+  type KeyBlockUpdate,
   MembersWire,
   type NewInvitation,
   OpenInvitationsWire,
+  type RoleChange,
   RootGrantWire,
   type RootRotation,
+  type RootRotationWire,
   rootRotationToWire,
   StaleWire,
+  type StateUpdate,
   toWire,
 } from "@kennwort/core";
 import type { Call } from "./api.ts";
@@ -25,7 +31,7 @@ const invitationCalls = (call: Call) => ({
       sealedSecret: encodeBytes(invitation.sealedSecret),
       label,
     };
-    const answer = await call("POST", "/api/invitations", body, token);
+    const answer = await call<typeof InvitationRequest>("POST", "/api/invitations", body, token);
     const parsed = InvitedWire.safeParse(answer.json);
     return answer.status === 201 && parsed.success ? parsed.data : undefined;
   },
@@ -55,7 +61,7 @@ export const memberCalls = (call: Call) => ({
   },
   certify: async (token: string, certificate: Certificate) =>
     (
-      await call(
+      await call<typeof CertificateWire>(
         "PUT",
         `/api/members/${encodeBytes(certificate.accountId)}/certificate`,
         toWire(certificate),
@@ -65,7 +71,7 @@ export const memberCalls = (call: Call) => ({
   /** A member's name signed into its certificate by an owner or admin (#190, F-06 v2) */
   nameMember: async (token: string, certificate: Certificate) =>
     (
-      await call(
+      await call<typeof CertificateWire>(
         "PUT",
         `/api/members/${encodeBytes(certificate.accountId)}/name`,
         toWire(certificate),
@@ -85,7 +91,7 @@ export const memberCalls = (call: Call) => ({
     recoveryGrant?: Uint8Array,
   ) =>
     (
-      await call(
+      await call<typeof RoleChange>(
         "PUT",
         `/api/members/${encodeBytes(certificate.accountId)}/role`,
         {
@@ -108,14 +114,21 @@ export const memberCalls = (call: Call) => ({
    * policy at once; the server takes it only as the one change from the root it holds
    */
   replaceRoot: async (token: string, rotation: Omit<RootRotation, "rootSecretKey">) =>
-    (await call("PUT", "/api/company/root", rootRotationToWire(rotation), token)).status === 200,
+    (
+      await call<typeof RootRotationWire>(
+        "PUT",
+        "/api/company/root",
+        rootRotationToWire(rotation),
+        token,
+      )
+    ).status === 200,
   /**
    * The key block under AK, written anew once it names a new root (P-07), with the account's own
    * signature over it (key-block-proof.ts)
    */
   writeKeyBlock: async (token: string, sealed: Uint8Array, proof: Uint8Array) =>
     (
-      await call(
+      await call<typeof KeyBlockUpdate>(
         "PUT",
         "/api/account/key-block",
         { keyBlock: encodeBytes(sealed), proof: encodeBytes(proof) },
@@ -124,7 +137,7 @@ export const memberCalls = (call: Call) => ({
     ).status === 200,
   /** The sealed account state under the next counter; stale when another device wrote first */
   writeState: async (token: string, sealed: Uint8Array, counter: number): Promise<StateWrite> => {
-    const answer = await call(
+    const answer = await call<typeof StateUpdate>(
       "PUT",
       "/api/account/state",
       { state: encodeBytes(sealed), stateCounter: counter },

@@ -1,5 +1,5 @@
 /** The call that swaps the account's passphrase (issue #185, P-03) */
-import { type PassphraseUpload, passphraseToWire } from "@kennwort/core";
+import { type PassphraseChange, type PassphraseUpload, passphraseToWire } from "@kennwort/core";
 import type { Call } from "./api.ts";
 
 export type PassphraseAnswer = "ok" | "stale" | "unreachable" | "refused";
@@ -7,7 +7,7 @@ export type PassphraseAnswer = "ok" | "stale" | "unreachable" | "refused";
 export const passphraseCalls = (call: Call) => ({
   /** "stale" when another device wrote the account state meanwhile */
   changePassphrase: async (token: string, upload: PassphraseUpload): Promise<PassphraseAnswer> => {
-    const { status } = await call(
+    const { status } = await call<typeof PassphraseChange>(
       "PUT",
       "/api/account/passphrase",
       passphraseToWire(upload),

@@ -1,7 +1,9 @@
 // What client and server say to each other about an attached file (#195, F-16, P-29)
 import { describe, expect, it } from "vitest";
+import { MissingAttachmentsWire, UploadProgressWire } from "./attachment-answers.ts";
 import {
   AttachmentAnnouncement,
+  ChunkRefusedWire,
   chunkIndex,
   chunkLength,
   chunkTotal,
@@ -11,6 +13,7 @@ import { encodeBytes } from "./bytes.ts";
 import { recordToWire } from "./record.ts";
 import { recordOf } from "./test/attachment-kit.ts";
 import { id, jonas } from "./test/fixtures.ts";
+import { needsAllOf, refuses } from "./test/wire-cases.ts";
 
 const MIB = 1024 * 1024;
 
@@ -39,6 +42,37 @@ describe("a pushed record (P-29)", () => {
       id(1),
     ]);
     expect(PushedRecord.safeParse({ ...wire, attachments: ["short"] }).success).toBe(false);
+  });
+});
+
+// What the server answers to an upload and to a version whose files it does not have (issue #169)
+describe("the answers about files (P-29)", () => {
+  it("say which chunk comes next", () => {
+    expect(UploadProgressWire.parse({ next: 0 })).toEqual({ next: 0 });
+    refuses(UploadProgressWire, { next: 0 }, { next: [-1, 0.5, "0", undefined] });
+  });
+
+  it("say why a chunk was not stored", () => {
+    const early = { error: "order", next: 2 };
+    expect(ChunkRefusedWire.parse(early)).toEqual(early);
+    needsAllOf(ChunkRefusedWire, early);
+    expect(ChunkRefusedWire.parse({ error: "different" })).toEqual({ error: "different" });
+    refuses(ChunkRefusedWire, early, { error: ["other"], next: [-1, 0.5] });
+  });
+
+  it("name the files that are missing, beside the version the server holds", () => {
+    const record = recordOf(jonas, 1, []);
+    const refused = { error: "attachments", missing: [encodeBytes(id(1))], current: null };
+    expect(MissingAttachmentsWire.parse(refused)).toEqual({ ...refused, missing: [id(1)] });
+    expect(
+      MissingAttachmentsWire.parse({ ...refused, missing: [], current: recordToWire(record) }),
+    ).toEqual({ error: "attachments", missing: [], current: record });
+    needsAllOf(MissingAttachmentsWire, refused);
+    refuses(MissingAttachmentsWire, refused, {
+      error: ["epoch"],
+      missing: [["short"], null],
+      current: [{}],
+    });
   });
 });
 

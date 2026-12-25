@@ -11,10 +11,12 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { statfsSync, statSync } from "node:fs";
 import { dirname } from "node:path";
+import { OperatorStatusWire } from "@kennwort/core";
 import { Hono } from "hono";
 import type { Db } from "../db/database.ts";
 import { migrations } from "../db/migrations.gen.ts";
 import { lastBackupAt } from "../operations/last-backup.ts";
+import { refuse, reply } from "../web/reply.ts";
 
 export type OperatorDeps = {
   /** KENNWORT_OPERATOR_TOKEN, at least 32 characters (config.ts) */
@@ -95,10 +97,10 @@ export const operatorRoutes = (db: Db, deps: OperatorDeps) => {
   const routes = new Hono();
   routes.get("/status", (c) => {
     if (PROXY_HEADERS.some((name) => c.req.raw.headers.has(name)))
-      return c.json({ error: "not-found" }, 404);
+      return refuse(c, "not-found", 404);
     if (!sameToken(bearerOf(c.req.raw), deps.token))
-      return c.json({ error: "unauthenticated" }, 401, { "www-authenticate": "Bearer" });
-    return c.json(statusOf(db, deps), 200, { "cache-control": "no-store" });
+      return refuse(c, "unauthenticated", 401, { "www-authenticate": "Bearer" });
+    return reply(c, OperatorStatusWire, statusOf(db, deps), 200, { "cache-control": "no-store" });
   });
   return routes;
 };

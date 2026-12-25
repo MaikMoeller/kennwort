@@ -7,7 +7,13 @@
  * vaults are in the encrypted export of the app (K-504), which only a device can make.
  */
 import { createHash } from "node:crypto";
-import { encodeBytes } from "@kennwort/core";
+import {
+  CertificateWire,
+  encodeBytes,
+  NotificationPrefs,
+  PrivacyExportWire,
+  type WireInput,
+} from "@kennwort/core";
 import { and, asc, eq, isNull, or } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { Hono } from "hono";
@@ -37,6 +43,7 @@ import {
 } from "../db/schema.ts";
 import { membersOf, storedEntries } from "../sync/vault-chain.ts";
 import type { TenantEnv } from "../tenancy/routes.ts";
+import { refuse, reply, storedJson } from "../web/reply.ts";
 
 /**
  * The format of the download; a new field keeps the version, a changed meaning raises it.
@@ -62,14 +69,14 @@ const keysOf = (db: Db, id: string) => {
   return {
     xwingPublicKey: bytesOf(keys.xwingPublicKey),
     edPublicKey: bytesOf(keys.edPublicKey),
-    certificate: keys.certificate ? (JSON.parse(keys.certificate) as unknown) : null,
+    certificate: keys.certificate ? storedJson(CertificateWire, keys.certificate) : null,
     supersededCertificates: db
       .select()
       .from(supersededCertificates)
       .where(eq(supersededCertificates.accountId, id))
       .all()
       .map((row) => ({
-        certificate: JSON.parse(row.certificate) as unknown,
+        certificate: storedJson(CertificateWire, row.certificate),
         at: row.supersededAt,
       })),
     // Sealed under AK on the device; only a device of the account opens them
@@ -135,7 +142,7 @@ const notificationsOf = (db: Db, id: string) => ({
       .from(notificationPrefs)
       .where(eq(notificationPrefs.accountId, id))
       .get();
-    return row ? (JSON.parse(row.prefs) as unknown) : null;
+    return row ? storedJson(NotificationPrefs, row.prefs) : null;
   })(),
   pushSubscriptions: db
     .select({ endpoint: pushSubscriptions.endpoint, createdAt: pushSubscriptions.createdAt })
@@ -283,7 +290,12 @@ const auditOf = (db: Db, companyId: string, id: string) =>
     .all();
 
 /** Everything the server keeps about one account of one company */
-export const privacyExport = (db: Db, companyId: string, id: string, at: number) => {
+export const privacyExport = (
+  db: Db,
+  companyId: string,
+  id: string,
+  at: number,
+): WireInput<typeof PrivacyExportWire> | undefined => {
   const account = db
     .select()
     .from(accounts)
@@ -343,8 +355,8 @@ export const privacyRoutes = ({ db, now }: { db: Db; now: () => number }) =>
   new Hono<TenantEnv>().get("/account/export", (c) => {
     const { accountId, companyId } = c.var.session;
     const data = privacyExport(db, companyId, accountId, now());
-    if (!data) return c.json({ error: "not-found" }, 404);
+    if (!data) return refuse(c, "not-found", 404);
     // A download, never cached on the way
     c.header("Cache-Control", "no-store");
-    return c.json(data);
+    return reply(c, PrivacyExportWire, data);
   });

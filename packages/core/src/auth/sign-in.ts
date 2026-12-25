@@ -6,10 +6,13 @@
  * the passphrase signs in with the key the Recovery Key gives (P-12), under a purpose of its own.
  */
 import { ed25519KeyPair, passphraseKeys, recoveryLoginSeed, sign } from "@kennwort/crypto";
-import { z } from "zod";
-import { bytes, encodeBytes } from "../sync/bytes.ts";
+import type { z } from "zod";
+import type { ChallengeAnswer, ChallengeRequest, SignInWay } from "../account/requests.ts";
+import { encodeBytes } from "../sync/bytes.ts";
+import { ChallengeWire, TokenWire } from "./sign-in-wire.ts";
 
-export type Post = (path: string, body: unknown) => Promise<{ status: number; json: unknown }>;
+export type SignInBody = z.input<typeof ChallengeRequest | typeof ChallengeAnswer>;
+export type Post = (path: string, body: SignInBody) => Promise<{ status: number; json: unknown }>;
 export type Derive = typeof passphraseKeys;
 
 /** The sign-in key pair of an account, derived with its 16-byte ID as F-05 says (`konto-ID`) */
@@ -48,13 +51,6 @@ export const answerDeletionChallenge = (
   challenge: Uint8Array,
 ) => sign(secretKey, DELETION_PURPOSE, accountId, challenge);
 
-const Challenge = z.object({
-  challengeId: z.string(),
-  challenge: bytes(32),
-  accountSalt: bytes(16),
-});
-const Token = z.object({ token: z.string().min(1) });
-
 export type SignInResult =
   | { ok: true; token: string }
   | {
@@ -77,25 +73,25 @@ const failure = (status: number): SignInResult => ({
             : "unexpected",
 });
 
-type Answer = (challenge: z.infer<typeof Challenge>, wireId: string) => Uint8Array;
+type Answer = (challenge: z.infer<typeof ChallengeWire>, wireId: string) => Uint8Array;
 
 /** Challenge, signature, token: the same for both ways, only the key and purpose differ */
 const signIn = async (
   post: Post,
   accountId: Uint8Array,
-  way: "passphrase" | "recovery",
+  way: SignInWay,
   answer: Answer,
 ): Promise<SignInResult> => {
   // On the wire and in the signature the ID is its base64url text, as the server keeps it
   const wireId = encodeBytes(accountId);
   const started = await post("/auth/login-key/challenge", { accountId: wireId, way });
-  const challenge = Challenge.safeParse(started.json);
+  const challenge = ChallengeWire.safeParse(started.json);
   if (started.status !== 200 || !challenge.success) return failure(started.status);
   const verified = await post("/auth/login-key/verify", {
     challengeId: challenge.data.challengeId,
     signature: encodeBytes(answer(challenge.data, wireId)),
   });
-  const token = Token.safeParse(verified.json);
+  const token = TokenWire.safeParse(verified.json);
   return verified.status === 200 && token.success
     ? { ok: true, token: token.data.token }
     : failure(verified.status);

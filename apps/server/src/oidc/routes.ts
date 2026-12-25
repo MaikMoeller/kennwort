@@ -10,11 +10,17 @@
  * vault, whom an owner or admin certifies only after comparing the code of the new keys with the
  * person (P-07, P-08).
  */
-import { bytes, encodeBytes } from "@kennwort/core";
+import {
+  OidcEnrolRequest,
+  OidcProviderWire,
+  OidcTicketWire,
+  SessionWire,
+  TicketRequest,
+} from "@kennwort/core";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { getCookie, setCookie } from "hono/cookie";
-import { z } from "zod";
+import type { z } from "zod";
 import { recordAudit } from "../audit/store.ts";
 import type { Auth } from "../auth/better-auth.ts";
 import type { ClientAddress, ClientEnv } from "../auth/client-address.ts";
@@ -25,6 +31,7 @@ import { accounts, companies } from "../db/schema.ts";
 import type { Log } from "../log.ts";
 import { type Notify, noNotify } from "../notifications/notify.ts";
 import { companyAccounts } from "../notifications/recipients.ts";
+import { refuse, reply } from "../web/reply.ts";
 import { completeLogin } from "./callback.ts";
 import type { Provider } from "./provider.ts";
 import {
@@ -89,17 +96,10 @@ export const startFlow = async (
   return url;
 };
 
-const Ticket = z.object({ ticket: z.string().min(1).max(128) });
-const EnrolRequest = Ticket.extend({
-  accountId: bytes(16).transform((id) => encodeBytes(id)),
-  loginPublicKey: bytes(32),
-  accountSalt: bytes(16),
-});
-
 /** The account of an enrolment, linked to its person, its admins told */
 const finishEnrolment = async (
   deps: OidcDeps,
-  request: z.infer<typeof EnrolRequest>,
+  request: z.infer<typeof OidcEnrolRequest>,
   ticket: NonNullable<ReturnType<typeof takeTicket>>,
   companyId: string,
 ) => {
@@ -138,13 +138,13 @@ export const oidcPublicRoutes = (deps: OidcDeps) => {
   const limited = (c: { req: { raw: Request }; env: unknown }, what: string) =>
     !deps.allow(`oidc-${what}:${deps.address(c.req.raw, c.env as ClientEnv)}`);
   return new Hono()
-    .get("/oidc", (c) => c.json({ name: provider.settings.name }))
+    .get("/oidc", (c) => reply(c, OidcProviderWire, { name: provider.settings.name }))
     .get("/oidc/start", async (c) => {
-      if (limited(c, "start")) return c.json({ error: "too-many-requests" }, 429);
+      if (limited(c, "start")) return refuse(c, "too-many-requests", 429);
       const asked = c.req.query("company");
       const companyId = enrolmentCompany(db, asked) ?? null;
       const url = await startFlow(deps, c, { companyId, linkAccount: null });
-      return url ? c.redirect(url, 302) : c.json({ error: "provider-unreachable" }, 502);
+      return url ? c.redirect(url, 302) : refuse(c, "provider-unreachable", 502);
     })
     .get("/oidc/callback", async (c) => {
       const outcome = await completeLogin(deps, {
@@ -160,15 +160,15 @@ export const oidcPublicRoutes = (deps: OidcDeps) => {
       return c.redirect(`${app}#${fragment}`, 302);
     })
     .post("/oidc/ticket", async (c) => {
-      if (limited(c, "ticket")) return c.json({ error: "too-many-requests" }, 429);
-      const parsed = Ticket.safeParse(await c.req.json().catch(() => undefined));
-      if (!parsed.success) return c.json({ error: "invalid" }, 400);
+      if (limited(c, "ticket")) return refuse(c, "too-many-requests", 429);
+      const parsed = TicketRequest.safeParse(await c.req.json().catch(() => undefined));
+      if (!parsed.success) return refuse(c, "invalid", 400);
       const ticket = peekTicket(db, parsed.data.ticket, deps.now());
-      if (!ticket) return c.json({ error: "invalid-ticket" }, 410);
+      if (!ticket) return refuse(c, "invalid-ticket", 410);
       // A known account: no session from the provider's word; it unlocks with its passphrase
       if (ticket.accountId) {
         takeTicket(db, parsed.data.ticket, deps.now());
-        return c.json({ kind: "known", accountId: ticket.accountId });
+        return reply(c, OidcTicketWire, { kind: "known", accountId: ticket.accountId });
       }
       // The company root, for the new device to pin on first use (TOFU, compared by code: P-07)
       const company = db
@@ -176,25 +176,27 @@ export const oidcPublicRoutes = (deps: OidcDeps) => {
         .from(companies)
         .where(eq(companies.id, ticket.companyId ?? ""))
         .get();
-      return c.json({
+      // Every setup brings a root key; without one the new device has nothing to pin
+      if (!company?.rootPublicKey) return refuse(c, "not-found", 404);
+      return reply(c, OidcTicketWire, {
         kind: "enrol",
         name: ticket.name,
-        rootPublicKey: company?.rootPublicKey ?? null,
+        rootPublicKey: company.rootPublicKey,
       });
     })
     .post("/oidc/enrol", async (c) => {
-      if (limited(c, "enrol")) return c.json({ error: "too-many-requests" }, 429);
-      const parsed = EnrolRequest.safeParse(await c.req.json().catch(() => undefined));
-      if (!parsed.success) return c.json({ error: "invalid" }, 400);
+      if (limited(c, "enrol")) return refuse(c, "too-many-requests", 429);
+      const parsed = OidcEnrolRequest.safeParse(await c.req.json().catch(() => undefined));
+      if (!parsed.success) return refuse(c, "invalid", 400);
       const ticket = takeTicket(db, parsed.data.ticket, deps.now());
       const companyId = ticket?.companyId;
       if (!ticket || ticket.accountId || !companyId || !enrolmentOpen(db, companyId))
-        return c.json({ error: "invalid-ticket" }, 410);
+        return refuse(c, "invalid-ticket", 410);
       const user = await finishEnrolment(deps, parsed.data, ticket, companyId);
-      if (!user) return c.json({ error: "account-exists" }, 409);
+      if (!user) return refuse(c, "account-exists", 409);
       const session = await startSession(deps, user.id, c.req.raw, true);
       return session
-        ? c.json({ accountId: user.id, token: session.token }, 201)
-        : c.json({ error: "internal" }, 500);
+        ? reply(c, SessionWire, { accountId: user.id, token: session.token }, 201)
+        : refuse(c, "internal", 500);
     });
 };

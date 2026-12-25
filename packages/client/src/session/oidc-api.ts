@@ -5,15 +5,18 @@
  */
 import {
   type AccountUpload,
+  type EnrolmentWire,
   encodeBytes,
+  type OidcEnrolRequest,
   OidcLinkWire,
   OidcProviderWire,
   OidcStatusWire,
   type OidcTicket,
   OidcTicketWire,
   SessionWire,
+  type TicketRequest,
 } from "@kennwort/core";
-import type { Call } from "./api.ts";
+import type { Call, EmptyBody } from "./api.ts";
 
 export type OidcError = "invalid-ticket" | "too-many-requests" | "unexpected";
 const errorOf = (status: number): OidcError =>
@@ -29,7 +32,7 @@ export const oidcCalls = (call: Call) => ({
   redeemTicket: async (
     ticket: string,
   ): Promise<{ ok: true; value: OidcTicket } | { ok: false; error: OidcError }> => {
-    const answer = await call("POST", "/auth/oidc/ticket", { ticket });
+    const answer = await call<typeof TicketRequest>("POST", "/auth/oidc/ticket", { ticket });
     const parsed = OidcTicketWire.safeParse(answer.json);
     return answer.status === 200 && parsed.success
       ? { ok: true, value: parsed.data }
@@ -40,7 +43,7 @@ export const oidcCalls = (call: Call) => ({
     ticket: string,
     upload: AccountUpload,
   ): Promise<{ ok: true; value: string } | { ok: false; error: OidcError }> => {
-    const answer = await call("POST", "/auth/oidc/enrol", {
+    const answer = await call<typeof OidcEnrolRequest>("POST", "/auth/oidc/enrol", {
       ticket,
       accountId: encodeBytes(upload.accountId),
       loginPublicKey: encodeBytes(upload.loginPublicKey),
@@ -57,10 +60,11 @@ export const oidcCalls = (call: Call) => ({
     return answer.status === 200 && parsed.success ? parsed.data : undefined;
   },
   setEnrolment: async (token: string, open: boolean) =>
-    (await call("PUT", "/api/oidc/enrolment", { open }, token)).status === 200,
+    (await call<typeof EnrolmentWire>("PUT", "/api/oidc/enrolment", { open }, token)).status ===
+    200,
   /** The provider's address to link this account; the answer also sets the flow's cookie */
   linkOidc: async (token: string) => {
-    const answer = await call("POST", "/api/oidc/link", {}, token);
+    const answer = await call<EmptyBody>("POST", "/api/oidc/link", {}, token);
     const parsed = OidcLinkWire.safeParse(answer.json);
     return answer.status === 200 && parsed.success ? parsed.data.url : undefined;
   },

@@ -5,15 +5,20 @@
  * and ciphertexts go out; every answer is parsed before it is used.
  */
 import {
+  type AcceptRequest,
   type AccountUpload,
   type Certificate,
   type Derive,
   encodeBytes,
+  type KeysUpload,
   type Policy,
   type Post,
   policyToWire,
+  type Renewal,
   type RenewalUpload,
   SessionWire,
+  type SetupRequest,
+  type SignInBody,
   type Stored,
   StoredWire,
   signInWithLoginKey,
@@ -22,6 +27,8 @@ import {
   toWire,
   type UnlockUpload,
   unlockToWire,
+  type WireInput,
+  type WireSchema,
 } from "@kennwort/core";
 import { auditCalls } from "./audit-api.ts";
 import type { DeviceIdentity } from "./device-identity.ts";
@@ -73,12 +80,19 @@ const keysBody = (upload: AccountUpload, certificate?: Certificate, inviteMac?: 
   ...(inviteMac ? { inviteMac: encodeBytes(inviteMac) } : {}),
 });
 
-export type Call = (
+/**
+ * One request. A call with a body names the schema the server reads it with, so a missing field or
+ * a wrong type does not compile (issue #169); without a schema there is no body to give.
+ */
+export type Call = <S extends WireSchema = never>(
   method: string,
   path: string,
-  body?: unknown,
+  body?: WireInput<S>,
   token?: string,
 ) => Promise<{ status: number; json: unknown }>;
+
+/** The body of a request that says everything in its path */
+export type EmptyBody = WireSchema<Record<string, never>>;
 
 /** Every request names the device (K-303, device list): one session per device on the server */
 const identityHeaders = (identity: DeviceIdentity | undefined): Record<string, string> =>
@@ -116,7 +130,7 @@ const session = (answer: { status: number; json: unknown }): Answer<string> => {
 
 export const createApi = (send: typeof fetch = fetch, identity?: DeviceIdentity) => {
   const call = callerOf(send, identity);
-  const post: Post = (path, body) => call("POST", path, body);
+  const post: Post = (path, body) => call<WireSchema<SignInBody>>("POST", path, body);
   /** fetch for the sync (K-306): every request names the device, as the API's own calls do */
   const syncFetch: typeof fetch = (input, init = {}) =>
     send(input, {
@@ -152,7 +166,7 @@ export const createApi = (send: typeof fetch = fetch, identity?: DeviceIdentity)
       policy?: Policy,
     ) =>
       session(
-        await call("POST", "/auth/setup", {
+        await call<typeof SetupRequest>("POST", "/auth/setup", {
           code,
           companyId: encodeBytes(companyId),
           ...enrolment(upload),
@@ -162,10 +176,14 @@ export const createApi = (send: typeof fetch = fetch, identity?: DeviceIdentity)
       ),
     accept: async (invitationId: string, token: string, upload: AccountUpload) =>
       session(
-        await call("POST", `/auth/invitations/${encodeURIComponent(invitationId)}/accept`, {
-          token,
-          ...enrolment(upload),
-        }),
+        await call<typeof AcceptRequest>(
+          "POST",
+          `/auth/invitations/${encodeURIComponent(invitationId)}/accept`,
+          {
+            token,
+            ...enrolment(upload),
+          },
+        ),
       ),
     /** The owner's keys come with a certificate, an invitee's with the invitation MAC (P-08) */
     uploadKeys: async (
@@ -174,8 +192,14 @@ export const createApi = (send: typeof fetch = fetch, identity?: DeviceIdentity)
       certificate?: Certificate,
       inviteMac?: Uint8Array,
     ) =>
-      (await call("PUT", "/api/account/keys", keysBody(upload, certificate, inviteMac), token))
-        .status === 201,
+      (
+        await call<typeof KeysUpload>(
+          "PUT",
+          "/api/account/keys",
+          keysBody(upload, certificate, inviteMac),
+          token,
+        )
+      ).status === 201,
     keys: async (token: string): Promise<Stored | undefined> => {
       const parsed = StoredWire.safeParse(
         (await call("GET", "/api/account/keys", undefined, token)).json,
@@ -195,7 +219,8 @@ export const createApi = (send: typeof fetch = fetch, identity?: DeviceIdentity)
      * recovery (P-13); "stale" when another device wrote the account state meanwhile (P-12)
      */
     replaceUnlock: async (token: string, upload: RenewalUpload | UnlockUpload) => {
-      const { status } = await call("PUT", "/api/account/unlock", unlockToWire(upload), token);
+      const body = unlockToWire(upload);
+      const { status } = await call<typeof Renewal>("PUT", "/api/account/unlock", body, token);
       if (status === 200) return "ok" as const;
       return status === 409 ? ("stale" as const) : ("failed" as const);
     },

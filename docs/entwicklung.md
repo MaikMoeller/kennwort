@@ -54,6 +54,11 @@ are in [`DESIGN.md`](https://github.com/Speicherstadt/kennwort/blob/main/DESIGN.
   welcome as functions, data and closures, never as classes, inheritance or class hierarchies.
 - Pure functions that take data and return data, side effects at the edge; function components,
   no classes; errors as values.
+- What goes between client and server as JSON is described by Zod schemas in `packages/core`, except for Better
+  Auth's own endpoints. The server's own routes send JSON answers only through `reply` and `refuse`
+  (`apps/server/src/web/reply.ts`; live streams excepted), and a `Call` with a body names the schema the server
+  reads it with. A missing field or a wrong type then does not compile; lengths, formats and extra fields are
+  not reliably caught by the compiler.
 - No `let` in production code (tests and test helpers excepted): first extract a function that returns the
   value, otherwise `const` with expressions, map/filter/reduce or Array.from; an empty `{} as …` that
   `Object.assign` or assignments fill later is no substitute for `const`; the old places are listed in

@@ -105,6 +105,15 @@ describe("GET /operator/status", () => {
     expect((await ask({ "x-forwarded-for": "127.0.0.1" })).status).toBe(404);
   });
 
+  // RFC 9110, 15.5.2: a 401 names in WWW-Authenticate how to sign in
+  it("says with its 401 that it asks for a bearer token", async () => {
+    const { ask } = setup();
+    const response = await ask(bearer("wrong"));
+    expect(response.status).toBe(401);
+    expect(response.headers.get("www-authenticate")).toBe("Bearer");
+    expect(await response.json()).toEqual({ error: "unauthenticated" });
+  });
+
   it("takes no token in the address, where a log or a proxy would keep it", async () => {
     const { app } = setup();
     const response = await app.request(`/operator/status?token=${TOKEN}&access_token=${TOKEN}`);

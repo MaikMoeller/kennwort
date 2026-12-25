@@ -85,7 +85,6 @@ export type AuditEvent = z.infer<typeof AuditEvent>;
 /** The export for auditors, as GET /api/audit returns it; parsed before verifyAudit */
 export const AuditExport = z.object({ companyId: z.string(), events: z.array(AuditEvent) });
 export type AuditExport = z.infer<typeof AuditExport>;
-
 export type AuditFields = Omit<AuditEvent, "prevHash" | "hash">;
 
 export const AUDIT_GENESIS = new Uint8Array(DIGEST_LENGTH);

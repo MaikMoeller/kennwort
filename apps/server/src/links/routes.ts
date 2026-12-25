@@ -9,7 +9,15 @@
  * ciphertext out more often or keep it; it still cannot open it (P-18, "Residual risk").
  */
 import { createHash } from "node:crypto";
-import { encodeBytes, LinkCreate, LinkIdText } from "@kennwort/core";
+import {
+  DoneWire,
+  encodeBytes,
+  LinkCreate,
+  LinkCreated,
+  LinkFetched,
+  LinkIdText,
+  LinkList,
+} from "@kennwort/core";
 import { and, count, desc, eq, gt, lte, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { recordAudit } from "../audit/store.ts";
@@ -19,6 +27,7 @@ import { oneTimeLinks } from "../db/schema.ts";
 import { type Notify, noNotify } from "../notifications/notify.ts";
 import { afterBody } from "../tenancy/after-body.ts";
 import type { TenantEnv } from "../tenancy/routes.ts";
+import { refuse, reply } from "../web/reply.ts";
 
 /** Active links per account: enough for any team, a brake on filling the database */
 export const MAX_ACTIVE_LINKS = 50;
@@ -78,11 +87,11 @@ export const linkApiRoutes = ({ db, now, random, allow }: Omit<LinkDeps, "addres
         (c, body) => {
           const { accountId, companyId } = c.var.session;
           const parsed = LinkCreate.safeParse(body);
-          if (!parsed.success) return privately(c.json({ error: "invalid" }, 400));
+          if (!parsed.success) return privately(refuse(c, "invalid", 400));
           const at = now();
           sweep(db, at);
           if (activeOf(db, accountId, at) >= MAX_ACTIVE_LINKS)
-            return privately(c.json({ error: "too-many-links" }, 409));
+            return privately(refuse(c, "too-many-links", 409));
           const id = encodeBytes(random(16));
           const fetchId = encodeBytes(random(16));
           const { ciphertext, expiresInMs, maxFetches } = parsed.data;
@@ -99,12 +108,12 @@ export const linkApiRoutes = ({ db, now, random, allow }: Omit<LinkDeps, "addres
           };
           db.insert(oneTimeLinks).values(row).run();
           audit(db, row, "link-created", at);
-          return privately(c.json({ id, fetchId, expiresAt: row.expiresAt }, 201));
+          return privately(reply(c, LinkCreated, { id, fetchId, expiresAt: row.expiresAt }, 201));
         },
         (c) =>
           allow(`link-create:${c.var.session.accountId}`)
             ? undefined
-            : privately(c.json({ error: "too-many-requests" }, 429)),
+            : privately(refuse(c, "too-many-requests", 429)),
       ),
     )
     .get("/links", (c) => {
@@ -122,7 +131,7 @@ export const linkApiRoutes = ({ db, now, random, allow }: Omit<LinkDeps, "addres
         .where(eq(oneTimeLinks.createdBy, c.var.session.accountId))
         .orderBy(desc(oneTimeLinks.createdAt))
         .all();
-      return privately(c.json({ links }));
+      return privately(reply(c, LinkList, { links }));
     })
     .delete("/links/:id", (c) => {
       const { accountId, companyId } = c.var.session;
@@ -137,9 +146,9 @@ export const linkApiRoutes = ({ db, now, random, allow }: Omit<LinkDeps, "addres
         )
         .returning({ id: oneTimeLinks.id })
         .get();
-      if (!gone) return privately(c.json({ error: "not-found" }, 404));
+      if (!gone) return privately(refuse(c, "not-found", 404));
       audit(db, { id: gone.id, companyId, createdBy: accountId }, "link-revoked", now());
-      return privately(c.json({ revoked: true }));
+      return privately(reply(c, DoneWire, { revoked: true }));
     });
 
 /**
@@ -180,13 +189,13 @@ export const linkPublicRoutes = ({
 }: Omit<LinkDeps, "random">) =>
   new Hono().post("/:fetchId/open", (c) => {
     if (!allow(`link-open:${address(c.req.raw, c.env as ClientEnv)}`))
-      return privately(c.json({ error: "too-many-requests" }, 429));
+      return privately(refuse(c, "too-many-requests", 429));
     const fetchId = c.req.param("fetchId");
     const at = now();
     // A malformed ID takes the same way as an unknown one, hashed and looked up
     const hash = fetchHash(LinkIdText.safeParse(fetchId).success ? fetchId : "");
     const taken = takeOne(db, hash, at);
-    if (!taken) return privately(c.json({ error: "not-found" }, 404));
+    if (!taken) return privately(refuse(c, "not-found", 404));
     audit(db, taken, "link-opened", at);
     // Its creator hears of each fetch (K-602): which link, by the ID it lists it by; no one caused
     // it with an account
@@ -197,7 +206,7 @@ export const linkPublicRoutes = ({
       subject: taken.id,
     });
     return privately(
-      c.json({
+      reply(c, LinkFetched, {
         ciphertext: encodeBytes(taken.ciphertext),
         remaining: taken.remaining,
         expiresAt: taken.expiresAt,

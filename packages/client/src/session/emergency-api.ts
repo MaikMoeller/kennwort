@@ -8,6 +8,7 @@ import {
   type EmergencyPackages,
   EmergencyVaultsWire,
   encodeBytes,
+  type GrantUpload,
   grantToWire,
   packagesToWire,
   ReleaseWire,
@@ -37,23 +38,47 @@ export const emergencyCalls = (call: Call) => ({
     packages: EmergencyPackages,
   ): Promise<Saved> => {
     const body = { grant: grantToWire(grant), packages: packagesToWire(packages) };
-    const answer = await call("PUT", path(grant.grantee), body, token);
+    const answer = await call<typeof GrantUpload>("PUT", path(grant.grantee), body, token);
     if (answer.status === 200) return "ok";
     if (answer.status === 409) return "stale";
     return answer.status === 0 ? "unreachable" : "refused";
   },
   revokeGrant: async (token: string, revocation: Statement) =>
-    (await call("DELETE", path(revocation.grantee), statementToWire(revocation), token)).status ===
-    200,
+    (
+      await call<typeof Statement>(
+        "DELETE",
+        path(revocation.grantee),
+        statementToWire(revocation),
+        token,
+      )
+    ).status === 200,
   requestEmergency: async (token: string, request: Statement) =>
-    (await call("POST", path(request.grantor, "/request"), statementToWire(request), token))
-      .status === 201,
+    (
+      await call<typeof Statement>(
+        "POST",
+        path(request.grantor, "/request"),
+        statementToWire(request),
+        token,
+      )
+    ).status === 201,
   objectEmergency: async (token: string, objection: Statement) =>
-    (await call("POST", path(objection.grantee, "/objection"), statementToWire(objection), token))
-      .status === 200,
+    (
+      await call<typeof Statement>(
+        "POST",
+        path(objection.grantee, "/objection"),
+        statementToWire(objection),
+        token,
+      )
+    ).status === 200,
   approveEmergency: async (token: string, approval: Statement) =>
-    (await call("POST", path(approval.grantee, "/approval"), statementToWire(approval), token))
-      .status === 200,
+    (
+      await call<typeof Statement>(
+        "POST",
+        path(approval.grantee, "/approval"),
+        statementToWire(approval),
+        token,
+      )
+    ).status === 200,
   emergencyRelease: async (token: string, grantorId: Uint8Array) => {
     const answer = await call("GET", path(grantorId, "/release"), undefined, token);
     const parsed = ReleaseWire.safeParse(answer.json);

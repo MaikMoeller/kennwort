@@ -4,12 +4,14 @@
  * sign-in then keeps one session per device and account, so the sessions are the device list. The
  * name is the device's own label, never checked; the server shows it back to the same account only.
  */
+import { DevicesWire, DoneWire } from "@kennwort/core";
 import { and, eq, gt, inArray, ne } from "drizzle-orm";
 import { Hono } from "hono";
 import type { Db } from "../db/database.ts";
 import { accounts, authSession, deviceSessions, knownDevices } from "../db/schema.ts";
 import { type Notify, noNotify } from "../notifications/notify.ts";
 import type { TenantEnv } from "../tenancy/routes.ts";
+import { refuse, reply } from "../web/reply.ts";
 import type { Auth } from "./better-auth.ts";
 
 export const DEVICE_HEADER = "x-kennwort-device";
@@ -177,7 +179,7 @@ export const deviceRoutes = ({ db, now }: { db: Db; now: () => number }) =>
         .leftJoin(deviceSessions, eq(deviceSessions.sessionId, authSession.id))
         .where(and(eq(authSession.userId, accountId), gt(authSession.expiresAt, new Date(now()))))
         .all();
-      return c.json({
+      return reply(c, DevicesWire, {
         devices: rows.map((row) => ({
           id: row.id,
           name: row.name,
@@ -217,5 +219,5 @@ export const deviceRoutes = ({ db, now }: { db: Db; now: () => number }) =>
             .run();
         return session;
       });
-      return removed ? c.json({ removed: true }) : c.json({ error: "not-found" }, 404);
+      return removed ? reply(c, DoneWire, { removed: true }) : refuse(c, "not-found", 404);
     });

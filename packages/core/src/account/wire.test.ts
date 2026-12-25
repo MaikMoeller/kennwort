@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { encodeBytes } from "../sync/bytes.ts";
+import { certificate, jonas } from "../sync/test/fixtures.ts";
+import { around, needsAllOf, refuses } from "../sync/test/wire-cases.ts";
+import { toWire } from "../sync/wire.ts";
+import { AccountKeysWire, InvitationCreatedWire, SetupWire } from "./answers.ts";
 import {
   AnnouncedWire,
   DevicesWire,
@@ -172,5 +176,47 @@ describe("the root grant", () => {
     expect(RootGrantWire.parse({ rootGrant: "AQID" }).rootGrant).toEqual(Uint8Array.of(1, 2, 3));
     expect(RootGrantWire.safeParse({ rootGrant: 3 }).success).toBe(false);
     expect(RootGrantWire.safeParse({}).success).toBe(false);
+  });
+});
+
+// Issue #169: some answers carry more than the client reads; the server is held to all of it
+describe("the answers in full", () => {
+  it("give the account's public keys and its certificate, if it has one", () => {
+    const mine = certificate(jonas);
+    const full = {
+      ...stored,
+      xwingPublicKey: b(1216, 7),
+      edPublicKey: b(32, 8),
+      certificate: toWire(mine),
+    };
+    const read = AccountKeysWire.parse(full);
+    expect(read).toEqual({
+      ...StoredWire.parse(stored),
+      xwingPublicKey: new Uint8Array(1216).fill(7),
+      edPublicKey: new Uint8Array(32).fill(8),
+      certificate: mine,
+    });
+    expect(AccountKeysWire.parse({ ...full, certificate: null }).certificate).toBeNull();
+    needsAllOf(AccountKeysWire, full);
+    refuses(AccountKeysWire, full, {
+      xwingPublicKey: around(1216),
+      edPublicKey: around(32),
+      certificate: [{}],
+    });
+  });
+
+  it("name the company of a setup, the invitation made and whose session a pairing gave", () => {
+    const setup = { accountId: "a", token: "t", companyId: "c" };
+    expect(SetupWire.parse(setup)).toEqual(setup);
+    needsAllOf(SetupWire, setup);
+    const invitation = { token: "t", expiresAt: 5, id: "i" };
+    expect(InvitationCreatedWire.parse(invitation)).toEqual(invitation);
+    needsAllOf(InvitationCreatedWire, invitation);
+    const confirmed = { state: "confirmed", package: b(3), token: "t", accountId: "a" };
+    expect(PollWire.parse(confirmed)).toEqual({
+      ...confirmed,
+      package: new Uint8Array(3).fill(1),
+    });
+    needsAllOf(PollWire, confirmed, ["accountId"]);
   });
 });

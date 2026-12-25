@@ -11,49 +11,31 @@
  */
 import {
   ACCOUNT_RENEWAL_PURPOSE,
+  AccountKeysWire,
   bytes,
   CertificateWire,
+  DoneWire,
   encodeBytes,
+  KeysUpload,
   RENEWAL_PURPOSE,
+  Renewal,
   recoveryRenewalFields,
   renewalFields,
+  StaleWire,
+  StateUpdate,
   toWire,
 } from "@kennwort/core";
 import { verify } from "@kennwort/crypto";
 import { and, eq } from "drizzle-orm";
 import { Hono } from "hono";
-import { z } from "zod";
+import type { z } from "zod";
 import type { Db } from "../db/database.ts";
 import { accountKeys, accounts, invitations, loginKeys } from "../db/schema.ts";
 import { afterBody } from "../tenancy/after-body.ts";
 import type { TenantEnv } from "../tenancy/routes.ts";
+import { refuse, reply, storedJson } from "../web/reply.ts";
 import { passphraseRoutes } from "./passphrase.ts";
-import { SEALED_ACCOUNT_KEY } from "./sealed.ts";
 import { passkeyWays, unlockPasskeyRoutes } from "./unlock-passkeys.ts";
-
-const KeysUpload = z.object({
-  xwingPublicKey: bytes(1216),
-  edPublicKey: bytes(32),
-  keyBlock: bytes(),
-  unlock: z.object({ passphrase: bytes(), recovery: bytes() }),
-  recoveryLoginPublicKey: bytes(32),
-  state: bytes(),
-  stateCounter: z.literal(0),
-  certificate: CertificateWire.optional(),
-  /** An invited member's MAC over its bundle (P-08), for the inviting admin's client to check */
-  inviteMac: bytes(64).optional(),
-});
-const UnlockUpdate = z.object({
-  accountSalt: bytes(16),
-  loginPublicKey: bytes(32),
-  recoveryLoginPublicKey: bytes(32),
-  unlock: z.object({ passphrase: bytes(SEALED_ACCOUNT_KEY), recovery: bytes(SEALED_ACCOUNT_KEY) }),
-  proof: bytes(65),
-});
-const StateUpdate = z.object({ state: bytes(), stateCounter: z.number().int().positive() });
-/** With the account state after the Recovery Key (P-12), without it after company recovery (P-13) */
-const Renewal = z.union([UnlockUpdate.extend(StateUpdate.shape), UnlockUpdate]);
-type Renewal = z.infer<typeof Renewal>;
 
 /**
  * True when the account's current recovery sign-in key signed exactly these new values and the
@@ -149,7 +131,7 @@ const replaceUnlock = (db: Db, at: number, accountId: string, update: Renewal) =
 const putState = (db: Db, now: () => number) =>
   afterBody((c, body) => {
     const parsed = StateUpdate.safeParse(body);
-    if (!parsed.success) return c.json({ error: "invalid" }, 400);
+    if (!parsed.success) return refuse(c, "invalid", 400);
     const { accountId } = c.var.session;
     const updated = db
       .update(accountKeys)
@@ -167,11 +149,11 @@ const putState = (db: Db, now: () => number) =>
       )
       .returning()
       .get();
-    if (updated) return c.json({ stored: true });
+    if (updated) return reply(c, DoneWire, { stored: true });
     const current = db.select().from(accountKeys).where(eq(accountKeys.accountId, accountId)).get();
     return current
-      ? c.json({ error: "stale", stateCounter: current.stateCounter }, 409)
-      : c.json({ error: "not-found" }, 404);
+      ? reply(c, StaleWire, { error: "stale", stateCounter: current.stateCounter }, 409)
+      : refuse(c, "not-found", 404);
   });
 
 export const accountRoutes = ({ db, now }: { db: Db; now: () => number }) =>
@@ -180,10 +162,12 @@ export const accountRoutes = ({ db, now }: { db: Db; now: () => number }) =>
       const { accountId } = c.var.session;
       const row = db.select().from(accountKeys).where(eq(accountKeys.accountId, accountId)).get();
       const login = db.select().from(loginKeys).where(eq(loginKeys.accountId, accountId)).get();
-      if (!row) return c.json({ error: "not-found" }, 404);
-      return c.json({
+      // The salt is in the sign-in key's row, there since the account enrolled; keys without it open
+      // nothing
+      if (!row || !login) return refuse(c, "not-found", 404);
+      return reply(c, AccountKeysWire, {
         accountId,
-        accountSalt: login?.accountSalt,
+        accountSalt: login.accountSalt,
         xwingPublicKey: encodeBytes(row.xwingPublicKey),
         edPublicKey: encodeBytes(row.edPublicKey),
         keyBlock: encodeBytes(row.keyBlock),
@@ -194,21 +178,21 @@ export const accountRoutes = ({ db, now }: { db: Db; now: () => number }) =>
         },
         state: encodeBytes(row.state),
         stateCounter: row.stateCounter,
-        certificate: row.certificate ? JSON.parse(row.certificate) : null,
+        certificate: row.certificate ? storedJson(CertificateWire, row.certificate) : null,
       });
     })
     .put(
       "/account/keys",
       afterBody((c, body) => {
         const parsed = KeysUpload.safeParse(body);
-        if (!parsed.success) return c.json({ error: "invalid" }, 400);
+        if (!parsed.success) return refuse(c, "invalid", 400);
         const { session } = c.var;
         const upload = parsed.data;
         const certificate = upload.certificate;
         // A certificate comes with the keys only from the first owner, who made the root key at
         // setup; an invited member's comes from an admin's client (P-08, review of K-304)
         if (certificate && !selfCertifies(db, session.accountId, certificate.role))
-          return c.json({ error: "invalid" }, 400);
+          return refuse(c, "invalid", 400);
         // ... and only for this account, this company and the uploaded keys
         if (
           certificate &&
@@ -217,20 +201,20 @@ export const accountRoutes = ({ db, now }: { db: Db; now: () => number }) =>
             !same(certificate.xwingPublicKey, upload.xwingPublicKey) ||
             !same(certificate.edPublicKey, upload.edPublicKey))
         )
-          return c.json({ error: "invalid" }, 400);
+          return refuse(c, "invalid", 400);
         const inserted = storeKeys(db, now(), session.accountId, upload);
-        return inserted ? c.json({ stored: true }, 201) : c.json({ error: "exists" }, 409);
+        return inserted ? reply(c, DoneWire, { stored: true }, 201) : refuse(c, "exists", 409);
       }),
     )
     .put(
       "/account/unlock",
       afterBody((c, body) => {
         const parsed = Renewal.safeParse(body);
-        if (!parsed.success) return c.json({ error: "invalid" }, 400);
+        if (!parsed.success) return refuse(c, "invalid", 400);
         const done = replaceUnlock(db, now(), c.var.session.accountId, parsed.data);
-        if (done === "stored") return c.json({ stored: true });
-        if (done === "not-proven") return c.json({ error: "not-proven" }, 403);
-        return c.json({ error: "stale", stateCounter: done.stale }, 409);
+        if (done === "stored") return reply(c, DoneWire, { stored: true });
+        if (done === "not-proven") return refuse(c, "not-proven", 403);
+        return reply(c, StaleWire, { error: "stale", stateCounter: done.stale }, 409);
       }),
     )
     .put("/account/state", putState(db, now))

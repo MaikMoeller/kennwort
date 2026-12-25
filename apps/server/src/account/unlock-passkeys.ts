@@ -5,20 +5,14 @@
  * removing the passkey removes both. Whether a passkey may unlock decides the client, from the
  * account state sealed under AK: the server can drop a way, never add one.
  */
-import { bytes, encodeBytes } from "@kennwort/core";
+import { CredentialIdText, DoneWire, encodeBytes, UnlockPasskeyUpload } from "@kennwort/core";
 import { and, eq } from "drizzle-orm";
 import { Hono } from "hono";
-import { z } from "zod";
 import type { Db } from "../db/database.ts";
 import { authPasskey, unlockPasskeys } from "../db/schema.ts";
 import { afterBody } from "../tenancy/after-body.ts";
 import type { TenantEnv } from "../tenancy/routes.ts";
-import { SEALED_ACCOUNT_KEY } from "./sealed.ts";
-
-// WebAuthn credential IDs are at most 1023 bytes (WebAuthn Level 3, 5.1)
-const CredentialId = z.string().regex(/^[A-Za-z0-9_-]{1,1364}$/);
-
-const Upload = z.object({ credentialId: CredentialId, sealed: bytes(SEALED_ACCOUNT_KEY) });
+import { refuse, reply } from "../web/reply.ts";
 
 const ownPasskey = (db: Db, accountId: string, credentialId: string) =>
   db
@@ -42,11 +36,11 @@ export const unlockPasskeyRoutes = ({ db, now }: { db: Db; now: () => number }) 
     .put(
       "/account/unlock-passkeys",
       afterBody((c, body) => {
-        const parsed = Upload.safeParse(body);
-        if (!parsed.success) return c.json({ error: "invalid" }, 400);
+        const parsed = UnlockPasskeyUpload.safeParse(body);
+        if (!parsed.success) return refuse(c, "invalid", 400);
         const { accountId } = c.var.session;
         const passkey = ownPasskey(db, accountId, parsed.data.credentialId);
-        if (!passkey) return c.json({ error: "not-found" }, 404);
+        if (!passkey) return refuse(c, "not-found", 404);
         const inserted = db
           .insert(unlockPasskeys)
           .values({
@@ -58,12 +52,12 @@ export const unlockPasskeyRoutes = ({ db, now }: { db: Db; now: () => number }) 
           .onConflictDoNothing()
           .returning()
           .get();
-        return inserted ? c.json({ stored: true }, 201) : c.json({ error: "exists" }, 409);
+        return inserted ? reply(c, DoneWire, { stored: true }, 201) : refuse(c, "exists", 409);
       }),
     )
     .delete("/account/unlock-passkeys/:credentialId", (c) => {
-      const credentialId = CredentialId.safeParse(c.req.param("credentialId"));
-      if (!credentialId.success) return c.json({ error: "invalid" }, 400);
+      const credentialId = CredentialIdText.safeParse(c.req.param("credentialId"));
+      if (!credentialId.success) return refuse(c, "invalid", 400);
       const { accountId } = c.var.session;
       // The sealed AK goes with the passkey (ON DELETE CASCADE)
       const removed = db
@@ -73,5 +67,5 @@ export const unlockPasskeyRoutes = ({ db, now }: { db: Db; now: () => number }) 
         )
         .returning()
         .get();
-      return removed ? c.json({ removed: true }) : c.json({ error: "not-found" }, 404);
+      return removed ? reply(c, DoneWire, { removed: true }) : refuse(c, "not-found", 404);
     });

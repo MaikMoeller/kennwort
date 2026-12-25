@@ -3,16 +3,15 @@
  * to its person of the provider and how to link it; for owners and admins whether people of the
  * provider may enrol and the enrolment address.
  */
+import { EnrolmentWire, OidcLinkWire, OidcStatusWire } from "@kennwort/core";
 import { eq } from "drizzle-orm";
 import { type Context, Hono } from "hono";
-import { z } from "zod";
 import { oidcCompanies } from "../db/schema.ts";
 import { afterBody, onlyRoles } from "../tenancy/after-body.ts";
 import type { TenantEnv } from "../tenancy/routes.ts";
+import { refuse, reply } from "../web/reply.ts";
 import { type OidcDeps, startFlow } from "./routes.ts";
 import { enrolmentOpen, identityOf } from "./store.ts";
-
-const Enrolment = z.object({ open: z.boolean() });
 
 const isAdmin = (c: Context<TenantEnv>) => {
   const me = c.var.scope.account(c.var.session.accountId);
@@ -27,9 +26,9 @@ export const oidcApiRoutes = (deps: OidcDeps) =>
         name: deps.provider.settings.name,
         linked: identityOf(deps.db, accountId) !== undefined,
       };
-      if (!isAdmin(c)) return c.json(own);
+      if (!isAdmin(c)) return reply(c, OidcStatusWire, own);
       const origin = new URL(deps.publicUrl).origin;
-      return c.json({
+      return reply(c, OidcStatusWire, {
         ...own,
         enrolment: enrolmentOpen(deps.db, companyId),
         enrolmentUrl: `${origin}/auth/oidc/start?company=${encodeURIComponent(companyId)}`,
@@ -39,9 +38,9 @@ export const oidcApiRoutes = (deps: OidcDeps) =>
       "/oidc/enrolment",
       afterBody(
         (c, body) => {
-          if (!isAdmin(c)) return c.json({ error: "forbidden" }, 403);
-          const parsed = Enrolment.safeParse(body);
-          if (!parsed.success) return c.json({ error: "invalid" }, 400);
+          if (!isAdmin(c)) return refuse(c, "forbidden", 403);
+          const parsed = EnrolmentWire.safeParse(body);
+          if (!parsed.success) return refuse(c, "invalid", 400);
           const { companyId, accountId } = c.var.session;
           if (parsed.data.open)
             deps.db
@@ -50,7 +49,7 @@ export const oidcApiRoutes = (deps: OidcDeps) =>
               .onConflictDoNothing()
               .run();
           else deps.db.delete(oidcCompanies).where(eq(oidcCompanies.companyId, companyId)).run();
-          return c.json({ open: parsed.data.open });
+          return reply(c, EnrolmentWire, { open: parsed.data.open });
         },
         onlyRoles("owner", "admin"),
       ),
@@ -61,5 +60,5 @@ export const oidcApiRoutes = (deps: OidcDeps) =>
         companyId: null,
         linkAccount: c.var.session.accountId,
       });
-      return url ? c.json({ url }) : c.json({ error: "provider-unreachable" }, 502);
+      return url ? reply(c, OidcLinkWire, { url }) : refuse(c, "provider-unreachable", 502);
     });

@@ -3,6 +3,7 @@ import type { LogEntry } from "../membership/log-entry.ts";
 import { encodeBytes } from "./bytes.ts";
 import { trust } from "./test/fixtures.ts";
 import {
+  AgesWire,
   CertificateWire,
   LogEntryWire,
   toWire,
@@ -32,6 +33,13 @@ const entry: LogEntry = {
 const json = (value: Record<string, unknown>) => JSON.parse(JSON.stringify(toWire(value)));
 
 describe("wire schemas", () => {
+  it("read the age of every entry's newest version", () => {
+    const age = { entryId: encodeBytes(new Uint8Array(16).fill(8)), version: 2, seconds: 0 };
+    expect(AgesWire.parse([age])).toEqual([{ ...age, entryId: new Uint8Array(16).fill(8) }]);
+    for (const bad of [{ version: 0 }, { version: null }, { seconds: 0.5 }, { entryId: "AA" }])
+      expect(AgesWire.safeParse([{ ...age, ...bad }]).success).toBe(false);
+  });
+
   it("read back a log entry and a certificate from JSON", () => {
     expect(LogEntryWire.parse(json(entry))).toEqual(entry);
     expect(CertificateWire.parse(json(certificate as unknown as Record<string, unknown>))).toEqual(

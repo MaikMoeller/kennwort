@@ -66,11 +66,24 @@ export const VaultRequestsWire = z.object({
   ),
 });
 
+/** GET /api/vaults/:id/ages: how long the server has held every entry's newest version (P-09) */
+export const AgesWire = z.array(
+  z.object({
+    entryId: bytes(16),
+    version: z.number().int().positive(),
+    seconds: z.number().int(),
+  }),
+);
+
+/** A record of bytes and plain values as `toWire` gives it: the bytes as text, the rest as it is */
+export type Wired<T> = { [K in keyof T]: WiredField<T[K]> };
+export type WiredField<F> = F extends Uint8Array ? string : F;
+
 /** Any record of bytes and plain values as JSON for the wire; the schemas read it back */
-export const toWire = (value: Record<string, unknown>) =>
+export const toWire = <T extends Record<string, unknown>>(value: T) =>
   Object.fromEntries(
     Object.entries(value).map(([name, field]) => [
       name,
       field instanceof Uint8Array ? encodeBytes(field) : field,
     ]),
-  );
+  ) as Wired<T>;

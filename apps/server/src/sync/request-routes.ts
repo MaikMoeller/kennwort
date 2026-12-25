@@ -3,7 +3,7 @@
  * current managers see the requests and decline them or add the member (log-routes.ts clears the
  * request with the add). The server never gives access itself: only a manager's signed entry does.
  */
-import { LogEntryWire } from "@kennwort/core";
+import { DoneWire, LogEntryWire, VaultRequestsWire } from "@kennwort/core";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import type { Context } from "hono";
 import { Hono } from "hono";
@@ -11,6 +11,7 @@ import type { Db } from "../db/database.ts";
 import { vaultLog, vaultRequests, vaults } from "../db/schema.ts";
 import { type Notify, noNotify } from "../notifications/notify.ts";
 import type { TenantEnv } from "../tenancy/routes.ts";
+import { refuse, reply } from "../web/reply.ts";
 import { currentMembers, isCurrent, membersOf } from "./vault-chain.ts";
 
 /** The vault's current managers by its stored log: they hear of a request (K-602) */
@@ -62,8 +63,8 @@ export const requestRoutes = (deps: Deps) => {
   return new Hono<TenantEnv>()
     .post("/vaults/:vaultId/requests", (c) => {
       const vaultId = c.req.param("vaultId");
-      if (!a.inCompany(c, vaultId)) return c.json({ error: "not-found" }, 404);
-      if (a.memberOf(c, vaultId)) return c.json({ error: "member" }, 409);
+      if (!a.inCompany(c, vaultId)) return refuse(c, "not-found", 404);
+      if (a.memberOf(c, vaultId)) return refuse(c, "member", 409);
       const accountId = c.var.session.accountId;
       const inserted = a.db
         .insert(vaultRequests)
@@ -82,20 +83,19 @@ export const requestRoutes = (deps: Deps) => {
           subject: vaultId,
           actor: accountId,
         });
-      return c.json({ ok: true }, 201);
+      return reply(c, DoneWire, { ok: true }, 201);
     })
     .get("/vaults/:vaultId/requests", (c) => {
       const vaultId = c.req.param("vaultId");
-      if (!a.inCompany(c, vaultId) || !a.memberOf(c, vaultId))
-        return c.json({ error: "not-found" }, 404);
-      if (!a.isManager(c, vaultId)) return c.json({ error: "forbidden" }, 403);
+      if (!a.inCompany(c, vaultId) || !a.memberOf(c, vaultId)) return refuse(c, "not-found", 404);
+      if (!a.isManager(c, vaultId)) return refuse(c, "forbidden", 403);
       const rows = a.db
         .select()
         .from(vaultRequests)
         .where(eq(vaultRequests.vaultId, vaultId))
         .orderBy(asc(vaultRequests.requestedAt))
         .all();
-      return c.json({
+      return reply(c, VaultRequestsWire, {
         requests: rows.map((row) => ({
           accountId: row.accountId,
           requestedAt: row.requestedAt,
@@ -105,11 +105,11 @@ export const requestRoutes = (deps: Deps) => {
     .delete("/vaults/:vaultId/requests/:accountId", (c) => {
       const vaultId = c.req.param("vaultId");
       const accountId = c.req.param("accountId");
-      if (!a.inCompany(c, vaultId)) return c.json({ error: "not-found" }, 404);
+      if (!a.inCompany(c, vaultId)) return refuse(c, "not-found", 404);
       // A manager declines; whoever asked may withdraw their own request
       const own = accountId === c.var.session.accountId;
-      if (!own && !a.isManager(c, vaultId)) return c.json({ error: "forbidden" }, 403);
+      if (!own && !a.isManager(c, vaultId)) return refuse(c, "forbidden", 403);
       a.db.delete(vaultRequests).where(requestRow(vaultId, accountId)).run();
-      return c.json({ ok: true });
+      return reply(c, DoneWire, { ok: true });
     });
 };

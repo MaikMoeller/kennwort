@@ -178,7 +178,7 @@ describe("the first notice of a new device against more of them (#196)", () => {
           id: `later-device-${index}`,
           companyId: encodeBytes(owner.company.companyId),
           accountId: encodeBytes(owner.owner.accountId),
-          kind: "new-device",
+          kind: "new-device" as const,
           subject: null,
           actor: null,
           createdAt: owner.setup.clock.now() + index,

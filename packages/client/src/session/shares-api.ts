@@ -20,7 +20,7 @@ const sharesOf = (answer: { status: number; json: unknown }) => {
 export const shareCalls = (call: Call) => ({
   putShare: async (token: string, share: Share): Promise<Stored> => {
     const path = sharesPath(share.vaultId, share.entryId);
-    const answer = await call("PUT", path, shareToWire(share), token);
+    const answer = await call<typeof Share>("PUT", path, shareToWire(share), token);
     if (answer.status === 200) return "ok";
     return saysLeft(answer) ? "left" : "failed";
   },

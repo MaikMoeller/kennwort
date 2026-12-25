@@ -211,7 +211,8 @@ export const syncScope = (db: Db, companyId: string) => {
       db
         .select({
           entryId: entryRecords.entryId,
-          version: max(entryRecords.version),
+          // Never null: every group has a row
+          version: max(entryRecords.version).mapWith(Number),
           // SQLite takes a bare column of the row that has the maximum
           storedAt: entryRecords.storedAt,
         })

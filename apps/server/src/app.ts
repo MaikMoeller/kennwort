@@ -1,4 +1,5 @@
 /** The HTTP API (Hono): one place where every route is mounted and every request logged */
+import { HealthWire } from "@kennwort/core";
 import { createOriginCheck } from "@speicherstadt/auth-security/origin";
 import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import { Hono, type MiddlewareHandler } from "hono";
@@ -43,6 +44,7 @@ import { shareRoutes } from "./sync/share-routes.ts";
 import { companyRoutes, type TenantEnv } from "./tenancy/routes.ts";
 import { companyScope } from "./tenancy/scope.ts";
 import type { Authenticate, Session } from "./tenancy/session.ts";
+import { refuse, reply } from "./web/reply.ts";
 import { securityHeaders } from "./web/security-headers.ts";
 import { webFiles } from "./web/static-files.ts";
 
@@ -185,11 +187,10 @@ const sessionMiddleware = (
   return async (c, next) => {
     // State-changing requests carrying a Cookie header must come from Kennwort's own origin (CSRF)
     if (checkOrigin && c.req.raw.headers.has("cookie") && !checkOrigin(c.req.raw).ok)
-      return c.json({ error: "forbidden" }, 403);
+      return refuse(c, "forbidden", 403);
     const session = await authenticate(c.req.raw);
     // Someone who left the company (K-307) gets in nowhere, with any session they still hold
-    if (!session || hasLeft(db, session.accountId))
-      return c.json({ error: "unauthenticated" }, 401);
+    if (!session || hasLeft(db, session.accountId)) return refuse(c, "unauthenticated", 401);
     c.set("session", session);
     touchDevice(db, session.sessionId, now());
     c.set("scope", companyScope(db, session.companyId));
@@ -248,7 +249,9 @@ export const createApp = ({
 
   app.get("/health", (c) => {
     const ok = databaseReachable(db);
-    return c.json(
+    return reply(
+      c,
+      HealthWire,
       { status: ok ? "ok" : "unavailable", database: ok ? "ok" : "unreachable" },
       ok ? 200 : 503,
     );
@@ -287,11 +290,11 @@ export const createApp = ({
   if (webRoot) app.on(["GET", "HEAD"], "*", webFiles(webRoot, secure));
 
   // Every answer is JSON, unknown routes too; clients and the stand-in (K-207) rely on it
-  app.notFound((c) => c.json({ error: "not-found" }, 404));
+  app.notFound((c) => refuse(c, "not-found", 404));
 
   app.onError((error, c) => {
     log("error", "unhandled", { path: pathForLog(c.req.path), name: error.name });
-    return c.json({ error: "internal" }, 500);
+    return refuse(c, "internal", 500);
   });
 
   // The tenancy test tells the middleware from endpoints by this handler, not by method and path

@@ -9,24 +9,27 @@
 import {
   AttachmentAnnouncement,
   bytes,
+  ChunkRefusedWire,
   chunkIndex,
   chunkLength,
+  DoneWire,
   encodeBytes,
   isTombstone,
+  LimitWire,
+  UploadProgressWire,
 } from "@kennwort/core";
 import { type Context, Hono } from "hono";
 import type { Db } from "../db/database.ts";
 import { type Limits, limitChunk, limitReached } from "../limits/limits.ts";
 import { afterBody, afterBytes } from "../tenancy/after-body.ts";
 import type { TenantEnv } from "../tenancy/routes.ts";
+import { refuse, reply } from "../web/reply.ts";
 import type { Entry } from "./attachment-scope.ts";
 import { roleIn } from "./routes.ts";
 
 type Deps = { db: Db; now: () => number; limits: Limits };
 type Env = Context<TenantEnv>;
 
-const notFound = { error: "not-found" } as const;
-const invalid = { error: "invalid" } as const;
 const mayWrite = (role: string) => role === "edit" || role === "manage";
 
 const entryOf = (c: Env): Entry => ({
@@ -38,8 +41,8 @@ const isEntryId = (text: string) => bytes(16).safeParse(text).success;
 /** Refuses who may not write in the vault now */
 const notWriting = ({ db, now }: Deps, c: Env) => {
   const role = roleIn(db, c, entryOf(c).vaultId, now());
-  if (!role) return c.json(notFound, 404);
-  return mayWrite(role) ? undefined : c.json({ error: "forbidden" }, 403);
+  if (!role) return refuse(c, "not-found", 404);
+  return mayWrite(role) ? undefined : refuse(c, "forbidden", 403);
 };
 
 const announce = (deps: Deps) =>
@@ -48,9 +51,9 @@ const announce = (deps: Deps) =>
       const refused = notWriting(deps, c);
       if (refused) return refused;
       const entry = entryOf(c);
-      if (!isEntryId(entry.entryId)) return c.json(notFound, 404);
+      if (!isEntryId(entry.entryId)) return refuse(c, "not-found", 404);
       const parsed = AttachmentAnnouncement.safeParse(body);
-      if (!parsed.success) return c.json(invalid, 400);
+      if (!parsed.success) return refuse(c, "invalid", 400);
       const { scope, session } = c.var;
       const file = {
         ...entry,
@@ -60,12 +63,12 @@ const announce = (deps: Deps) =>
       };
       // Deleted for good: no version will ever claim a file for it (P-09)
       const newest = scope.newest(entry.vaultId, entry.entryId);
-      if (newest && isTombstone(newest)) return c.json({ error: "deleted" }, 409);
+      if (newest && isTombstone(newest)) return refuse(c, "deleted", 409);
       const result = scope.announceAttachment(file, deps.now(), deps.limits);
-      if (result === "taken") return c.json({ error: "taken" }, 409);
-      if (result === "announced") return c.json({ next: 0 }, 201);
-      if ("limit" in result) return c.json(limitReached(result.limit), 403);
-      return c.json({ next: result.next });
+      if (result === "taken") return refuse(c, "taken", 409);
+      if (result === "announced") return reply(c, UploadProgressWire, { next: 0 }, 201);
+      if ("limit" in result) return reply(c, LimitWire, limitReached(result.limit), 403);
+      return reply(c, UploadProgressWire, { next: result.next });
     },
     (c) => notWriting(deps, c),
   );
@@ -76,8 +79,8 @@ const ownUpload = (deps: Deps, c: Env) => {
   if (refused) return { refused };
   const file = c.var.scope.attachment(entryOf(c), c.req.param("id") ?? "");
   // An upload is the announcer's alone
-  if (file?.createdBy !== c.var.session.accountId) return { refused: c.json(notFound, 404) };
-  if (file.claimedAt !== null) return { refused: c.json({ error: "claimed" }, 409) };
+  if (file?.createdBy !== c.var.session.accountId) return { refused: refuse(c, "not-found", 404) };
+  if (file.claimedAt !== null) return { refused: refuse(c, "claimed", 409) };
   return { file };
 };
 
@@ -87,9 +90,11 @@ const storeChunk = (deps: Deps) =>
       const { file, refused } = ownUpload(deps, c);
       if (refused) return refused;
       const index = chunkIndex(c.req.param("index") ?? "");
-      if (chunkLength(file.length, index) !== chunk.length) return c.json(invalid, 400);
+      if (chunkLength(file.length, index) !== chunk.length) return refuse(c, "invalid", 400);
       const stored = c.var.scope.storeChunk(file.id, index, chunk);
-      return c.json(stored, "error" in stored ? 409 : 200);
+      return stored.error === undefined
+        ? reply(c, UploadProgressWire, stored)
+        : reply(c, ChunkRefusedWire, stored, 409);
     },
     (c) => ownUpload(deps, c).refused,
   );
@@ -103,10 +108,10 @@ const cancel =
     const file = roleIn(db, c, entry.vaultId, now())
       ? scope.attachment(entry, c.req.param("id") ?? "")
       : undefined;
-    if (file?.createdBy !== session.accountId) return c.json(notFound, 404);
+    if (file?.createdBy !== session.accountId) return refuse(c, "not-found", 404);
     return scope.cancelAttachment(file.id)
-      ? c.json({ cancelled: true })
-      : c.json({ error: "claimed" }, 409);
+      ? reply(c, DoneWire, { cancelled: true })
+      : refuse(c, "claimed", 409);
   };
 
 /** The chunk in the path, of a file some version of the entry has claimed */
@@ -116,7 +121,7 @@ const serveChunk = (c: Env, entry: Entry, withReleased: boolean) => {
   const readable = file?.claimedAt != null && (withReleased || file.releasedAt === null);
   const exists = readable && chunkLength(file.length, index) !== undefined;
   const chunk = exists ? c.var.scope.chunk(file.id, index) : undefined;
-  if (!chunk) return c.json(notFound, 404);
+  if (!chunk) return refuse(c, "not-found", 404);
   return c.body(new Uint8Array(chunk), 200, {
     "content-type": "application/octet-stream",
     "cache-control": "no-store",
@@ -138,7 +143,7 @@ export const attachmentRoutes = (deps: Deps) => {
       // A released file too: an earlier version of the entry still names it
       return roleIn(db, c, entry.vaultId, now())
         ? serveChunk(c, entry, true)
-        : c.json(notFound, 404);
+        : refuse(c, "not-found", 404);
     })
     .get("/shared/:vaultId/:entryId/attachments/:id/chunks/:index", (c) => {
       const entry = entryOf(c);
@@ -147,6 +152,6 @@ export const attachmentRoutes = (deps: Deps) => {
       // A share opens the newest version only (P-10), so only the files that one names
       return scope.isSharedWith(session.accountId, entry.vaultId, entry.entryId, seconds)
         ? serveChunk(c, entry, false)
-        : c.json(notFound, 404);
+        : refuse(c, "not-found", 404);
     });
 };

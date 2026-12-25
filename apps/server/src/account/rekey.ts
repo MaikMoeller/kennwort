@@ -8,11 +8,19 @@
  * out as well). The old certificate goes to the history, for the logs it signed; the new bundle
  * counts once an owner or admin certifies it after comparing its code with the person.
  */
-import { bytes, encodeBytes } from "@kennwort/core";
+import {
+  bytes,
+  CertificateWire,
+  DoneWire,
+  encodeBytes,
+  RekeyBody,
+  StaleWire,
+  type WireInput,
+} from "@kennwort/core";
 import { isSignedRekey } from "@kennwort/crypto";
 import { and, asc, eq, inArray, ne, or } from "drizzle-orm";
 import { Hono } from "hono";
-import { z } from "zod";
+import type { z } from "zod";
 import type { Db } from "../db/database.ts";
 import {
   accountKeys,
@@ -32,30 +40,8 @@ import { type Notify, noNotify } from "../notifications/notify.ts";
 import { companyAccounts } from "../notifications/recipients.ts";
 import { afterBody } from "../tenancy/after-body.ts";
 import type { TenantEnv } from "../tenancy/routes.ts";
-import { SEALED_ACCOUNT_KEY } from "./sealed.ts";
+import { refuse, reply, storedJson } from "../web/reply.ts";
 
-// A wrapped vault key: version, X-Wing ciphertext and the box around 32 bytes (F-02)
-const WRAPPED_KEY_LENGTH = 1 + 1120 + 1 + 24 + 32 + 16;
-
-const RekeyBody = z.object({
-  accountSalt: bytes(16),
-  loginPublicKey: bytes(32),
-  recoveryLoginPublicKey: bytes(32),
-  xwingPublicKey: bytes(1216),
-  edPublicKey: bytes(32),
-  keyBlock: bytes(),
-  state: bytes(),
-  stateCounter: z.number().int().positive(),
-  unlock: z.object({ passphrase: bytes(SEALED_ACCOUNT_KEY), recovery: bytes(SEALED_ACCOUNT_KEY) }),
-  vaultKeys: z.array(
-    z.object({
-      vaultId: bytes(16),
-      epoch: z.number().int().nonnegative(),
-      wrapped: bytes(WRAPPED_KEY_LENGTH),
-    }),
-  ),
-  proof: bytes(65),
-});
 type Rekey = z.infer<typeof RekeyBody>;
 type KeysRow = typeof accountKeys.$inferSelect;
 
@@ -169,18 +155,19 @@ const replace = (
 const rekeyAccount = (db: Db, now: () => number, notify: Notify) =>
   afterBody((c, body) => {
     const parsed = RekeyBody.safeParse(body);
-    if (!parsed.success) return c.json({ error: "invalid" }, 400);
+    if (!parsed.success) return refuse(c, "invalid", 400);
     const { accountId, sessionId } = c.var.session;
     const keys = db.select().from(accountKeys).where(eq(accountKeys.accountId, accountId)).get();
-    if (!keys) return c.json({ error: "not-found" }, 404);
-    if (!proven(keys, accountId, parsed.data)) return c.json({ error: "not-proven" }, 403);
+    if (!keys) return refuse(c, "not-found", 404);
+    if (!proven(keys, accountId, parsed.data)) return refuse(c, "not-proven", 403);
     // Nobody confirmed the first keys yet: the invitation's MAC names them (P-08), and without it
     // nobody could confirm the account any more
     if (!keys.certificate && !supersededOf(db, [accountId]).has(accountId))
-      return c.json({ error: "not-confirmed" }, 403);
-    if (!fitsHeld(db, accountId, parsed.data)) return c.json({ error: "invalid" }, 400);
+      return refuse(c, "not-confirmed", 403);
+    if (!fitsHeld(db, accountId, parsed.data)) return refuse(c, "invalid", 400);
     const done = replace(db, now(), accountId, sessionId, parsed.data);
-    if (done.stale !== undefined) return c.json({ error: "stale", stateCounter: done.stale }, 409);
+    if (done.stale !== undefined)
+      return reply(c, StaleWire, { error: "stale", stateCounter: done.stale }, 409);
     // The new bundle counts once an owner or admin certifies it: they hear of it (K-602)
     notify({
       companyId: c.var.session.companyId,
@@ -189,12 +176,12 @@ const rekeyAccount = (db: Db, now: () => number, notify: Notify) =>
       subject: accountId,
       actor: accountId,
     });
-    return c.json({ stored: true });
+    return reply(c, DoneWire, { stored: true });
   });
 
 /** The certificates of bundles these accounts have replaced, as stored JSON, oldest first */
 export const supersededOf = (db: Db, accountIds: readonly string[]) => {
-  const byAccount = new Map<string, unknown[]>();
+  const byAccount = new Map<string, WireInput<typeof CertificateWire>[]>();
   const rows = db
     .select()
     .from(supersededCertificates)
@@ -204,7 +191,7 @@ export const supersededOf = (db: Db, accountIds: readonly string[]) => {
   for (const row of rows)
     byAccount.set(row.accountId, [
       ...(byAccount.get(row.accountId) ?? []),
-      JSON.parse(row.certificate),
+      storedJson(CertificateWire, row.certificate),
     ]);
   return byAccount;
 };
