@@ -4,7 +4,7 @@
  * The server runs on its own port (28332), clear of the others (.agents/skills/checks, "Ports").
  */
 import { type ChildProcess, spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readlinkSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -50,6 +50,7 @@ beforeAll(async () => {
 
 afterAll(() => {
   server?.kill();
+  rmSync(scratch, { recursive: true, force: true });
 });
 
 const RUN = ["run", "--env-file", envFile, "--passphrase-stdin", "--yes", "--"];

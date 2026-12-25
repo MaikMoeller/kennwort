@@ -4,7 +4,7 @@
  * runs on its own port (28320), clear of the dev (18100, 5175) and e2e ports (.agents/skills/checks, "Ports").
  */
 import type { ChildProcess } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, statSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { encodeBytes } from "@kennwort/core";
@@ -46,6 +46,7 @@ beforeAll(async () => {
 
 afterAll(() => {
   server?.kill();
+  rmSync(scratch, { recursive: true, force: true });
 });
 
 const passphraseStdin = (args: string[]) =>

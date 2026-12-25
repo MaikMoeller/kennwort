@@ -5,10 +5,10 @@
  * the environment only: every build must have both flags, and the built programs must hold to it.
  */
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 
 const root = join(import.meta.dirname, "..");
 const FLAGS = ["--no-compile-autoload-dotenv", "--no-compile-autoload-bunfig"];
@@ -74,11 +74,23 @@ describe("every build of a program", () => {
   });
 });
 
+const folders: string[] = [];
+const newFolder = (prefix: string) => {
+  const folder = mkdtempSync(join(tmpdir(), prefix));
+  folders.push(folder);
+  return folder;
+};
+
+// The built programs are over 100 MB each
+afterAll(() => {
+  for (const folder of folders) rmSync(folder, { recursive: true, force: true });
+});
+
 /** Built by the package's own command, only into another file */
 const built = (app: string, name: string) => {
   const folder = join(root, "apps", app);
   const { scripts } = JSON.parse(readFileSync(join(folder, "package.json"), "utf8"));
-  const binary = join(mkdtempSync(join(tmpdir(), "kennwort-compile-")), name);
+  const binary = join(newFolder("kennwort-compile-"), name);
   const [command, ...args] = scripts.build.replace(`dist/${name}`, binary).split(" ");
   const ran = spawnSync(command, args, { cwd: folder, encoding: "utf8" });
   if (ran.status !== 0) throw new Error(`compile failed: ${ran.stderr}`);
@@ -87,7 +99,7 @@ const built = (app: string, name: string) => {
 
 /** Starts the program in a folder with this .env and a bunfig.toml that would run code */
 const startedIn = (binary: string, args: string[], dotenv: string) => {
-  const cwd = mkdtempSync(join(tmpdir(), "kennwort-folder-"));
+  const cwd = newFolder("kennwort-folder-");
   const mark = join(cwd, "preloaded");
   writeFileSync(join(cwd, ".env"), dotenv);
   writeFileSync(join(cwd, "bunfig.toml"), 'preload = ["./preload.ts"]\n');
