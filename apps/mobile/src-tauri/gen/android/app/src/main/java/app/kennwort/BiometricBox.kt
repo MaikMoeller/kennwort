@@ -1,6 +1,6 @@
 package app.kennwort
 
-import android.app.Activity
+import android.content.Context
 import android.content.pm.PackageManager
 import android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG
 import android.hardware.biometrics.BiometricPrompt
@@ -30,10 +30,10 @@ class BoxAnswer(val data: ByteArray?, val error: String?)
  * #277 (docs/sicherheitsdesign.md P-30): an AES-256-GCM key per account in the Android Keystore that
  * works only through BiometricPrompt's CryptoObject: every use needs its own strong biometric check, no
  * device PIN instead, and a newly enrolled finger or face destroys it. Not through a yes of the dialog:
- * without the check the Keystore does not finish the operation.
+ * without the check the Keystore does not finish the operation. The app passes its activity as the context.
  */
 @RequiresApi(Build.VERSION_CODES.R)
-class BiometricBox(private val activity: Activity, private val background: Executor) {
+class BiometricBox(private val context: Context, private val background: Executor) {
   private val keyStore = KeyStore.getInstance(KEYSTORE).apply { load(null) }
 
   /**
@@ -97,7 +97,7 @@ class BiometricBox(private val activity: Activity, private val background: Execu
   private fun newKey(account: String): SecretKey {
     val alias = BiometricRules.alias(account)
     drop(account)
-    val strongBox = activity.packageManager.hasSystemFeature(PackageManager.FEATURE_STRONGBOX_KEYSTORE)
+    val strongBox = context.packageManager.hasSystemFeature(PackageManager.FEATURE_STRONGBOX_KEYSTORE)
     if (!strongBox) return generate(alias, false)
     return try {
       generate(alias, true)
@@ -144,8 +144,8 @@ class BiometricBox(private val activity: Activity, private val background: Execu
           done(BoxAnswer(null, BiometricRules.promptError(code)))
         }
       }
-    activity.runOnUiThread {
-      BiometricPrompt.Builder(activity)
+    context.mainExecutor.execute {
+      BiometricPrompt.Builder(context)
         .setTitle(text.title)
         .setAllowedAuthenticators(BIOMETRIC_STRONG)
         .setNegativeButton(text.cancel, background) { _, _ -> done(BoxAnswer(null, "cancelled")) }
