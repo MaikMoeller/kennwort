@@ -1,6 +1,6 @@
 import { createEntryStore, type ServerFor } from "@kennwort/client/entries/entry-store.ts";
 import { loadVaults, newVault } from "@kennwort/client/vaults/vaults.ts";
-import { type EntryRecord, memoryServer, type SyncServer } from "@kennwort/core";
+import { type EntryRecord, encodeBytes, memoryServer, type SyncServer } from "@kennwort/core";
 import { flush } from "solid-js";
 import { describe, expect, it } from "vitest";
 import { memoryKeyValue } from "../offline/key-value.ts";
@@ -57,7 +57,7 @@ const savedTwice = async () => {
   if (!loaded.ok) throw new Error(loaded.error);
   const servers = vaultServers();
   const copy = createLocalCopy(memoryKeyValue());
-  await copy.useAccount("jonas");
+  await copy.useAccount(encodeBytes(w.c.session.opened()?.accountId as Uint8Array));
   const laptop = createEntryStore(servers.serverFor, w.c.session, copy);
   await laptop.load(loaded.value.vaults, loaded.value.trust);
   const first = await laptop.save(made.value, login("Rohr-Ventil-2026!"));
@@ -131,7 +131,7 @@ describe("a vault without entries, and one that never answered", () => {
     const { vaults, trust } = loaded.value;
     const kept = memoryKeyValue();
     const copy = createLocalCopy(kept);
-    await copy.useAccount("jonas");
+    await copy.useAccount(encodeBytes(w.c.session.opened()?.accountId as Uint8Array));
     const opened = (pull: SyncServer["pull"], withCopy = true) => {
       const server = { push: memoryServer().push, pull };
       const store = createEntryStore(() => server, w.c.session, withCopy ? copy : undefined);

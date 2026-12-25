@@ -1,12 +1,12 @@
 /**
  * What the automatic lock cut short (P-03, #195): an export or an import with files takes long, and
- * the lock ends it with everything else that is open. The page that comes back after unlocking says
- * so. Over the lock only numbers are kept, and whose they are; no name, no content.
+ * the lock ends it with everything else that is open. So may a save (P-03), and it takes a new
+ * recovery kit off the page (P-12). What comes back after unlocking says so. Over the lock only numbers are kept, and whose they are; no name, no content.
  */
 import { createSignal } from "solid-js";
 
-/** finished: how many entries were through, of how many; an export is whole or not there at all */
-export type Cut = { kind: "export" | "import"; finished: number; total: number };
+/** What was cut short; finished: how many entries were through, of how many; an export is whole or not there at all */
+export type Cut = { kind: "export" | "import" | "save" | "kit"; finished: number; total: number };
 
 export const createCutShort = () => {
   const [kept, setKept] = createSignal<(Cut & { account: string }) | undefined>();

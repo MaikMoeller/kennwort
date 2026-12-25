@@ -1,7 +1,9 @@
 /**
  * The unlocked accounts in memory and the automatic lock (P-03), split from session.ts: locking
- * overwrites every account key it holds, so nothing usable lingers once the references are gone.
+ * overwrites every account key it holds, so nothing usable lingers once the references are gone. A
+ * save under way keeps its signing key for a moment (closing.ts in packages/client).
  */
+import { closeAccount } from "@kennwort/client/session/closing.ts";
 import type { Opened } from "@kennwort/client/session/open-account.ts";
 import { LOCK_AFTER_MS } from "@kennwort/client/session/unlock.ts";
 import { encodeBytes } from "@kennwort/core";
@@ -17,12 +19,6 @@ type LockDeps = {
 /** Whether two open accounts are the same account */
 const sameAccount = (a: Opened, b: Opened) => encodeBytes(a.accountId) === encodeBytes(b.accountId);
 
-/** Overwrites an account's keys in memory (P-03) */
-const wipe = (value: Opened | undefined) => {
-  value?.accountKey.fill(0);
-  value?.loginKey?.fill(0);
-};
-
 /**
  * The open account in memory and the automatic lock (P-03). The lock keeps its own copy of what is
  * open: a signal read right after its write still gives the old value until the next flush, and
@@ -36,6 +32,8 @@ export const createLock = (deps: LockDeps, onLock: () => void = () => {}) => {
   const schedule = deps.schedule ?? ((run, ms) => setTimeout(run, ms));
   const cancel = deps.cancel ?? ((timer) => clearTimeout(timer as number));
   const now = deps.now ?? Date.now;
+  /** Overwrites an account's keys in memory (P-03) */
+  const wipe = (value: Opened | undefined) => closeAccount(value, { schedule, cancel, now });
   let timer: unknown;
   let lastUse = 0;
   let current: Opened | undefined;

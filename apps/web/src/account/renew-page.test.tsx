@@ -1,6 +1,9 @@
+import type { Opened } from "@kennwort/client/session/open-account.ts";
+import type { Loaded } from "@kennwort/client/vaults/vaults.ts";
+import { encodeBytes } from "@kennwort/core";
 import { setLocale } from "@kennwort/ui";
 import { render } from "@solidjs/web";
-import { flush } from "solid-js";
+import { flush, Show } from "solid-js";
 import { afterEach, describe, expect, it } from "vitest";
 import { createNavigation } from "../navigation.ts";
 import { derive, PASSPHRASE } from "../session/session.test-kit.ts";
@@ -19,24 +22,27 @@ const settle = async () => {
   flush();
 };
 
-const page = async () => {
+const page = async (loaded?: (r: Awaited<ReturnType<typeof renewalServer>>) => Loaded) => {
   setLocale("de", { reload: false });
   const r = await renewalServer();
   let renewed = 0;
   const root = document.createElement("div");
   document.body.append(root);
+  const known = loaded?.(r);
   dispose = render(
     () => (
-      <RenewPage
-        nav={createNavigation(window)}
-        session={r.c.session}
-        api={r.api}
-        loaded={() => undefined}
-        onRenewed={async () => {
-          renewed += 1;
-        }}
-        derive={derive}
-      />
+      <Show when={r.c.session.opened() !== undefined}>
+        <RenewPage
+          nav={createNavigation(window)}
+          session={r.c.session}
+          api={r.api}
+          loaded={() => known}
+          onRenewed={async () => {
+            renewed += 1;
+          }}
+          derive={derive}
+        />
+      </Show>
     ),
     root,
   );
@@ -84,5 +90,53 @@ describe("RenewPage", () => {
     expect(root.querySelector('[data-testid="recovery-key"]')?.textContent).toMatch(/^R1-/);
     expect(root.querySelector("input[type=password]")).toBeNull();
     expect(renewed()).toBe(1);
+  });
+
+  it("cannot be used while nobody confirmed the account, says why and asks anew", async () => {
+    const { root, renewed } = await page((r) => {
+      const me = { accountId: r.c.opened.accountId, status: "waiting" };
+      return { people: [me], vaults: [] } as unknown as Loaded;
+    });
+    expect(root.querySelector('[role="alert"]')?.textContent).toContain("noch nicht bestätigt");
+    expect(root.querySelector<HTMLButtonElement>("button[type=submit]")?.disabled).toBe(true);
+    expect(renewed()).toBe(1);
+  });
+
+  it("sends nothing when the members list says so only at that moment", async () => {
+    const { root, submit, rows, uploads } = await page();
+    rows[0] = { ...(rows[0] as (typeof rows)[0]), certificate: null };
+    await submit(PASSPHRASE);
+    expect(root.querySelector('[role="alert"]')?.textContent).toContain("noch nicht bestätigt");
+    expect(uploads).toEqual([]);
+  });
+
+  it("says after the next unlock that the lock took the new kit away, until the page is left", async () => {
+    const { root, submit, c } = await page();
+    await submit(PASSPHRASE);
+    const key = root.querySelector('[data-testid="recovery-key"]')?.textContent as string;
+    const opened = c.session.opened() as Opened;
+    const again = { ...opened, accountKey: opened.accountKey.slice() };
+    c.session.lock();
+    flush();
+    expect(document.body.innerHTML).not.toContain(key);
+    const open = () => {
+      c.session.adopt(
+        { ...again, accountKey: again.accountKey.slice() },
+        new Uint8Array(16).fill(1),
+      );
+      flush();
+    };
+    open();
+    expect(root.querySelector('[role="alert"]')?.textContent).toContain(
+      "Hast du dein neues Notfall-Blatt nicht gesichert",
+    );
+    // Locked again with nothing under way: said once is not taken back
+    c.session.lock();
+    flush();
+    open();
+    expect(root.querySelector('[role="alert"]')).not.toBeNull();
+    dispose();
+    flush();
+    expect(c.session.cutShort.of(encodeBytes(again.accountId), "kit")).toBeUndefined();
   });
 });

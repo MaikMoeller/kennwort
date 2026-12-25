@@ -1,7 +1,7 @@
 import type { EntryCopy } from "@kennwort/client/entries/entry-servers.ts";
 import { createEntryStore } from "@kennwort/client/entries/entry-store.ts";
 import { loadVaults, newVault } from "@kennwort/client/vaults/vaults.ts";
-import { memoryServer, type SyncServer } from "@kennwort/core";
+import { encodeBytes, memoryServer, type SyncServer } from "@kennwort/core";
 import { flush } from "solid-js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { exportDeps } from "../export/export-wiring.ts";
@@ -50,7 +50,7 @@ const twoVaults = async () => {
   const gate = Promise.withResolvers<void>();
   const kept = memoryKeyValue();
   const copy = createLocalCopy(kept);
-  await copy.useAccount("jonas");
+  await copy.useAccount(encodeBytes(w.c.session.opened()?.accountId as Uint8Array));
   const storeWith = (own: EntryCopy) =>
     createEntryStore(
       (_token, id) => {
@@ -116,7 +116,10 @@ describe("the offline copy while the vaults load", () => {
     const load = t.store.load(t.vaults, t.trust);
     await vi.waitFor(() => expect(t.titles()).toEqual(["Bank"]));
     // app-stores.ts, after the live news of the deletion: forget, then load what is left
-    await t.copy.forgetVault(t.second);
+    await t.copy.forgetVault(
+      encodeBytes(t.w.c.session.opened()?.accountId as Uint8Array),
+      t.second,
+    );
     const left = t.vaults.filter((v) => v.idText !== t.second);
     const next = t.store.load(left, t.trust);
     t.release();

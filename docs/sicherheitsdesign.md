@@ -894,6 +894,12 @@ log and audit entry) and `packages/core/src/auth/sign-in.ts` (the device's side)
 - **Locking:** After idle time, the client deletes all keys from memory; the web app after ten minutes without
   a keystroke or click, and it overwrites AK. Ten minutes are the default; the company policy (F-07) can set
   1 to 60 minutes instead.
+- **Saving while locking:** Locking also overwrites the Ed25519 key that signs entries
+  (`packages/client/src/session/closing.ts`). Only a save already under way keeps it, for two seconds at most:
+  then, or as soon as the page is left, the client ends the save and its request and overwrites the key. No new
+  save begins after locking, and one that began before never goes on under the keys of a later unlock. Signing
+  rejects a key of all zeros. If a save from the editor may not have arrived, the app says so after unlocking,
+  without naming the entry.
 - **After locking, nothing more is sealed with AK.** Steps that need AK after waiting for the server or the
   authenticator (account state, key block after a change of the root, passkey, deposit for company recovery,
   new vault) check whether it has been overwritten, and then abort without uploading anything. In addition,
@@ -2277,7 +2283,9 @@ A Recovery Key (256 bits) encrypts AK (F-01, method `recovery`). The kit is a sh
 printed or as a PDF, with company name (F-07 v2, “Own company” without it; the line is missing as long as the device has not checked the policy), server address, account, Secret Key and Recovery Key and QR code. The Recovery Key
 is shown as `R1-` and 52 characters of Crockford Base32 in groups of five with a check character (mod 37)
 that detects every single typo. It is generated on the device and never uploaded. Whoever uses the kit
-creates a new Recovery Key afterwards.
+creates a new Recovery Key afterwards. Every page that shows a new kit takes it off the screen and out of
+the print sheet when the app locks, for good; whoever had not saved it renews the keys (below). If the device
+could not store account ID and Secret Key, the kit warns of that before.
 
 Passphrase forgotten: the device signs in with the Recovery Key ([P-02](#p-02-anmelden)), loads
 the ciphertexts and opens AK with the Recovery Key. Then the user chooses a new passphrase,
@@ -2350,6 +2358,9 @@ other devices out; unlike there, here the old key does not vouch for the new bun
    epoch, it wraps to the new bundle (F-02), so that it can go on reading until every vault changes.
    The ID of the personal vault, which was derived from the old AK, is in the
    account state after that (`personalVault`).
+   An account nobody has confirmed yet cannot do this: the invitation's MAC (P-08) names its first keys, and
+   without it nobody could confirm the account any more. The client checks its own row in the members list
+   (`isUnconfirmed`), and the server refuses with `403` while the account never had a certificate.
 2. **On the server** (`PUT /api/account/rekey`, `apps/server/src/account/rekey.ts`): replaces in
    one transaction bundle, key block, account state, both ciphertexts of AK, the salt, both
    login keys and the account's wrapped vault keys, only with the proof according to F-11
@@ -3738,6 +3749,10 @@ vault keys of all epochs come from `read:<path>` as they do online. This check w
 fetched vault is being checked for the screen any more, but not for a vault that has not answered,
 and runs in portions like the fetch itself; before writing, the client looks whether another tab
 has kept something meanwhile, and if so starts from that.
+
+**One account only**: Everything written into the copy, and every read served from it, belongs to the account
+for which it began. If another one has been opened since, in this tab or another, it is dropped. The store
+checks the account in the same IndexedDB transaction as it writes.
 
 **Keys renewed** ([P-12](#p-12-recovery-kit)): The device that renews deletes the copy and
 creates `keys` and `state` anew under the new keys; what the old keys opened is

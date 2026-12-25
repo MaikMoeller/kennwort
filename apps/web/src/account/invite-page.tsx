@@ -77,7 +77,14 @@ export const InvitePage = (props: {
       }
     >
       {(made) => (
-        <Kit keys={made()} company={company.name()} onDone={() => props.nav.go("/entries")} />
+        <Kit
+          keys={made()}
+          session={props.session}
+          joined
+          company={company.name()}
+          onDone={() => props.nav.go("/entries")}
+          onUnlock={() => props.nav.go("/entries")}
+        />
       )}
     </Show>
   );

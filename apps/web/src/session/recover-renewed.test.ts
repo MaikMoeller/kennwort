@@ -51,7 +51,7 @@ const renewOn = async (api: ReturnType<typeof fakeApi>, session: Session) => {
   const secretKey = session.device()?.secretKey;
   if (!opened || !secretKey) throw new Error("locked");
   const server = { ...api, auditAction: async () => true };
-  const input = { passphrase: PASSPHRASE, secretKey, rings: [], derive };
+  const input = { passphrase: PASSPHRASE, secretKey, rings: [], derive, me: undefined };
   const renewed = await renewKeys(server, opened, input);
   if (!renewed.ok) throw new Error(renewed.error);
   await session.renewed(renewed.value);

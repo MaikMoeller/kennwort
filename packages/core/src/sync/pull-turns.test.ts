@@ -105,6 +105,67 @@ describe("a pull in turns", () => {
     await expect(pull(emptyDevice(), memoryServer(), ctx, () => true)).rejects.toThrow("locked");
   });
 
+  it("ends a sync the same way: nothing is sealed or sent after the lock", async () => {
+    const { server, ctx, device } = await filled();
+    const push = vi.fn(server.push);
+    const queued = edit(edit(device, e2, withField(bank, "user", "a")), e3, bank);
+    // Before the first change, and between two: the second one's version is not made any more
+    for (const [taken, sent] of [
+      [0, 0],
+      [1, 1],
+    ]) {
+      push.mockClear();
+      const sealed = vi.fn();
+      const watched = {
+        ...ctx,
+        get author() {
+          sealed();
+          return ctx.author;
+        },
+      };
+      const pulled = { done: false };
+      const from = {
+        ...server,
+        push,
+        pull: () => {
+          pulled.done = true;
+          return server.pull();
+        },
+      };
+      const asked = { sealing: 0 };
+      // Four records and once after them; every further question is asked before sealing
+      const locked = () => {
+        asked.sealing += 1;
+        return pulled.done && asked.sealing > 5 + (taken as number);
+      };
+      await expect(sync(queued, from, watched, locked)).rejects.toThrow("locked");
+      expect(sealed).toHaveBeenCalledTimes(sent as number);
+      expect(push).toHaveBeenCalledTimes(sent as number);
+    }
+  });
+
+  it("ends the pull after a conflict once locked", async () => {
+    const { server, ctx, device } = await filled();
+    const state = { locked: false, pulls: 0 };
+    const faster = {
+      ...server,
+      pull: () => {
+        state.pulls += 1;
+        return server.pull();
+      },
+      push: () => {
+        state.locked = true;
+        return { ok: false as const, current: undefined };
+      },
+    };
+    const queued = edit(device, e2, withField(bank, "user", "a"));
+    const take = vi.fn(() => state.locked);
+    await expect(sync(queued, faster, ctx, take)).rejects.toThrow("locked");
+    expect(state.pulls).toBe(2);
+    // Five in the first pull, one before sealing, and the first record of the second pull
+    expect(take).toHaveBeenCalledTimes(7);
+  });
+
   it("goes on while nobody locks", async () => {
     const { server, ctx, device } = await filled();
     const pulled = await pull(emptyDevice(), server, ctx, () => false);

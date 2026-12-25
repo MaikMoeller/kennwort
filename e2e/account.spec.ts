@@ -337,4 +337,26 @@ test.describe("an account", { tag: "@phone" }, () => {
     await page.clock.fastForward("01:01");
     await expect(heading(page, "Kennwort ist gesperrt")).toBeVisible();
   });
+
+  test("the kit leaves the screen and the print sheet when the app locks", async ({ page }) => {
+    await page.clock.install();
+    await page.goto("/setup");
+    await page.getByLabel("Einrichtungs-Code").fill(SETUP_CODE);
+    await page.getByLabel("Firmenname").fill(NAMES.company);
+    await page.getByLabel("Dein Name").fill(NAMES.owner);
+    await page.getByLabel("Passphrase", { exact: true }).fill(PASSPHRASE);
+    await page.getByLabel("Passphrase wiederholen").fill(PASSPHRASE);
+    await page.getByRole("button", { name: "Firma anlegen" }).click();
+    const secretKey = (await page.getByTestId("secret-key").textContent()) ?? "";
+    expect(await page.content()).toContain(secretKey);
+    await page.clock.fastForward("10:01");
+    await expect(heading(page, "Kennwort ist gesperrt")).toBeVisible();
+    await expect(page.locator(".kennwort-print")).toHaveCount(0);
+    expect(await page.content()).not.toContain(secretKey);
+    await axe(page);
+    await page.getByRole("button", { name: "Entsperren" }).click();
+    await unlock(page);
+    await expect(page.getByRole("navigation").first()).toBeAttached();
+    expect(await page.content()).not.toContain(secretKey);
+  });
 });

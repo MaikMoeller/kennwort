@@ -188,6 +188,7 @@ const OpenedFrame = (props: {
       {labels.dialog()}
       {actions.dialogs()}
       <RotationNotice vaults={shownVaults()} />
+      {entries.cutSaveNotice()}
       <EmergencyNotice api={props.api} session={props.session} nav={props.nav} />
       {notifications.live(entries.pullVault)}
       {props.autofill?.({ entries: allEntries, onSave: inPane(props.nav, entries.startNewLogin) })}

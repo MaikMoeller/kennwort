@@ -3,6 +3,7 @@ import type { Opened } from "@kennwort/client/session/open-account.ts";
 import { emptyState, encodeBytes, openState, type Stored, sealState } from "@kennwort/core";
 import { flush } from "solid-js";
 import { describe, expect, it, vi } from "vitest";
+import type { Held } from "../offline/key-value.ts";
 import { memoryKeyValue } from "../offline/key-value.ts";
 import { createLocalCopy } from "../offline/local-copy.ts";
 import { keepAccount } from "./offline-unlock.ts";
@@ -217,9 +218,9 @@ describe("the highest account state this device saw", () => {
     // IndexedDB answers in milliseconds, not microtasks: a write of the copy can take that long
     const fast = memoryKeyValue();
     let slow = false;
-    const set = async (key: string, value: string) => {
+    const set = async (key: string, value: string, held?: Held) => {
       if (slow) await new Promise((resolve) => setTimeout(resolve, 5));
-      await fast.set(key, value);
+      return fast.set(key, value, held);
     };
     const { copy, session, server } = await unlockedOnce({ ...fast, set });
     const opened = session.opened();

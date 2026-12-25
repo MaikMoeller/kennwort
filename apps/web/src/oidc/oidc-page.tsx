@@ -174,8 +174,11 @@ export const OidcPage = (props: {
         {(kit) => (
           <Kit
             keys={kit().keys}
+            session={props.session}
+            joined
             company={company.name()}
             onDone={() => setShown({ kind: "waiting" })}
+            onUnlock={() => props.nav.go("/entries")}
           />
         )}
       </Match>

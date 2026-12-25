@@ -3,6 +3,7 @@
 import { type AccountUpload, encodeBytes, type Stored } from "@kennwort/core";
 import { flush } from "solid-js";
 import { afterEach, expect, it, vi } from "vitest";
+import { memoryKeyValue } from "../offline/key-value.ts";
 import { createLocalCopy } from "../offline/local-copy.ts";
 import { keepAccount } from "./offline-unlock.ts";
 import { derive, fakeApi, memory, PASSPHRASE } from "./session.test-kit.ts";
@@ -63,12 +64,8 @@ const world = async () => {
       return s && base.keys(s.inner);
     },
   };
-  const data = new Map<string, string>();
-  const copy = createLocalCopy({
-    get: async (k) => data.get(k),
-    set: async (k, v) => void data.set(k, v),
-    clear: async () => data.clear(),
-  });
+  const { data, ...store } = memoryKeyValue();
+  const copy = createLocalCopy(store);
   const session = createSession({ api, storage: memory(), derive, copy });
   await session.setUp("richtiger-code", PASSPHRASE);
   flush();

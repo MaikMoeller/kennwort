@@ -47,16 +47,20 @@ const withoutNames = (path: string, text: string) => {
 
 export const createCopyFetch = (store: KeyValue, scope: CopyScope) => {
   const [reachable, setReachable] = createSignal(true);
-  // A read asked for while another company was on screen keeps nothing, even if the home is back
+  // A read asked for while another company or account was on screen keeps and gets nothing
   const keep = (path: string, text: string, asked: number) =>
     scope.forCurrent(async () => {
       if (scope.turn() !== asked) return;
       const kept = withoutNames(path, text);
       if (kept === undefined) return;
-      await store.set(`read:${path}`, kept);
+      await scope.write(`read:${path}`, kept);
       if (path === "/api/vaults") await scope.synced();
     }, undefined);
-  const kept = (path: string) => scope.forCurrent(() => store.get(`read:${path}`), undefined);
+  const kept = (path: string, asked: number) =>
+    scope.forCurrent(
+      async () => (scope.turn() === asked ? store.get(`read:${path}`) : undefined),
+      undefined,
+    );
   const wrap =
     (send: typeof fetch): typeof fetch =>
     async (input, init) => {
@@ -68,7 +72,7 @@ export const createCopyFetch = (store: KeyValue, scope: CopyScope) => {
         response = await send(input, init);
       } catch (error) {
         setReachable(false);
-        const copy = readable ? await kept(path) : undefined;
+        const copy = readable ? await kept(path, asked) : undefined;
         if (copy === undefined) throw error;
         return new Response(copy, { headers: { "content-type": "application/json" } });
       }

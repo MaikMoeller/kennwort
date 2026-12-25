@@ -18,7 +18,9 @@ export const ed25519KeyPair = (seed?: Uint8Array) => ed25519.keygen(seed);
 
 const message = (purpose: string, fields: Part[]) => encode(LABEL, purpose, ...fields);
 
+/** Refuses a key of zeros: locking overwrites the signing key (P-03), and anyone knows that one */
 export const sign = (secretKey: Uint8Array, purpose: string, ...fields: Part[]): Uint8Array => {
+  if (secretKey.every((byte) => byte === 0)) throw new RangeError("signing key is overwritten");
   const signature = new Uint8Array(SIGNATURE_LENGTH);
   signature[0] = SIGNATURE_V1;
   signature.set(ed25519.sign(message(purpose, fields), secretKey), 1);

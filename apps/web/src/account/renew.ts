@@ -94,6 +94,9 @@ export const renewAccount = async (
   const opened = session.opened();
   const device = session.device();
   if (!opened || !device) return { ok: false, error: "locked" };
+  // Asked anew: someone may have confirmed the account since the vaults were loaded
+  const members = await loadMembers(api, opened);
+  if (!members.ok && members.error === "unreachable") return { ok: false, error: "unreachable" };
   const id = encodeBytes(opened.accountId);
   const me = loaded?.people.find((p) => encodeBytes(p.accountId) === id);
   const renewed = await renewKeys(api, opened, {
@@ -102,6 +105,7 @@ export const renewAccount = async (
     rings: loaded?.vaults.flatMap((v) => [v.ring, ...v.older]) ?? [],
     companyId: me?.certificate?.companyId,
     derive,
+    me: members.ok ? members.value.me : me,
   });
   if (!renewed.ok) return renewed;
   await session.renewed(renewed.value);

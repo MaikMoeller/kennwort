@@ -67,7 +67,7 @@ describe("versions of an older epoch", () => {
       };
     };
     const copy = createLocalCopy(memoryKeyValue());
-    await copy.useAccount("jonas");
+    await copy.useAccount(encodeBytes(w.c.session.opened()?.accountId as Uint8Array));
     const laptop = createEntryStore(serverFor, w.c.session, copy);
     await laptop.load(loaded.vaults, loaded.trust);
     flush();

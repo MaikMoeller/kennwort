@@ -57,7 +57,7 @@ const start = async (element: HTMLElement, worker: Runtime) => {
       apiFor: serverApiFor((input, init) => fetch(input, init), name),
       movesLock: false,
     });
-    return render(
+    const dispose = render(
       () =>
         ceremony ? (
           <PasskeyPrompt account={account} ceremony={ceremony} bridge={bridge} onAnswer={answer} />
@@ -68,6 +68,10 @@ const start = async (element: HTMLElement, worker: Runtime) => {
         ),
       element,
     );
+    return () => {
+      dispose();
+      account.close();
+    };
   };
   let dispose = show();
   area?.onChanged?.addListener((changes) => {

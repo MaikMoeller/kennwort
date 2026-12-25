@@ -32,25 +32,39 @@ export const indexedDbKeyValue = (factory: IDBFactory | undefined): KeyValue => 
       : Promise.resolve(undefined);
     return database;
   };
-  /** One request in a transaction of its own; a failure counts as nothing kept */
-  const run = async <T>(
-    mode: IDBTransactionMode,
-    make: (store: IDBObjectStore) => IDBRequest<T>,
-  ) => {
+  /**
+   * One step in a transaction of its own; a failure counts as nothing kept. A transaction ends once
+   * nothing is asked of it: `task` awaits its requests only
+   */
+  const run = async <T>(mode: IDBTransactionMode, task: (store: IDBObjectStore) => Promise<T>) => {
     const db = await opened();
     if (!db) return undefined;
     try {
-      return await done(make(db.transaction(STORE, mode).objectStore(STORE)));
+      return await task(db.transaction(STORE, mode).objectStore(STORE));
     } catch {
       return undefined;
     }
   };
   return {
     get: async (key) => {
-      const value = await run("readonly", (store) => store.get(key));
+      const value = await run("readonly", (store) => done(store.get(key)));
       return typeof value === "string" ? value : undefined;
     },
-    set: async (key, value) => void (await run("readwrite", (store) => store.put(value, key))),
-    clear: async () => void (await run("readwrite", (store) => store.clear())),
+    set: async (key, value, held = {}) =>
+      (await run("readwrite", async (store) => {
+        const found = Object.entries(held).map(async ([other, has]) => {
+          return (await done(store.get(other))) === has;
+        });
+        if (!(await Promise.all(found)).every(Boolean)) return false;
+        await done(store.put(value, key));
+        return true;
+      })) ?? false,
+    clear: async (left = {}) =>
+      void (await run("readwrite", (store) =>
+        Promise.all([
+          done(store.clear()),
+          ...Object.entries(left).map(([key, value]) => done(store.put(value, key))),
+        ]),
+      )),
   };
 };

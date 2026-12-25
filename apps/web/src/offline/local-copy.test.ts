@@ -243,8 +243,9 @@ describe("the kept records", () => {
       checked.push(r.version);
       return r.entryKey[0] !== 9;
     };
-    await copy.keepRecords(VAULT, [record(1, 2), record(2, 1)], check);
+    await copy.keepRecords(ANNA, VAULT, [record(1, 2), record(2, 1)], check);
     await copy.keepRecords(
+      ANNA,
       VAULT,
       [record(1, 1), record(1, 2, 5), record(2, 3, 9), record(3, 1)],
       check,
@@ -265,14 +266,14 @@ describe("the kept records", () => {
   it("knows a vault that answered without entries from one that never answered", async () => {
     const { store, copy } = await copyFor();
     expect(await copy.answered(VAULT)).toBe(false);
-    await copy.keepRecords(VAULT, [record(1, 1)], () => false);
+    await copy.keepRecords(ANNA, VAULT, [record(1, 1)], () => false);
     expect(await copy.answered(VAULT)).toBe(false);
-    await copy.keepRecords(VAULT, [], () => true);
+    await copy.keepRecords(ANNA, VAULT, [], () => true);
     expect(store.data.get(`records:${VAULT}`)).toBe("[]");
     expect(await copy.answered(VAULT)).toBe(true);
     // A copy kept before that has its records only: they are the answer
-    await copy.keepRecords("other", [record(2, 1)], () => true);
-    await copy.keepRecords("other", [], () => true);
+    await copy.keepRecords(ANNA, "other", [record(2, 1)], () => true);
+    await copy.keepRecords(ANNA, "other", [], () => true);
     expect(await copy.answered("other")).toBe(true);
     expect(await copy.records("other")).toHaveLength(1);
   });
@@ -287,9 +288,9 @@ describe("the kept records", () => {
     const send = copy.fetch(net.send);
     await send(`${path}/keys`);
     await send(`${path}/log`);
-    await copy.keepRecords(VAULT, [record(1, 1)], () => true);
-    await copy.keepRecords("other", [record(2, 1)], () => true);
-    await copy.forgetVault(VAULT);
+    await copy.keepRecords(ANNA, VAULT, [record(1, 1)], () => true);
+    await copy.keepRecords(ANNA, "other", [record(2, 1)], () => true);
+    await copy.forgetVault(ANNA, VAULT);
     expect(await copy.records(VAULT)).toEqual([]);
     expect(store.data.get(`records:${VAULT}`)).toBe("[]");
     expect(store.data.get(`read:${path}/keys`)).toBe('{"keys":[]}');
@@ -299,12 +300,12 @@ describe("the kept records", () => {
 
   it("does not take a deleted vault back, also when its records were being checked just then", async () => {
     const { store, copy } = await copyFor();
-    const keeping = copy.keepRecords(VAULT, [record(1, 1)], () => {
-      void copy.forgetVault(VAULT);
+    const keeping = copy.keepRecords(ANNA, VAULT, [record(1, 1)], () => {
+      void copy.forgetVault(ANNA, VAULT);
       return true;
     });
     await keeping;
-    await copy.keepRecords(VAULT, [record(2, 1)], () => true);
+    await copy.keepRecords(ANNA, VAULT, [record(2, 1)], () => true);
     await copy.settled();
     expect(store.data.get(`records:${VAULT}`)).toBe("[]");
   });
@@ -315,9 +316,9 @@ describe("the kept records", () => {
       ...record(entry, version),
       epoch,
     });
-    await copy.keepRecords(VAULT, [inEpoch(1, 2, 1), inEpoch(2, 1, 0)], () => true);
+    await copy.keepRecords(ANNA, VAULT, [inEpoch(1, 2, 1), inEpoch(2, 1, 0)], () => true);
     // A server kept a member from the rotation and serves what she wrote under the old key
-    await copy.keepRecords(VAULT, [inEpoch(1, 3, 0), inEpoch(2, 2, 1)], () => true);
+    await copy.keepRecords(ANNA, VAULT, [inEpoch(1, 3, 0), inEpoch(2, 2, 1)], () => true);
     const kept = await copy.records(VAULT);
     expect(kept.map((r) => [r.entryId[0], r.version, r.epoch])).toEqual([
       [1, 2, 1],
@@ -331,15 +332,15 @@ describe("the kept records", () => {
       ...record(entry, version),
       epoch,
     });
-    await copy.keepRecords(VAULT, [inEpoch(1, 1, 0)], () => true);
-    await copy.keepRecords(VAULT, [inEpoch(1, 3, 0), inEpoch(1, 2, 1)], () => true);
+    await copy.keepRecords(ANNA, VAULT, [inEpoch(1, 1, 0)], () => true);
+    await copy.keepRecords(ANNA, VAULT, [inEpoch(1, 3, 0), inEpoch(1, 2, 1)], () => true);
     const kept = await copy.records(VAULT);
     expect(kept.map((r) => [r.entryId[0], r.version, r.epoch])).toEqual([[1, 2, 1]]);
   });
 
   it("keeps the wire form, which reads back to the same records", async () => {
     const { store, copy } = await copyFor();
-    await copy.keepRecords(VAULT, [record(1, 2)], () => true);
+    await copy.keepRecords(ANNA, VAULT, [record(1, 2)], () => true);
     expect(JSON.parse(store.data.get(`records:${VAULT}`) ?? "")).toEqual([
       recordToWire(record(1, 2)),
     ]);
@@ -349,7 +350,7 @@ describe("the kept records", () => {
   it("keeps no records without an account", async () => {
     const store = memoryKeyValue();
     const copy = createLocalCopy(store);
-    await copy.keepRecords(VAULT, [record(1, 2)], () => true);
+    await copy.keepRecords(ANNA, VAULT, [record(1, 2)], () => true);
     expect(store.data.size).toBe(0);
     expect(await copy.records(VAULT)).toEqual([]);
   });

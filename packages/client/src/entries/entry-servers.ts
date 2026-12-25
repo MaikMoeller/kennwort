@@ -1,5 +1,12 @@
 /** Where the entry store pulls a vault from: its server, with this device's offline copy behind it */
-import { type EntryRecord, recordOpener, type SyncContext, type SyncServer } from "@kennwort/core";
+import {
+  type EntryRecord,
+  encodeBytes,
+  recordOpener,
+  type SyncContext,
+  type SyncServer,
+} from "@kennwort/core";
+import type { Writing } from "../session/closing.ts";
 import type { OpenAccount } from "../session/open-account.ts";
 import type { Vault } from "../vaults/vaults.ts";
 import type { ServerFor } from "./entry-store.ts";
@@ -13,7 +20,9 @@ export type EntryCopy = {
   records: (vaultIdText: string) => Promise<EntryRecord[]>;
   /** Whether the vault's server ever answered this copy, be it with no record at all */
   answered: (vaultIdText: string) => Promise<boolean>;
+  /** Keeps records of this account; nothing once the copy holds another one's */
   keepRecords: (
+    accountIdText: string,
     vaultIdText: string,
     records: EntryRecord[],
     check: (record: EntryRecord) => boolean,
@@ -58,6 +67,15 @@ const keeping = (
   },
 });
 
+/** A write's server: once the write has to end it takes nothing more */
+const until = (server: SyncServer, { ended }: Writing): SyncServer => ({
+  ...server,
+  push: async (record, attachments) => {
+    if (ended()) throw new Error("locked"); // i18n-ignore: never shown
+    return server.push(record, attachments);
+  },
+});
+
 /** One pull: `ended` once it is over, whatever came of it */
 type Pulling = { ended: Promise<unknown> };
 
@@ -91,7 +109,10 @@ export const createChecks = () => {
   };
 };
 
-/** The vault's server for one operation under ctx; offline the token is empty and it fails */
+/**
+ * The vault's server for one operation under ctx; offline the token is empty and it fails. What the
+ * copy keeps of it belongs to the account that is open now, whichever one is by then (P-22)
+ */
 export const serversOf =
   (
     serverFor: ServerFor,
@@ -99,10 +120,16 @@ export const serversOf =
     copy: EntryCopy | undefined,
     checks: Pick<ReturnType<typeof createChecks>, "over">,
   ) =>
-  (vault: Vault, ctx: SyncContext, pulling: Pulling = { ended: Promise.resolve() }) => {
+  (
+    vault: Vault,
+    ctx: SyncContext,
+    pulling: Pulling = { ended: Promise.resolve() },
+    write?: Writing,
+  ) => {
     const opened = session.opened();
     if (!opened) return undefined;
-    const server = serverFor(opened.token, vault.ring.vaultId);
+    const online = serverFor(opened.token, vault.ring.vaultId, write?.signal);
+    const server = write ? until(online, write) : online;
     if (!copy) return server;
     const open = recordOpener(ctx.log, ctx.trust);
     // Under the key of the record's own epoch: one a rotation has not re-encrypted yet stays too
@@ -117,8 +144,9 @@ export const serversOf =
       if (locked()) throw new Error("locked"); // i18n-ignore: never shown
       return check(record);
     };
+    const owner = encodeBytes(opened.accountId);
     const keep = (passes: typeof check, records: EntryRecord[]) =>
-      copy.keepRecords(vault.idText, records, passes).catch(() => undefined);
+      copy.keepRecords(owner, vault.idText, records, passes).catch(() => undefined);
     return keeping(server, {
       // Checking for the copy in between would hold up what the person waits for
       pulled: (records) => pulling.ended.then(checks.over).then(() => keep(unlessLocked, records)),

@@ -2,7 +2,7 @@ import type { EntryCopy } from "@kennwort/client/entries/entry-servers.ts";
 import { createEntryStore } from "@kennwort/client/entries/entry-store.ts";
 import type { Opened } from "@kennwort/client/session/open-account.ts";
 import { loadVaults, newVault } from "@kennwort/client/vaults/vaults.ts";
-import { type EntryRecord, memoryServer, type SyncServer } from "@kennwort/core";
+import { type EntryRecord, encodeBytes, memoryServer, type SyncServer } from "@kennwort/core";
 import { flush } from "solid-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { memoryKeyValue } from "../offline/key-value.ts";
@@ -52,7 +52,8 @@ const office = async () => {
     flush();
     return s.entries().map((e) => e.content.title);
   };
-  return { vaults, trust, vaultIdText, server, real, screen, store, other, titles };
+  const accountIdText = encodeBytes(w.c.session.opened()?.accountId as Uint8Array);
+  return { vaults, trust, accountIdText, vaultIdText, server, real, screen, store, other, titles };
 };
 
 /** A server whose answers come and then let `then` run while the first records are checked */
@@ -75,7 +76,7 @@ describe("a lock while the entries load", () => {
     const o = await office();
     const kept = memoryKeyValue();
     const copy = createLocalCopy(kept);
-    await copy.useAccount("jonas");
+    await copy.useAccount(o.accountIdText);
     const lock = vi.fn(() => {
       o.screen.opened = undefined;
     });
@@ -146,7 +147,7 @@ describe("the offline copy, written in turns", () => {
     const o = await office();
     const kept = memoryKeyValue();
     const copy = createLocalCopy(kept);
-    await copy.useAccount("jonas");
+    await copy.useAccount(o.accountIdText);
     const shownThen: string[][] = [];
     const watched: EntryCopy = {
       ...copy,
@@ -171,7 +172,7 @@ describe("the offline copy, written in turns", () => {
     const store = memoryKeyValue();
     const tab = async () => {
       const copy = createLocalCopy(store);
-      await copy.useAccount("jonas");
+      await copy.useAccount(o.accountIdText);
       return copy;
     };
     const [first, second] = [await tab(), await tab()];
@@ -180,8 +181,8 @@ describe("the offline copy, written in turns", () => {
     await o.other.save(o.vaultIdText, login("Bank neu"), id);
     const [fresh] = o.real.pull() as [EntryRecord];
     const all = () => true;
-    const slow = first.keepRecords(o.vaultIdText, old, all);
-    await second.keepRecords(o.vaultIdText, [fresh], all);
+    const slow = first.keepRecords(o.accountIdText, o.vaultIdText, old, all);
+    await second.keepRecords(o.accountIdText, o.vaultIdText, [fresh], all);
     await slow;
     const versions = (await first.records(o.vaultIdText)).map((r) => r.version);
     expect(versions.toSorted()).toEqual([1, 1, 1, 1, 2]);

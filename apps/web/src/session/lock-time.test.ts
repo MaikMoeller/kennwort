@@ -1,35 +1,9 @@
 import { flush } from "solid-js";
 import { describe, expect, it } from "vitest";
-import { derive, fakeApi, memory, PASSPHRASE } from "./session.test-kit.ts";
+import { derive, fakeApi, fakeClock, memory, PASSPHRASE } from "./session.test-kit.ts";
 import { createSession } from "./session.ts";
 
 const MINUTE = 60_000;
-
-/** A clock the test moves by hand; timers fire once their time has come */
-const fakeClock = () => {
-  let time = 0;
-  let next = 0;
-  const pending = new Map<number, { at: number; run: () => void }>();
-  return {
-    now: () => time,
-    schedule: (run: () => void, ms: number) => {
-      next += 1;
-      pending.set(next, { at: time + ms, run });
-      return next;
-    },
-    cancel: (timer: unknown) => {
-      pending.delete(timer as number);
-    },
-    advance: (ms: number) => {
-      time += ms;
-      for (const [id, { at, run }] of [...pending])
-        if (at <= time) {
-          pending.delete(id);
-          run();
-        }
-    },
-  };
-};
 
 const openSession = async () => {
   const clock = fakeClock();

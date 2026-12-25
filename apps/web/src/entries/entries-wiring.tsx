@@ -18,6 +18,7 @@ import { createEffect, createSignal, Show } from "solid-js";
 import type { Navigation } from "../navigation.ts";
 import type { Session } from "../session/session.ts";
 import type { VaultStore } from "../vaults/vault-store.ts";
+import { createCutSave } from "./cut-save.tsx";
 import { EntryEditor } from "./entry-editor.tsx";
 import { contentOf, type EntryInput, inputOf, loginInput, newInput } from "./entry-input.ts";
 
@@ -61,7 +62,7 @@ const openedVault = (nav: Navigation) => {
 };
 
 /** Saves what the editor holds, now or not at all: the form keeps it, nothing waits on the device */
-const saveInput = (
+const saveInput = async (
   store: ReturnType<typeof createEntryStore>,
   what: Editing,
   before: StoredEntry | undefined,
@@ -69,8 +70,7 @@ const saveInput = (
   vaultIdText: string | undefined,
 ) => {
   // Deleted or taken away while it was being changed: nothing to write to
-  if (what.kind === "change" && !before)
-    return Promise.resolve({ ok: false, error: "gone" } as const);
+  if (what.kind === "change" && !before) return { ok: false, error: "gone" } as const;
   const content = contentOf(input, before?.content, Math.floor(Date.now() / 1000));
   return store.saveNow(vaultIdText ?? before?.vaultIdText ?? "", content, before?.idText);
 };
@@ -87,6 +87,7 @@ const shownOnce = () => {
 
 export const createEntries = (serverFor: ServerFor, session: Session, copy?: EntryCopy) => {
   const store = createEntryStore(serverFor, session, copy);
+  const cutSave = createCutSave(session);
   const [editing, setEditing] = createSignal<Editing>();
   const show = shownOnce();
   const entries = () => store.entries().map(show);
@@ -123,7 +124,9 @@ export const createEntries = (serverFor: ServerFor, session: Session, copy?: Ent
               vaults={what.kind === "new" ? writableVaults(props.vaults) : undefined}
               opened={openedVault(props.nav)}
               loading={props.vaults.shown().state === "loading"}
-              onSave={(input, vaultIdText) => saveInput(store, what, stored(), input, vaultIdText)}
+              onSave={(input, vaultIdText) =>
+                cutSave.watch(saveInput(store, what, stored(), input, vaultIdText))
+              }
               onClose={close}
             />
           );
@@ -162,6 +165,8 @@ export const createEntries = (serverFor: ServerFor, session: Session, copy?: Ent
     /** Every entry with its decrypted content, for the export (K-504) and its files */
     stored: store.entries,
     editor,
+    /** After unlocking: the lock came before a save of the editor was through */
+    cutSaveNotice: cutSave.notice,
     /** Whether the editor is open, so the frame shows it in the entry pane */
     editing: () => editing() !== undefined,
     /** New entries and codes for logins from an import, a batch in one sync (K-501, K-503) */

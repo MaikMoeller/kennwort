@@ -43,7 +43,13 @@ const opened = {
   state: anna.state,
   token: "t-anna",
 };
-const input = { passphrase: PASSPHRASE, secretKey: anna.secretKey, rings: [], derive: quick };
+const input = {
+  passphrase: PASSPHRASE,
+  secretKey: anna.secretKey,
+  rings: [],
+  derive: quick,
+  me: undefined,
+};
 const zeroed = (bytes: Uint8Array | undefined) =>
   bytes !== undefined && bytes.length === 32 && bytes.every((byte) => byte === 0);
 const lastOpened = () => {

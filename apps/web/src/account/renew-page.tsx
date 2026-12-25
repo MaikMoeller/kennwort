@@ -2,16 +2,19 @@
  * Konto → Schlüssel erneuern (K-307 part e, P-12): what renewing does, the passphrase once more,
  * then the new recovery kit and the code an owner or admin compares to confirm the new keys.
  */
+import { isUnconfirmed } from "@kennwort/client/account/renewal.ts";
 import type { Loaded } from "@kennwort/client/vaults/vaults.ts";
-import type { Derive } from "@kennwort/core";
+import { type Derive, encodeBytes } from "@kennwort/core";
 import { Badge, Button, Icon, Input, m, pageClass } from "@kennwort/ui";
 import { ShieldCheck } from "@kennwort/ui/icons";
-import { createSignal, For, Show } from "solid-js";
+import { createSignal, For, onSettled, Show, untrack } from "solid-js";
+import { alertClass } from "../blocks/blocks.tsx";
 import { companyName } from "../companies/company-name.ts";
+import { lockTold, watchLock } from "../files/lock-told.ts";
 import type { Navigation } from "../navigation.ts";
 import type { Session } from "../session/session.ts";
 import { errorText } from "./form.tsx";
-import { KitContent } from "./kit.tsx";
+import { isRemembered, KitContent } from "./kit.tsx";
 import { type RenewDeps, type RenewDone, type RenewError, renewAccount } from "./renew.ts";
 
 const renewErrorText = (error: RenewError) =>
@@ -21,6 +24,7 @@ const renewErrorText = (error: RenewError) =>
     damaged: m.renew_damaged(),
     refused: m.renew_refused(),
     conflict: m.renew_conflict(),
+    unconfirmed: m.renew_unconfirmed(),
     locked: m.error_unexpected(),
   })[error];
 
@@ -57,6 +61,56 @@ const CodeCard = (props: { done: RenewDone }) => (
   </section>
 );
 
+/** What renewing does, and why it cannot be done yet or was cut short; the passphrase once more */
+const RenewForm = (props: {
+  error: string | undefined;
+  unconfirmed: boolean;
+  busy: boolean;
+  passphrase: string;
+  onPassphrase: (value: string) => void;
+  onSubmit: (event: SubmitEvent) => void;
+}) => (
+  <>
+    <p class="text-muted-foreground">{m.renew_intro()}</p>
+    <ul class="grid list-disc gap-1.5 pl-5 text-[13px]">
+      <For each={steps()}>{(step) => <li>{step}</li>}</For>
+    </ul>
+    <Show when={props.unconfirmed ? m.renew_unconfirmed() : props.error}>
+      {(text) => (
+        <p role="alert" class={alertClass}>
+          {text()}
+        </p>
+      )}
+    </Show>
+    <form class="grid gap-4" onSubmit={(event) => props.onSubmit(event)}>
+      <p class="text-[13px] text-muted-foreground">{m.renew_passphrase_hint()}</p>
+      <Input
+        label={m.passphrase()}
+        type="password"
+        autocomplete="current-password"
+        value={props.passphrase}
+        onInput={(event) => props.onPassphrase(event.currentTarget.value)}
+      />
+      <Button
+        type="submit"
+        variant="primary"
+        class="w-fit"
+        disabled={props.busy || props.unconfirmed}
+      >
+        {props.busy ? m.working() : m.renew_submit()}
+      </Button>
+    </form>
+  </>
+);
+
+/** Whether nobody confirmed this account yet, by the people as last loaded */
+const unconfirmedIn = (people: Loaded["people"] | undefined, session: Session) => {
+  const id = session.opened()?.accountId;
+  return isUnconfirmed(
+    id && people?.find((person) => encodeBytes(person.accountId) === encodeBytes(id)),
+  );
+};
+
 export const RenewPage = (props: {
   nav: Navigation;
   session: Session;
@@ -72,6 +126,16 @@ export const RenewPage = (props: {
   const [error, setError] = createSignal<string>();
   const [busy, setBusy] = createSignal(false);
   const [done, setDone] = createSignal<RenewDone>();
+  const unconfirmed = () => unconfirmedIn(props.loaded()?.people, props.session);
+  // Someone may have confirmed the account since the vaults were loaded
+  onSettled(() => void (untrack(unconfirmed) && props.onRenewed()));
+  const told = lockTold(untrack(() => props.session));
+  // The kit goes with the lock: whoever had not saved it learns after unlocking what to do
+  watchLock(
+    () => told,
+    "kit",
+    () => (busy() || done() ? { finished: 0, total: 1 } : undefined),
+  );
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
     setBusy(true);
@@ -98,33 +162,14 @@ export const RenewPage = (props: {
         <Show
           when={done()}
           fallback={
-            <>
-              <p class="text-muted-foreground">{m.renew_intro()}</p>
-              <ul class="grid list-disc gap-1.5 pl-5 text-[13px]">
-                <For each={steps()}>{(step) => <li>{step}</li>}</For>
-              </ul>
-              <Show when={error()}>
-                <p
-                  role="alert"
-                  class="rounded-lg border border-danger px-3 py-2 text-[13px] text-danger"
-                >
-                  {error()}
-                </p>
-              </Show>
-              <form class="grid gap-4" onSubmit={submit}>
-                <p class="text-[13px] text-muted-foreground">{m.renew_passphrase_hint()}</p>
-                <Input
-                  label={m.passphrase()}
-                  type="password"
-                  autocomplete="current-password"
-                  value={passphrase()}
-                  onInput={(event) => setPassphrase(event.currentTarget.value)}
-                />
-                <Button type="submit" variant="primary" class="w-fit" disabled={busy()}>
-                  {busy() ? m.working() : m.renew_submit()}
-                </Button>
-              </form>
-            </>
+            <RenewForm
+              error={error() ?? (told.cut("kit") && m.kit_cut_by_lock())}
+              unconfirmed={unconfirmed()}
+              busy={busy()}
+              passphrase={passphrase()}
+              onPassphrase={setPassphrase}
+              onSubmit={submit}
+            />
           }
         >
           {(made) => (
@@ -137,6 +182,7 @@ export const RenewPage = (props: {
                 <KitContent
                   keys={made().keys}
                   company={companyName(props.session)}
+                  remembered={isRemembered(props.session, made().keys)}
                   onDone={() => props.nav.go("/settings")}
                 />
               </section>

@@ -10,6 +10,7 @@ import {
 import { isSignedRekey, passphraseKeysWith, verify } from "@kennwort/crypto";
 import { describe, expect, it } from "vitest";
 import type { RekeyAnswer } from "../session/api.ts";
+import { renewalCalls } from "../session/renewal-api.ts";
 import { type RenewalApi, renewKeys } from "./renewal.ts";
 
 // Anna renews her keys (P-12) against a server stand-in that keeps her ciphertexts
@@ -55,9 +56,42 @@ const server = (answers: RekeyAnswer[] = ["ok"]) => {
   };
   return { api, uploads, audits, lose: () => (stored = undefined) };
 };
-const input = { passphrase: PASSPHRASE, secretKey: anna.secretKey, rings: [ring], derive: quick };
+const input = {
+  ...{ passphrase: PASSPHRASE, secretKey: anna.secretKey, rings: [ring], derive: quick },
+  me: { status: "certified" as const },
+};
 
 describe("renewKeys", () => {
+  // P-12, P-08: new keys would leave the invitation's proof behind, and nobody could confirm Anna
+  it.each(["waiting", "pending", "enrolled"] as const)(
+    "sends nothing while the account is %s: nobody confirmed its first keys yet",
+    async (status) => {
+      const s = server();
+      const renewed = await renewKeys(s.api, opened, { ...input, me: { status } });
+      expect(renewed).toEqual({ ok: false, error: "unconfirmed" });
+      expect(s.uploads).toEqual([]);
+    },
+  );
+
+  it("renews again before the renewed keys are confirmed, and where the row is not known", async () => {
+    for (const me of [{ status: "renewed" as const }, undefined])
+      expect((await renewKeys(server().api, opened, { ...input, me })).ok).toBe(true);
+  });
+
+  it("hands on that the server knows of no confirmation", async () => {
+    const answers: [number, unknown, string][] = [
+      [403, { error: "not-confirmed" }, "unconfirmed"],
+      [403, { error: "not-proven" }, "refused"],
+      [403, undefined, "refused"],
+      [0, undefined, "unreachable"],
+    ];
+    for (const [status, json, error] of answers) {
+      const { rekey } = renewalCalls(async () => ({ status, json }));
+      const api = { ...server().api, rekey };
+      expect(await renewKeys(api, opened, input)).toEqual({ ok: false, error });
+    }
+  });
+
   it("renews every key under the same session and signs the renewal into the audit log", async () => {
     const s = server();
     const renewed = await renewKeys(s.api, opened, { ...input, companyId: company });

@@ -8,6 +8,7 @@ import { readInvitation } from "./account/invite-page.tsx";
 import { readDeviceLink } from "./account/unlock-page.tsx";
 import { App } from "./app.tsx";
 import { createNavigation, type Navigation, takeStartFragment } from "./navigation.ts";
+import { createCutShort } from "./session/cut-short.ts";
 import type { Session } from "./session/session.ts";
 
 // The gate tests never reach the server; a pairing page would see it as unreachable
@@ -40,6 +41,8 @@ const fakeSession = (state: { opened?: boolean; device?: boolean }) => {
     // No passkey set up on this device (K-707)
     passkey: { offered: () => undefined, thisDevice: () => undefined },
     setLockAfter: () => {},
+    lockAfter: () => 600_000,
+    cutShort: createCutShort(),
     // One company: the home is the one on screen (K-605)
     companies: {
       activeId: () => (opened() ? "home" : undefined),

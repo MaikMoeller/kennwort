@@ -27,6 +27,7 @@ import {
   type Trust,
 } from "@kennwort/core";
 import { createSignal } from "solid-js";
+import { type Writing, writing } from "../session/closing.ts";
 import type { Vault } from "../vaults/vaults.ts";
 import { withPulled, withSynced } from "./device-merge.ts";
 import { entryFiles } from "./entry-files.ts";
@@ -45,15 +46,17 @@ import {
 import { holdsUnknown, storedIn, unreadyIn } from "./entry-shown.ts";
 import { entryTrash, isExpired, isTrashed } from "./entry-trash.ts";
 import { entryWrites } from "./entry-writes.ts";
-import { lockedSince } from "./locked.ts";
+import { lockedSince, ownAccount } from "./locked.ts";
 
-export type ServerFor = (token: string, vaultId: Uint8Array) => SyncServer;
+/** `signal` ends the requests of a write the lock does not wait for any longer */
+export type ServerFor = (token: string, vaultId: Uint8Array, signal?: AbortSignal) => SyncServer;
 
 /** The sync server of the app: same origin, the session's token */
 export const httpServerFor =
   (send: typeof fetch = fetch): ServerFor =>
-  (token, vaultId) => {
-    const connection: Connection = { fetch: send, baseUrl: "", token };
+  (token, vaultId, signal) => {
+    const until: typeof fetch = (input, init) => send(input, { ...init, signal: signal ?? null });
+    const connection: Connection = { fetch: signal ? until : send, baseUrl: "", token };
     return httpServer(connection, vaultId);
   };
 
@@ -137,10 +140,10 @@ const vaultSync = (deps: {
 }) => {
   const { session, serverOf, update } = deps;
   /** The vault's sync context and server as things are now; nothing while locked */
-  const openOf = (state: VaultState) => {
+  const openOf = (state: VaultState, write?: Writing) => {
     const trust = deps.trust();
     const ctx = trust && contextOf(session, state.vault, trust);
-    const server = ctx && serverOf(state.vault, ctx);
+    const server = ctx && serverOf(state.vault, ctx, undefined, write);
     return ctx && server ? { ctx, server } : undefined;
   };
 
@@ -162,16 +165,27 @@ const vaultSync = (deps: {
     return pulled;
   };
 
-  /** Syncs the device a change makes of the vault's state, and keeps what the sync left */
+  /**
+   * Syncs the device a change makes of the vault's state, and keeps what the sync left. A lock
+   * meanwhile leaves it two seconds (closing.ts)
+   */
   const syncDevice: SyncDevice = async (state, change) => {
-    const open = openOf(state);
+    const opened = session.opened();
+    return opened ? writing(opened, (write) => syncWhile(write, state, change)) : "locked";
+  };
+  const syncWhile = async (
+    write: Writing,
+    state: VaultState,
+    change: (device: Device) => Device,
+  ): ReturnType<SyncDevice> => {
+    const open = openOf(state, write);
     if (!open) return "locked";
     const { ctx, server } = open;
     const queued = change(state.device);
     // The very device that is sent: withSynced knows the ops it took by their identity
     update(state.vault.idText, (s) => ({ ...s, device: queued }));
-    const synced = await sync(queued, server, ctx).catch(() => undefined);
-    if (!synced) return "unreachable";
+    const synced = await sync(queued, server, ctx, write.ended).catch(() => undefined);
+    if (!synced) return write.ended() ? "locked" : "unreachable";
     update(state.vault.idText, (s) => ({
       ...s,
       device: withSynced(s.device, queued, synced.device, ctx.now),
@@ -226,7 +240,8 @@ const loadingState = (vault: Vault, before: VaultState | undefined): VaultState 
   loading: before?.loading ?? true,
 });
 
-export const createEntryStore = (serverFor: ServerFor, session: Session, copy?: EntryCopy) => {
+export const createEntryStore = (serverFor: ServerFor, onScreen: Session, copy?: EntryCopy) => {
+  const session = ownAccount(onScreen);
   const [states, setStates] = createSignal<VaultState[]>([]);
   let trust: Trust | undefined;
   /** Only the newest load writes: an older one that ends later would bring back old vaults */
@@ -248,6 +263,7 @@ export const createEntryStore = (serverFor: ServerFor, session: Session, copy?: 
   /** Pulls every vault anew; a vault that does not answer keeps what it had */
   const load = async (vaults: Vault[], checkedBy: Trust) => {
     const mine = ++generation;
+    session.hold();
     trust = checkedBy;
     const before = new Map(all.map((s) => [s.vault.idText, s]));
     // Known at once, so a change made while the vaults still pull has a vault to go to

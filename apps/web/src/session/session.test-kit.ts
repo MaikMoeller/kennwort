@@ -104,6 +104,37 @@ export const fakeApi = (overrides: Partial<Api> = {}) => {
   return api;
 };
 
+/** A clock the test moves by hand; timers fire once their time has come */
+export const fakeClock = () => {
+  const state = { time: 0, next: 0 };
+  const pending = new Map<number, { at: number; run: () => void }>();
+  return {
+    now: () => state.time,
+    schedule: (run: () => void, ms: number) => {
+      state.next += 1;
+      pending.set(state.next, { at: state.time + ms, run });
+      return state.next;
+    },
+    cancel: (timer: unknown) => {
+      pending.delete(timer as number);
+    },
+    /** How many timers are set */
+    waiting: () => pending.size,
+    /** The time passes, but no timer fires: a page the browser froze or held back */
+    freeze: (ms: number) => {
+      state.time += ms;
+    },
+    advance: (ms: number) => {
+      state.time += ms;
+      for (const [id, { at, run }] of [...pending])
+        if (at <= state.time) {
+          pending.delete(id);
+          run();
+        }
+    },
+  };
+};
+
 export const memory = () => {
   const data = new Map<string, string>();
   return {

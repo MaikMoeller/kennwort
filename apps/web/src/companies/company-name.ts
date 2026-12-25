@@ -9,15 +9,11 @@ import {
   type PolicyDeps,
 } from "@kennwort/client/policy/policy.ts";
 import { m } from "@kennwort/ui";
-import { createMemo, createSignal } from "solid-js";
+import { createSignal } from "solid-js";
 import type { Session } from "../session/session.ts";
 
 export const companyName = (session: Pick<Session, "opened">) =>
   session.opened()?.state.companyName ?? m.companies_home();
-
-/** The name for a recovery kit: it stays on the kit when the account locks meanwhile */
-export const createKitCompany = (session: Pick<Session, "opened">) =>
-  createMemo<string | undefined>((held) => (session.opened() ? companyName(session) : held));
 
 /**
  * The name for the kit of someone who just joined: none until the company's policy checked out

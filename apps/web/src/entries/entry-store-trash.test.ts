@@ -1,7 +1,13 @@
 import { createEntryStore, type ServerFor } from "@kennwort/client/entries/entry-store.ts";
 import { TRASH_DAYS } from "@kennwort/client/entries/entry-trash.ts";
 import { loadVaults, newVault } from "@kennwort/client/vaults/vaults.ts";
-import { type EntryRecord, isTombstone, memoryServer, type SyncServer } from "@kennwort/core";
+import {
+  type EntryRecord,
+  encodeBytes,
+  isTombstone,
+  memoryServer,
+  type SyncServer,
+} from "@kennwort/core";
 import { flush } from "solid-js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { memoryKeyValue } from "../offline/key-value.ts";
@@ -61,7 +67,7 @@ const buero = async () => {
   if (!loaded.ok) throw new Error(loaded.error);
   const servers = vaultServer();
   const copy = createLocalCopy(memoryKeyValue());
-  await copy.useAccount("jonas");
+  await copy.useAccount(encodeBytes(w.c.session.opened()?.accountId as Uint8Array));
   const open = async (vaults = loaded.value.vaults, kept?: typeof copy) => {
     const store = createEntryStore(servers.serverFor, w.c.session, kept);
     await store.load(vaults, loaded.value.trust);

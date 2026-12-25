@@ -36,7 +36,7 @@ describe("the kit", () => {
   const show = (print = vi.fn()) => ({
     print,
     root: mount(() => (
-      <KitContent keys={keys} company="Fliesen Krüger" onDone={() => {}} print={print} />
+      <KitContent keys={keys} company="Fliesen Krüger" remembered onDone={() => {}} print={print} />
     )),
   });
   const sheet = () => document.querySelector(".kennwort-print");

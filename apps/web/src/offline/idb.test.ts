@@ -15,6 +15,19 @@ describe("the offline copy in IndexedDB", () => {
     expect(await first.get("keys")).toBeUndefined();
   });
 
+  it("writes only while the other keys still hold what they are said to, and says whether it did", async () => {
+    const factory = new IDBFactory();
+    const [here, there] = [indexedDbKeyValue(factory), indexedDbKeyValue(factory)];
+    await here.set("account", "Jonas");
+    expect(await here.set("keys", "1", { account: "Jonas", keys: undefined })).toBe(true);
+    expect(await here.set("keys", "2", { account: "Jonas", keys: undefined })).toBe(false);
+    // Another tab takes the copy over in one step
+    await there.clear({ account: "Anna" });
+    expect(await here.set("keys", "3", { account: "Jonas" })).toBe(false);
+    expect(await here.get("account")).toBe("Anna");
+    expect(await here.get("keys")).toBeUndefined();
+  });
+
   it("keeps nothing and fails nothing without IndexedDB (a private window may have none)", async () => {
     const none = indexedDbKeyValue(undefined);
     await none.set("keys", "ciphertext");

@@ -109,9 +109,9 @@ const accountPart = (store: KeyValue, scope: ReturnType<typeof createCopyScope>)
         undefined,
       ),
     keepKeys: (id: string, stored: Stored) =>
-      scope.forAccount(
+      scope.forAccount<void>(
         id,
-        () => store.set("keys", JSON.stringify(storedToWire(stored))),
+        async () => void (await scope.write("keys", JSON.stringify(storedToWire(stored)))),
         undefined,
       ),
     state: (id: string) => scope.forAccount(id, keptState, undefined),
@@ -128,7 +128,7 @@ const accountPart = (store: KeyValue, scope: ReturnType<typeof createCopyScope>)
           keptExclusively(async () => {
             const kept = merged(await keptState());
             if (!kept) return;
-            await store.set(
+            await scope.write(
               "state",
               JSON.stringify({ counter: kept.counter, sealed: encodeBytes(kept.sealed) }),
             );
@@ -158,36 +158,48 @@ const recordsPart = (store: KeyValue, scope: ReturnType<typeof createCopyScope>)
     /**
      * Keeps each record that is newer than the kept one of its entry, in no older epoch, no entry
      * above a tombstone, and passes the check: the check is P-09's, so a record the device refused
-     * never becomes what it checks against. An answer without records is kept as an empty list
+     * never becomes what it checks against. An answer without records is kept as an empty list. Only
+     * for the account whose records they are: it may have locked and another one opened meanwhile
      */
     keepRecords: (
+      accountIdText: string,
       vaultIdText: string,
       records: EntryRecord[],
       check: (r: EntryRecord) => boolean,
     ) =>
-      scope.forCurrent(async () => {
-        const key = `records:${vaultIdText}`;
-        for (;;) {
-          const text = await store.get(key);
-          const kept = await withOffered(await parsedRecords(parseJson(text)), records, check);
-          if (!kept && (text !== undefined || records.length > 0)) return;
-          const next = await recordsText(kept ?? []);
-          if (deleted.has(vaultIdText)) return;
-          // Another tab may have kept newer records meanwhile: then on top of those
-          if ((await store.get(key)) === text) return store.set(key, next);
-        }
-      }, undefined),
+      scope.forAccount(
+        accountIdText,
+        async () => {
+          const key = `records:${vaultIdText}`;
+          for (;;) {
+            const text = await store.get(key);
+            const kept = await withOffered(await parsedRecords(parseJson(text)), records, check);
+            if (!kept && (text !== undefined || records.length > 0)) return;
+            const next = await recordsText(kept ?? []);
+            if (deleted.has(vaultIdText)) return;
+            if (await scope.write(key, next, { [key]: text })) return;
+            // Another tab kept newer records meanwhile: then on top of those. Otherwise the copy
+            // is another account's by now, or the device keeps nothing more
+            if (!(await scope.holds(accountIdText)) || (await store.get(key)) === text) return;
+          }
+        },
+        undefined,
+      ),
     /**
      * A vault a manager deleted (issue #177), by the checked log that ends with the deletion: its
      * records and the kept answer with its wrapped keys go from this device too. The log stays, as
      * the server serves it: the proof of the deletion
      */
-    forgetVault: (vaultIdText: string) =>
-      scope.forCurrent(async () => {
-        deleted.add(vaultIdText);
-        await store.set(`records:${vaultIdText}`, "[]");
-        await store.set(`read:/api/vaults/${vaultIdText}/keys`, JSON.stringify({ keys: [] }));
-      }, undefined),
+    forgetVault: (accountIdText: string, vaultIdText: string) =>
+      scope.forAccount(
+        accountIdText,
+        async () => {
+          deleted.add(vaultIdText);
+          await scope.write(`records:${vaultIdText}`, "[]");
+          await scope.write(`read:/api/vaults/${vaultIdText}/keys`, JSON.stringify({ keys: [] }));
+        },
+        undefined,
+      ),
   };
 };
 

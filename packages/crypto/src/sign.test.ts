@@ -42,6 +42,16 @@ describe("sign and verify", () => {
     expect(signature[0]).toBe(SIGNATURE_V1);
   });
 
+  it("signs nothing with a key a lock has overwritten (P-03)", () => {
+    const zeros = new Uint8Array(32);
+    expect(() => sign(zeros, "log", "vault-1", 3)).toThrow("signing key is overwritten");
+    // One byte is a key
+    const key = new Uint8Array(32);
+    key[31] = 1;
+    const own = ed25519KeyPair(key);
+    expect(verify(own.publicKey, sign(key, "log"), "log")).toBe(true);
+  });
+
   it("refuses another purpose, other fields, another key or another version", () => {
     expect(verify(jonas.publicKey, signature, "log", "vault-1", 3)).toBe(true);
     expect(verify(jonas.publicKey, signature, "certificate", "vault-1", 3)).toBe(false);

@@ -10,6 +10,7 @@ import {
   type Derive,
   encodeBytes,
   type Keyring,
+  type MemberView,
   mergeStates,
   type Rekeyed,
   rekeyAccount,
@@ -23,7 +24,20 @@ import type { Opened } from "../session/open-account.ts";
 import type { RecoveryApi } from "../session/recovery-api.ts";
 
 export type RenewalApi = Pick<Api, "keys" | "rekey"> & Pick<RecoveryApi, "auditAction">;
-export type RenewalError = "wrong-passphrase" | "unreachable" | "damaged" | "refused" | "conflict";
+export type RenewalError =
+  | "wrong-passphrase"
+  | "unreachable"
+  | "damaged"
+  | "refused"
+  | "conflict"
+  | "unconfirmed";
+
+/**
+ * Whether nobody has confirmed the account yet. Its keys stay until then: the invitation is bound
+ * to them (P-08), and new ones could not be told from a stranger's (P-12)
+ */
+export const isUnconfirmed = (me: Pick<MemberView, "status"> | undefined) =>
+  me?.status === "waiting" || me?.status === "pending" || me?.status === "enrolled";
 
 export type Renewed = {
   /** The account open under its new keys, with the same session */
@@ -43,6 +57,8 @@ export type RenewalInput = {
   /** The company, to sign the renewal into the audit log (P-20); none, no entry */
   companyId?: Uint8Array | undefined;
   derive?: Derive | undefined;
+  /** The account's own row in the members list, as this device checked it (isUnconfirmed) */
+  me: Pick<MemberView, "status"> | undefined;
 };
 
 const ATTEMPTS = 2;
@@ -104,6 +120,7 @@ export const renewKeys = async (
   opened: Opened,
   input: RenewalInput,
 ): Promise<{ ok: true; value: Renewed } | { ok: false; error: RenewalError }> => {
+  if (isUnconfirmed(input.me)) return { ok: false, error: "unconfirmed" };
   for (let tried = 0; tried < ATTEMPTS; tried++) {
     const done = await attempt(api, opened, input);
     if (!done.ok) {

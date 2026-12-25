@@ -174,6 +174,10 @@ const rekeyAccount = (db: Db, now: () => number, notify: Notify) =>
     const keys = db.select().from(accountKeys).where(eq(accountKeys.accountId, accountId)).get();
     if (!keys) return c.json({ error: "not-found" }, 404);
     if (!proven(keys, accountId, parsed.data)) return c.json({ error: "not-proven" }, 403);
+    // Nobody confirmed the first keys yet: the invitation's MAC names them (P-08), and without it
+    // nobody could confirm the account any more
+    if (!keys.certificate && !supersededOf(db, [accountId]).has(accountId))
+      return c.json({ error: "not-confirmed" }, 403);
     if (!fitsHeld(db, accountId, parsed.data)) return c.json({ error: "invalid" }, 400);
     const done = replace(db, now(), accountId, sessionId, parsed.data);
     if (done.stale !== undefined) return c.json({ error: "stale", stateCounter: done.stale }, 409);

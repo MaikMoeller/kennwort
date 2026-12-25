@@ -189,6 +189,11 @@ sign-in with the identity provider, the company name is missing as long as Kennw
 
 Keep the sheet safe and confirm that you have done so. Only then can you continue.
 
+If Kennwort locks before that, the sheet disappears from the screen and is not shown again. Unlock with your
+passphrase and get a new one under [**Settings → Renew keys**](#schlussel-erneuern); an owner or admin then
+confirms your new keys. After an invitation this works only once you have been confirmed. If the sheet warns that
+this device could not remember your account, save it at once: after locking, only the sheet lets you back in.
+
 On a new device, the QR code opens your server's unlock page and fills in the account ID and
 Secret Key; you enter the passphrase yourself. The Recovery Key is not in the code, so a photo
 of it does not open your account.
@@ -333,6 +338,8 @@ If your recovery kit has fallen into the wrong hands, renew all keys of your acc
 keys**. After that, the old sheet, your old Recovery Key and
 everything someone copied with them no longer open anything that is written from now on.
 
+As long as nobody in the company has confirmed you, you cannot renew your keys.
+
 1. Enter your passphrase once more and choose **Renew keys now**. The passphrase
    stays; you get a new Secret Key, a new Recovery Key and new keys.
 2. Kennwort shows your new recovery kit. Print it or save it as a PDF and keep it safe; you can
@@ -445,8 +452,10 @@ desktop at the bottom of the left bar (or Ctrl+L), on the phone with the lock at
 page. An owner sets the time for the whole company under
 **Team → Members → Company policies**, between one and sixty minutes; it applies
 on all devices of all members. The policy is signed with the company key, so the
-server cannot change it. When locking, Kennwort deletes the keys from memory;
-after unlocking you are back on the same page. Reloading the page locks too, because the
+server cannot change it. When locking, Kennwort deletes the keys from memory. A change you saved just
+before has two seconds left to reach the server; what takes longer may be lost. For a change made in
+the editor, Kennwort says so after you unlock, unless the page was reloaded in between.
+After unlocking you are back on the same page. Reloading the page locks too, because the
 keys are only in memory.
 
 ## Install as an app { #als-app-installieren }

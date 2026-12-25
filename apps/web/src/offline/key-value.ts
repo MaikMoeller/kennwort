@@ -5,18 +5,30 @@
  */
 export type KeyValue = {
   get: (key: string) => Promise<string | undefined>;
-  set: (key: string, value: string) => Promise<void>;
-  /** Everything gone, as at logout */
-  clear: () => Promise<void>;
+  /**
+   * Writes the value only while each key in `held` still has the value given there, checked in the
+   * same step: another tab writes to the same store. False when nothing was written.
+   */
+  set: (key: string, value: string, held?: Held) => Promise<boolean>;
+  /** Everything gone, as at logout; `left` is there instead, in the same step */
+  clear: (left?: Record<string, string>) => Promise<void>;
 };
+export type Held = Record<string, string | undefined>;
 
 /** For tests: the same in a Map, which a test can read to see what was kept */
 export const memoryKeyValue = () => {
   const data = new Map<string, string>();
   const store: KeyValue = {
     get: async (key) => data.get(key),
-    set: async (key, value) => void data.set(key, value),
-    clear: async () => data.clear(),
+    set: async (key, value, held = {}) => {
+      if (Object.entries(held).some(([other, has]) => data.get(other) !== has)) return false;
+      data.set(key, value);
+      return true;
+    },
+    clear: async (left = {}) => {
+      data.clear();
+      for (const [key, value] of Object.entries(left)) data.set(key, value);
+    },
   };
   return { ...store, data };
 };

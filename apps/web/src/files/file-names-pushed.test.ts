@@ -14,7 +14,7 @@ it("names the files of every version to the server, also with an offline copy in
   if (!file.ok) throw new Error(file.error);
   await uploadAttachment({ fetch: o.fetch, baseUrl: "", token: "t" }, place, file.value);
   const copy = createLocalCopy(memoryKeyValue());
-  await copy.useAccount("jonas");
+  await copy.useAccount(encodeBytes(o.session.opened()?.accountId as Uint8Array));
   const named: (string[] | undefined)[] = [];
   let conflict = true;
   const serverFor: ServerFor = (token, id) => {
