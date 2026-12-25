@@ -89,6 +89,7 @@ const harness = (answers: Answer[], overrides: Partial<CliDeps> = {}): Harness =
     now: () => 0,
     random: (length) => new Uint8Array(length).fill(3),
     open,
+    host: { env: {}, cwd: "/", uid: 0, replace: async () => "ENOSYS" },
     ...overrides,
   };
   return { deps, out, err, prompts };
@@ -390,7 +391,7 @@ describe("kennwort unlock, lock and logout", () => {
   it("help lists every command", async () => {
     const h = harness([]);
     expect(await run(command("--help"), h.deps)).toBe(0);
-    for (const name of ["login", "unlock", "lock", "search", "get", "logout"])
+    for (const name of ["login", "unlock", "lock", "search", "get", "run", "logout"])
       expect(h.out.join("\n")).toContain(`  ${name}`);
   });
 });

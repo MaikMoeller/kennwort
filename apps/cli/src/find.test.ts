@@ -1,6 +1,6 @@
 import type { ShownEntry, ShownField } from "@kennwort/client/entries/entries.ts";
 import { describe, expect, it } from "vitest";
-import { findEntry, pickField, readField, searchEntries } from "./find.ts";
+import { findEntry, findVault, pickField, pickOnly, readField, searchEntries } from "./find.ts";
 
 const field = (id: string, kind: ShownField["kind"], value: string): ShownField => ({
   id,
@@ -98,6 +98,40 @@ describe("which entry get means", () => {
   });
 });
 
+describe("which vault a reference means", () => {
+  const vaults = new Map([
+    ["v1", "Büro"],
+    ["v2", "Baustelle"],
+    ["v3", "baustelle"],
+    ["v4", undefined],
+    ["v5", "v1"],
+  ]);
+
+  it("is the one with this ID, else the one with this whole name", () => {
+    expect(findVault(vaults, "v1")).toEqual({ ok: true, value: "v1" });
+    expect(findVault(vaults, "buro")).toEqual({ ok: true, value: "v1" });
+    expect(findVault(vaults, "v4")).toEqual({ ok: true, value: "v4" });
+  });
+
+  it("is none when the ID is gone, even if another vault is named like it", () => {
+    const id = "q83vEjRWeJCrze8SNFZ4kA";
+    expect(findVault(new Map([["v-mallory", id]]), id)).toEqual({
+      ok: false,
+      error: "no-such-vault-id",
+    });
+    expect(findVault(new Map([[id, "Büro"]]), id)).toEqual({ ok: true, value: id });
+  });
+
+  it("is none for a part of a name, and never picked between two", () => {
+    expect(findVault(vaults, "Bü")).toEqual({ ok: false, error: "vault-not-found" });
+    expect(findVault(vaults, "Baustelle")).toEqual({
+      ok: false,
+      error: "vault-ambiguous",
+      candidates: ["v2", "v3"],
+    });
+  });
+});
+
 describe("which field get prints", () => {
   it("is the password without --field", () => {
     expect(pickField(datev, undefined)).toEqual({ ok: true, value: datev.fields[1] });
@@ -127,6 +161,17 @@ describe("which field get prints", () => {
     expect(JSON.stringify(pickField(datev, "pin"))).not.toContain("Kupfer");
   });
 
+  it("is the first of several addresses, as an imported login has them", () => {
+    const pages = ["https://a.test", "https://b.test"].map((url, index) => ({
+      ...field(`website-${index}`, "url", url),
+      label: "Website",
+    }));
+    expect(pickField({ ...datev, fields: pages }, "Website")).toEqual({
+      ok: true,
+      value: pages[0],
+    });
+  });
+
   it("gives the current one-time code for a TOTP field, never its key", () => {
     const read = readField(field("totp", "totp", "otpauth://totp/x?secret=JBSWY3DPEHPK3PXP"), 0);
     expect(read).toEqual({ ok: true, value: "282760" });
@@ -144,11 +189,36 @@ describe("which field get prints", () => {
   });
 });
 
+describe("which field a reference of run means", () => {
+  const twins = [
+    { ...field("a", "secret", "1"), label: "PIN" },
+    { ...field("b", "secret", "2"), label: "pin" },
+  ];
+
+  it("is never picked between two of the same name; the ID decides", () => {
+    const both = { ...datev, fields: twins };
+    expect(pickOnly(both, "PIN")).toEqual({
+      ok: false,
+      error: "ambiguous-field",
+      fields: ["a", "b"],
+    });
+    expect(pickOnly(both, "b")).toEqual({ ok: true, value: twins[1] });
+    expect(pickOnly(both, "c")).toEqual({ ok: false, error: "no-field", fields: ["a", "b"] });
+  });
+
+  it("is not picked between two with the same ID either", () => {
+    const same = { ...datev, fields: twins.map((twin) => ({ ...twin, id: "password" })) };
+    expect(pickOnly(same, "password").ok).toBe(false);
+  });
+});
+
 describe("an attached file (#195, P-29)", () => {
   const file = { ...field("attachment:Zm9v", "secret", '{"key":"geheim"}'), label: "Vertrag.pdf" };
   const contract = entry("id-vertrag", "Vertrag", [field("note", "note", "Wartung"), file]);
 
   it("is never what get prints, without a field, by its ID or by its name", () => {
+    for (const ref of [file.id, "vertrag.pdf"])
+      expect(pickOnly(contract, ref)).toEqual({ ok: false, error: "no-field", fields: ["note"] });
     for (const ref of [undefined, file.id, "vertrag.pdf"])
       expect(pickField(contract, ref)).toEqual({ ok: false, error: "no-field", fields: ["note"] });
   });

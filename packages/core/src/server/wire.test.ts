@@ -40,7 +40,14 @@ describe("what every part of the server answers", () => {
     expect(LimitWire.parse(limit)).toEqual(limit);
     needsAllOf(LimitWire, limit);
     refuses(LimitWire, limit, { error: ["other"], limit: ["people", ""] });
-    for (const name of ["vaults", "account-vaults", "versions"])
+    for (const name of [
+      "vaults",
+      "account-vaults",
+      "versions",
+      "attachment-size",
+      "attachments",
+      "open-attachments",
+    ])
       expect(LimitWire.safeParse({ ...limit, limit: name }).success).toBe(true);
   });
 
@@ -78,6 +85,7 @@ describe("what the server says about itself", () => {
       database: { bytes: 0, freeBytes: 0 },
       lastBackupAt: "2026-12-24T00:00:00.000Z",
       companies: 0,
+      attachments: { bytes: 0 },
     };
     const unread = {
       ...status,
@@ -85,6 +93,7 @@ describe("what the server says about itself", () => {
       database: { bytes: null, freeBytes: null },
       lastBackupAt: null,
       companies: null,
+      attachments: { bytes: null },
     };
     expect(OperatorStatusWire.parse(status)).toEqual(status);
     expect(OperatorStatusWire.parse(unread)).toEqual(unread);
@@ -93,6 +102,7 @@ describe("what the server says about itself", () => {
       schema: [{ applied: 0 }, { known: 0 }, { applied: -1, known: 0 }, { applied: 0, known: 0.5 }],
       database: [{ bytes: 0 }, { freeBytes: 0 }],
       companies: [-1, 0.5],
+      attachments: [{}, { bytes: -1 }],
     });
   });
 });

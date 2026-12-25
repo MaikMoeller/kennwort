@@ -80,7 +80,7 @@ describe("the limits in the documentation", () => {
 
   it("docs/verwaltung.md names every limit with its setting and default", () => {
     const docs = read("docs/verwaltung.md");
-    expect(limits).toHaveLength(4);
+    expect(limits).toHaveLength(6);
     for (const name of limits) {
       const value = new RegExp(`${name}: limit\\((\\d[\\d_]*)`).exec(config)?.[1];
       const row = docs.split("\n").find((line) => line.includes(`\`${name}\``)) ?? "";

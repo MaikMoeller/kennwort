@@ -84,6 +84,37 @@ describe("ExportPage", () => {
     expect(root.querySelector("form")).toBeNull();
   });
 
+  it("says before and after the export how many attached files stay behind", async () => {
+    const file = {
+      id: "attachment:AAAA",
+      name: "vertrag.pdf",
+      value: "{}",
+      kind: "secret",
+    } as const;
+    const withFile: EntryContent = { ...entry, fields: [...entry.fields, file] };
+    const vaults = () => [
+      { idText: "buero", name: "Büro", entries: [entry] },
+      { idText: "technik", name: "Technik", entries: [withFile] },
+    ];
+    const root = show(deps({ vaults }).deps);
+    const left = "1 angehängte Datei kommt nicht mit.";
+    expect(root.textContent).toContain(left);
+    const scope = root.querySelector("select") as HTMLSelectElement;
+    const pick = (value: string) => {
+      scope.value = value;
+      scope.dispatchEvent(new Event("change", { bubbles: true }));
+      flush();
+    };
+    pick("buero");
+    expect(root.textContent).not.toContain("kommt nicht mit");
+    pick("technik");
+    choose(root, "csv");
+    input(root, 'input[name="plain-text"]').click();
+    await submit(root);
+    expect(root.textContent).toContain("Export fertig");
+    expect(root.textContent).toContain(left);
+  });
+
   it("offers all vaults or one, and three formats with encrypted JSON first", () => {
     const root = show(deps().deps);
     const options = [...root.querySelectorAll("option")].map((o) => o.textContent);

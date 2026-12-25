@@ -4,6 +4,8 @@
  * stdin is a terminal: a pipe never answers a question, so a script cannot confirm by accident
  * (it says --yes). Prompts go to stderr, so stdout carries only what was asked for.
  */
+import { readSync, writeSync } from "node:fs";
+
 export type Typing = { text: string; state: "typing" | "done" | "aborted" };
 export type Answer =
   | { ok: true; value: string }
@@ -50,7 +52,7 @@ type Input = Pick<
 > & {
   setRawMode?: (mode: boolean) => unknown;
 };
-type Output = Pick<NodeJS.WriteStream, "write">;
+type Output = { write: (text: string) => unknown };
 
 /** What to write so the line shows the prompt and the text: the new characters, or the line anew */
 const echoed = (prompt: string, before: string, after: string) =>
@@ -96,4 +98,46 @@ export const readAll = async (input: AsyncIterable<string | Uint8Array>) => {
   for await (const chunk of input)
     text += typeof chunk === "string" ? chunk : decoder.decode(chunk, { stream: true });
   return text + decoder.decode();
+};
+
+const pause = () => new Promise((resolve) => setTimeout(resolve, 10));
+
+/** One byte from the file; undefined at its end */
+const readByte = async (file: number): Promise<number | undefined> => {
+  const byte = new Uint8Array(1);
+  try {
+    return readSync(file, byte, 0, 1, null) === 1 ? byte[0] : undefined;
+  } catch (error) {
+    // Whoever has the other end may have made the pipe one that does not wait
+    if ((error as { code?: string }).code !== "EAGAIN") throw error;
+    await pause();
+    return readByte(file);
+  }
+};
+
+/**
+ * The first line of the file with its line ending and not a byte more, as a shell's `read` does it: the program that
+ * `kennwort run` starts goes on reading where this stopped.
+ */
+export const readLine = async (file: number) => {
+  const bytes: number[] = [];
+  for (;;) {
+    const byte = await readByte(file);
+    if (byte !== undefined) bytes.push(byte);
+    if (byte === undefined || byte === 0x0a) return new TextDecoder().decode(new Uint8Array(bytes));
+  }
+};
+
+/** Writes all of it at once. A stream would switch the pipe to not waiting, also for the program */
+export const writeNow = (file: number, text: string) => {
+  const bytes = new TextEncoder().encode(text);
+  const done = { bytes: 0 };
+  while (done.bytes < bytes.length) {
+    try {
+      done.bytes += writeSync(file, bytes, done.bytes);
+    } catch (error) {
+      // Full: again. Closed: nobody reads it, which is no reason to stop
+      if ((error as { code?: string }).code !== "EAGAIN") return;
+    }
+  }
 };

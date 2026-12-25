@@ -125,7 +125,10 @@ export const Dialog = (props: DialogProps) => {
       aria-labelledby={`${id}-title`}
       aria-describedby={props.description ? `${id}-description` : undefined}
       data-variant={props.variant ?? "default"}
-      onClose={() => props.onClose()}
+      onClose={() => {
+        // The event comes late: a dialog its owner opened again meanwhile was not closed by anyone
+        if (!dialog?.open) props.onClose();
+      }}
       onKeyDown={(event) => wrapFocus(event, event.currentTarget)}
       class={dialogClass({ size: props.size })}
     >

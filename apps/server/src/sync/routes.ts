@@ -10,15 +10,16 @@
 import {
   ConflictWire,
   DoneWire,
-  EntryRecord,
+  type EntryRecord,
   encodeBytes,
   isSignedBy,
   isTombstone,
   LimitWire,
+  MissingAttachmentsWire,
+  PushedRecord,
   RecordsWire,
   recordToWire,
   VaultIdWire,
-  type WireInput,
 } from "@kennwort/core";
 import { eq } from "drizzle-orm";
 import type { Context } from "hono";
@@ -73,7 +74,8 @@ const audienceOf = (c: Context<TenantEnv>, members: Members) =>
 
 /**
  * Whether the record carries its author's signature, by the key the server holds for the account.
- * Asked of a tombstone only, which makes the server delete: a session alone, a stolen token
+ * Asked only of what makes the server delete, a tombstone or a version that says which files the
+ * entry still has: a session alone, a stolen token
  * without the account's keys, then deletes nothing (P-09). A renewal of the keys ends the
  * account's other sessions (P-12), so whoever writes now signs with the key held now
  */
@@ -88,17 +90,34 @@ const signedByAuthor = (db: Db, record: EntryRecord) => {
   );
 };
 
-type Refused = { current?: EntryRecord | undefined; epoch?: boolean; deleted?: boolean };
+type Refused = {
+  current?: EntryRecord | undefined;
+  epoch?: boolean;
+  missing?: string[];
+  deleted?: boolean;
+};
 /** Why a record was not stored, with the version the server holds */
-const conflictOf = (refused: Refused): WireInput<typeof ConflictWire> => {
+const conflict = (c: Context<TenantEnv>, refused: Refused) => {
   const current = refused.current ? recordToWire(refused.current) : null;
   // A record in another epoch than the log's: an older key may be with someone who left
-  if (refused.epoch) return { error: "epoch", current };
+  if (refused.epoch) return reply(c, ConflictWire, { error: "epoch", current }, 409);
+  // Files it names that are not here whole, or files a tombstone says nothing of (P-29)
+  if (refused.missing)
+    return reply(
+      c,
+      MissingAttachmentsWire,
+      { error: "attachments", missing: refused.missing, current },
+      409,
+    );
   // An entry above a tombstone: what was deleted for good does not come back (P-09)
-  return refused.deleted ? { error: "deleted", current } : { current };
+  return reply(c, ConflictWire, refused.deleted ? { error: "deleted", current } : { current }, 409);
 };
 
-/** Stores the next version of an entry */
+/**
+ * Stores the next version of an entry. A client that knows files names beside it every file the
+ * version names (P-29); that claims and releases files, so like a tombstone it takes its author's
+ * signature
+ */
 const putRecord = ({ db, hub, accounts, now, limits, usage }: SyncDeps) => {
   // A reader or a non-member could only fill the history with versions clients refuse
   const notWriting = (c: Context<TenantEnv>, members: Members) => {
@@ -112,29 +131,33 @@ const putRecord = ({ db, hub, accounts, now, limits, usage }: SyncDeps) => {
       const members = membersIn(db, c, vaultId, now());
       const refused = notWriting(c, members);
       if (refused) return refused;
-      const parsed = EntryRecord.safeParse(body);
+      const parsed = PushedRecord.safeParse(body);
       if (!parsed.success || encodeBytes(parsed.data.vaultId) !== vaultId)
         return refuse(c, "invalid", 400);
+      const { attachments, ...record } = parsed.data;
+      const named = attachments?.map(encodeBytes);
       // Signed as someone else: the client would refuse it anyway, the server does not store it
-      if (encodeBytes(parsed.data.author) !== c.var.session.accountId)
+      if (encodeBytes(record.author) !== c.var.session.accountId)
         return refuse(c, "forbidden", 403);
-      if (isTombstone(parsed.data) && !signedByAuthor(db, parsed.data))
+      if (isTombstone(record) && named?.length) return refuse(c, "invalid", 400);
+      if ((isTombstone(record) || named) && !signedByAuthor(db, record))
         return refuse(c, "forbidden", 403);
       const { companyId } = c.var.session;
       const used = usage.bytes(companyId);
-      const appended = c.var.scope.append(parsed.data, now(), currentEpoch(db, vaultId), {
+      const room = {
         versions: limits.entryVersions,
         bytes: limits.companyBytes - used,
         rewriteBytes: REWRITE_STORAGE_FACTOR * limits.companyBytes - used,
-      });
+      };
+      const appended = c.var.scope.append(record, now(), currentEpoch(db, vaultId), room, named);
       if (!appended) return refuse(c, "not-found", 404);
       if ("limit" in appended) return reply(c, LimitWire, limitReached(appended.limit), 403);
-      if (!appended.stored) return reply(c, ConflictWire, conflictOf(appended), 409);
+      if (!appended.stored) return conflict(c, appended);
       usage.add(companyId, appended.bytes);
       const audience = audienceOf(c, members);
       hub.publish(vaultId, {
-        entryId: encodeBytes(parsed.data.entryId),
-        version: parsed.data.version,
+        entryId: encodeBytes(record.entryId),
+        version: record.version,
         audience,
       });
       // One stream per account serves every vault: an app with many vaults needs no more (P-21)

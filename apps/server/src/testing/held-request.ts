@@ -4,7 +4,10 @@ export const heldRequest = (
   path: string,
   init: { method: string; token: string; body: unknown },
 ) => {
-  const bytes = new TextEncoder().encode(JSON.stringify(init.body));
+  const bytes =
+    init.body instanceof Uint8Array
+      ? init.body
+      : new TextEncoder().encode(JSON.stringify(init.body));
   const gate = Promise.withResolvers<void>();
   const reading = Promise.withResolvers<void>();
   const stream = new ReadableStream(

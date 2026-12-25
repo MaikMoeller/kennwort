@@ -18,6 +18,7 @@ pub enum Refusal {
   NotTheServer,
   Method,
   Header,
+  Body,
   TooLarge,
   Unreachable,
   Unsupported,
@@ -34,6 +35,7 @@ impl Refusal {
       Refusal::NotTheServer => "not-the-server",
       Refusal::Method => "method",
       Refusal::Header => "header",
+      Refusal::Body => "body",
       Refusal::TooLarge => "too-large",
       Refusal::Unreachable => "unreachable",
       Refusal::Unsupported => "unsupported",
@@ -55,6 +57,11 @@ const HEADERS: [&str; 5] = [
 ];
 /// Far above the largest JSON the API takes (an import of many entries), well below memory trouble
 pub const MAX_BODY: usize = 32 * 1024 * 1024;
+
+/// A sealed chunk of an attached file (docs/sicherheitsdesign.md, F-16): 1 MiB and what sealing adds
+pub const MAX_CHUNK: usize = 1024 * 1024 + 41;
+/// The same as base64url without padding, as it crosses the IPC
+pub const MAX_CHUNK_TEXT: usize = (MAX_CHUNK * 4).div_ceil(3);
 
 fn is_local(url: &Url) -> bool {
   url.host_str().is_some_and(|host| LOCAL.contains(&host))
@@ -100,6 +107,48 @@ pub fn request_url(origin: &str, path: &str) -> Result<Url, Refusal> {
     return Err(Refusal::NotTheServer);
   }
   Ok(url)
+}
+
+/// Bytes as the API writes them: base64url without padding (packages/core, sync/bytes.ts)
+fn is_base64url(text: &str) -> bool {
+  text.len() % 4 != 1
+    && text.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+}
+
+/// An ID: 16 bytes
+fn is_id(text: &str) -> bool {
+  text.len() == 22 && is_base64url(text)
+}
+
+fn is_index(text: &str) -> bool {
+  (1..=5).contains(&text.len()) && text.bytes().all(|b| b.is_ascii_digit())
+}
+
+/// Whether the address is that of a chunk of an attached file (P-29), the only bytes that are no
+/// text: a member uploads and reads them, whoever an entry is shared with only reads them
+pub fn is_chunk(method: &str, url: &Url) -> bool {
+  let parts: Vec<&str> = url.path().split('/').skip(1).collect();
+  let route = match parts.as_slice() {
+    ["api", "vaults", vault, "entries", entry, "attachments", file, "chunks", index] => {
+      Some((["PUT", "GET"].contains(&method), [vault, entry, file], index))
+    }
+    ["api", "shared", vault, entry, "attachments", file, "chunks", index] => {
+      Some((method == "GET", [vault, entry, file], index))
+    }
+    _ => None,
+  };
+  url.query().is_none()
+    && route.is_some_and(|(fits, ids, index)| {
+      fits && ids.into_iter().all(|id| is_id(id)) && is_index(index)
+    })
+}
+
+/// A chunk on its way out or in, as base64url: nothing else, and no longer than one can be
+pub fn check_chunk(text: &str) -> Result<(), Refusal> {
+  if text.len() > MAX_CHUNK_TEXT {
+    return Err(Refusal::TooLarge);
+  }
+  is_base64url(text).then_some(()).ok_or(Refusal::Body)
 }
 
 pub fn check_method(method: &str) -> Result<(), Refusal> {
@@ -225,6 +274,48 @@ mod tests {
     ] {
       assert_eq!(check_headers(&header(name, value)), Err(Refusal::Header), "{name}");
     }
+  }
+
+  #[test]
+  fn knows_the_chunks_of_attached_files_and_nothing_else() {
+    let id = "AAAAAAAAAAAAAAAAAAAAA-";
+    let vault = format!("/api/vaults/{id}/entries/{id}/attachments/{id}/chunks");
+    let shared = format!("/api/shared/{id}/{id}/attachments/{id}/chunks");
+    let chunk = |method: &str, path: &str| is_chunk(method, &request_url(SERVER, path).unwrap());
+    for (method, path) in [("PUT", &vault), ("GET", &vault), ("GET", &shared)] {
+      assert!(chunk(method, &format!("{path}/0")), "{method} {path}");
+      assert!(chunk(method, &format!("{path}/26")), "{method} {path}");
+    }
+    for (method, path) in [
+      ("PUT", format!("{shared}/0")),
+      ("POST", format!("{vault}/0")),
+      ("DELETE", format!("{vault}/0")),
+      ("GET", vault.clone()),
+      ("GET", format!("{vault}/")),
+      ("GET", format!("{vault}/x")),
+      ("GET", format!("{vault}/-1")),
+      ("GET", format!("{vault}/123456")),
+      ("GET", format!("{vault}/0/0")),
+      ("GET", format!("{vault}/0?x=1")),
+      ("GET", format!("{vault}/%30")),
+      ("GET", vault.replace(id, "kurz") + "/0"),
+      ("PUT", format!("/api/vaults/{id}/records")),
+      ("GET", format!("/auth/vaults/{id}/entries/{id}/attachments/{id}/chunks/0")),
+    ] {
+      assert!(!chunk(method, &path), "{method} {path}");
+    }
+  }
+
+  #[test]
+  fn takes_a_chunk_only_as_base64url_and_no_longer_than_one_can_be() {
+    for text in ["", "AAAA", "-_-_", "AAA", "AA"] {
+      assert_eq!(check_chunk(text), Ok(()), "{text}");
+    }
+    for text in ["A", "AAAAA", "AA==", "AA+A", "AA/A", "AA A", "AAA\n", "{\"a\"}", "ääää"] {
+      assert_eq!(check_chunk(text), Err(Refusal::Body), "{text}");
+    }
+    assert_eq!(check_chunk(&"A".repeat(MAX_CHUNK_TEXT)), Ok(()));
+    assert_eq!(check_chunk(&"A".repeat(MAX_CHUNK_TEXT + 1)), Err(Refusal::TooLarge));
   }
 
   #[test]

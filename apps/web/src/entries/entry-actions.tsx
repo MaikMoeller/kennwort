@@ -4,11 +4,13 @@
  * list. One place hands the frame its handlers and the dialogs that go with them.
  */
 import type { ShownEntry } from "@kennwort/client/entries/entries.ts";
+import type { FileCarrier } from "@kennwort/client/entries/move-files.ts";
 import type { Navigation } from "../navigation.ts";
 import type { VaultStore } from "../vaults/vault-store.ts";
 import { type createEntries, writableVaults } from "./entries-wiring.tsx";
-import { createMove } from "./entry-move.tsx";
+import type { MoveWatch } from "./entry-move.tsx";
 import { createTrash } from "./entry-trash.tsx";
+import { createMove } from "./move-wiring.tsx";
 
 type Entries = Pick<ReturnType<typeof createEntries>, "trash" | "moveEntries">;
 
@@ -17,10 +19,14 @@ export const createEntryActions = (
   store: VaultStore,
   vaultName: (id: string) => string,
   nav: Navigation,
+  /** Takes attached files along to the target (#195) */
+  carrier?: (watch: MoveWatch) => FileCarrier,
 ) => {
   const trash = createTrash({ ...entries.trash, vaultName }, nav);
   const targets = () => writableVaults(store);
-  const move = createMove({ targets, moveEntries: entries.moveEntries }, nav);
+  const moveEntries = (from: string, ids: string[], to: string, watch?: MoveWatch) =>
+    entries.moveEntries(from, ids, to, watch && carrier?.(watch));
+  const move = createMove({ targets, moveEntries }, nav);
   /** Moving is offered once there is a second vault to write in */
   const movable = () => targets().length > 1;
   return {

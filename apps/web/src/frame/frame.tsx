@@ -9,13 +9,13 @@ import { createToasts, Icon, type Locale, m, Toaster, type Toasts } from "@kennw
 import { Lock } from "@kennwort/ui/icons";
 import type { JSX } from "@solidjs/web";
 import { Match, Show, Switch } from "solid-js";
+import type { FilesView } from "../files/files-wiring.tsx";
 import type { Waiting } from "../members/own-status.ts";
 import type { Navigation } from "../navigation.ts";
 import type { FrameNotifications } from "../notifications/notifications-wiring.tsx";
-import type { ListFilter } from "../routes.ts";
 import { EntryDetail } from "./entry-detail.tsx";
 import type { Saved } from "./entry-detail-parts.tsx";
-import { EntryList } from "./entry-list.tsx";
+import { EntryList, type TrashOfList } from "./entry-list.tsx";
 import type { Bulk } from "./entry-select.tsx";
 import { GeneratorPage, NotFoundPage } from "./pages.tsx";
 import { Rail } from "./rail.tsx";
@@ -90,7 +90,9 @@ type FrameProps = {
   /** Moving an entry to another vault, and what the list does with several entries at once */
   onMoveEntry?: ((entry: ShownEntry) => void) | undefined;
   bulk?: Bulk | undefined;
-  trash?: { count: (filter: ListFilter) => number; open: (filter: ListFilter) => void } | undefined;
+  /** The files attached to an entry (#195) */
+  files?: FilesView | undefined;
+  trash?: TrashOfList | undefined;
   /** A vault link this account cannot open: what shows instead of its entries (K-305) */
   noAccess?: ((vaultId: string) => JSX.Element | undefined) | undefined;
   /** The bell and the page of the notifications (K-602) */
@@ -191,12 +193,7 @@ export const Frame = (props: FrameProps) => {
                       vaultName={props.vaultName}
                       security={Boolean(props.securityPage)}
                       bulk={props.bulk}
-                      trash={
-                        props.trash && {
-                          count: props.trash.count(entries().filter),
-                          onOpen: () => props.trash?.open(entries().filter),
-                        }
-                      }
+                      trash={props.trash}
                     />
                     <EntryDetail
                       entries={props.entries?.()}
@@ -208,6 +205,7 @@ export const Frame = (props: FrameProps) => {
                       onFavorite={props.onFavoriteEntry}
                       onDelete={props.onDeleteEntry}
                       onMove={props.onMoveEntry}
+                      files={props.files}
                       nav={props.nav}
                       filter={entries().filter}
                       selected={entries().entry}

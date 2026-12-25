@@ -5,7 +5,8 @@
  */
 import type { Given, Received } from "@kennwort/client/emergency/emergency.ts";
 import type { OpenedVault } from "@kennwort/client/emergency/open.ts";
-import type { ListedGrant } from "@kennwort/core";
+import { filesOf } from "@kennwort/client/entries/entry-files.ts";
+import { isAttachment, type ListedGrant } from "@kennwort/core";
 import { Badge, Button, m, panelTitleClass, type Toasts } from "@kennwort/ui";
 import { LifeBuoy, ShieldUser } from "@kennwort/ui/icons";
 import type { JSX } from "@solidjs/web";
@@ -118,7 +119,9 @@ const OpenedVaults = (props: { vaults: readonly OpenedVault[]; toasts: Toasts })
               {(entry) => (
                 <li aria-label={entry.content.title}>
                   <p class="px-3.5 pt-2.5 font-medium">{entry.content.title}</p>
-                  <For each={entry.content.fields.filter((f) => f.value !== "")}>
+                  <For
+                    each={entry.content.fields.filter((f) => f.value !== "" && !isAttachment(f))}
+                  >
                     {(field) => (
                       <Field
                         label={field.name}
@@ -126,6 +129,17 @@ const OpenedVaults = (props: { vaults: readonly OpenedVault[]; toasts: Toasts })
                         secret={field.kind === "secret"}
                         toasts={props.toasts}
                       />
+                    )}
+                  </For>
+                  {/* The server hands files to members and shares only (P-14, P-29) */}
+                  <For each={filesOf(entry.content)}>
+                    {(file) => (
+                      <div class="grid min-h-14 content-center gap-0.5 px-4 py-2">
+                        <span translate="no" class="wrap-anywhere">
+                          {file.name}
+                        </span>
+                        <span class="text-xs text-muted-foreground">{m.file_emergency()}</span>
+                      </div>
                     )}
                   </For>
                 </li>

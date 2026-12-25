@@ -1,7 +1,7 @@
 import { createEntryStore, httpServerFor } from "@kennwort/client/entries/entry-store.ts";
 import { createApi } from "@kennwort/client/session/api.ts";
 import { loadVaults } from "@kennwort/client/vaults/vaults.ts";
-import { encodeBytes, idKey, verifyAudit } from "@kennwort/core";
+import { encodeBytes, idKey, isAttachment, verifyAudit } from "@kennwort/core";
 import { describe, expect, it } from "vitest";
 import data from "../demo.json";
 import { rememberDevice } from "../session/device.ts";
@@ -93,7 +93,9 @@ describe("the demo's seed (K-706)", () => {
     // The office Wi-Fi is one, not a login (#271)
     const wifi = entries.entries().find((entry) => entry.content.title === "WLAN Büro");
     expect(wifi?.content.type).toBe("wifi");
-    expect(wifi?.content.fields.map((f) => [f.id, f.value])).toEqual([
+    const [ssid, password, security, ...files] = wifi?.content.fields ?? [];
+    expect(files.map((f) => [isAttachment(f), f.name])).toEqual([[true, "Zugangspunkte.txt"]]);
+    expect([ssid, password, security].map((f) => [f?.id, f?.value])).toEqual([
       ["ssid", "Weber-Buero"],
       ["password", "Heizung-Wasser-Licht-42"],
       ["security", "WPA3"],

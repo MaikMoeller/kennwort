@@ -9,6 +9,7 @@ import type { Db } from "../db/database.ts";
 import {
   accountKeys,
   accounts,
+  attachments,
   auditEvents,
   authUser,
   companies,
@@ -41,12 +42,13 @@ import {
   vaultRequests,
   vaults,
 } from "../db/schema.ts";
+import { dropOpenAttachments } from "../sync/attachment-scope.ts";
 
 export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
-/** A vault with everything in it: records, log, keys, requests and shares */
+/** A vault with everything in it: records, files, log, keys, requests and shares */
 export const eraseVault = (tx: Tx, vaultId: string) => {
-  for (const table of [entryRecords, vaultLog, vaultKeys, vaultRequests, entryShares])
+  for (const table of [entryRecords, attachments, vaultLog, vaultKeys, vaultRequests, entryShares])
     tx.delete(table).where(eq(table.vaultId, vaultId)).run();
   tx.delete(vaults).where(eq(vaults.id, vaultId)).run();
 };
@@ -55,9 +57,10 @@ export const eraseVault = (tx: Tx, vaultId: string) => {
  * Everything personal of an account: the sign-in (Better Auth's user with its sessions and
  * passkeys, the sign-in key, challenges, failures), devices, push addresses, notifications, the
  * identity provider's person, the sealed key block and state, wrapped root and recovery keys, the
- * recovery deposit, emergency access, one-time links, invitations it made or was given, requests,
- * shares to it and vault keys wrapped to it. Its public keys and certificates stay
- * (`keepPublic`) while the company does: the logs and records it signed must still verify.
+ * recovery deposit, emergency access, one-time links, uploads no entry claimed, invitations it
+ * made or was given, requests, shares to it and vault keys wrapped to it. Its public keys and
+ * certificates stay (`keepPublic`) while the company does: the logs and records it signed must
+ * still verify.
  */
 export const eraseAccount = (tx: Tx, accountId: string, keepPublic: boolean) => {
   // Its sessions, passkeys and Better Auth sign-in go with the user (on delete cascade)
@@ -87,6 +90,7 @@ export const eraseAccount = (tx: Tx, accountId: string, keepPublic: boolean) => 
       .where(or(eq(table.grantor, accountId), eq(table.grantee, accountId)))
       .run();
   tx.delete(oneTimeLinks).where(eq(oneTimeLinks.createdBy, accountId)).run();
+  dropOpenAttachments(tx, accountId);
   // The invitation that brought it in (its label names the person) and the open ones it made; an
   // accepted one it made stays, its label names the colleague it invited
   tx.delete(invitations)

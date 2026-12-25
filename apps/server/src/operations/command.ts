@@ -3,7 +3,8 @@
  * (the image has no shell and no curl), `status` for the operator (#197), `backup <file>` while the
  * server runs, `verify <file>` for a backup at any time (#188), `restore <file>` while the server
  * is stopped. Each reads only the settings it needs, so a
- * backup needs no auth secret.
+ * backup needs no auth secret. `copy <file>` is what the server itself starts for its automatic
+ * backups (backup-process.ts): `backup` without the note of the time, which the server writes.
  */
 import { z } from "zod";
 import type { Log } from "../log.ts";
@@ -16,16 +17,20 @@ export type Command =
   | { kind: "health" }
   | { kind: "status" }
   | { kind: "backup"; file: string }
+  | { kind: "copy"; file: string }
   | { kind: "restore"; file: string }
   | { kind: "verify"; file: string }
   | { kind: "usage" };
+
+const FILE_COMMANDS = ["backup", "copy", "restore", "verify"] as const;
+const isFileCommand = (name: string): name is (typeof FILE_COMMANDS)[number] =>
+  (FILE_COMMANDS as readonly string[]).includes(name);
 
 export const parseCommand = (args: readonly string[]): Command => {
   const [name, file, ...rest] = args;
   if (name === undefined) return { kind: "serve" };
   if ((name === "health" || name === "status") && file === undefined) return { kind: name };
-  if ((name === "backup" || name === "restore" || name === "verify") && file && rest.length === 0)
-    return { kind: name, file };
+  if (isFileCommand(name) && file && rest.length === 0) return { kind: name, file };
   return { kind: "usage" };
 };
 
@@ -103,12 +108,12 @@ const status = async (port: string, token: string | undefined, deps: OperationDe
   return 0;
 };
 
-const backup = (database: string, file: string, deps: OperationDeps) => {
+const backup = (database: string, file: string, deps: OperationDeps, note = true) => {
   const result = backupDatabase(database, file);
   if (!result.ok) deps.log("error", "backup failed", { reason: result.error });
   else {
     deps.log("info", "backup written", { file, bytes: result.value.bytes });
-    if (!recordBackup(database, deps.now())) deps.log("warn", "backup time not noted");
+    if (note && !recordBackup(database, deps.now())) deps.log("warn", "backup time not noted");
   }
   return result.ok ? 0 : 1;
 };
@@ -144,6 +149,7 @@ export const runCommand = async (
   if (command.kind === "health") return health(port, deps);
   if (command.kind === "status") return status(port, settings.data.KENNWORT_OPERATOR_TOKEN, deps);
   if (command.kind === "backup") return backup(database, command.file, deps);
+  if (command.kind === "copy") return backup(database, command.file, deps, false);
   if (command.kind === "verify") return verify(command.file, deps);
   const result = restoreDatabase(command.file, database, { now: deps.now });
   if (!result.ok) deps.log("error", "restore failed", { reason: result.error });

@@ -57,6 +57,9 @@ const filterPath = (filter: ListFilter) =>
       ? `/vaults/${encodeURIComponent(filter.id)}`
       : `/${filter.kind}`;
 
+/** The address of a list says all of its filter; every navigation makes the filter's object anew */
+export const sameFilter = (a: ListFilter, b: ListFilter) => filterPath(a) === filterPath(b);
+
 export const routePath = (route: Route): string => {
   if (route.page === "invite") return `/invite/${encodeURIComponent(route.id)}`;
   if (route.page === "secret") return `/s/${encodeURIComponent(route.id)}`;

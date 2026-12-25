@@ -69,7 +69,7 @@ Mitteilungen (Zähler als Badge rechts neben dem Symbol), jeder Punkt mit seinem
 wie in der Tab-Leiste am Handy; die Rail ist so breit, wie der längste Name braucht. Unten abgesetzt „Sperren“
 (Tooltip „Strg+L“, Strg/Cmd+L sperrt überall) und „Konto“ (Tooltip: wessen); in einem niedrigen Fenster (unter 512 px)
 rücken die Punkte zusammen; reicht auch das nicht, scrollen die oberen, „Sperren“ und „Konto“ bleiben stehen, und
-ein Schatten am Rand zeigt, solange dahinter noch etwas ist (`scroll-hint`). Tooltips zeigen nur, was nicht schon dasteht · Seitenleiste (232 px,
+ein Schatten am Rand zeigt, solange dahinter noch etwas ist (`scroll-hint`). Tooltips zeigen nur, was nicht schon dasteht, in einer Zeile, und verdecken keinen Knopf der nächsten Zeile · Seitenleiste (232 px,
 ab `lg`) mit Firma (ihr signierter Name, umbrechend; ohne einen „Eigene Firma“, nie Demodaten), „Alle Einträge“, „Favoriten“, „Zum Ändern“, „Mit mir geteilt“ (sobald jemand
 etwas geteilt hat), Tresoren (der persönliche zuerst, geteilte mit Users-Icon und Zahl der Personen), unten der
 Hinweis zur Verschlüsselung · Liste (340 px, unter `xl` 312 px, damit dem Eintrag neben der Rail genug Platz bleibt) mit Titel, Suche (`/`; bei jedem geöffneten Tresor, auch dem persönlichen, rechts
@@ -86,6 +86,19 @@ als Ghost-Icon-Knöpfe mit Tooltip; eine Adresse, die sich mit `http`/`https` ö
 und – sobald der Bereich mindestens 768 px breit ist (Container-Query, nicht die Fensterbreite) –
 rechts Zugriff und Verlauf.
 
+**Dateien am Eintrag** (vor dem Verlauf): eine Karte „Dateien“ wie die Felder, eine Zeile je Datei mit
+Icon nach der Endung, dem ganzen Namen (bricht um, wird nie gekürzt: jede Endung bleibt sichtbar) und
+klein der Größe; rechts die Icon-Knöpfe Ansehen (nur, wo es eine Vorschau geben kann),
+Herunterladen und Löschen. Was hochlädt, steht als eigene Zeile darunter: der Schritt in Worten, ein schmaler
+Balken in `--primary`, Abbrechen. Scheitert etwas, steht der Grund in `--danger` in derselben Zeile,
+beim Hochladen mit „noch einmal versuchen“. Unten „Datei hinzufügen“ (Ghost-Knopf mit Büroklammer) und klein die
+Grenze; zieht man Dateien darüber, bekommt die Karte einen gestrichelten Rahmen auf `--muted` und sagt „Dateien hier ablegen“.
+Offline sind die Knöpfe grau, und die Karte sagt warum. Wer nur liest, sieht die Karte nur, wenn es
+Dateien gibt. Die Vorschau ist ein Dialog `lg`: ein Bild als Standbild, eingepasst, oder
+reiner Text in Geist Mono; nie eine Seite, kein PDF. Löschen fragt (`sm`, `destructive`) und nennt die 30 Tage; so lange steht die Datei
+darunter unter „Frühere Dateien“, mit Datum und ohne Löschen. Kannte jemand, der gegangen ist, eine Datei, sagt ihre
+Zeile „zum Ändern“ und bekommt einen Haken zum Abhaken. Am Handy rücken mehr als zwei Knöpfe unter den Namen.
+
 **Eintrag löschen**: „Löschen …“ fragt in einem Dialog `sm` (`destructive`, „Abbrechen“ hat den
 Fokus) und legt den Eintrag in den Papierkorb seines Tresors. Unter der Liste eines Tresors und
 unter „Alle Einträge“ steht dann, als Ghost-Knopf in `--muted-foreground` mit Papierkorb-Icon,
@@ -96,8 +109,10 @@ noch einmal fragt). Wer nur liest, sieht auch den Papierkorb nicht.
 **Eintrag verschieben**: ein Dialog `md` mit dem Titel des Eintrags (oder „N Einträge
 verschieben“), einem Satz dazu, was Verschieben heißt, der Auswahl „Ziel-Tresor“ und „Verschieben“
 als Hauptaktion; nicht `destructive`, der Eintrag bleibt erhalten. Gelingt nur ein Teil, nennt der
-Dialog statt der Auswahl die Einträge, die jetzt in beiden Tresoren stehen oder nicht verschoben
-sind (`role="status"`), mit „Schließen“; gelingt nichts, bleibt die Auswahl mit dem Grund darunter.
+Dialog statt der Auswahl die Einträge, die jetzt in beiden Tresoren stehen, nicht verschoben
+sind oder im alten Tresor inzwischen fehlten (`role="status"`), mit „Schließen“; blieb ein Eintrag wegen seiner Dateien stehen, sagt ein Satz je Grund
+warum. Solange Dateien mitgehen, steht der Name der aktuellen über den Knöpfen; „Abbrechen“, Esc und × beenden das, und
+der Dialog bleibt mit „Wird abgebrochen“, bis er weiß, ob im Ziel etwas liegen blieb. Dann nennt er Tresor und Eintrag. Gibt es einen Eintrag im alten Tresor nicht mehr und hat der Ziel-Tresor ihn nicht bestätigt, bleibt der Dialog auch bei Esc und × offen, mit „Noch einmal versuchen“ und „Trotzdem schließen“. Gelingt nichts, bleibt die Auswahl mit dem Grund darunter.
 
 **Mehrere Einträge**: „Auswählen“ (Ghost-Knopf neben „Neu“, mit `aria-pressed`, dann „Fertig“)
 macht aus der Liste eine Liste von Checkboxen; was die Person nicht ändern darf, ist ausgegraut.

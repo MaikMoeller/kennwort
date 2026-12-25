@@ -146,6 +146,43 @@ If two devices changed the same field at the same time, the value that does not 
 to the earlier values of the entry; of these, Kennwort shows secret fields under
 **Earlier passwords**.
 
+## Files { #dateien }
+
+An entry can hold files: the photo of a distribution board, a certificate, a list of ports. They are under
+**Files** in the entry. **Add file** opens your device's file picker, on the phone with photos and
+camera too; on the computer you can also drop files onto the entry. Each may have up to 25 MiB, all files of
+the company together 1 GiB unless your [operator](verwaltung.md#grenzen) set another limit.
+
+Your device encrypts the file, uploads it whole and only then writes it into the entry. So an entry never
+names a file that is not there. While it uploads, the entry shows how far it is; you can cancel until it is
+being saved in the entry. If the
+connection breaks, the file stays in the list with the reason, and trying again goes on
+where it stopped. Locking Kennwort or closing the window ends an upload.
+
+- **Looking at a file** works for images (PNG, JPEG, WebP, GIF, shown as a still picture) and plain text, right in
+  Kennwort. Everything else, PDF, SVG and HTML included, you can only download: showing them would mean
+  letting a file someone else attached run its own content inside Kennwort. What a file is, Kennwort reads from its content, not from its
+  name; if the two do not fit, it shows nothing.
+- **Downloading** hands you the file only once your device has the whole of it and has checked it. If the server
+  changed, swapped or shortened it, Kennwort says so and gives you nothing of it. Characters that hide a
+  file's real ending are taken out of its name. A downloaded file lies unencrypted on your device; open it only if you
+  trust whoever attached it.
+- **Deleting** a file takes it out of the entry on all devices. The server deletes it for good 30 days later.
+  Whoever has downloaded it keeps it. Until then the entry lists it under **Earlier files** with the date, and
+  every member of the vault can still open it there.
+- **Ticking off**: when someone leaves, the files they could read are marked [to change](#zum-andern) like passwords. A
+  contract cannot be changed: the check mark in the file's row says that it may stay as it is, for this file
+  only.
+
+Whoever may edit the entry may attach and delete files; whoever may read it, also through a
+[share](#einen-einzelnen-eintrag-teilen), can open them. The search finds an entry by its files' names, not by
+what is in them.
+
+Files need the connection to the server: they are not in the copy for reading
+[without a connection](konto.md#ohne-verbindung). [Emergency access](konto.md#notfallzugriff) shows which files an
+entry has but cannot open them. The extension and the command line do not show files. A
+[handover](handwerk.md) leaves files out and says so.
+
 ## Deleting an entry { #einen-eintrag-loschen }
 
 **⋯ → Delete …** in the entry asks for confirmation and then puts it in the **Trash** of its vault.
@@ -184,15 +221,28 @@ there.
   members. Change it at the service if that matters.
 - The earlier versions on the server go with the old entry; the earlier passwords are
   in the entry itself and come along.
+- [Files](#dateien) come along: Kennwort opens each one, encrypts it anew for the other vault and uploads it, so
+  keep it open until then. The entry leaves the old vault only once all of them are in the new one. If a file cannot be opened,
+  the storage is full, the connection breaks, someone changes the entry meanwhile or you cancel, the entry stays where it was with
+  all its files, and the dialog says why. With more than ten files, a placeholder with only the entry's title lies in the
+  other vault's trash meanwhile. If Kennwort cannot delete it after a move that broke off, the dialog says where to look for it.
+  Files deleted before do not come along.
 
 Moving is available as soon as you may edit in at least two vaults. Kennwort first creates the
 entry in the new vault and only then deletes it in the old one. If creating it fails, everything stays
 as it was. If deleting it in the old vault fails, for example because the server is not answering
 at the moment, the dialog names the entries: they are then in both vaults, and Kennwort does not catch up on
-the deletion by itself. Delete them in the old vault if you no longer need them there.
+the deletion by itself. The same goes if someone changed an entry there at that very moment: compare the two, then
+delete the one you no longer need.
 
 If someone else changes the entry in the old vault while you are moving it, that change
-is lost with the deletion.
+is lost with the deletion. An entry with files is checked for that once more after its files are uploaded.
+If someone else, or you on another device, deletes the entry there for good or
+moves it to another vault at that moment, the dialog names it. Your copy stays in the new vault, as it could
+be the only one left: check whether you need it, or have it twice. Files that were not copied by then are
+gone with the old entry; the dialog says that too. If the new vault cannot take such an entry at that moment, for example
+without a connection, the dialog stays open and offers to try again. Its content may then be nowhere else, so
+do not close the dialog or lock Kennwort before it has arrived.
 
 ### Several entries at once { #mehrere-eintrage-auf-einmal }
 
@@ -242,7 +292,7 @@ The note about someone who has left is set by the device that changes the vault 
 they leave ([When someone leaves](tresore.md#wenn-jemand-geht)), and after that by every
 device that changes an entry from the time before they left. It is stored encrypted in the entry
 itself, all members see it, and it is kept through every other change. Each field
-drops out of it as soon as its value changes; with the last field, the note disappears.
+drops out of it as soon as its value changes, a [file](#dateien) also when you tick it off; with the last field, the note disappears.
 It names a PIN or a TOTP key just like a password.
 
 Kennwort checks the passwords of logins and Wi-Fi and the passphrase of an SSH key. A

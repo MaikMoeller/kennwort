@@ -69,7 +69,7 @@ export const Tooltip = (props: TooltipProps) => {
         onPointerLeave={leave}
         popover="manual"
         role="tooltip"
-        class="rounded-md bg-primary px-2 py-1 text-xs text-primary-foreground shadow-md"
+        class="w-max max-w-xs rounded-md bg-primary px-2 py-1 text-xs text-primary-foreground shadow-md"
         style={anchoredBelow(id)}
       >
         {props.text}

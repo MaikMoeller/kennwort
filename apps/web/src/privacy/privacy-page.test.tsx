@@ -58,6 +58,11 @@ describe("PrivacyPage", () => {
   it("says what the server keeps and what it never sees", () => {
     const { root } = show();
     expect(root.querySelector("h1")?.textContent).toBe("Datenschutz");
+    // Attached files, as docs/datenschutz.md has them (#195)
+    const items = [...root.querySelectorAll("li")].map((li) => li.textContent ?? "");
+    const files = items.find((text) => text.startsWith("Dateien"));
+    for (const part of ["nur verschlüsselt", "aufgerundete Größe", "wann hochgeladen", "entfernt"])
+      expect(files).toContain(part);
     const lists = [...root.querySelectorAll("ul")].map((ul) => ul.getAttribute("aria-label"));
     expect(lists).toEqual(["Was der Server speichert", "Was der Server nie sieht"]);
     expect(root.textContent).toContain(

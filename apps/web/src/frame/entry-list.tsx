@@ -22,7 +22,7 @@ import { createMemo, createSignal, For, Show } from "solid-js";
 import { shownEntries, toChangeCount } from "../filter.ts";
 import type { Waiting } from "../members/own-status.ts";
 import type { Navigation } from "../navigation.ts";
-import { type ListFilter, routePath } from "../routes.ts";
+import { type ListFilter, routePath, sameFilter } from "../routes.ts";
 import { CopyList } from "./entry-copy.tsx";
 import { createRows } from "./entry-rows.tsx";
 import { type Bulk, SelectList, SelectToggle, selectable } from "./entry-select.tsx";
@@ -192,20 +192,27 @@ const Rows = (props: {
   </Show>
 );
 
+/** The trash of a list (issue 176): how many entries it holds and how to open it */
+export type TrashOfList = {
+  count: (filter: ListFilter) => number;
+  open: (filter: ListFilter) => void;
+};
+
 /** „Papierkorb · N“ under the list, while the trash of the list holds anything (issue 176) */
-const TrashLink = (props: { trash?: { count: number; onOpen: () => void } | undefined }) => (
-  <Show when={props.trash && props.trash.count > 0 ? props.trash : undefined}>
-    {(trash) => (
+const TrashLink = (props: { trash?: TrashOfList | undefined; filter: ListFilter }) => {
+  const count = createMemo(() => props.trash?.count(props.filter) ?? 0);
+  return (
+    <Show when={count() > 0}>
       <Button
         variant="ghost"
         class="mt-2 h-11 w-full justify-start gap-2 px-2 text-muted-foreground md:h-8"
-        onClick={() => trash().onOpen()}
+        onClick={() => props.trash?.open(props.filter)}
       >
-        <Icon icon={Trash2} /> {m.trash_open({ count: trash().count })}
+        <Icon icon={Trash2} /> {m.trash_open({ count: count() })}
       </Button>
-    )}
-  </Show>
-);
+    </Show>
+  );
+};
 
 /** The search and, for an open vault, the way to its people beside it (#274) */
 const SearchRow = (props: {
@@ -253,8 +260,7 @@ export const EntryList = (props: {
   covered?: boolean | undefined;
   /** Whether the security overview is there to link to, as a chip below lg */
   security?: boolean | undefined;
-  /** The trash of this list (issue 176): how many entries it holds and how to open it */
-  trash?: { count: number; onOpen: () => void } | undefined;
+  trash?: TrashOfList | undefined;
   /** What can be done with several entries at once (issue 176); none offline and in the demo */
   bulk?: Bulk | undefined;
   /** An owner's first steps instead of „Keine Einträge“, while there is no entry at all (#179) */
@@ -265,7 +271,11 @@ export const EntryList = (props: {
   const [search, setSearch] = createSignal("");
   const [selecting, setSelecting] = createSignal(false);
   const all = () => props.entries ?? [];
-  const shown = createMemo(() => shownEntries(all(), props.filter, search()));
+  // Opening an entry makes the filter's object anew. Kept while it says the same, it does not make
+  // the list go through all entries again, nor the choice of a vault set its value, which has the
+  // browser place the whole page once more
+  const filter = createMemo(() => props.filter, { equals: sameFilter });
+  const shown = createMemo(() => shownEntries(all(), filter(), search()));
   const row = createRows((id) => props.vaultName?.(id) ?? m.vaults_unnamed());
   const items = createMemo(() => shown().map(row));
   return (
@@ -284,9 +294,9 @@ export const EntryList = (props: {
           <h1
             id="list-title"
             class="min-w-0 flex-1 truncate text-[28px] font-semibold md:text-[15px]"
-            title={listTitle(props.filter, props.vaults)}
+            title={listTitle(filter(), props.vaults)}
           >
-            {listTitle(props.filter, props.vaults)}
+            {listTitle(filter(), props.vaults)}
           </h1>
           <Show when={props.bulk}>
             <SelectToggle
@@ -305,7 +315,7 @@ export const EntryList = (props: {
         </div>
         <SearchRow
           nav={props.nav}
-          filter={props.filter}
+          filter={filter()}
           vaults={props.vaults}
           search={search()}
           onSearch={setSearch}
@@ -313,7 +323,7 @@ export const EntryList = (props: {
         />
         <Filters
           nav={props.nav}
-          filter={props.filter}
+          filter={filter()}
           chips={chips(all(), props.security === true)}
           vaults={props.vaults}
         />
@@ -331,19 +341,19 @@ export const EntryList = (props: {
           }
         >
           <Rows
-            label={listTitle(props.filter, props.vaults)}
+            label={listTitle(filter(), props.vaults)}
             entries={shown()}
             items={items()}
             selected={props.selected}
             onOpen={(id) =>
-              props.nav.go(routePath({ page: "entries", filter: props.filter, entry: id }))
+              props.nav.go(routePath({ page: "entries", filter: filter(), entry: id }))
             }
             bulk={selecting() ? props.bulk : undefined}
             onDone={() => setSelecting(false)}
             toasts={props.toasts}
           />
         </Show>
-        <TrashLink trash={props.trash} />
+        <TrashLink trash={props.trash} filter={filter()} />
       </div>
     </section>
   );

@@ -545,6 +545,9 @@ Playwright's Firefox and WebKit, which stands in for Safari, and each take the b
   The same applies to the one-time code in a field that the page marks for it. Only the path of the
   messages between the frames is mimicked.
 
+The same run checks one part of the web app that every engine does in its own way: that a long list
+keeps its rows and the scroll position in place (`e2e/engines/long-list.spec.ts`).
+
 In CI both engines run side by side. What works only in the real browser – installing the
 extension, the menu and bar as real extension pages, the keyboard shortcut in Firefox and Safari,
 Firefox on an Android device, Safari on a Mac – is not checked by these tests; that remains

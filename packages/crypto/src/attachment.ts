@@ -89,6 +89,7 @@ export const sealAttachmentWith = (
     const part = padded.subarray(start, start + ATTACHMENT_CHUNK_LENGTH);
     return sealWithNonce(key, nonce, part, chunkPlace(place, id, index, nonces.length));
   });
+  padded.fill(0);
   return { secret: { id, key, digest: digestOf(chunks), size: plaintext.length }, chunks };
 };
 
@@ -122,7 +123,7 @@ const fits = (size: number, chunks: readonly Uint8Array[]) =>
 /**
  * The whole file, or an error and no byte of it: the plaintext leaves this function only once every
  * chunk has passed and all that follows the file is zero. Memory is taken only for a length the
- * chunks at hand really have.
+ * chunks at hand really have. The copies made on the way are overwritten, on an error the file too.
  */
 export const openAttachment = (
   secret: AttachmentSecret,
@@ -132,11 +133,16 @@ export const openAttachment = (
   if (!fits(secret.size, chunks)) return err("wrong-size");
   if (!constantTimeEqual(digestOf(chunks), secret.digest)) return err("wrong-digest");
   const padded = new Uint8Array(attachmentLength(secret.size));
+  const refuse = (error: AttachmentOpenError) => {
+    padded.fill(0);
+    return err(error);
+  };
   for (const [index, chunk] of chunks.entries()) {
     const opened = open(secret.key, chunk, chunkPlace(place, secret.id, index, chunks.length));
-    if (!opened.ok) return err("not-authentic");
+    if (!opened.ok) return refuse("not-authentic");
     padded.set(opened.value, index * ATTACHMENT_CHUNK_LENGTH);
+    opened.value.fill(0);
   }
-  if (padded.subarray(secret.size).some((byte) => byte !== 0)) return err("wrong-padding");
+  if (padded.subarray(secret.size).some((byte) => byte !== 0)) return refuse("wrong-padding");
   return ok(padded.subarray(0, secret.size));
 };

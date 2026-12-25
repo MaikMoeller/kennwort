@@ -135,8 +135,10 @@ These are fixed:
 - **Requests**: at most 2 MiB per request, on every route and also without signing in. The
   server rejects more with `413`; with `docker/Caddyfile`, Caddy already does not pass more on.
 - **Entries**: at most 1 MiB per version of an entry, measured by the request as it is
-  transmitted; the encrypted content itself may thus have around 780 KB. Files do not belong
-  in an entry.
+  transmitted; the encrypted content itself may thus have around 780 KB. Attached files do not count
+  here, they have limits of their own.
+- **Uploads of files**: at most 20 per account that no entry names yet; whatever no entry names within
+  24 hours of its announcement is deleted.
 - **Audit events** that an account signs itself (export, recovery, key change,
   emergency access): at most 1,000 per account in 24 hours.
 - **Renewing keys**: Whoever renews their account keys ([Renew keys](konto.md#schlussel-erneuern)) sends
@@ -156,9 +158,24 @@ Adjustable per server, as an environment variable ([Installation](installation.m
 | Vaults created by one account | `KENNWORT_LIMIT_VAULTS_PER_ACCOUNT` | 200 |
 | Versions per entry | `KENNWORT_LIMIT_VERSIONS` | 1,000 |
 | Storage for entries per company, in MiB | `KENNWORT_LIMIT_STORAGE_MB` | 1,024 |
+| Size of one attached file, in MiB | `KENNWORT_LIMIT_ATTACHMENT_MB` | 25 |
+| Storage for attached files per company, in MiB | `KENNWORT_LIMIT_ATTACHMENT_STORAGE_MB` | 1,024 |
 
 Every limit is a whole number from 1 up. Storage counts the encrypted data and signatures of all
 versions of all entries of the company. The personal vault of each member counts toward the vaults.
+
+[Files attached to entries](eintraege.md#dateien) count apart from the
+entries, with their padded length (at most 6.25 % more than the file, at least 4 KiB), from the moment an upload is announced.
+Uploads that no entry names yet can reserve at most a quarter of this storage per account, but always one
+file of the largest size, and at most 20 at a time; a cancelled upload gives its room back at once, one that broke off after 24 hours.
+A file removed from an entry counts until the server deletes it 30 days later. If someone saves the entry in the meantime with an
+older app that does not know files yet, the file stays until an up-to-date app saves the entry again, and then for another 30 days. Deleting the entry permanently
+deletes its files at once. The apps attach at most 25 MiB, even if you set the limit higher.
+
+The database file does not shrink when files or entries are deleted: SQLite uses the free space again for new
+data. A backup does not contain the free space. Plan the disk for it: the limit times the number of
+companies, the same again for each backup kept, and beside the database for up to three copies from
+[updates](updates.md).
 
 When a limit is reached, the server refuses, and the app says which one it is: when saving
 an entry (too large, too many versions, storage full) and when creating a vault. When storage is full, a refused change stays on the device
@@ -214,15 +231,17 @@ docker compose exec kennwort /app/kennwort-server status    # Podman: podman exe
 {
   "version": "1.2.3",
   "startedAt": "2026-12-11T08:00:00.000Z",
-  "schema": { "applied": 29, "known": 29 },
+  "schema": { "applied": 33, "known": 33 },
   "database": { "bytes": 1437696, "freeBytes": 62741278720 },
   "lastBackupAt": "2026-12-10T03:00:00.000Z",
-  "companies": 2
+  "companies": 2,
+  "attachments": { "bytes": 268435456 }
 }
 ```
 
 If `schema.applied` differs from `known`, the database does not match the server's version
-([Updates](updates.md)); `lastBackupAt` is `null` as long as no backup has ever run. The command asks
+([Updates](updates.md)); `lastBackupAt` is `null` as long as no backup has ever run. `attachments.bytes`
+is what the attached files of all companies take, with padding and removed ones. The command asks
 `GET /operator/status` on the server itself with the token as `Authorization: Bearer …`;
 monitoring in the same container network can do the same.
 

@@ -174,12 +174,15 @@ describe("EntryList: the rows there are", () => {
     const [entries, setEntries] = createSignal<ShownEntry[]>(
       ["Aral", "Baumarkt", "Bauhof"].map((title) => expiring(title, "")),
     );
+    const counted: ListFilter[] = [];
+    const count = (filter: ListFilter) => counted.push(filter);
     const root = document.createElement("div");
     document.body.append(root);
     dispose = render(
       () => (
         <EntryList
           nav={createNavigation(window)}
+          trash={{ count, open: () => {} }}
           filter={route().filter}
           selected={route().selected}
           toasts={createToasts()}
@@ -193,6 +196,7 @@ describe("EntryList: the rows there are", () => {
       root,
       setRoute,
       setEntries,
+      counted,
       rows: () => [...root.querySelectorAll('[role="option"]')],
     };
   };
@@ -211,6 +215,16 @@ describe("EntryList: the rows there are", () => {
     flush();
     expect(rows()[1]).toBe(baumarkt);
     expect(baumarkt?.getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("are not looked through again when an entry opens, but in another list (#292)", () => {
+    const { setRoute, counted } = shownList();
+    setRoute({ filter: { kind: "all" }, selected: "Aral" });
+    flush();
+    expect(counted).toEqual([{ kind: "all" }]);
+    setRoute({ filter: { kind: "vault", id: "v" }, selected: "Aral" });
+    flush();
+    expect(counted).toEqual([{ kind: "all" }, { kind: "vault", id: "v" }]);
   });
 
   it("stay after a sync that gives every entry anew, but for the entry that changed", () => {

@@ -23,6 +23,7 @@ import type { JSX } from "@solidjs/web";
 import { For, Show } from "solid-js";
 import { shownDay } from "../entries/expiry-text.ts";
 import { sharingPassword } from "../entries/to-change.ts";
+import type { FilesView } from "../files/files-wiring.tsx";
 import type { Navigation } from "../navigation.ts";
 import { type ListFilter, routePath } from "../routes.ts";
 import {
@@ -105,6 +106,7 @@ const Detail = (props: {
   onDelete?: (() => void) | undefined;
   onMove?: (() => void) | undefined;
   onFavorite?: (() => Promise<Saved> | undefined) | undefined;
+  files?: FilesView | undefined;
 }) => (
   <div
     class={
@@ -174,6 +176,7 @@ const Detail = (props: {
           }
         </For>
       </Card>
+      {props.files?.(props.entry, props.toasts)}
       <HistoryCard entry={props.entry} toasts={props.toasts} />
     </div>
     <Show when={props.entry.access.length > 0 || props.entry.changedAt > 0}>
@@ -212,6 +215,8 @@ export const EntryDetail = (props: {
   onMove?: ((entry: ShownEntry) => void) | undefined;
   /** Marks an entry of a vault this account may edit as a favorite, or no longer (K-306 part 5) */
   onFavorite?: ((entry: ShownEntry) => Promise<Saved>) | undefined;
+  /** The files attached to the entry, and attaching one (#195) */
+  files?: FilesView | undefined;
   /** The inline editor, shown in this pane instead of the entry while it is open */
   editor?: (() => JSX.Element) | undefined;
 }) => {
@@ -273,6 +278,7 @@ const Shown = (
             others={props.others}
             nav={props.nav}
             toasts={props.toasts}
+            files={props.files}
             vaultName={props.vaultName ?? (() => m.vaults_unnamed())}
             onEdit={
               props.onEdit && found.editable !== false ? () => props.onEdit?.(found) : undefined

@@ -53,6 +53,8 @@ export const createSharing = (api: ShareApi & StateDeps, session: Session, keys:
   return {
     load: (loaded: Loaded) => shared.load(loaded.trust, loaded.people),
     entries: () => shared.entries().map(shownShared),
+    /** The same with their content, for the files attached to them (P-29) */
+    stored: shared.entries,
     start: (entry: ShownEntry) => setSharing(entry),
     dialog,
   };

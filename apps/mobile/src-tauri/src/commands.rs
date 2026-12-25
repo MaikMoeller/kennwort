@@ -52,7 +52,9 @@ pub async fn server_fetch<R: Runtime>(
 ) -> Result<ApiResponse, &'static str> {
   let origin = data_dir(&app).ok().and_then(|dir| read_origin(&dir));
   let native = native_request(origin.as_deref(), request).map_err(Refusal::code)?;
-  send(&app, native).await.and_then(checked_response).map_err(Refusal::code)
+  let binary = native.binary;
+  let answer = send(&app, native).await;
+  answer.and_then(|answer| checked_response(answer, binary)).map_err(Refusal::code)
 }
 
 /// The next stream's number; Kotlin keys its open connections by it

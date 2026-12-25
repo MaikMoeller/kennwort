@@ -44,8 +44,8 @@ const joined = (
 ): AuditStretch => {
   const [first] = events;
   if (stretch.problem || !first) return { ...stretch, events };
-  const found = verifyAuditPart(part, check);
-  if (found.problem) return { ...stretch, events, problem: found.problem };
+  const problem = verifyAuditPart(part, check);
+  if (problem) return { ...stretch, events, problem };
   // Of all lines, not only the new ones: the people may be loaded anew since, and a key known now, or
   // one left out that signed a line here
   const unknown = events

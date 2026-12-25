@@ -32,6 +32,7 @@ import { createSignal } from "solid-js";
 import type { OpenAccount } from "../session/open-account.ts";
 import type { Vault } from "../vaults/vaults.ts";
 import { withPulled, withSynced } from "./device-merge.ts";
+import { entryFiles } from "./entry-files.ts";
 import { entryImport } from "./entry-import.ts";
 import { entryLive } from "./entry-live.ts";
 import { entryMove } from "./entry-move.ts";
@@ -60,7 +61,8 @@ export type VaultState = {
 };
 /**
  * rotation-due: someone left and the vault key is not rotated yet, so nothing is written (P-11).
- * too-large, versions, storage: the server's limits (#181); the change stays queued
+ * too-large, versions, storage: the server's limits (#181); missing-file: a file the change adds is
+ * not on the server (P-29); the change stays queued
  */
 export type SaveError =
   | "locked"
@@ -76,15 +78,24 @@ export type SyncChange = (
   change: (device: Device) => Device,
 ) => Promise<{ ok: true; value: Device } | { ok: false; error: SaveError }>;
 /**
- * Queues a change to several entries in one sync; gives the device, the entries still queued and
- * the limit of the server that kept one of them queued, if any (#181)
+ * Queues a change to several entries in one sync; gives the device, the entries still queued, those
+ * whose change ended without a write of this device and the limit of the server that kept one of them
+ * queued, if any (#181)
  */
 export type SyncEntries = (
   vaultIdText: string,
   entryIds: readonly Uint8Array[],
   change: (device: Device) => Device,
 ) => Promise<
-  | { ok: true; value: { device: Device; unsaved: Uint8Array[]; limit?: PushRefusal } }
+  | {
+      ok: true;
+      value: {
+        device: Device;
+        unsaved: Uint8Array[];
+        settled: readonly Uint8Array[];
+        limit?: PushRefusal;
+      };
+    }
   | { ok: false; error: SaveError }
 >;
 
@@ -131,8 +142,8 @@ const keeping = (server: SyncServer, keep: (records: EntryRecord[]) => void): Sy
     keep(records);
     return records;
   },
-  push: async (record) => {
-    const result = await server.push(record);
+  push: async (record, attachments) => {
+    const result = await server.push(record, attachments);
     if (result.ok) keep([record]);
     return result;
   },
@@ -243,10 +254,10 @@ const entrySyncs = (deps: {
     if (state.vault.log.rotationDue) return { ok: false, error: "rotation-due" };
     const done = await syncDevice(state, change);
     if (typeof done === "string") return { ok: false, error: done };
-    const { device, limit } = done.synced;
+    const { device, limit, settled = [] } = done.synced;
     const queued = new Set(device.queue.map((op) => idKey(op.entryId)));
     const unsaved = entryIds.filter((id) => queued.has(idKey(id)));
-    return { ok: true, value: { device, unsaved, ...(limit ? { limit } : {}) } };
+    return { ok: true, value: { device, unsaved, settled, ...(limit ? { limit } : {}) } };
   };
 
   /** Queues a change to one entry and syncs it at once; it stays queued if the server failed */
@@ -361,11 +372,12 @@ export const createEntryStore = (serverFor: ServerFor, session: Session, copy?: 
     trashed,
     refresh,
     ...entryWrites(syncChange, current, update),
+    ...entryFiles(syncChange, current, update),
     ...entryImport(syncEntries, current, update),
     ...entryRotation({ current, states, pullNow, syncDevice }),
     ...entryResave({ current, pullNow, syncDevice, serverNow }),
     ...entryLive({ states: () => all, current, pullNow }),
-    ...entryMove(syncEntries, current, update),
+    ...entryMove({ syncEntries, current, update, pullNow }),
     entries,
     incomplete,
     refused,

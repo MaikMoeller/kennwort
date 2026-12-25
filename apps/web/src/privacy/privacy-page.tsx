@@ -131,6 +131,7 @@ export const PrivacyPage = (props: PrivacyPageProps) => {
               m.privacy_stored_account(),
               m.privacy_stored_keys(),
               m.privacy_stored_vaults(),
+              m.privacy_stored_files(),
               m.privacy_stored_devices(),
               m.privacy_stored_notifications(),
               m.privacy_stored_audit(),

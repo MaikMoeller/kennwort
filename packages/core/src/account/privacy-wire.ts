@@ -128,6 +128,17 @@ export const PrivacyExportWire = z.object({
       acceptedAt: time.nullable(),
     }),
   ),
+  attachments: z.array(
+    z.object({
+      id,
+      vaultId: id,
+      entryId: id,
+      length: z.number(),
+      createdAt: time,
+      claimedAt: time.nullable(),
+      releasedAt: time.nullable(),
+    }),
+  ),
   audit: z.array(
     z.object({ seq: z.number(), time, actor: id, action: z.string(), subject: z.string() }),
   ),

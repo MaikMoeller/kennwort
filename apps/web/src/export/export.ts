@@ -13,6 +13,7 @@ import {
   exportSubject,
   exportVaults,
   flatCarries,
+  isAttachment,
   KDBX_EXPORT_ARGON2,
   type MemberView,
   writeBitwardenCsv,
@@ -101,7 +102,7 @@ export type ExportDeps = {
 };
 
 export type ExportOutcome =
-  | { ok: true; count: number; name: string }
+  | { ok: true; count: number; files: number; name: string }
   | { ok: false; error: "empty" | "refused" | "failed" };
 
 /** The file, or `failed` if writing it threw: the page must not hang on a broken entry */
@@ -113,6 +114,12 @@ const countIn = (format: ExportFormat, vaults: readonly SourceVault[]) =>
   vaults
     .flatMap((v) => v.entries)
     .filter((entry) => format === "kennwort-json" || flatCarries(entry)).length;
+
+/** The files attached to the entries in the scope: no format carries them, only their entries */
+export const filesLeft = (scope: ExportScope, vaults: readonly SourceVault[]) =>
+  vaultsIn(scope, vaults)
+    .flatMap((v) => v.entries)
+    .flatMap((entry) => entry.fields.filter(isAttachment)).length;
 
 /**
  * Audit first, then the file, then the download; nothing is written if the log refused it or the
@@ -136,5 +143,10 @@ export const runExport = async (
   }
   const name = file.name;
   deps.save(file);
-  return { ok: true, count: countIn(request.format, vaults), name };
+  return {
+    ok: true,
+    count: countIn(request.format, vaults),
+    files: filesLeft(request.scope, vaults),
+    name,
+  };
 };

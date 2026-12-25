@@ -28,7 +28,15 @@ export const RefusedWire = z.object({ error: z.string().min(1) });
 /** A limit of the server that keeps something out (#181), named for the person */
 export const LimitWire = z.object({
   error: z.literal("limit"),
-  limit: z.enum(["vaults", "account-vaults", "versions", "storage"]),
+  limit: z.enum([
+    "vaults",
+    "account-vaults",
+    "versions",
+    "storage",
+    "attachment-size",
+    "attachments",
+    "open-attachments",
+  ]),
 });
 
 /** GET /api/accounts/:accountId, and GET /api/accounts as a list */
@@ -53,4 +61,5 @@ export const OperatorStatusWire = z.object({
   database: z.object({ bytes: count.nullable(), freeBytes: count.nullable() }),
   lastBackupAt: z.string().nullable(),
   companies: count.nullable(),
+  attachments: z.object({ bytes: count.nullable() }),
 });

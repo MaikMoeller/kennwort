@@ -7,6 +7,7 @@ import { and, asc, count, eq, inArray, lt, max, sql } from "drizzle-orm";
 import type { Db } from "../db/database.ts";
 import { entryRecords, entryShares, vaults } from "../db/schema.ts";
 import type { Limits } from "../limits/limits.ts";
+import { settleAttachments } from "./attachment-scope.ts";
 
 type Row = typeof entryRecords.$inferSelect;
 
@@ -39,7 +40,14 @@ const toRecord = (row: Row): EntryRecord =>
 
 export type Appended =
   | { stored: true; bytes: number }
-  | { stored: false; current: EntryRecord | undefined; epoch?: true; deleted?: true }
+  | {
+      stored: false;
+      current: EntryRecord | undefined;
+      epoch?: true;
+      deleted?: true;
+      /** The files it names that the entry does not have whole (settleAttachments) */
+      missing?: string[];
+    }
   | { stored: false; limit: "versions" | "storage" };
 
 /** What a record takes of its company's storage (#181): its ciphertexts and the signature */
@@ -101,6 +109,7 @@ const recordAppender = (
     storedAt: number,
     epoch: number,
     room: { versions: number; bytes: number; rewriteBytes: number },
+    named?: readonly string[],
   ): Appended | undefined => {
     const vaultId = encodeBytes(record.vaultId);
     // A deleted vault keeps no ciphertext, whenever the upload began (issue #177): the route
@@ -138,6 +147,8 @@ const recordAppender = (
       const net = deleting ? bytes - dropped : bytes;
       if (net > 0 && net > (rewrite ? room.rewriteBytes : room.bytes))
         return { stored: false, limit: "storage" };
+      const missing = settleAttachments(tx, { vaultId, entryId }, { named, gone, at: storedAt });
+      if (missing) return { stored: false, current, missing };
       tx.insert(entryRecords).values(toRow(record, storedAt)).run();
       if (!gone) return { stored: true, bytes };
       tx.delete(entryRecords).where(earlier).run();
@@ -195,6 +206,9 @@ export const syncScope = (db: Db, companyId: string) => {
         .all()
         .map(({ row }) => toRecord(row));
     },
+    /** The newest version of one entry */
+    newest: (vaultId: string, entryId: string) =>
+      vault(vaultId) ? latestOf(vaultId, entryId) : undefined,
     /** Every version of one entry, oldest first */
     versions: (vaultId: string, entryId: string) =>
       vault(vaultId)
@@ -211,7 +225,8 @@ export const syncScope = (db: Db, companyId: string) => {
      * epoch (P-11); else names the current one. A tombstone ends the entry (P-09): the versions
      * before it and the entry's shares are dropped, and only another tombstone follows one. `room`
      * is what the limits leave (#181): the most versions of an entry, and the bytes the company
-     * may still store. The rewrite after a key change is taken beyond both, up to `rewriteBytes`
+     * may still store. The rewrite after a key change is taken beyond both, up to `rewriteBytes`.
+     * `named` are the entry's files as the version names them (attachment-scope.ts)
      */
     append: recordAppender(db, vault, latestOf),
   };

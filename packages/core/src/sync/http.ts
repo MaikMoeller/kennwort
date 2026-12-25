@@ -4,7 +4,8 @@
  * record that does not parse is left out, and if the device knew it, pull reports it as missing.
  */
 import { z } from "zod";
-import { LimitWire } from "../server/wire.ts";
+import { LimitWire, type WireInput } from "../server/wire.ts";
+import { MissingAttachmentsWire, type PushedRecord } from "./attachment-wire.ts";
 import { bytes, encodeBytes } from "./bytes.ts";
 import type { SyncServer } from "./memory-server.ts";
 import { ConflictWire, EntryRecord, parseJson, recordToWire } from "./record.ts";
@@ -14,18 +15,20 @@ export type Connection = { fetch: typeof fetch; baseUrl: string; token: string }
 
 /** A limit of the server that keeps this record out (#181) */
 const Limit = LimitWire.extend({ limit: LimitWire.shape.limit.extract(["versions", "storage"]) });
+/** The files alone: what they need uploaded does not depend on a readable current version (P-29) */
+const Missing = MissingAttachmentsWire.omit({ current: true });
 const Change = z.object({ entryId: bytes(16), version: z.number().int().positive() });
 const ParsedChange = z.object({ ok: z.literal(true), value: Change });
 export type LiveEvent = { type: "ready" } | ({ type: "change" } & z.infer<typeof Change>);
 
-const vaultUrl = (connection: Connection, vaultId: Uint8Array) =>
+export const vaultUrl = (connection: Connection, vaultId: Uint8Array) =>
   `${connection.baseUrl}/api/vaults/${encodeBytes(vaultId)}`;
-const authorization = (connection: Connection) => ({
+export const authorization = (connection: Connection) => ({
   authorization: `Bearer ${connection.token}`,
 });
 
 /** Network failures and unexpected statuses reject: the device's state stays as it was */
-const unexpected = (what: string, status: number) => new Error(`${what}: ${status}`); // i18n-ignore
+export const unexpected = (what: string, status: number) => new Error(`${what}: ${status}`); // i18n-ignore
 
 const parsedRecords = (body: unknown) =>
   Array.isArray(body)
@@ -43,11 +46,14 @@ export const httpServer = (connection: Connection, vaultId: Uint8Array): SyncSer
     if (!response.ok) throw unexpected("pull", response.status);
     return parsedRecords(await response.json().catch(() => undefined));
   },
-  push: async (record) => {
+  push: async (record, attachments) => {
     const response = await connection.fetch(`${vaultUrl(connection, vaultId)}/records`, {
       method: "PUT",
       headers: { ...authorization(connection), "content-type": "application/json" },
-      body: JSON.stringify(recordToWire(record)),
+      body: JSON.stringify({
+        ...recordToWire(record),
+        ...(attachments && { attachments: attachments.map(encodeBytes) }),
+      } satisfies WireInput<typeof PushedRecord>),
     });
     if (response.ok) return { ok: true };
     // Too large for the server, or for a proxy in front of it that answers in its own words
@@ -56,6 +62,8 @@ export const httpServer = (connection: Connection, vaultId: Uint8Array): SyncSer
     const limit = Limit.safeParse(response.status === 403 ? body : undefined);
     if (limit.success) return { ok: false, refused: limit.data.limit };
     if (response.status !== 409) throw unexpected("push", response.status);
+    const files = Missing.safeParse(body);
+    if (files.success) return { ok: false, missing: files.data.missing };
     const conflict = ConflictWire.safeParse(body);
     return { ok: false, current: conflict.data?.current ?? undefined };
   },

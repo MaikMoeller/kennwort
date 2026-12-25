@@ -26,6 +26,7 @@ you find the same under **Settings → Privacy**.
 | Push addresses of your devices | Push notifications | yes (a push carries no content) |
 | Notifications: kind, IDs, time, read | the bell in the app | yes, only IDs, no names |
 | Vaults and entries, every version; of a permanently deleted entry only the signed deletion record | Sync between devices and members | no, encrypted; visible are IDs, sizes, times and who wrote |
+| Files attached to entries: the encrypted content; a random ID, vault and entry, the size rounded up, who uploaded them and when, when an entry first named them and when they were removed | Sync between devices and members | no, encrypted; visible are IDs, rounded sizes, times and who uploaded |
 | Membership logs of the vaults | who is a member, signed by the managers | yes |
 | Access requests, shared entries, emergency access, one-time links, invitations | the features behind them | IDs and times; the contents only encrypted; the label of an invitation in plaintext |
 | with OpenID Connect: issuer, `sub` and name at the identity provider | Signing in through the identity provider | yes |
@@ -52,6 +53,7 @@ part of “Download data”; ask the operator for it.
 
 - your passphrase, your Secret Key and your Recovery Key
 - passwords, usernames, addresses, notes and all other contents of your entries
+- the content, name, type and exact size of attached files
 - the names of vaults and entries
 
 The server can read the name of your company and your own. It cannot change either unnoticed,
@@ -92,7 +94,7 @@ to others or read by people at Kennwort.
 Under **Settings → Privacy → Download data** you download everything the server stores about your
 account as a JSON file (access and data portability under Art. 15 and 20
 GDPR). Encrypted data is in it just as the server has it; only a device of your
-account can open it. Not in it are session tokens and other people's data; other accounts appear only
+account can open it. Of files you attached it lists IDs, rounded sizes and times, not the files. Not in it are session tokens and other people's data; other accounts appear only
 with their ID.
 
 Your entries themselves are in the app's encrypted [export](import-export.md), which only a device
@@ -110,7 +112,8 @@ Deleted are:
 - your sign-in key, your encrypted keyring and account state
 - your link to the identity provider, emergency access from and for you, your one-time links,
   open invitations from you and the invitation you came with
-- every vault in which only you are a member, with all entries
+- every vault in which only you are a member, with all entries and attached files
+- uploads of yours that no entry names yet
 
 A manager's device takes you out of shared vaults and changes the key, just
 as when [leaving the company](konto.md#austritt-aus-der-firma). If you are one of the managers of a
@@ -118,11 +121,15 @@ shared vault, your device itself signs and records your leaving beforehand. No p
 take back what you had already decrypted when you deleted your account; the entries you could read appear
 under “To change” for the others.
 
+A file removed from an entry is deleted 30 days later, because earlier versions of the entry still name it. If the entry
+is deleted permanently, its files are deleted at once.
+
 What stays, as long as the company exists:
 
 - your account ID with company, role and the time you left
 - your public keys and certificates, including your signed name: without them the others could no longer check what
   you signed, and every log and every entry of yours would become invalid
+- entries and attached files of yours in shared vaults, until someone there deletes them
 - the company's [audit log](verwaltung.md#protokoll) with your account ID: it is a hash chain and cannot be shortened in
   places without everyone who checks it noticing
 

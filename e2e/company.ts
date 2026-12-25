@@ -28,6 +28,9 @@ export const createVault = async (page: Page, name: string) => {
     const back = page.getByRole("button", { name: "Zurück zu den Tresoren" });
     if (await back.isVisible()) await back.click();
   }
+  // An account just confirmed makes its personal vault by itself, with the same request as below:
+  // only once that is done does the next one name the new vault
+  await expect(nav.getByRole("button", { name: /Persönlich/ })).toBeVisible();
   await nav.getByRole("button", { name: "Neuer Tresor" }).click();
   const dialog = page.getByRole("dialog", { name: "Neuer Tresor" });
   await dialog.getByLabel("Name", { exact: true }).fill(name);

@@ -6,6 +6,7 @@
  */
 import type { LogState, Trust } from "../membership/verify-log.ts";
 import { idKey } from "../membership/verify-log.ts";
+import { pushNaming } from "./attachment-claims.ts";
 import { markForChange, marksOf, settleMarks, withMarks } from "./change-marks.ts";
 import { type EntryContent, mergeContent } from "./content.ts";
 import type { PushRefusal, SyncServer } from "./memory-server.ts";
@@ -40,7 +41,8 @@ export type Exposure = { account: string; at: number; epochs: readonly number[] 
  * A change; base is the version it started from, absent for a new entry. rekey seals it under a
  * new entry key, whatever key a pull brings meanwhile: revoking a share (P-10). exposedTo marks the
  * secrets of the version it replaces "to change" if that version lay in an epoch the person who
- * left could read (P-11). gone writes a tombstone instead of content (P-09)
+ * left could read (P-11). gone writes a tombstone instead of content (P-09). exact writes onto the
+ * version in base and no other: once the entry moved on, or came to be, the change is dropped, not merged
  */
 export type Pending = {
   entryId: Uint8Array;
@@ -48,6 +50,7 @@ export type Pending = {
   content: EntryContent;
   rekey?: true;
   gone?: true;
+  exact?: true;
   exposedTo?: Exposure;
 };
 export type Device = { known: ReadonlyMap<string, Known>; queue: readonly Pending[] };
@@ -175,6 +178,11 @@ export type Pulled = {
   blocked?: "stale-key" | "rotation-due";
   /** A limit of the server kept a change queued (#181): the first one it named */
   limit?: PushRefusal;
+  /**
+   * Entries whose change ended without a version the server confirmed to this device: a tombstone
+   * found there may be anyone's, this device's own too if an earlier answer was lost
+   */
+  settled?: readonly Uint8Array[];
 };
 
 /** The key a record of this epoch was sealed under, if the device holds it; else the current one */
@@ -295,9 +303,11 @@ const refusedAbove = (refused: readonly Refused[], entryId: Uint8Array) =>
 /**
  * Whether a change has nothing left to write. A tombstone: the device does not know the entry,
  * someone else deleted it meanwhile, or took it back out of the trash it was deleted from. Anything
- * else: the entry is gone, and a late change does not bring it back (P-09).
+ * else: the entry is gone, and a late change does not bring it back (P-09). An exact change: the
+ * entry is no longer at the version it was made for.
  */
 const isSettled = (op: Pending, current: Known | undefined) => {
+  if (op.exact && current?.version !== op.base?.version) return true;
   if (!op.gone) return current?.gone === true;
   if (!current) return true;
   const newer = current.version > (op.base?.version ?? 0);
@@ -338,10 +348,10 @@ const pushChange = async (
   let state = start;
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
     const current = state.device.known.get(idKey(op.entryId));
-    if (isSettled(op, current)) return { state, done: true };
+    if (isSettled(op, current)) return { state, done: true, settled: true };
     const version = Math.max(current?.version ?? 0, refusedAbove(state.refused, op.entryId)) + 1;
     const next = nextVersion(op, ctx, current, version);
-    const pushed = await server.push(next.record);
+    const pushed = await pushNaming(server, next.record, next.known.content, current?.content);
     if (pushed.ok) {
       const known = new Map(state.device.known).set(idKey(op.entryId), next.known);
       return { state: { ...state, device: { ...state.device, known } }, done: true };
@@ -368,16 +378,19 @@ export const sync = async (
   const seen = [state.refused];
   const left: Pending[] = [];
   const limits: PushRefusal[] = [];
+  const settled: Uint8Array[] = [];
   for (const op of state.device.queue) {
     const result = await pushChange(state, op, server, ctx, seen);
     state = result.state;
     if (!result.done) left.push(op);
     if (result.limit) limits.push(result.limit);
+    if (result.settled) settled.push(op.entryId);
   }
   const [limit] = limits;
   return {
     device: { ...state.device, queue: left },
     refused: allRefused(seen),
     ...(limit ? { limit } : {}),
+    ...(settled.length > 0 ? { settled } : {}),
   };
 };

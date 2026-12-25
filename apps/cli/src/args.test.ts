@@ -113,4 +113,44 @@ describe("the command line", () => {
       value: { name: "search", query: "-h", options: defaults },
     });
   });
+
+  it("reads run with its files; everything after -- belongs to the program", () => {
+    expect(
+      parseArgs([
+        "run",
+        "--env-file",
+        "a",
+        "-y",
+        "--env-file=b",
+        "--",
+        "psql",
+        "--yes",
+        "--",
+        "-h",
+      ]),
+    ).toEqual({
+      ok: true,
+      value: {
+        name: "run",
+        command: ["psql", "--yes", "--", "-h"],
+        options: { ...defaults, yes: true, envFiles: ["a", "b"] },
+      },
+    });
+  });
+
+  it("wants the program of run after --, and nothing but options before it", () => {
+    for (const argv of [["run"], ["run", "psql"], ["run", "--"], ["run", "--", ""]])
+      expect(parseArgs(argv)).toEqual({
+        ok: false,
+        error: { kind: "missing-program", value: "run" },
+      });
+    expect(parseArgs(["run", "psql", "--", "x"])).toEqual({
+      ok: false,
+      error: { kind: "extra-argument", value: "psql" },
+    });
+    expect(parseArgs(["run", "--env-file", "--", "x"])).toEqual({
+      ok: false,
+      error: { kind: "missing-value", value: "--env-file" },
+    });
+  });
 });

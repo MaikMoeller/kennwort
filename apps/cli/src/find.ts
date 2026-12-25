@@ -1,5 +1,5 @@
 /**
- * Finding entries and fields for `search` and `get` (K-606), on the entries as the client shows
+ * Finding vaults, entries and fields for `search`, `get` and `run` (K-606), on the entries as the client shows
  * them (packages/client, entries.ts). The search looks only at titles, usernames and addresses:
  * a terminal keeps what it printed in its scrollback, and the query lands in the shell's history,
  * so neither secrets nor notes take part, not even the notes the app's own search reads. `get`
@@ -48,9 +48,39 @@ export const findEntry = (entries: readonly ShownEntry[], ref: string): Found =>
     : { ok: false, error: "ambiguous", candidates: named };
 };
 
+export type FoundVault =
+  | { ok: true; value: string }
+  | { ok: false; error: "vault-not-found" | "no-such-vault-id" }
+  | { ok: false; error: "vault-ambiguous"; candidates: string[] };
+
+/**
+ * The vault a reference of `run` means, by its ID or, unless the text is written like an ID
+ * (id.ts), by its whole name; two of the name are not picked from
+ */
+export const findVault = (
+  names: ReadonlyMap<string, string | undefined>,
+  ref: string,
+): FoundVault => {
+  if (names.has(ref)) return { ok: true, value: ref };
+  if (isId(ref)) return { ok: false, error: "no-such-vault-id" };
+  const wanted = folded(ref.trim());
+  const named = [...names].filter(([, name]) => name !== undefined && folded(name) === wanted);
+  const [only, ...others] = named.map(([id]) => id);
+  if (only === undefined) return { ok: false, error: "vault-not-found" };
+  return others.length === 0
+    ? { ok: true, value: only }
+    : { ok: false, error: "vault-ambiguous", candidates: [only, ...others] };
+};
+
 export type Picked =
   | { ok: true; value: ShownField }
-  | { ok: false; error: "no-field"; fields: string[] };
+  | { ok: false; error: "no-field" | "ambiguous-field"; fields: string[] };
+
+const noField = (fields: readonly ShownField[]): Picked => ({
+  ok: false,
+  error: "no-field",
+  fields: fields.map((f) => f.id),
+});
 
 /**
  * The field named by its ID or label; without a name the password, else the first secret field.
@@ -64,9 +94,20 @@ export const pickField = (entry: ShownEntry, ref: string | undefined): Picked =>
     wanted === undefined
       ? (fields.find((f) => f.id === "password") ?? fields.find((f) => f.kind === "secret"))
       : (fields.find((f) => f.id === ref) ?? fields.find((f) => folded(f.label) === wanted));
-  return field
-    ? { ok: true, value: field }
-    : { ok: false, error: "no-field", fields: fields.map((f) => f.id) };
+  return field ? { ok: true, value: field } : noField(fields);
+};
+
+/** The one field with this ID, else with this label, for `run`: two such are named, not picked from */
+export const pickOnly = (entry: ShownEntry, ref: string): Picked => {
+  const wanted = folded(ref.trim());
+  const fields = entry.fields.filter((f) => !isAttachment(f));
+  const byId = fields.filter((f) => f.id === ref);
+  const found = byId.length > 0 ? byId : fields.filter((f) => folded(f.label) === wanted);
+  const [only, ...others] = found;
+  if (!only) return noField(fields);
+  return others.length === 0
+    ? { ok: true, value: only }
+    : { ok: false, error: "ambiguous-field", fields: found.map((f) => f.id) };
 };
 
 /** The field's value to print; for a TOTP field the code of now, never the key */

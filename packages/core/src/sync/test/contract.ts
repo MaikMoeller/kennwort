@@ -8,6 +8,8 @@ import { encodeBytes } from "../bytes.ts";
 import { edit, emptyDevice, pull, sync } from "../device.ts";
 import { type Connection, httpServer, type LiveEvent, watchVault } from "../http.ts";
 import { EntryRecord, recordToWire, sealRecord } from "../record.ts";
+import { attachmentContract } from "./attachment-contract.ts";
+import { attachmentEndContract } from "./attachment-end-contract.ts";
 import { openBuero, postLogEntry } from "./buero.ts";
 import { wireContract } from "./contract-wire.ts";
 import { anna, bank, contextFor, id, jonas, max as maxP, withField } from "./fixtures.ts";
@@ -321,6 +323,8 @@ export const syncContract = (name: string, target: () => Promise<Target>) =>
     it("drops the shares of an entry at its tombstone and takes none for it again", async () =>
       tombstoneEndsShares(await target()));
     wireContract(target);
+    attachmentContract(target);
+    attachmentEndContract(target);
   });
 
 const encodeHex = (bytes: Uint8Array) =>

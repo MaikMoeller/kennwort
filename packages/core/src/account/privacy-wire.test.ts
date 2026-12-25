@@ -63,6 +63,17 @@ const data = {
   invitations: [
     { id: "i", label: "Max", createdBy: "a", accountId: "m", expiresAt: 25, acceptedAt: 26 },
   ],
+  attachments: [
+    {
+      id: "f",
+      vaultId: "v",
+      entryId: "e",
+      length: 28,
+      createdAt: 29,
+      claimedAt: 30,
+      releasedAt: 31,
+    },
+  ],
   audit: [{ seq: 0, time: 27, actor: "a", action: "sign-in-locked", subject: "passphrase" }],
   entries: { export: "/export" },
 };
@@ -113,6 +124,8 @@ const nullable = [
   "invitations.0.createdBy",
   "invitations.0.accountId",
   "invitations.0.acceptedAt",
+  "attachments.0.claimedAt",
+  "attachments.0.releasedAt",
 ];
 
 describe("PrivacyExportWire", () => {

@@ -46,3 +46,17 @@ export const purge = (device: Device, entryId: Uint8Array): Device => {
   };
   return { ...device, queue: [...device.queue.filter((q) => !sameEntry(entryId)(q)), op] };
 };
+
+/**
+ * Deletes the entry for good only while this is its newest version, here and on the server: what
+ * someone wrote to it since is not deleted unseen. After the sync the device knows whether it went.
+ */
+export const purgeVersion = (device: Device, entryId: Uint8Array, version: number): Device =>
+  device.known.get(idKey(entryId))?.version === version
+    ? {
+        ...device,
+        queue: purge(device, entryId).queue.map((op) =>
+          sameEntry(entryId)(op) ? { ...op, exact: true as const } : op,
+        ),
+      }
+    : device;

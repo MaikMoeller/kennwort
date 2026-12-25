@@ -15,10 +15,12 @@ import { PUSH_HOSTS, pushHostAllowed } from "./notifications/push.ts";
 import { loadVapid } from "./notifications/vapid.ts";
 import { createProvider } from "./oidc/provider.ts";
 import { startBackups } from "./operations/auto-backup.ts";
+import { backupInProcess } from "./operations/backup-process.ts";
 import { parseCommand, runCommand } from "./operations/command.ts";
 import { PWNED_LIMIT } from "./pwned/routes.ts";
 import { upstreamRanges } from "./pwned/upstream.ts";
 import { shutdown } from "./shutdown.ts";
+import { startAttachmentSweep } from "./sync/attachment-sweep.ts";
 import { latestRelease } from "./updates/releases.ts";
 import { startUpdateCheck } from "./updates/update-check.ts";
 import { SERVER_VERSION } from "./version.ts";
@@ -141,10 +143,14 @@ const server = Bun.serve({
 log("info", "listening", { port: server.port });
 // Expired challenges and failed sign-ins that no longer count go, now and every hour (#181)
 startSignInSweep({ db, now: Date.now });
+// So do uploads nothing claimed and attached files their entry no longer names (#195)
+startAttachmentSweep({ db, now: Date.now });
 // `docker stop` and Ctrl-C end the server at once and cleanly (#197)
 const stop = shutdown({ server, db, log });
+const ending = new AbortController();
 for (const signal of ["SIGTERM", "SIGINT"] as const)
   process.once(signal, () => {
+    ending.abort();
     stop();
     process.exit(0);
   });
@@ -154,6 +160,7 @@ if (config.value.backup.dir || config.value.backup.maxAgeMs !== undefined)
     db,
     database,
     settings: config.value.backup,
+    backup: backupInProcess({ signal: ending.signal }),
     notify: app.notify,
     now: Date.now,
     startedAt: Date.now(),

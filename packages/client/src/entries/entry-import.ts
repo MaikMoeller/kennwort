@@ -6,7 +6,8 @@
  * moment, so a change waiting in the queue stays in, and refused when the login has another code
  * by then. What the server did not take leaves the queue at once, and a change that waited for
  * such a login before is queued again as it was: an import that stopped must not finish later,
- * behind the person's back, with entries they were told were not imported.
+ * behind the person's back, with entries they were told were not imported. Files attached to an
+ * entry do not come along: they are sealed for the entry they lie in (F-16, #195).
  */
 import {
   addTotp,
@@ -17,6 +18,7 @@ import {
   encodeBytes,
   idKey,
   type PushRefusal,
+  withoutAttachments,
 } from "@kennwort/core";
 import { randomBytes } from "@kennwort/crypto";
 import type { SaveError, SyncEntries, VaultState } from "./entry-store.ts";
@@ -85,7 +87,9 @@ export const entryImport = (
         const id = targets[i];
         if (!id) return d;
         const next =
-          write.kind === "new" ? edit(d, id, write.content) : withCode(d, id, write.totp);
+          write.kind === "new"
+            ? edit(d, id, withoutAttachments(write.content))
+            : withCode(d, id, write.totp);
         if (next !== d) written.push(id);
         return next;
       }, device);

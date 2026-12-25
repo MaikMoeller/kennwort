@@ -1,5 +1,8 @@
+import { mkdtempSync, openSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { firstLine, type Typing, typed } from "./terminal.ts";
+import { firstLine, readLine, type Typing, typed } from "./terminal.ts";
 
 const start: Typing = { text: "", state: "typing" };
 const typeAll = (...chunks: string[]) => chunks.reduce(typed, start);
@@ -47,5 +50,14 @@ describe("the passphrase from stdin", () => {
 
   it("is nothing when stdin is empty", () => {
     expect(firstLine("")).toBeUndefined();
+  });
+
+  it("is read without a byte of what follows, which belongs to the program", async () => {
+    const path = join(mkdtempSync(join(tmpdir(), "kennwort-stdin-")), "stdin");
+    writeFileSync(path, "Büro-Wasser\r\nrest\n");
+    const file = openSync(path, "r");
+    expect(firstLine(await readLine(file))).toBe("Büro-Wasser");
+    expect(readFileSync(file, "utf8")).toBe("rest\n");
+    expect(await readLine(file)).toBe("");
   });
 });

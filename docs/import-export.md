@@ -384,7 +384,7 @@ opens, out of Kennwort – as a backup, for a move or for an auditor.
 
 | Format | For | What is in it | Protection |
 | --- | --- | --- | --- |
-| Encrypted JSON (recommended) | Kennwort itself, as a backup or for another installation | every entry outside the trash, as it is stored: all types and fields, history, tags, favorites, one-time codes and passkeys; for each vault its name | Argon2id and XChaCha20-Poly1305 ([F-13](sicherheitsdesign.md#f-13-verschlusselter-export-v1)) |
+| Encrypted JSON (recommended) | Kennwort itself, as a backup or for another installation | every entry outside the trash, as it is stored but without attached files: all types and fields, history, tags, favorites, one-time codes and passkeys; for each vault its name | Argon2id and XChaCha20-Poly1305 ([F-13](sicherheitsdesign.md#f-13-verschlusselter-export-v1)) |
 | KeePass (KDBX 4) | KeePass 2, KeePassXC and anything that reads KDBX | one group per vault; title, username, password, address, notes, one-time code (`otp`), further addresses (`KP2A_URL`), every other field under its name, secret fields protected, tags, earlier passwords and the expiry date as the entry's expiry (start of the day in UTC) | Argon2id (64 MiB, 3 passes) and ChaCha20 |
 | CSV in Bitwarden's format | other password managers (Bitwarden, Vaultwarden, Proton Pass and all that read Bitwarden's CSV) | columns `folder,favorite,type,name,notes,fields,reprompt,login_uri,login_username,login_password,login_totp`; the folder is the vault, custom fields and the expiry date are in `fields` as `Name: Value` | **none** |
 
@@ -394,6 +394,10 @@ into the other manager right away and delete it afterwards, from Downloads and t
 open it in a spreadsheet: Kennwort writes every value as it is, including a
 password that starts with `=`, so that it stays the same in the move – a spreadsheet
 could read something like that as a formula.
+
+**No format carries [attached files](eintraege.md#dateien).** The page says before and after the export how many
+stay behind. For a complete backup of the company take the [server backup](backup.md), and download single files from
+their entries.
 
 What CSV and KDBX do not know is lost on the way or changes its form: neither knows
 types, so a card or an SSH key becomes a login with custom fields. Bitwarden's CSV knows
@@ -405,7 +409,7 @@ JSON carries passkeys. So for a move to another Kennwort installation, always ta
 ### Importing again { #wieder-importieren }
 
 The encrypted JSON is a format like any other under **Import**: choose “Kennwort (JSON)”,
-the file and its passphrase. Every entry comes back as it was, with all
+the file and its passphrase. Every entry comes back as it was except for attached files, with all
 fields, history, tags and favorites; the name of its vault becomes its folder and optionally a
 tag. The export does not take along “To change” marks after someone left; they name people
 of the old company. A wrong passphrase ends with “The passphrase does not match this export”,

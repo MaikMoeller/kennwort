@@ -7,7 +7,8 @@ import { SETUP_CODE } from "./e2e/setup-code.ts";
 // fill flow's content-script and service-worker code in a harness
 // (apps/extension/harness/engine-harness.ts): the Firefox build in Firefox, the Safari build in
 // WebKit (Playwright's stand-in for Safari), the Chrome build in Chromium for comparison. Ports of their own (server 28110, pages 5177 and 5178),
-// so the suite runs beside `bun run e2e`.
+// so the suite runs beside `bun run e2e`. The web app's long list is here too (#292): which rows an
+// engine skips, and what that does to their places, each decides by itself.
 const executablePath = process.env.CHROMIUM_PATH;
 
 export default defineConfig({

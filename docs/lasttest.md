@@ -120,26 +120,27 @@ The median counts, not the worst value.
 
 ### Results { #ergebnisse-oberflaeche }
 
-Three runs on 25 December 2026 with Chromium 159 on a Linux machine (Intel Xeon, 2.1 GHz, four
-cores), load 2.1 before and 1.1 after. Median, with the worst value in brackets; bold misses its
-target:
+Nine runs on 25 December 2026 with Chromium 159 on a Linux machine (Intel Xeon, 2.1 GHz, four
+cores) with other work running next to them, load between 3 and 6. Median, with the worst value in
+brackets; bold misses its target:
 
 | Measurement | Phone | Computer |
 | --- | --- | --- |
-| Unlock until the list shows | 7,014 ms (9,812) | 1,371 ms (1,592) |
-| Unlock until every entry is there | 10,469 ms (15,291) | 2,717 ms (2,835) |
-| … of it Argon2id | 2,454 ms (3,104) | 507 ms (871) |
-| Search: key press until the result | 69 ms (336) | 17 ms (53) |
-| Search emptied until the full list | 686 ms (982) | 155 ms (230) |
-| Scrolling: longest frame | **233 ms (367)** | 34 ms (50) |
-| Opening an entry | **340 ms (853)** | 75 ms (108) |
-| Offline: start until the passphrase field | 372 ms (408) | 208 ms (230) |
-| Offline: unlock until the list shows | 8,546 ms (11,659) | 1,547 ms (2,004) |
-| Offline: unlock until every entry is there | 12,581 ms (15,392) | 2,682 ms (2,754) |
-| … of it Argon2id | 3,671 ms (3,996) | 710 ms (810) |
+| Unlock until the list shows | 4,373 ms (8,136) | 1,439 ms (1,762) |
+| Unlock until every entry is there | 11,157 ms (13,817) | 2,570 ms (3,042) |
+| … of it Argon2id | 2,575 ms (3,510) | 651 ms (830) |
+| Search: key press until the result | 65 ms (858) | 17 ms (173) |
+| Search emptied until the full list | 349 ms (770) | 90 ms (158) |
+| Scrolling: longest frame | **150 ms (200)** | 17 ms (50) |
+| Opening an entry | 187 ms (389) | 39 ms (63) |
+| Offline: start until the passphrase field | 411 ms (540) | 193 ms (254) |
+| Offline: unlock until the list shows | 6,127 ms (8,634) | 1,333 ms (1,466) |
+| Offline: unlock until every entry is there | 10,915 ms (12,067) | 2,465 ms (2,736) |
+| … of it Argon2id | 2,486 ms (3,147) | 626 ms (657) |
 
-On the computer every target is met. On the phone, scrolling and opening an entry miss theirs, see
-below. The first key press of a search is the slowest (worst value), because it changes the most rows.
+On the computer every target is met. On the phone, scrolling misses its target, see below, and
+opening an entry meets it only just. The first key press of a search is the slowest (worst value),
+because it changes the most rows.
 
 ### Bottlenecks found { #engpaesse-oberflaeche }
 
@@ -161,11 +162,27 @@ the gain, not exact values:
 - Every key press in the search and every opened entry rebuilt all rows of the list. Now a row
   stays as long as it shows the same.
 
-Still open: all 2,000 rows are in the page, although only about a dozen are visible. A trace of
-scrolling shows that the browser spends most of each frame on finding out which rows are visible and
-on their layout. Opening an entry on the phone is also mostly work of the browser itself, not of the
-app's code; which part has not been traced yet. And the signatures of all entries are checked on
-the thread that also draws the page.
+Later, traces of scrolling and of opening an entry showed what the long list itself costs. Nine runs
+before and nine after, taken in turns under the same load (3 to 10):
+
+| Median (worst value) | Phone before | Phone after | Computer before | Computer after |
+| --- | --- | --- | --- | --- |
+| Scrolling: longest frame | 250 ms (300) | 150 ms (200) | 67 ms (133) | 17 ms (50) |
+| Opening an entry | 340 ms (708) | 187 ms (389) | 76 ms (136) | 39 ms (63) |
+| Search emptied until the full list | 602 ms (905) | 349 ms (770) | 164 ms (210) | 90 ms (158) |
+
+- The browser skipped every row far from the screen by itself, and so had to place and watch 2,000
+  boxes in each frame. Now it skips blocks of 16 rows.
+- Every opened entry filtered and sorted all entries again and set every row again. Now only the row
+  that was open and the one that is change.
+- Rows far from the screen have only their text, not their icon. All rows stay in the page, so the
+  browser's own search still finds every entry.
+
+Still open: scrolling on the phone. In the traces its longest frame is mostly a single one in which
+the browser frees memory (55 to 80 ms) while new rows are made; most of the others stay under
+100 ms. Making the rows in smaller portions did not help. The list for choosing several entries still
+draws every row by itself and is not part of this measurement. And the signatures of all entries are
+checked on the thread that also draws the page.
 
 ### Running it yourself { #oberflaeche-selbst-messen }
 

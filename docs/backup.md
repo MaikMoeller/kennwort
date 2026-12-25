@@ -8,7 +8,7 @@ description: >-
 
 # Backups { #backups }
 
-Everything the server knows is in one SQLite file (`/data/kennwort.db` in the image). A backup
+Everything the server knows, attached files included, is in one SQLite file (`/data/kennwort.db` in the image). A backup
 is a copy of this file; the server makes it itself while it is running: at fixed intervals
 or on command.
 
@@ -30,9 +30,14 @@ KENNWORT_BACKUP_DIR=/backups
 The first backup is made one minute after the start, then one per interval, counted from the last
 backup, also across a restart. The files are called `kennwort-<YYYYMMDD>T<hhmmss>Z.db`
 (time in UTC) and are built and checked like those of [`backup`](#backup-von-hand). The server
-deletes only files with exactly this name directly in the directory; everything else there is left alone.
-While a backup is being made, the server briefly answers no requests: a moment with the databases of
-small businesses.
+deletes only files with exactly this name, and its own unfinished ones, directly in the directory;
+everything else there is left alone.
+The server makes them in a process of its own and keeps answering meanwhile; only one runs at a
+time. If the server stops during a backup, the unfinished file goes before the next one.
+
+Every backup is a full copy, attached files included: with 1 GiB of files and seven backups kept, the
+directory needs over 7 GiB, and room for one more while the next is made. On a busy test machine a backup of 5 GiB
+took 12 to 37 seconds. With much more, keep fewer backups there and let a deduplicating tool such as restic keep the history.
 
 The directory belongs on a **different disk** from the database; a backup in the same
 volume survives an error in the database, but not the loss of the volume. The server must
@@ -139,6 +144,7 @@ The backup is encrypted in the same way as the database itself; the server never
 | In the backup | Not in the backup |
 | --- | --- |
 | entries, vault keys and account state, encrypted (XChaCha20-Poly1305, bound to entry, vault and version) | a plaintext entry, a password, a vault name |
+| attached files, encrypted, also removed ones for 30 days | the content, name or type of a file |
 | public keys, certificates with the names of the members, the policy with the company name and the signed member logs | Account Key, Secret Key, passphrase, recovery kit, a private key of an account or of the company |
 | the server's sign-in data: verification values for signing in with a passphrase, passkey credentials (public), current sessions (valid for at most 7 days) | the setup code and the session secret (`KENNWORT_AUTH_SECRET`); those are in the settings, not in the database |
 | notifications, the company's audit log, one-time links (their content encrypted), the VAPID key for web push, the link to the identity provider | – |

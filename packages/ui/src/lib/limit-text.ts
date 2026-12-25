@@ -6,6 +6,7 @@ const TEXTS: Record<PushRefusal, () => string> = {
   "too-large": m.limit_too_large,
   versions: m.limit_versions,
   storage: m.limit_storage,
+  "missing-file": m.limit_missing_file,
 };
 
 /** The text for a save error that is a limit of the server; nothing for any other error */

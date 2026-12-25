@@ -31,7 +31,28 @@ export const VaultsPage = lazyPart(() =>
   import("../vaults/vaults-page.tsx").then((file) => file.VaultsPage),
 );
 
-const pages = [
+/** The files of an entry (#195), with all that seals, uploads, opens and shows one */
+export const FilesCard = lazyPart(() =>
+  import("../files/files-card.tsx").then((file) => file.FilesCard),
+);
+
+/** The dialog that moves entries to another vault (issue 176) */
+export const MoveDialog = lazyPart(() =>
+  import("../entries/entry-move.tsx").then((file) => file.MoveDialog),
+);
+
+/** What takes an entry's files along to another vault */
+export const loadCarry = () =>
+  Promise.all([
+    import("../files/carry.ts"),
+    import("../files/in-worker.ts"),
+    // Imported by the client where it moves entries (entry-move.ts)
+    import("@kennwort/client/entries/move-files.ts"),
+  ]);
+
+const parts = [
+  FilesCard,
+  MoveDialog,
   ImportPage,
   ExportPage,
   AuditSection,
@@ -49,10 +70,11 @@ const pages = [
  */
 export const preloadParts = () =>
   Promise.allSettled([
-    ...pages.map((page) => page.preload()),
+    ...parts.map((part) => part.preload()),
     // The generator's word list and the QR reader (packages/ui generator/make.ts, qr/qr.ts)
     import("@kennwort/core/words"),
     import("jsqr"),
+    loadCarry(),
   ]);
 
 /** Once the first page is on screen and the browser has nothing else to do; Safari has no idle call */

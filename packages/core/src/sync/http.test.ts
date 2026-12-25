@@ -83,6 +83,18 @@ describe("httpServer", () => {
       });
   });
 
+  // P-29: which files to upload does not hang on a version of the server's that does not parse
+  it("names the files the server misses, whatever it says of the current record", async () => {
+    const refused = { error: "attachments", missing: [encodeBytes(id(1))] };
+    for (const current of [undefined, null, { version: 1 }])
+      expect(
+        await httpServer(
+          answering(() => Response.json({ ...refused, current }, { status: 409 })),
+          vaultId,
+        ).push(record(), [id(1)]),
+      ).toEqual({ ok: false, missing: [id(1)] });
+  });
+
   it("leaves out records that do not parse and reads anything but a list as none", async () => {
     const good = recordToWire(record());
     const list = [good, { ...good, version: 0 }, "junk"];
