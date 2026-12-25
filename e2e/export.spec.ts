@@ -46,13 +46,13 @@ test.describe("export", { tag: "@phone" }, () => {
     await page.getByRole("button", { name: "Exportieren" }).click();
     await expect(heading(page, "Exportieren")).toBeVisible();
     await expect(page.getByLabel("Was exportieren")).toHaveValue("all");
-    await expect(page.getByLabel("Verschlüsseltes JSON (empfohlen)")).toBeChecked();
+    await expect(page.getByLabel("Kennwort-Export (verschlüsselt, empfohlen)")).toBeChecked();
     await axe(page);
 
     // CSV first: the page warns that it is plain text
     await page.getByLabel("CSV im Bitwarden-Format (unverschlüsselt)").check();
     await expect(page.getByRole("note")).toContainText("Die CSV-Datei ist nicht verschlüsselt");
-    await page.getByLabel("Verschlüsseltes JSON (empfohlen)").check();
+    await page.getByLabel("Kennwort-Export (verschlüsselt, empfohlen)").check();
 
     await page.getByLabel("Passphrase für die Datei").fill(PASSPHRASE);
     await page.getByLabel("Passphrase wiederholen").fill(PASSPHRASE);
@@ -85,15 +85,15 @@ test.describe("export", { tag: "@phone" }, () => {
     // Back in: Kennwort's own export is an import format, opened with its passphrase
     await settings(page);
     await page.getByRole("button", { name: "Importieren" }).click();
-    await page.getByRole("button", { name: "Kennwort (JSON)", exact: true }).click();
-    await page.getByLabel("Exportdatei (.json) wählen").setInputFiles(file);
+    await page.getByRole("button", { name: "Kennwort-Export", exact: true }).click();
+    await page.getByLabel("Exportdatei (.json oder .kennwort) wählen").setInputFiles(file);
     await page.getByLabel("Passphrase des Exports").fill("falsch");
     await page.getByRole("button", { name: "Export öffnen" }).click();
     await expect(page.getByRole("alert")).toHaveText(
       "Die Passphrase passt nicht zu diesem Export.",
       { timeout: 20_000 },
     );
-    await page.getByLabel("Exportdatei (.json) wählen").setInputFiles(file);
+    await page.getByLabel("Exportdatei (.json oder .kennwort) wählen").setInputFiles(file);
     await page.getByLabel("Passphrase des Exports").fill(PASSPHRASE);
     await page.getByRole("button", { name: "Export öffnen" }).click();
     await expect(page.getByText("1 Eintrag in der Datei")).toBeVisible({ timeout: 20_000 });

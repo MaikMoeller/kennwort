@@ -11,7 +11,7 @@ export type SaveBatch = (
   batch: ImportWrite[],
 ) => Promise<{ ok: true; value: Imported } | { ok: false; error: SaveError }>;
 
-export type ImportOutcome = { imported: number; unsaved: number; error?: SaveError };
+export type ImportOutcome = { imported: number; unsaved: number; error?: SaveError | "stopped" };
 
 /** One sync per batch: small enough for steady progress, large enough not to pull for each entry */
 export const BATCH_SIZE = 25;
@@ -21,10 +21,12 @@ export const runImport = async (
   contents: readonly ImportWrite[],
   onProgress: (written: number) => void,
   size = BATCH_SIZE,
+  signal?: AbortSignal,
 ): Promise<ImportOutcome> => {
   let imported = 0;
   let unsaved = 0;
   for (let start = 0; start < contents.length; start += size) {
+    if (signal?.aborted) return { imported, unsaved: contents.length - imported, error: "stopped" };
     const batch = contents.slice(start, start + size);
     const saved = await save(batch);
     if (!saved.ok) return { imported, unsaved: contents.length - imported, error: saved.error };

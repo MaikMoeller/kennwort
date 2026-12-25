@@ -9,7 +9,7 @@ import {
   writeAuditCsv,
   writeAuditJson,
 } from "@kennwort/core";
-import type { ExportFile } from "../export/export.ts";
+import type { ExportFile } from "../export/export-download.ts";
 import type { AuditFilter } from "./audit-filter.ts";
 
 const TYPES: Record<AuditExportFormat, string> = {

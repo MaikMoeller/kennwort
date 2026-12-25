@@ -840,8 +840,8 @@
   "export_scope": "What to export",
   "export_scope_all": "All vaults",
   "export_format": "Format",
-  "export_format_json": "Encrypted JSON (recommended)",
-  "export_format_json_hint": "For Kennwort, with everything: fields, history, tags, favorites, one-time codes and passkeys. Protected by a passphrase.",
+  "export_format_json": "Kennwort export (encrypted, recommended)",
+  "export_format_json_hint": "For Kennwort, with everything: fields, history, tags, favorites, one-time codes, passkeys and, if you like, files. Protected by a passphrase.",
   "export_format_kdbx": "KeePass (KDBX 4)",
   "export_format_kdbx_hint": "For KeePass, KeePassXC and anything that reads KDBX. Protected by a password; favorites and passkeys stay out.",
   "export_format_csv": "CSV in Bitwarden's format (not encrypted)",
@@ -902,8 +902,8 @@
   "export_done_keep": "Keep the file and its passphrase apart and safe.",
   "export_done_csv": "Delete the CSV file as soon as the other password manager has read it – from Downloads and the trash too.",
   "export_again": "Another export",
-  "import_howto_kennwort_json": "Choose the file Kennwort wrote as encrypted JSON under “Settings” → “Export”, and enter its passphrase.",
-  "import_kennwort_file": "Choose export file (.json)",
+  "import_howto_kennwort_json": "Choose the encrypted file Kennwort wrote under “Settings” → “Export”, and enter its passphrase. Attached files come along if they are in the export.",
+  "import_kennwort_file": "Choose the export file (.json or .kennwort)",
   "import_kennwort_passphrase": "Passphrase of the export",
   "import_kennwort_open": "Open export",
   "import_kennwort_opening": "Decrypting the export …",
@@ -1857,5 +1857,94 @@
   "file_to_change": "to change: replace it or tick it off",
   "file_tick_off": "Tick off {name}: it stays as it is",
   "file_tick_off_short": "Tick off",
-  "file_ticked_off": "{name} is ticked off."
+  "file_ticked_off": "{name} is ticked off.",
+  "export_with_files": [
+    {
+      "declarations": ["input count", "local n = count: plural"],
+      "selectors": ["n"],
+      "match": {
+        "n=one": "Take {count} attached file along ({size})",
+        "n=*": "Take {count} attached files along ({size})"
+      }
+    }
+  ],
+  "export_with_files_hint": "Kennwort loads them from the server for this; with many files that takes a while. The export then ends in .kennwort instead of .json.",
+  "export_files_too_many": "This is too much for one export: more than 1 GiB or 10,000 files do not fit at once. Export the vaults one by one or without files.",
+  "export_files_progress": "File {number} of {of}: {name}",
+  "export_files_stay": "Keep this page open until the export is done.",
+  "export_cancel": "Cancel",
+  "export_error_stopped": "Export canceled. No file was made.",
+  "export_error_unreachable": "The server did not deliver “{file}”. No file was made. Check the connection and try again.",
+  "export_error_no_space": "Your browser does not have enough room for this export. Export the vaults one by one, without files or on a computer.",
+  "export_files_missing": [
+    {
+      "declarations": ["input count", "local n = count: plural"],
+      "selectors": ["n"],
+      "match": {
+        "n=one": "One file is missing from the export:",
+        "n=*": "{count} files are missing from the export:"
+      }
+    }
+  ],
+  "files_missing_item": "{name} ({entry})",
+  "import_files_found": [
+    {
+      "declarations": ["input count", "local n = count: plural"],
+      "selectors": ["n"],
+      "match": {
+        "n=one": "{count} attached file comes along ({size}).",
+        "n=*": "{count} attached files come along ({size})."
+      }
+    }
+  ],
+  "import_files_not_in_file": [
+    {
+      "declarations": ["input count", "local n = count: plural"],
+      "selectors": ["n"],
+      "match": {
+        "n=one": "{count} attached file is missing from this export. Its entry arrives without it.",
+        "n=*": "{count} attached files are missing from this export. Their entries arrive without them."
+      }
+    }
+  ],
+  "import_files_progress": "“{name}” is being encrypted and uploaded. Keep this page open.",
+  "import_files_missing": [
+    {
+      "declarations": ["input count", "local n = count: plural"],
+      "selectors": ["n"],
+      "match": {
+        "n=one": "One file is now missing from its entry:",
+        "n=*": "{count} files are now missing from their entries:"
+      }
+    }
+  ],
+  "import_file_not_in_export": "Not in the export.",
+  "import_file_not_saved": "Uploaded, but not saved in the entry.",
+  "import_stopped": "You canceled the import. If you import the file again, entries already saved are marked as duplicates.",
+  "import_file_stopped": "Canceled before it was this file's turn.",
+  "import_file_unreadable": "The export file could no longer be read at this point.",
+  "import_vendor_kennwort": "Kennwort export",
+  "export_lock_hint": [
+    {
+      "declarations": ["input count", "local n = count: plural"],
+      "selectors": ["n"],
+      "match": {
+        "n=one": "Kennwort locks after one minute without input; the export then stops.",
+        "n=*": "Kennwort locks after {count} minutes without input; the export then stops."
+      }
+    }
+  ],
+  "import_lock_hint": [
+    {
+      "declarations": ["input count", "local n = count: plural"],
+      "selectors": ["n"],
+      "match": {
+        "n=one": "Kennwort locks after one minute without input; the import then stops.",
+        "n=*": "Kennwort locks after {count} minutes without input; the import then stops."
+      }
+    }
+  ],
+  "export_cut_by_lock": "Kennwort locked and stopped the export. No file was made.",
+  "import_cut_by_lock": "Kennwort locked during the import and stopped it. Done: {finished} of {total}. Further entries may lack files. If you import the file again, entries that are there are marked as duplicates; if one lacks files, delete it first.",
+  "import_files_part": "This entry is saved, but not with all its files. Importing again skips it as a duplicate. If you want all the files, delete it and import the file again."
 }

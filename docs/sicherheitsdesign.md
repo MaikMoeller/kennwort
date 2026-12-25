@@ -647,6 +647,32 @@ an error (E-17). Implemented in `packages/core/src/account/biometric-box.ts` (AA
 `packages/crypto/vectors/biometric-box-v1.json` are made without the code they check (AES-GCM and
 SHA-512/256 from `node:crypto`, `generate-biometric-box.ts`).
 
+### F-18 Encrypted export with files v1 { #f-18-verschlusselter-export-mit-dateien-v1 }
+
+```text
+key    = as in F-13, with the label "kennwort/export-archive/v1" and a salt of its own
+head   = "kennwort-archive" (16 bytes, ASCII) ‖ 0x01 ‖ salt (16) ‖ length of index (u32, big-endian)
+index  = F-01(key, content, purpose "export-archive", context 1, salt)
+file   = head ‖ index ‖ chunks of every file (F-16), in the order the index names
+place  = vault ID: the salt, entry ID: 16 zero bytes   (AAD of the chunks)
+```
+
+The content is the JSON of [F-13](#f-13-verschlusselter-export-v1) plus `files`, the attachment IDs in their order. The
+export opens each file and seals it again as [F-16](#f-16-anhang-v1) under an ID and a key made for this export, and
+the field of the entry carries the new reference: no key of a file on the server leaves with the export. Nothing
+here is a new primitive, and only one file at a time is in memory; F-13 in one JSON would need all of them at once.
+
+- **Swapped, changed or from another export:** the digest in the reference and the salt in the AAD do not match.
+- **Cut or appended:** the length of the whole must be exactly the head, the index and what the sizes in it add up to.
+- **A lying index** (an ID named twice or without a field, or a field with a reference whose file is not in the order) is
+  refused as a whole. A file the export could not load has no such reference: its field says `{}`, and the import names it.
+
+What does not open is never saved; the import names the file and brings its entry without it. The sizes and the
+number of files are visible from the length alone only as a sum. Limits, for writing and reading: 1 GiB of files after
+padding, 10,000 files, 64 MiB of index, 25 MiB a file. F-13 stays as it is: it is written when no file comes along, and
+always read. Implemented in `packages/crypto/src/export-archive.ts` and `packages/core/src/export/archive.ts`, test
+vectors in `packages/crypto/vectors/export-archive-v1.json`.
+
 ## Key hierarchy { #schlusselhierarchie }
 
 ```text
@@ -3422,12 +3448,20 @@ opens. The sequence:
    owners and admins, only with a subject of this form and only for a vault of their own
    company (`apps/server/src/audit/export-access.ts`).
 3. Only once the server has accepted the event does the client write the file, on the
-   device: Kennwort's own encrypted JSON ([F-13](#f-13-verschlusselter-export-v1)), KDBX 4
+   device: Kennwort's own encrypted export ([F-13](#f-13-verschlusselter-export-v1), with files
+   [F-18](#f-18-verschlusselter-export-mit-dateien-v1)), KDBX 4
    (Argon2id with 64 MiB and three passes, ChaCha20 for content and inner stream, without
    compression, with the same building blocks from `packages/crypto/src/kdbx.ts` as the reader) or CSV in
    Bitwarden's columns, unencrypted and only after a warning.
 4. The file goes straight into the download as a blob, the client revokes the address at once and
    overwrites the bytes with zeros. Nothing goes to the server except the event.
+
+With files, the client loads and checks them one after the other between steps 2 and 3. One that is missing or
+does not open is named on the page and left out; if the server cannot be reached, the person cancels, leaves the page or
+the app locks, there is no export at all. The automatic lock ([P-03](#p-03-entsperren)) is not put off for it; the page
+says when it comes, and after unlocking what it ended, for which only two numbers and the account ID stay in memory. The event does not say whether files came along. The import seals each
+file anew for its new entry and uploads it as in [P-29](#p-29-anhange), with that path's checks of name, type and size; the
+entry is written only after its files are up (the first ten, the rest right after), and when it is not written they are taken back.
 
 Residual risk: What a device can decrypt, a modified client can also write down without an
 event; the server's check holds the honest client to the log, not one that
@@ -4408,9 +4442,9 @@ subtitle. Tests hold this for the sync, the web app's editor and the extension's
   closed or locked meanwhile, the placeholder goes with the trash after 30 days. Keeping the old place in the
   reference would be cheaper, but the readers of the target would then need access to the old vault, and the old
   vault's former members would know the key.
-- **Handover and export** take no files along: a handover ([P-27](#p-27-mehrere-firmen-ubergabe-an-den-kunden-und-qr-etiketten))
-  leaves them out and says so, Kennwort's own encrypted export (P-19) carries only the reference, and the export page says how
-  many files stay behind.
+- **Handover and export:** a handover ([P-27](#p-27-mehrere-firmen-ubergabe-an-den-kunden-und-qr-etiketten))
+  leaves them out and says so. Kennwort's own encrypted export takes them along if the person wants it
+  ([F-18](#f-18-verschlusselter-export-mit-dateien-v1)); CSV and KDBX do not, and the export page says how many stay behind.
 - **Old clients that move an entry** take the reference along, not the file; the file still opens only under its old
   vault and entry. So that it is not lost, the server refuses a tombstone for an entry with files from a client that does not
   say it has dealt with them (an empty list beside the tombstone). The old client then reports that the entry is in both
@@ -4430,8 +4464,8 @@ subtitle. Tests hold this for the sync, the web app's editor and the extension's
   an entry's title leave out every field that `isAttachment` recognizes by its ID. Copying in the list, filling in and
   the checks for weak, reused and leaked passwords read only fields with fixed IDs. The search finds the file's name only. The entry's page shows a file with its
   name and size, the emergency access view with its name; the editor and the trash do not show files. None shows the field's value. Kennwort's own
-  encrypted export ([F-13](#f-13-verschlusselter-export-v1)) still carries the reference, without the file (to be
-  decided with the export).
+  encrypted export carries the file under a new key ([F-18](#f-18-verschlusselter-export-mit-dateien-v1)); written without
+  files (F-13) it carries the reference, which opens nothing elsewhere.
 - **Sealing and opening** run in a web worker of the app's own origin, one per file, which ends with its job, and at once when
   the app locks. Keys and plaintext in its memory and in the app's are overwritten after use, as far as
   JavaScript allows: what the browser itself copied (the chosen file, the `Blob` of a download, the text on the screen) it

@@ -16,7 +16,7 @@ import {
   reportDue,
 } from "@kennwort/core";
 import { m } from "@kennwort/ui";
-import { mayExport } from "../export/export.ts";
+import { mayExport } from "../export/export-download.ts";
 import { meOf } from "../export/export-wiring.ts";
 import type { Navigation } from "../navigation.ts";
 import { SecurityPage } from "../parts/parts.ts";

@@ -2,6 +2,7 @@
 import type { RemovedFile } from "@kennwort/client/entries/entry-files.ts";
 import { getLocale, limitText, m } from "@kennwort/ui";
 import type { Download, DownloadError } from "./downloads.ts";
+import type { ResealError } from "./reseal.ts";
 import type { Upload, UploadError } from "./uploads.ts";
 
 /** The size as the limit is given, in MiB; small ones in KiB, none below one */
@@ -42,6 +43,16 @@ export const uploadText = (upload: Upload): string =>
     saving: m.file_saving,
     failed: () => uploadError(upload.error),
   })[upload.step]();
+
+/** Why a file did not come along with an export */
+export const resealError = (error: ResealError): string =>
+  ({
+    newer: m.file_unreadable_newer,
+    damaged: m.file_unreadable_damaged,
+    missing: m.file_error_missing,
+    tampered: m.file_error_tampered,
+    "no-worker": m.file_error_worker,
+  })[error]();
 
 /** Any other error is a check the file did not pass (F-16) */
 const DOWNLOAD_ERRORS: Partial<Record<DownloadError, () => string>> = {

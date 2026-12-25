@@ -16,7 +16,7 @@ import {
   isWhole,
 } from "@kennwort/core";
 import { createEffect, createMemo, createSignal, onCleanup } from "solid-js";
-import type { ExportFile } from "../export/export.ts";
+import type { ExportFile } from "../export/export-download.ts";
 import { auditFile } from "./audit-download.ts";
 import { type AuditFilter, isFiltered, matching, noFilter } from "./audit-filter.ts";
 import { compared, type Log, loadAnew, loadOlder, unloaded, withNewest } from "./audit-load.ts";

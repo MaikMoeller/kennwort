@@ -4,6 +4,7 @@
  * Before a single entry is written into a file, the export is signed into the audit log and the
  * server has taken it (it takes it from owners and admins only); then the file is made here, on
  * the device, and goes straight to a download. Nothing but the audit event reaches the server.
+ * The encrypted export can take the attached files along (export-files.ts, F-18, #195).
  */
 import {
   dayOf,
@@ -15,22 +16,32 @@ import {
   flatCarries,
   isAttachment,
   KDBX_EXPORT_ARGON2,
-  type MemberView,
   writeBitwardenCsv,
   writeKdbx,
   writeKennwortExport,
 } from "@kennwort/core";
 import { randomBytes } from "@kennwort/crypto";
+import type { ExportFile } from "./export-download.ts";
+import {
+  buildArchive,
+  type ExportFilesDeps,
+  type ExportRun,
+  type FilesError,
+  type MissingFile,
+} from "./export-files.ts";
 
-/** Owners and admins export, once the root key confirms their role (as they invite, members.ts) */
-export const mayExport = (me: MemberView | undefined) =>
-  me?.status === "certified" && (me.role === "owner" || me.role === "admin");
+export { download, type ExportFile, mayExport } from "./export-download.ts";
 
 /** The passphrase of an encrypted export: long enough to stand an offline attack on the file */
 export const MIN_PASSPHRASE = 12;
 
-export type ExportFile = { bytes: Uint8Array; name: string; type: string };
-export type SourceVault = { idText: string; name: string; entries: EntryContent[] };
+export type SourceVault = {
+  idText: string;
+  name: string;
+  entries: EntryContent[];
+  /** The entries' IDs, in their order: their files are sealed for them (F-16) */
+  ids?: readonly string[];
+};
 
 const FILES: Record<ExportFormat, { extension: string; type: string }> = {
   "kennwort-json": { extension: "json", type: "application/json" },
@@ -52,6 +63,9 @@ export const waitingFor = (scope: ExportScope, deps: Pick<ExportDeps, "vaults" |
 export const fileName = (format: ExportFormat, now: number) =>
   `kennwort-export-${dayOf(new Date(now))}.${FILES[format].extension}`;
 
+/** An export with files is no JSON any more, and says so by its ending */
+const withFilesName = (now: number) => `kennwort-export-${dayOf(new Date(now))}.kennwort`;
+
 /** The file of the vaults in the format; the passphrase seals JSON and KDBX, CSV has none */
 export const buildExport = async (
   format: ExportFormat,
@@ -72,26 +86,12 @@ export const buildExport = async (
   return { bytes, name: fileName(format, now), type: FILES[format].type };
 };
 
-/**
- * The file as a download: a Blob, a link clicked once and the address revoked at once, so no
- * address to the plaintext outlives the click; the bytes are overwritten after
- */
-export const download = (file: ExportFile, doc: Document = document) => {
-  const url = URL.createObjectURL(
-    new Blob([file.bytes as Uint8Array<ArrayBuffer>], { type: file.type }),
-  );
-  const link = doc.createElement("a");
-  link.href = url;
-  link.download = file.name;
-  link.click();
-  URL.revokeObjectURL(url);
-  file.bytes.fill(0);
-};
-
 export type ExportRequest = {
   format: ExportFormat;
   scope: ExportScope;
   passphrase: string;
+  /** Takes the attached files along; only Kennwort's own export can */
+  withFiles?: ExportRun | undefined;
 };
 
 export type ExportDeps = {
@@ -104,18 +104,60 @@ export type ExportDeps = {
   /** From now on: whether the account was locked meanwhile */
   watchLock: () => () => boolean;
   save: (file: ExportFile) => void;
+  /** Where the attached files come from, and what opens and seals them */
+  files?: ExportFilesDeps | undefined;
   now: () => number;
   /** 16 random bytes, the export's ID in the log */
   newId: () => string;
 };
 
 export type ExportOutcome =
-  | { ok: true; count: number; files: number; name: string }
-  | { ok: false; error: "empty" | "unready" | "refused" | "failed" };
+  | {
+      ok: true;
+      count: number;
+      /** Attached files the format or the choice left out */
+      files: number;
+      /** Those that should have come along and could not */
+      missing?: MissingFile[];
+      name: string;
+    }
+  | { ok: false; error: "empty" | "unready" | "refused" | "failed" }
+  | ({ ok: false } & FilesError);
+type Failed = Extract<ExportOutcome, { ok: false }>;
+type Built = { ok: true; file: ExportFile; missing?: MissingFile[] } | Failed;
+
+const FAILED = { ok: false, error: "failed" } as const;
+
+const buildWithFiles = async (
+  files: ExportFilesDeps,
+  run: ExportRun,
+  vaults: readonly SourceVault[],
+  passphrase: string,
+  now: number,
+): Promise<Built> => {
+  const built = await buildArchive(files, vaults, passphrase, now, run);
+  if (!built.ok) return built;
+  const { start: bytes, chunks, missing } = built;
+  const type = "application/octet-stream";
+  return { ok: true, file: { bytes, chunks, name: withFilesName(now), type }, missing };
+};
 
 /** The file, or `failed` if writing it threw: the page must not hang on a broken entry */
-const tryBuild = (request: ExportRequest, vaults: readonly SourceVault[], now: number) =>
-  buildExport(request.format, vaults, request.passphrase, now).catch(() => undefined);
+const tryBuild = async (
+  deps: ExportDeps,
+  request: ExportRequest,
+  vaults: readonly SourceVault[],
+): Promise<Built> => {
+  const { format, passphrase, withFiles } = request;
+  const now = deps.now();
+  try {
+    return withFiles && deps.files && format === "kennwort-json"
+      ? await buildWithFiles(deps.files, withFiles, vaults, passphrase, now)
+      : { ok: true, file: await buildExport(format, vaults, passphrase, now) };
+  } catch {
+    return FAILED;
+  }
+};
 
 /** The entries the file holds: CSV and KDBX carry no passkeys */
 const countIn = (format: ExportFormat, vaults: readonly SourceVault[]) =>
@@ -123,7 +165,7 @@ const countIn = (format: ExportFormat, vaults: readonly SourceVault[]) =>
     .flatMap((v) => v.entries)
     .filter((entry) => format === "kennwort-json" || flatCarries(entry)).length;
 
-/** The files attached to the entries in the scope: no format carries them, only their entries */
+/** The files attached to the entries in the scope, which only an export with files takes along */
 export const filesLeft = (scope: ExportScope, vaults: readonly SourceVault[]) =>
   vaultsIn(scope, vaults)
     .flatMap((v) => v.entries)
@@ -143,19 +185,21 @@ export const runExport = async (
   const locked = deps.watchLock();
   const subject = exportSubject({ format: request.format, scope: request.scope, id: deps.newId() });
   if (!(await deps.audit(subject))) return { ok: false, error: "refused" };
-  if (locked()) return { ok: false, error: "failed" };
-  const file = await tryBuild(request, vaults, deps.now());
-  if (!file) return { ok: false, error: "failed" };
+  if (locked()) return FAILED;
+  const built = await tryBuild(deps, request, vaults);
+  if (!built.ok) return built;
+  const { file, missing } = built;
   if (locked()) {
     file.bytes.fill(0);
-    return { ok: false, error: "failed" };
+    return FAILED;
   }
   const name = file.name;
   deps.save(file);
   return {
     ok: true,
     count: countIn(request.format, vaults),
-    files: filesLeft(request.scope, vaults),
+    files: missing ? 0 : filesLeft(request.scope, vaults),
+    ...(missing && { missing }),
     name,
   };
 };

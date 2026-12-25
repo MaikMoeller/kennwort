@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./password-alert": "./src/password-alert.ts",
+    "./export-archive": "./src/export-archive.ts",
     "./vectors/*": "./vectors/*"
   },
   "dependencies": {

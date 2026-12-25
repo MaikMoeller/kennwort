@@ -12,6 +12,7 @@ import { PasskeySection } from "./account/passkey-section.tsx";
 import { openTarget } from "./deep-link.ts";
 import type { EmergencyPageApi } from "./emergency/emergency-page.tsx";
 import { writableVaults } from "./entries/entries-wiring.tsx";
+import type { ExportPageDeps } from "./export/export-page.tsx";
 import { DevicesSection } from "./frame/devices-section.tsx";
 import type { ImportDeps } from "./import/import-page.tsx";
 import type { InvitationLinks } from "./members/invitation-links.ts";
@@ -19,7 +20,14 @@ import type { MemberExits } from "./members/member-exit.tsx";
 import type { BiometricViews } from "./mobile/biometric-views.tsx";
 import type { Navigation } from "./navigation.ts";
 import { OidcSection } from "./oidc/oidc-section.tsx";
-import { AuditSection, EmergencyPage, ImportPage, MembersPage, VaultsPage } from "./parts/parts.ts";
+import {
+  AuditSection,
+  EmergencyPage,
+  ExportPage,
+  ImportPage,
+  MembersPage,
+  VaultsPage,
+} from "./parts/parts.ts";
 import type { Session } from "./session/session.ts";
 import { NoAccess } from "./vaults/no-access.tsx";
 import { VaultClosed } from "./vaults/vault-closed.tsx";
@@ -87,15 +95,27 @@ export const auditPage =
 
 /** The import (K-501) with where it may write, what is there already, and the write */
 export const importPage =
-  (nav: Navigation, store: VaultStore, entries: () => ShownEntry[], save: ImportDeps["save"]) =>
+  (
+    nav: Navigation,
+    store: VaultStore,
+    entries: () => ShownEntry[],
+    files: ImportDeps["files"],
+    save: ImportDeps["save"],
+  ) =>
   () => {
     const deps: ImportDeps = {
       vaults: () => writableVaults(store),
       existing: (vaultIdText) => entries().filter((e) => e.vault === vaultIdText),
+      files,
       save,
     };
     return <ImportPage nav={nav} deps={deps} />;
   };
+
+/** The export (K-504), which can take the attached files along (#195) */
+export const exportPage = (deps: ExportPageDeps, files: ExportPageDeps["files"]) => () => (
+  <ExportPage deps={{ ...deps, files }} />
+);
 
 /** The members of the company, with the links of the invitations made since unlocking (P-08) */
 export const membersPage =

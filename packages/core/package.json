@@ -6,6 +6,7 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
+    "./export-archive": "./src/export/archive.ts",
     "./testing": "./src/sync/test/fixtures.ts",
     "./testing/attachments": "./src/sync/test/attachment-kit.ts",
     "./testing/attachment-server": "./src/standin/stand-in-attachments.ts",

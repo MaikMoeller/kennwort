@@ -10,7 +10,7 @@ import { overwritten, randomBytes } from "@kennwort/crypto";
 import { m } from "@kennwort/ui";
 import type { Session } from "../session/session.ts";
 import type { VaultStore } from "../vaults/vault-store.ts";
-import { download, mayExport } from "./export.ts";
+import { download, mayExport } from "./export-download.ts";
 import type { ExportPageDeps } from "./export-page.tsx";
 
 /** This account in the company's members list, as the pinned root confirmed it */
@@ -61,13 +61,15 @@ export const exportDeps = (
   vaults: () => {
     const shown = store.shown();
     if (shown.state !== "ready") return [];
-    return shown.vaults.map((vault) => ({
-      idText: vault.idText,
-      name: vault.name ?? m.vaults_unnamed(),
-      entries: stored()
-        .filter((entry) => entry.vaultIdText === vault.idText)
-        .map((entry) => entry.content),
-    }));
+    return shown.vaults.map((vault) => {
+      const own = stored().filter((entry) => entry.vaultIdText === vault.idText);
+      return {
+        idText: vault.idText,
+        name: vault.name ?? m.vaults_unnamed(),
+        entries: own.map((entry) => entry.content),
+        ids: own.map((entry) => entry.idText),
+      };
+    });
   },
   unready,
   audit: signedAudit(api, session, store, "export"),

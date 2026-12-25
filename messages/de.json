@@ -840,8 +840,8 @@
   "export_scope": "Was exportieren",
   "export_scope_all": "Alle Tresore",
   "export_format": "Format",
-  "export_format_json": "Verschlüsseltes JSON (empfohlen)",
-  "export_format_json_hint": "Für Kennwort, mit allem: Felder, Verlauf, Tags, Favoriten, Einmalcodes und Passkeys. Geschützt mit einer Passphrase.",
+  "export_format_json": "Kennwort-Export (verschlüsselt, empfohlen)",
+  "export_format_json_hint": "Für Kennwort, mit allem: Felder, Verlauf, Tags, Favoriten, Einmalcodes, Passkeys und auf Wunsch Dateien. Geschützt mit einer Passphrase.",
   "export_format_kdbx": "KeePass (KDBX 4)",
   "export_format_kdbx_hint": "Für KeePass, KeePassXC und alle, die KDBX lesen. Geschützt mit einem Passwort; Favoriten und Passkeys bleiben draußen.",
   "export_format_csv": "CSV im Bitwarden-Format (unverschlüsselt)",
@@ -902,8 +902,8 @@
   "export_done_keep": "Bewahre die Datei und ihre Passphrase getrennt und sicher auf.",
   "export_done_csv": "Lösche die CSV-Datei, sobald der andere Passwortmanager sie gelesen hat – auch aus Downloads und Papierkorb.",
   "export_again": "Noch einen Export",
-  "import_howto_kennwort_json": "Wähle die Datei, die Kennwort unter „Einstellungen“ → „Exportieren“ als verschlüsseltes JSON geschrieben hat, und gib ihre Passphrase ein.",
-  "import_kennwort_file": "Exportdatei (.json) wählen",
+  "import_howto_kennwort_json": "Wähle die Datei, die Kennwort unter „Einstellungen“ → „Exportieren“ verschlüsselt geschrieben hat, und gib ihre Passphrase ein. Angehängte Dateien kommen mit, wenn sie im Export sind.",
+  "import_kennwort_file": "Exportdatei (.json oder .kennwort) wählen",
   "import_kennwort_passphrase": "Passphrase des Exports",
   "import_kennwort_open": "Export öffnen",
   "import_kennwort_opening": "Export wird entschlüsselt …",
@@ -1857,5 +1857,94 @@
   "file_to_change": "zum Ändern: ersetzen oder abhaken",
   "file_tick_off": "{name} abhaken: bleibt, wie sie ist",
   "file_tick_off_short": "Abhaken",
-  "file_ticked_off": "{name} ist abgehakt."
+  "file_ticked_off": "{name} ist abgehakt.",
+  "export_with_files": [
+    {
+      "declarations": ["input count", "local n = count: plural"],
+      "selectors": ["n"],
+      "match": {
+        "n=one": "{count} angehängte Datei mitnehmen ({size})",
+        "n=*": "{count} angehängte Dateien mitnehmen ({size})"
+      }
+    }
+  ],
+  "export_with_files_hint": "Kennwort lädt sie dafür vom Server; bei vielen Dateien dauert das. Der Export heißt dann .kennwort statt .json.",
+  "export_files_too_many": "Das ist zu viel für einen Export: Mehr als 1 GiB oder 10.000 Dateien gehen nicht auf einmal. Exportiere die Tresore einzeln oder ohne Dateien.",
+  "export_files_progress": "Datei {number} von {of}: {name}",
+  "export_files_stay": "Lass diese Seite offen, bis der Export fertig ist.",
+  "export_cancel": "Abbrechen",
+  "export_error_stopped": "Export abgebrochen. Es ist keine Datei entstanden.",
+  "export_error_unreachable": "Der Server hat „{file}“ nicht geliefert. Es ist keine Datei entstanden. Prüfe die Verbindung und versuche es noch einmal.",
+  "export_error_no_space": "Dein Browser hat nicht genug Platz für diesen Export. Exportiere die Tresore einzeln, ohne Dateien oder an einem Computer.",
+  "export_files_missing": [
+    {
+      "declarations": ["input count", "local n = count: plural"],
+      "selectors": ["n"],
+      "match": {
+        "n=one": "Eine Datei fehlt im Export:",
+        "n=*": "{count} Dateien fehlen im Export:"
+      }
+    }
+  ],
+  "files_missing_item": "{name} ({entry})",
+  "import_files_found": [
+    {
+      "declarations": ["input count", "local n = count: plural"],
+      "selectors": ["n"],
+      "match": {
+        "n=one": "{count} angehängte Datei kommt mit ({size}).",
+        "n=*": "{count} angehängte Dateien kommen mit ({size})."
+      }
+    }
+  ],
+  "import_files_not_in_file": [
+    {
+      "declarations": ["input count", "local n = count: plural"],
+      "selectors": ["n"],
+      "match": {
+        "n=one": "{count} angehängte Datei fehlt in diesem Export. Ihr Eintrag kommt ohne sie an.",
+        "n=*": "{count} angehängte Dateien fehlen in diesem Export. Ihre Einträge kommen ohne sie an."
+      }
+    }
+  ],
+  "import_files_progress": "„{name}“ wird verschlüsselt und hochgeladen. Lass diese Seite offen.",
+  "import_files_missing": [
+    {
+      "declarations": ["input count", "local n = count: plural"],
+      "selectors": ["n"],
+      "match": {
+        "n=one": "Eine Datei fehlt jetzt in ihrem Eintrag:",
+        "n=*": "{count} Dateien fehlen jetzt in ihren Einträgen:"
+      }
+    }
+  ],
+  "import_file_not_in_export": "Nicht im Export enthalten.",
+  "import_file_not_saved": "Hochgeladen, aber nicht im Eintrag gespeichert.",
+  "import_stopped": "Du hast den Import abgebrochen. Wenn du die Datei noch einmal importierst, sind schon gespeicherte Einträge als doppelt markiert.",
+  "import_file_stopped": "Abgebrochen, bevor diese Datei an der Reihe war.",
+  "import_file_unreadable": "Die Exportdatei ließ sich an dieser Stelle nicht mehr lesen.",
+  "import_vendor_kennwort": "Kennwort-Export",
+  "export_lock_hint": [
+    {
+      "declarations": ["input count", "local n = count: plural"],
+      "selectors": ["n"],
+      "match": {
+        "n=one": "Nach einer Minute ohne Eingabe sperrt sich Kennwort; der Export bricht dann ab.",
+        "n=*": "Nach {count} Minuten ohne Eingabe sperrt sich Kennwort; der Export bricht dann ab."
+      }
+    }
+  ],
+  "import_lock_hint": [
+    {
+      "declarations": ["input count", "local n = count: plural"],
+      "selectors": ["n"],
+      "match": {
+        "n=one": "Nach einer Minute ohne Eingabe sperrt sich Kennwort; der Import bricht dann ab.",
+        "n=*": "Nach {count} Minuten ohne Eingabe sperrt sich Kennwort; der Import bricht dann ab."
+      }
+    }
+  ],
+  "export_cut_by_lock": "Kennwort hat sich gesperrt und den Export abgebrochen. Es ist keine Datei entstanden.",
+  "import_cut_by_lock": "Kennwort hat sich während des Imports gesperrt und ihn abgebrochen. Fertig: {finished} von {total}. Bei weiteren Einträgen können Dateien fehlen. Importierst du die Datei noch einmal, sind vorhandene Einträge als doppelt markiert; fehlen einem Dateien, lösche ihn vorher.",
+  "import_files_part": "Dieser Eintrag ist gespeichert, aber nicht mit allen Dateien. Ein neuer Import überspringt ihn als doppelt. Willst du alle Dateien, lösche ihn und importiere die Datei noch einmal."
 }

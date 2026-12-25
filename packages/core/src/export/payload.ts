@@ -4,6 +4,7 @@
  * marks, which name people of this company and mean nothing anywhere else.
  */
 import { z } from "zod";
+import type { ImportedEntry } from "../import/types.ts";
 import { EntryContent } from "../sync/content.ts";
 
 export const ExportedEntry = EntryContent.omit({ toChange: true });
@@ -29,3 +30,9 @@ export const exportVaults = (
     name: vault.name,
     entries: vault.entries.map((content) => ExportedEntry.parse(content)),
   }));
+
+/** The entries as the import takes them, each with its vault's name as its folder */
+export const importedEntries = (vaults: readonly ExportVault[]): ImportedEntry[] =>
+  vaults.flatMap((vault) =>
+    vault.entries.map((content) => ({ content, folders: vault.name === "" ? [] : [vault.name] })),
+  );

@@ -99,6 +99,13 @@ reiner Text in Geist Mono; nie eine Seite, kein PDF. Löschen fragt (`sm`, `dest
 darunter unter „Frühere Dateien“, mit Datum und ohne Löschen. Kannte jemand, der gegangen ist, eine Datei, sagt ihre
 Zeile „zum Ändern“ und bekommt einen Haken zum Abhaken. Am Handy rücken mehr als zwei Knöpfe unter den Namen.
 
+**Export und Import mit Dateien:** unter dem Format steht beim verschlüsselten Export ein Haken „… angehängte Dateien
+mitnehmen“ mit der Gesamtgröße, an. Solange Dateien unterwegs sind, zeigt die Karte Balken, Namen der Datei und
+„Abbrechen“ und sagt, nach wie vielen Minuten ohne Eingabe sich Kennwort sperrt. Was fehlt, steht danach als Liste in einem Kasten in `--danger`, nach dem Grund geordnet: Datei und Eintrag.
+
+**Fortschritt** (`Progress` in `packages/ui`): ein schmaler Balken, 6 px, rund, in `--primary` auf `--border`, hell und
+dunkel; nie der Balken des Browsers. Er hat immer einen Namen (`aria-label`), daneben steht der Stand in Worten.
+
 **Eintrag löschen**: „Löschen …“ fragt in einem Dialog `sm` (`destructive`, „Abbrechen“ hat den
 Fokus) und legt den Eintrag in den Papierkorb seines Tresors. Unter der Liste eines Tresors und
 unter „Alle Einträge“ steht dann, als Ghost-Knopf in `--muted-foreground` mit Papierkorb-Icon,

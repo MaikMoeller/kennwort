@@ -9,11 +9,28 @@
 import type { ImportWrite } from "@kennwort/client/entries/entry-import.ts";
 import { typeLabel } from "@kennwort/client/entries/entry-types.ts";
 import type { ImportedEntry } from "@kennwort/core";
-import { Button, Checkbox, limitText, m, panelClass, panelTitleClass } from "@kennwort/ui";
+import {
+  Button,
+  Checkbox,
+  limitText,
+  m,
+  Progress,
+  panelClass,
+  panelTitleClass,
+} from "@kennwort/ui";
 import { createMemo, createSignal, createUniqueId, For, Show } from "solid-js";
 import { createTarget, TargetChoice, type TargetVault } from "../entries/target-vault.tsx";
+import { resealError, sizeText, uploadError } from "../files/file-texts.ts";
+import { MissingFiles } from "../files/missing-files.tsx";
 import { Link } from "../frame/link.tsx";
 import type { Navigation } from "../navigation.ts";
+import {
+  endedInEntry,
+  type FileSource,
+  type FilesOutcome,
+  filesToImport,
+  type MissingFile,
+} from "./import-files.ts";
 import { chipClass, Row } from "./import-row.tsx";
 import { Alert } from "./import-steps.tsx";
 import {
@@ -23,7 +40,6 @@ import {
   previewRows,
   targetOf,
 } from "./preview.ts";
-import type { ImportOutcome } from "./run.ts";
 
 export const PreviewStep = (props: {
   entries: ImportedEntry[];
@@ -31,6 +47,9 @@ export const PreviewStep = (props: {
   unsupported: number;
   /** Passkeys of a CXF file whose keys Kennwort cannot keep (not ES256; K-502 Teil 5) */
   passkeysLeftOut: number;
+  /** The files of Kennwort's own export (#195) */
+  source?: FileSource | undefined;
+  lockMinutes?: number | undefined;
   vaults: TargetVault[];
   existing: (vaultIdText: string) => Comparable[];
   /** Missing while nothing may be written (offline) */
@@ -50,6 +69,12 @@ export const PreviewStep = (props: {
       foldersAsTags: foldersAsTags(),
       targets: targets(),
     });
+  const files = createMemo(() =>
+    filesToImport(
+      chosen().flatMap((write) => (write.kind === "new" ? [write.content] : [])),
+      props.source,
+    ),
+  );
   const codesAdded = () => chosen().filter((w) => w.kind === "code").length;
   const skipped = () => rows().filter((r) => r.duplicate && !take().has(r.index)).length;
   const weak = () => rows().filter((r) => r.weak && (!r.duplicate || take().has(r.index))).length;
@@ -91,6 +116,17 @@ export const PreviewStep = (props: {
       <Show when={props.passkeysLeftOut > 0}>
         <p class="text-[13px] text-warning">
           {m.import_passkeys_left_out({ count: props.passkeysLeftOut })}
+        </p>
+      </Show>
+      <Show when={files().count > 0}>
+        <p class="text-[13px]">
+          {m.import_files_found({ count: files().count, size: sizeText(files().size) })}{" "}
+          {props.lockMinutes ? m.import_lock_hint({ count: props.lockMinutes }) : ""}
+        </p>
+      </Show>
+      <Show when={files().absent > 0}>
+        <p class="text-[13px] text-warning">
+          {m.import_files_not_in_file({ count: files().absent })}
         </p>
       </Show>
       <Show when={skipped() > 0}>
@@ -135,25 +171,53 @@ export const PreviewStep = (props: {
   );
 };
 
-export const ProgressStep = (props: { done: number; total: number }) => (
+export const ProgressStep = (props: {
+  done: number;
+  total: number;
+  /** With attached files (#195) it may take long, so the person can end it */
+  withFiles: boolean;
+  /** The file on its way */
+  file?: string | undefined;
+  lockMinutes: number | undefined;
+  onStop: () => void;
+}) => (
   <div class={panelClass}>
-    <progress class="w-full" max={props.total} value={props.done} aria-label={m.import_title()} />
+    <Progress max={props.total} value={props.done} label={m.import_title()} />
     <p role="status">{m.import_progress({ done: props.done, total: props.total })}</p>
+    <Show when={props.withFiles}>
+      <p class="text-[13px] text-muted-foreground wrap-anywhere">
+        {props.file ? m.import_files_progress({ name: props.file }) : ""}{" "}
+        {props.lockMinutes ? m.import_lock_hint({ count: props.lockMinutes }) : ""}
+      </p>
+      <Button class="w-fit" onClick={() => props.onStop()}>
+        {m.file_cancel_short()}
+      </Button>
+    </Show>
   </div>
 );
 
-const stoppedText = (outcome: ImportOutcome) =>
-  outcome.error === undefined
-    ? undefined
-    : outcome.error === "rotation-due"
-      ? m.import_stopped_rotation()
-      : outcome.error === "read-only"
-        ? m.import_stopped_read_only()
-        : (limitText(outcome.error) ?? m.import_stopped_failed());
+const stoppedText = ({ error }: FilesOutcome) => {
+  if (error === undefined) return undefined;
+  if (error === "stopped") return m.import_stopped();
+  if (error === "rotation-due") return m.import_stopped_rotation();
+  if (error === "read-only") return m.import_stopped_read_only();
+  return limitText(error) ?? m.import_stopped_failed();
+};
+
+/** Why a file did not get into its entry; any other reason is one the file's row would give */
+const missingText = (why: MissingFile["why"]): string => {
+  if (why === "not-in-export" || why === "missing") return m.import_file_not_in_export();
+  if (why === "not-saved") return m.import_file_not_saved();
+  if (why === "stopped") return m.import_file_stopped();
+  if (why === "unreadable") return m.import_file_unreadable();
+  if (why === "newer" || why === "damaged" || why === "tampered" || why === "no-worker")
+    return resealError(why);
+  return uploadError(why);
+};
 
 export const DoneStep = (props: {
   nav: Navigation;
-  outcome: ImportOutcome;
+  outcome: FilesOutcome;
   weak: number;
   onAgain: () => void;
 }) => (
@@ -164,6 +228,17 @@ export const DoneStep = (props: {
       <p class="text-[13px] text-danger">{m.import_unsaved({ count: props.outcome.unsaved })}</p>
     </Show>
     <Alert text={stoppedText(props.outcome)} />
+    <Show when={endedInEntry(props.outcome)}>
+      <p class="text-[13px] text-warning">{m.import_files_part()}</p>
+    </Show>
+    <MissingFiles
+      title={m.import_files_missing({ count: props.outcome.missing.length })}
+      files={props.outcome.missing.map(({ entry, name, why }) => ({
+        entry,
+        name,
+        reason: missingText(why),
+      }))}
+    />
     <p
       role="note"
       class="rounded-lg border border-warning bg-warning-surface px-3 py-2 text-[13px] text-warning"

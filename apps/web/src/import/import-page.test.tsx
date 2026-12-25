@@ -47,6 +47,7 @@ const deps = (over: Partial<ImportDeps> = {}) => {
     vaults: () => VAULTS,
     existing: () => [],
     save: () => save,
+    files: { connection: () => undefined, addFile: async () => ({ ok: false }) },
     ...over,
   };
   return { deps: all, written };
@@ -508,12 +509,12 @@ describe("ImportPage with Kennwort's own export (K-504)", () => {
 
   it("asks for the export's passphrase only, no key file, then previews every entry", async () => {
     const root = await show(deps().deps);
-    await choose(root, "Kennwort (JSON)");
+    await choose(root, "Kennwort-Export");
     expect(root.textContent).toContain("Passphrase des Exports");
     expect(root.textContent).toContain("„Einstellungen“ → „Exportieren“");
     expect(root.querySelector('input[name="key-file"]')).toBeNull();
     expect(root.querySelector<HTMLInputElement>('input[name="database"]')?.accept).toBe(
-      ".json,application/json",
+      ".json,application/json,.kennwort",
     );
     const field = await open(root, "Weber-Haustechnik-2026");
     await until(() => root.querySelector("h2")?.textContent === "Vorschau");
@@ -526,7 +527,7 @@ describe("ImportPage with Kennwort's own export (K-504)", () => {
 
   it("says when the passphrase does not fit, in its own words", async () => {
     const root = await show(deps().deps);
-    await choose(root, "Kennwort (JSON)");
+    await choose(root, "Kennwort-Export");
     await open(root, "falsch");
     await until(() => root.querySelector('[role="alert"]') !== null);
     expect(root.querySelector('[role="alert"]')?.textContent).toBe(

@@ -41,6 +41,8 @@ export const createLock = (deps: LockDeps, onLock: () => void = () => {}) => {
   let current: Opened | undefined;
   let homeNow: Opened | undefined;
   let lockAfter = deps.lockAfterMs ?? LOCK_AFTER_MS;
+  // For the pages that say it; the timer takes the value above (see the signal of the account)
+  const [shownLockAfter, setShownLockAfter] = createSignal(lockAfter);
   const setHome = (value: Opened | undefined) => {
     homeNow = value;
     setHomeSignal(value);
@@ -78,6 +80,7 @@ export const createLock = (deps: LockDeps, onLock: () => void = () => {}) => {
    */
   const setLockAfter = (ms: number) => {
     lockAfter = ms;
+    setShownLockAfter(ms);
     if (current) scheduleLock();
   };
   // Another account opened while one is unlocked (setup or invitation) drops the first one properly
@@ -96,5 +99,15 @@ export const createLock = (deps: LockDeps, onLock: () => void = () => {}) => {
     setOpened(value);
     touch();
   };
-  return { opened, home, setOpened, lock, touch, open, switchTo, setLockAfter };
+  return {
+    opened,
+    home,
+    setOpened,
+    lock,
+    touch,
+    open,
+    switchTo,
+    setLockAfter,
+    lockAfter: shownLockAfter,
+  };
 };

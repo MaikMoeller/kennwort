@@ -14,6 +14,7 @@ import { FilesCard, loadCarry } from "../parts/parts.ts";
 import type { Session } from "../session/session.ts";
 import type { FileDeps } from "./file-deps.ts";
 import type { FileStore } from "./file-store.ts";
+import { type LockTold, lockTold } from "./lock-told.ts";
 
 /** How the entry's detail shows its files; nothing for an entry without any that takes none */
 export type FilesView = (entry: ShownEntry, toasts: Toasts) => JSX.Element;
@@ -64,7 +65,12 @@ export const createFiles = (
     shared: () => readonly Stored[];
     offline: () => boolean;
   },
-): { view: FilesView; carrier: (watch: MoveWatch) => FileCarrier } => {
+): {
+  view: FilesView;
+  carrier: (watch: MoveWatch) => FileCarrier;
+  /** For the export and the import, which take files along too */
+  transfer: Pick<FileDeps, "connection" | "addFile"> & { lock: LockTold };
+} => {
   const locked = new AbortController();
   const host: FilesHost = {
     deps: {
@@ -90,5 +96,6 @@ export const createFiles = (
       <FilesCard entry={entry} host={host} offline={stores.offline()} toasts={toasts} />
     </Show>
   );
-  return { view, carrier: createCarrier(host.deps.connection, locked.signal) };
+  const carrier = createCarrier(host.deps.connection, locked.signal);
+  return { view, transfer: { ...host.deps, lock: lockTold(props.session) }, carrier };
 };

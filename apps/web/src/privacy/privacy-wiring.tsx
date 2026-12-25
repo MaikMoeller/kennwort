@@ -4,7 +4,7 @@
  * device forgets it and shows the welcome.
  */
 import type { AppApi } from "../app-stores.ts";
-import { download } from "../export/export.ts";
+import { download } from "../export/export-download.ts";
 import type { Navigation } from "../navigation.ts";
 import { PrivacyPage } from "../parts/parts.ts";
 import type { Session } from "../session/session.ts";

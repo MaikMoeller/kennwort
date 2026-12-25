@@ -27,9 +27,21 @@ const PURPOSE = "export";
 export type ExportOpenError = "unknown-version" | "too-short" | "wrong-passphrase";
 
 /** The key of an export: Argon2id of the passphrase in NFKC, then HKDF with the format's label */
-const exportKey = async (params: ArgonParams, passphrase: string, salt: Uint8Array) => {
+export const exportKey = async (
+  params: ArgonParams,
+  passphrase: string,
+  salt: Uint8Array,
+  label = "kennwort/export/v1",
+) => {
   const p1 = await argon2idAsync(passphrase.normalize("NFKC"), salt, { ...params, dkLen: 32 });
-  return kdf(p1, new Uint8Array(), "kennwort/export/v1");
+  return kdf(p1, new Uint8Array(), label);
+};
+
+/** Refuses what no export is sealed under: an empty passphrase, or one that is not text */
+export const assertExportPassphrase = (passphrase: string) => {
+  if (passphrase === "") throw new RangeError("export passphrase must not be empty");
+  // A lone surrogate would become U+FFFD and two passphrases one (as in encode, F-04)
+  if (!passphrase.isWellFormed()) throw new RangeError("not well-formed text");
 };
 
 /** With given Argon2id parameters, salt and nonce; only for test vectors and tests */
@@ -41,9 +53,7 @@ export const sealExportWith = async (
   plaintext: Uint8Array,
 ): Promise<Uint8Array> => {
   if (salt.length !== EXPORT_SALT_LENGTH) throw new RangeError("export salt must be 16 bytes");
-  if (passphrase === "") throw new RangeError("export passphrase must not be empty");
-  // A lone surrogate would become U+FFFD and two passphrases one (as in encode, F-04)
-  if (!passphrase.isWellFormed()) throw new RangeError("not well-formed text");
+  assertExportPassphrase(passphrase);
   const key = await exportKey(params, passphrase, salt);
   const box = sealWithNonce(key, nonce, plaintext, { purpose: PURPOSE, context: [salt] });
   const file = new Uint8Array(HEADER_LENGTH + box.length);

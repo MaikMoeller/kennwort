@@ -1,7 +1,7 @@
 /** The rows of the files card (files-card.tsx): a file with what one can do with it, and an upload */
 import type { ShownEntry } from "@kennwort/client/entries/entries.ts";
 import type { RemovedFile, ShownFile } from "@kennwort/client/entries/entry-files.ts";
-import { cn, Icon, m, TooltipIconButton } from "@kennwort/ui";
+import { cn, Icon, m, Progress, TooltipIconButton } from "@kennwort/ui";
 import {
   Check,
   Download,
@@ -55,12 +55,7 @@ const Row = (props: {
         {props.text}
       </span>
       <Show when={props.percent !== undefined}>
-        <progress
-          class="h-1 w-full accent-primary"
-          max={100}
-          value={props.percent}
-          aria-label={props.name}
-        />
+        <Progress max={100} value={props.percent ?? 0} label={props.name} />
       </Show>
     </div>
     <div class="ml-auto flex shrink-0 items-center gap-2 md:gap-1">{props.children}</div>

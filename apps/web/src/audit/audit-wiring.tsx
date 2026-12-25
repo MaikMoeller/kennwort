@@ -17,7 +17,7 @@ import {
 import { randomBytes } from "@kennwort/crypto";
 import { m } from "@kennwort/ui";
 import { untrack } from "solid-js";
-import { download } from "../export/export.ts";
+import { download } from "../export/export-download.ts";
 import { lockWatch, meOf, signedAudit } from "../export/export-wiring.ts";
 import type { Session } from "../session/session.ts";
 import type { VaultStore } from "../vaults/vault-store.ts";

@@ -96,7 +96,7 @@ export const vaultText = (names: AuditNames, id: string) =>
 export const rowsText = (count: number): string =>
   m.audit_target_rows({ count, shown: numberText(count) });
 
-const FORMATS = { "kennwort-json": "JSON", csv: "CSV", kdbx: "KDBX" } as const;
+const FORMATS = { "kennwort-json": "Kennwort", csv: "CSV", kdbx: "KDBX" } as const;
 const exportText = (names: AuditNames, subject: string) => {
   const parsed = parseExportSubject(subject);
   if (!parsed) return undefined;

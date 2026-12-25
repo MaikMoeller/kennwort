@@ -23,7 +23,7 @@ import { readJson } from "../import/text.ts";
 import type { FileParser, ImportError, ImportResult, LockedParser } from "../import/types.ts";
 import { err, ok } from "../result.ts";
 import { bytesUpTo, encodeBytes } from "../sync/bytes.ts";
-import { ExportPayload } from "./payload.ts";
+import { ExportPayload, importedEntries } from "./payload.ts";
 
 const VERSION = 1;
 /** Any version, so a newer file reads as `unsupported`, not as another format */
@@ -68,12 +68,7 @@ const OPEN_ERRORS: Record<ExportOpenError, ImportError> = {
 const entriesOf = (plain: Uint8Array): ImportResult => {
   // Authentic but unreadable would take a broken writer: no other format, only a wrong one
   const payload = readJson(plain, ExportPayload);
-  if (!payload.ok) return err("wrong-format");
-  return ok(
-    payload.value.vaults.flatMap((vault) =>
-      vault.entries.map((content) => ({ content, folders: vault.name === "" ? [] : [vault.name] })),
-    ),
-  );
+  return payload.ok ? ok(importedEntries(payload.value.vaults)) : err("wrong-format");
 };
 
 /** With given Argon2id parameters; only for tests, the import uses `unlockKennwortExport` */

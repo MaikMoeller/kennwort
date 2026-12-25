@@ -25,6 +25,7 @@ import { rootFingerprint } from "@kennwort/crypto";
 import { createSignal } from "solid-js";
 import type { BiometricParts, BiometricUnlock } from "../mobile/biometric.ts";
 import { createCompanies } from "./companies.ts";
+import { createCutShort } from "./cut-short.ts";
 import { type DeviceAccount, forgetDevice, readDevice, rememberDevice } from "./device.ts";
 import {
   type Enrolled,
@@ -237,7 +238,9 @@ const accountsInMemory = (deps: SessionDeps, device: () => DeviceAccount | undef
   );
   const companies = createCompanies({ ...deps, reconnect: again }, lock, updateState);
   reset = companies.reset;
-  return { ...lock, updateState, companies, reconnect: again, biometric };
+  /** The lock time that holds now, and what the lock cut short (#195) */
+  const told = { lockAfter: lock.lockAfter, cutShort: createCutShort() };
+  return { ...lock, updateState, companies, reconnect: again, biometric, told };
 };
 
 export const createSession = (deps: SessionDeps) => {
@@ -263,6 +266,7 @@ export const createSession = (deps: SessionDeps) => {
     lock,
     touch,
     setLockAfter,
+    ...accounts.told,
     setUp: setUpWith(deps, enrolled),
     /**
      * An invited member; root fingerprint and invitation secret come from the link's fragment,

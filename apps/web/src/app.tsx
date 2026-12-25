@@ -24,6 +24,7 @@ import {
   auditPage,
   devicesFor,
   emergencyPage,
+  exportPage,
   importPage,
   membersPage,
   noAccessFor,
@@ -55,7 +56,6 @@ import { OfflineNotice } from "./offline/offline-notice.tsx";
 import { createOfflineView } from "./offline/offline-view.ts";
 import { OidcPage } from "./oidc/oidc-page.tsx";
 import { createOidcName } from "./oidc/sign-in-button.tsx";
-import { ExportPage } from "./parts/parts.ts";
 import { ApplyPolicy } from "./policy/policy-section.tsx";
 import { privacyPage } from "./privacy/privacy-wiring.tsx";
 import { createAccountQueries } from "./queries.ts";
@@ -166,8 +166,10 @@ const OpenedFrame = (props: {
         noAccess={noAccessFor(props, store, entries.editing)}
         notifications={notifications}
         vaultsPage={vaultsPage(props, { store, exits, entries: allEntries }, handover)}
-        importPage={importPage(props.nav, store, allEntries, () => online(entries.saveImport))}
-        exportPage={() => <ExportPage deps={exporting} />}
+        importPage={importPage(props.nav, store, allEntries, files.transfer, () =>
+          online(entries.saveImport),
+        )}
+        exportPage={exportPage(exporting, files.transfer)}
         canExport={exporting.allowed()}
         auditPage={auditPage(props, store, exporting.allowed)}
         privacyPage={privacyPage(props, store, exporting.allowed)}
