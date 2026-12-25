@@ -22,6 +22,7 @@
     "screenshots": "playwright test -c playwright.screenshots.config.ts screenshots.shot",
     "store-images": "playwright test -c playwright.screenshots.config.ts store.shot",
     "e2e:engines": "playwright test -c playwright.engines.config.ts",
+    "load:ui": "bun apps/web/scripts/ui-load.ts",
     "check": "bun run typecheck && bun run lint && bun run test && bun run build",
     "mutation": "bun run --cwd packages/crypto mutation && bun run --cwd packages/core mutation"
   },

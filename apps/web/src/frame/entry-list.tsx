@@ -6,15 +6,12 @@
  */
 
 import type { ShownEntry } from "@kennwort/client/entries/entries.ts";
-import { entryMark } from "@kennwort/client/entries/entry-icon.ts";
 import {
-  Badge,
   Button,
   buttonClass,
   cn,
   Icon,
   type ListItem,
-  Mark,
   m,
   SearchInput,
   selectClass,
@@ -23,12 +20,12 @@ import {
 } from "@kennwort/ui";
 import { Plus, Trash2, Users } from "@kennwort/ui/icons";
 import { createMemo, createSignal, For, Show } from "solid-js";
-import { expiresUrgently, toChange } from "../entries/to-change.ts";
 import { shownEntries, toChangeCount } from "../filter.ts";
 import type { Waiting } from "../members/own-status.ts";
 import type { Navigation } from "../navigation.ts";
 import { type ListFilter, routePath } from "../routes.ts";
 import { CopyList } from "./entry-copy.tsx";
+import { createRows } from "./entry-rows.tsx";
 import { type Bulk, SelectList, SelectToggle, selectable } from "./entry-select.tsx";
 import { FirstSteps, WaitingNotice } from "./first-start.tsx";
 import { Link } from "./link.tsx";
@@ -151,36 +148,6 @@ const VaultChoice = (props: {
   );
 };
 
-/** A row of the list; under md it names where the entry lies: its vault, or who shared it */
-const rowOf = (entry: ShownEntry, nameOf: (vaultId: string) => string): ListItem => ({
-  id: entry.id,
-  label: entry.title,
-  description: () => (
-    <>
-      <span class="md:hidden">
-        {entry.sharedBy === undefined
-          ? nameOf(entry.vault)
-          : m.detail_shared_by({ name: entry.sharedBy })}
-        {entry.subtitle ? " · " : ""}
-      </span>
-      {entry.subtitle}
-    </>
-  ),
-  leading: () => {
-    // Found once: written into the JSX, each of its uses would look through the title again
-    const mark = entryMark(entry);
-    return (
-      <span class="grid size-10 shrink-0 place-items-center rounded-lg border border-border md:size-8">
-        <Mark mark={mark} />
-      </span>
-    );
-  },
-  // Red in the last week before an entry expires and after it (#193)
-  trailing: toChange(entry)
-    ? () => <Badge tone={expiresUrgently(entry) ? "danger" : "warning"}>{m.badge_change()}</Badge>
-    : undefined,
-});
-
 /** The chips and the choice of a vault, which the sidebar replaces from lg */
 const Filters = (props: {
   nav: Navigation;
@@ -302,9 +269,8 @@ export const EntryList = (props: {
   const [selecting, setSelecting] = createSignal(false);
   const all = () => props.entries ?? [];
   const shown = createMemo(() => shownEntries(all(), props.filter, search()));
-  const items = createMemo(() =>
-    shown().map((entry) => rowOf(entry, props.vaultName ?? (() => m.vaults_unnamed()))),
-  );
+  const row = createRows((id) => props.vaultName?.(id) ?? m.vaults_unnamed());
+  const items = createMemo(() => shown().map(row));
   return (
     <section
       aria-labelledby="list-title"

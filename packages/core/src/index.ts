@@ -310,6 +310,7 @@ export {
   type Opened,
   openRecord,
   openRecordWithKey,
+  recordOpener,
   recordToWire,
   sealRecord,
   sealTombstone,

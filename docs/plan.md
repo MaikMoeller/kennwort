@@ -363,6 +363,7 @@ checks runs in CI.
 | Emergencies | leaving with key change, recovery kit, emergency access, device lost, restoring a backup | Playwright |
 | Mobile app | Rust tests, interface with `mockIPC`, Kotlin logic of the autofill as JVM unit tests, Android autofill in the emulator (at night) | cargo test, Vitest, Gradle, emulator |
 | Server under load | many devices at the same time with live sync | load test script with Bun, at night (`load.yml`), a small run in the server tests ([Load test](lasttest.md)) |
+| Interface with many entries | unlocking, searching, scrolling, opening and the offline start with 2,000 entries, slowed-down and normal CPU | measuring script with Bun and Chromium, by hand (`bun run load:ui`, [Load test](lasttest.md#oberflaeche)) |
 | CI gates | allowed runtime packages, size of the web app's start script, CSP, accessibility, reproducible build of web app, extension and server (build twice, compare hashes) | own checks, axe, `bun run reproducible` |
 | Humans | pilot operation, external audit | – |
 

@@ -770,6 +770,10 @@ only once an unlocked device has created it (E-01, E-03). After idle time, the c
 and deletes all keys from memory; the web app after ten minutes without a keystroke or
 click, and when locking it overwrites AK.
 
+With the passphrase, the sign-in key and the unlock key come from one run of Argon2id (F-05). Unlocking keeps
+both in memory until AK is open or the attempt has failed and then overwrites them. If the server names another salt
+or account with the ciphertexts than at the sign-in, the client derives them anew.
+
 After locking, nothing more is sealed with AK. The steps that seal with AK or derive from it after waiting for the
 server or the authenticator (writing the account state,
 key block after a change of the root, setting up a passkey, deposit for

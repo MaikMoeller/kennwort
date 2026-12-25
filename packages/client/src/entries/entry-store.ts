@@ -17,12 +17,12 @@ import {
   emptyDevice,
   httpServer,
   idKey,
-  openRecordWithKey,
   type Pulled,
   type PushRefusal,
   pastExposures,
   pull,
   type Refused,
+  recordOpener,
   type SyncContext,
   type SyncServer,
   sync,
@@ -146,10 +146,11 @@ const serversOf =
     if (!opened) return undefined;
     const server = serverFor(opened.token, vault.ring.vaultId);
     if (!copy) return server;
+    const open = recordOpener(ctx.log, ctx.trust);
     // Under the key of the record's own epoch: one a rotation has not re-encrypted yet stays too
     const check = (record: EntryRecord) => {
       const ring = [ctx.ring, ...(ctx.older ?? [])].find((r) => r.epoch === record.epoch);
-      return ring !== undefined && openRecordWithKey(record, ring, ctx.log, ctx.trust, 0).ok;
+      return ring !== undefined && open(record, ring, 0).ok;
     };
     return keeping(server, (records) => void copy.keepRecords(vault.idText, records, check));
   };
