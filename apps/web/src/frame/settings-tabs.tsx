@@ -37,14 +37,15 @@ export const SectionTabs = (props: {
       aria-label={m.settings_sections()}
       class="flex flex-wrap gap-1.5 border-b border-border pb-3 md:sticky md:top-0 md:flex-col md:flex-nowrap md:gap-1 md:self-start md:border-b-0 md:pb-0"
     >
-      <For each={props.groups}>
+      {/* By ID: a tab built anew would lose the focus and a click between press and release */}
+      <For each={props.groups} keyed={(group) => group.id}>
         {(group, index) => {
-          const selected = () => props.active === group.id;
+          const selected = () => props.active === group().id;
           return (
             <button
               type="button"
               role="tab"
-              id={`tab-${group.id}`}
+              id={`tab-${group().id}`}
               tabindex={selected() ? 0 : -1}
               aria-selected={selected() ? "true" : "false"}
               aria-controls="settings-panel"
@@ -54,10 +55,10 @@ export const SectionTabs = (props: {
                   ? "bg-accent font-medium text-foreground"
                   : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
               )}
-              onClick={() => props.onSelect(group.id)}
+              onClick={() => props.onSelect(group().id)}
               onKeyDown={(event) => onKeyDown(event, index())}
             >
-              {group.title}
+              {group().title}
             </button>
           );
         }}

@@ -69,11 +69,13 @@ const LinkGroup = (props: Group & { links: SettingLink[]; children?: JSX.Element
     <SettingsGroup id={props.id} title={props.title} help={props.help}>
       <div class={cardClass}>
         {props.children}
-        <For each={props.links}>
+        {/* By label: the links are made anew with every answer of the server, and a row built anew
+            would lose the focus and a click between press and release */}
+        <For each={props.links} keyed={(link) => link.label}>
           {(link) => (
-            <Show when={link.open}>
+            <Show when={link().open}>
               {(open) => (
-                <LinkRow {...link} open={open()} class="first:rounded-t-xl last:rounded-b-xl" />
+                <LinkRow {...link()} open={open()} class="first:rounded-t-xl last:rounded-b-xl" />
               )}
             </Show>
           )}
