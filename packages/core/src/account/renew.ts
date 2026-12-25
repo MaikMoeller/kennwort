@@ -3,7 +3,7 @@
  * one and gets a new Recovery Key; the old one no longer signs in. AK stays, so nothing else is
  * sealed anew; the boxes of AK, the account salt and both sign-in keys change, and the account
  * state, written under the next counter, names the passphrase's box they replace (issue #248), so
- * that a server playing it back is noticed (retired-unlock.ts). That is also the limit: whoever
+ * that a server playing it back is noticed (retired-unlock.ts). The limit of keeping AK: whoever
  * kept the old recovery box opens AK with the old key still, until AK itself is rotated. `upload`
  * is what the server gets, signed by the old Recovery Key's sign-in key, so a session alone cannot
  * replace the unlock ways; passphrase, Secret Key and the new Recovery Key stay with the caller.

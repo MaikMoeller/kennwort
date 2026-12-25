@@ -307,11 +307,15 @@ export const createSession = (deps: SessionDeps) => {
     ): Promise<Outcome<NewKeys>> => {
       const result = await recoverAccount(deps, recoveryKey, passphrase, accountIdText);
       if (!result.ok) return result;
-      const { keys, opened: served } = result.value;
+      const { keys, opened: served, stored } = result.value;
       void biometric?.end("passphrase-changed");
       remember(keys.accountId, keys.secretKey);
       // The server's state, like at every unlock, with what this device kept merged in (E-07)
-      openAndKeep({ ...served, ...(await withKeptState(deps.copy, keys.accountId, served)) });
+      const value = { ...served, ...(await withKeptState(deps.copy, keys.accountId, served)) };
+      open(value);
+      // As this device sent it: a server asked again could stay silent, and the copy with the
+      // forgotten passphrase's box and without its name would stay (issue #248)
+      await keepAccount(deps.copy, stored, value);
       return { ok: true, value: keys };
     },
     renewed: openRenewed(deps.copy, remember, open, () => {

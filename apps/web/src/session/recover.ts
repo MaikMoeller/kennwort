@@ -11,13 +11,17 @@ import {
   bytes,
   encodeBytes,
   isRenewedAccount,
+  mergeRetiredUnlock,
   openState,
+  type RecoveredAccount,
   renewUnlock,
+  type Stored,
   type Unlocked,
   unlockWithRecoveryKey,
 } from "@kennwort/core";
 import { randomBytes, SECRET_KEY_LENGTH } from "@kennwort/crypto";
 import { readDevice } from "./device.ts";
+import { withKeptState } from "./offline-unlock.ts";
 import {
   type NewKeys,
   type Opened,
@@ -31,7 +35,8 @@ const ATTEMPTS = 2;
 const fail = (error: SessionError) => ({ ok: false as const, error });
 
 type RecoverDeps = Pick<SessionDeps, "api" | "derive" | "random" | "storage" | "copy">;
-type Recovered = Outcome<{ opened: Opened; keys: NewKeys }>;
+/** `stored`: the account as the server holds it now, made of what this device sent */
+type Recovered = Outcome<{ opened: Opened; keys: NewKeys; stored: Stored }>;
 type Recovering = {
   accountId: Uint8Array;
   token: string;
@@ -69,6 +74,33 @@ const secretKeyFor = async (deps: RecoverDeps, accountId: Uint8Array, unlocked: 
     : (deps.random ?? randomBytes)(SECRET_KEY_LENGTH);
 };
 
+/**
+ * The account to renew: the server's state, with every replaced box this device can name. The names
+ * in its kept state go along, since the server may hold an older state (a backup), and so does the
+ * box in its offline copy, which the served one may not be (RecoveredAccount). Only names: whatever
+ * else differs is merged as at every unlock.
+ */
+const accountToRenew = async (
+  copy: RecoverDeps["copy"],
+  accountId: Uint8Array,
+  stored: Stored,
+  unlocked: Unlocked,
+): Promise<RecoveredAccount> => {
+  const { accountKey, state } = unlocked;
+  const known = await withKeptState(copy, accountId, unlocked);
+  const kept = await copy?.keys(encodeBytes(accountId));
+  return {
+    accountKey,
+    accountId,
+    state: {
+      ...state,
+      retiredUnlock: mergeRetiredUnlock(state.retiredUnlock, known.state.retiredUnlock),
+    },
+    stateCounter: stored.stateCounter,
+    replaced: [stored, ...(kept ? [kept] : [])].map(({ unlock }) => unlock.passphrase),
+  };
+};
+
 /** One attempt on top of the state the server holds now, and the next one when it was stale */
 const attempt = async (deps: RecoverDeps, by: Recovering, left: number): Promise<Recovered> => {
   const { accountId, token } = by;
@@ -78,24 +110,22 @@ const attempt = async (deps: RecoverDeps, by: Recovering, left: number): Promise
   if (!unlocked.ok)
     return fail(unlocked.error === "wrong-key" ? "wrong-recovery-key" : "unexpected");
   const secretKey = await secretKeyFor(deps, accountId, unlocked.value);
-  const { accountKey, state } = unlocked.value;
-  const { stateCounter } = stored;
-  const kept = await deps.copy?.keys(encodeBytes(accountId));
-  const replaced = [stored, ...(kept ? [kept] : [])].map(({ unlock }) => unlock.passphrase);
-  const account = { accountKey, accountId, state, stateCounter, replaced };
+  const account = await accountToRenew(deps.copy, accountId, stored, unlocked.value);
   const options = deps.derive ? { derive: deps.derive } : {};
   const renewed = renewUnlock(account, by.passphrase, secretKey, by.recoveryKey, options);
   const answer = await deps.api.replaceUnlock(token, renewed.upload);
   if (answer !== "ok") {
     // Not opened after all: AK does not linger in memory
-    accountKey.fill(0);
+    account.accountKey.fill(0);
     return answer === "stale" && left > 1 ? attempt(deps, by, left - 1) : fail("unexpected");
   }
+  const { accountSalt, unlock, state, stateCounter } = renewed.upload;
   return {
     ok: true,
     value: {
       opened: { ...unlocked.value, state: renewed.state, accountId, token },
       keys: { accountId, secretKey, recoveryKey: renewed.recoveryKey },
+      stored: { ...stored, accountSalt, unlock, state, stateCounter },
     },
   };
 };

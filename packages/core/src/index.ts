@@ -102,7 +102,7 @@ export {
   type UnlockUpload,
   unlockToWire,
 } from "./account/renew.ts";
-export { isRetiredBox, retiredBoxId } from "./account/retired-unlock.ts";
+export { isRetiredBox, mergeRetiredUnlock, retiredBoxId } from "./account/retired-unlock.ts";
 export {
   LeakCheckChoice,
   leakCheckOn,
