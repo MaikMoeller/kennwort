@@ -361,6 +361,8 @@ What else happens:
 - Shares of single entries and emergency access that you gave are no longer valid; give them
   again. Otherwise whoever has your old keys from the old sheet could forge some in your name.
   Shares and emergency access given to you end as well; the others give them to you again.
+- If Kennwort locks before the new sheet is on screen, unlock with your passphrase as usual. **Renew keys** then
+  says that you do not have the new sheet yet: renew the keys once more.
 - If company recovery is on, your device deposits your new access again right away.
 - If you are an owner or admin, the old sheet also had access to the company key and, for an
   owner, to the key for company recovery. Create that one anew under **Members** with

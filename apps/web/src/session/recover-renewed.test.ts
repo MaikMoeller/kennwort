@@ -54,7 +54,7 @@ const renewOn = async (api: ReturnType<typeof fakeApi>, session: Session) => {
   const input = { passphrase: PASSPHRASE, secretKey, rings: [], derive, me: undefined };
   const renewed = await renewKeys(server, opened, input);
   if (!renewed.ok) throw new Error(renewed.error);
-  await session.renewed(renewed.value);
+  await session.renewed(renewed.value, opened);
   session.lock();
   return renewed.value;
 };

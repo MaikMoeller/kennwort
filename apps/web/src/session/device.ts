@@ -24,6 +24,11 @@ export const readDevice = (storage: Storage | undefined): DeviceAccount | undefi
   }
 };
 
+/** Whether both name the same account with the same Secret Key */
+export const sameDevice = (a: DeviceAccount | undefined, b: DeviceAccount | undefined) =>
+  a?.accountId === b?.accountId &&
+  (a && encodeBytes(a.secretKey)) === (b && encodeBytes(b.secretKey));
+
 export const rememberDevice = (
   storage: Storage | undefined,
   accountId: Uint8Array,

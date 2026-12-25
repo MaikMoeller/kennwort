@@ -140,3 +140,41 @@ describe("RenewPage", () => {
     expect(c.session.cutShort.of(encodeBytes(again.accountId), "kit")).toBeUndefined();
   });
 });
+
+describe("RenewPage locked before the server's answer", () => {
+  it("says after the next unlock that the new kit is gone", async () => {
+    const { root, submit, c, api } = await page();
+    const rekey = api.rekey;
+    api.rekey = async (token, upload) => {
+      const answer = await rekey(token, upload);
+      c.session.lock();
+      flush();
+      return answer;
+    };
+    const again = { ...c.opened, accountKey: c.opened.accountKey.slice() };
+    await submit(PASSPHRASE);
+    expect(c.session.opened()).toBeUndefined();
+    expect(root.innerHTML).toBe("");
+    c.session.adopt(again, new Uint8Array(16).fill(1));
+    flush();
+    expect(root.querySelector('[role="alert"]')?.textContent).toContain(
+      "Hast du dein neues Notfall-Blatt nicht gesichert",
+    );
+  });
+
+  it("says it also to whoever unlocked again and left the page before the answer", async () => {
+    const { submit, c, api } = await page();
+    const id = encodeBytes(c.opened.accountId);
+    const rekey = api.rekey;
+    api.rekey = async (token, upload) => {
+      const answer = await rekey(token, upload);
+      c.session.lock();
+      flush();
+      c.session.cutShort.clear(id);
+      flush();
+      return answer;
+    };
+    await submit(PASSPHRASE);
+    expect(c.session.cutShort.of(id, "kit")).toBeDefined();
+  });
+});

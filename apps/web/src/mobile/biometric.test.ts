@@ -370,12 +370,13 @@ describe("what turns it off", () => {
     const opened = second.session.opened();
     const stored = await second.server.keys("signed-in-0");
     if (!opened || !stored) throw new Error("not open");
-    await second.session.renewed({
+    const renewed = {
       opened: { ...opened, accountKey: Uint8Array.from(opened.accountKey) },
       stored,
       secretKey: second.made.secretKey,
       recoveryKey: second.made.recoveryKey,
-    });
+    };
+    await second.session.renewed(renewed, opened);
     await second.idle();
     expect(second.phone.keys.size).toBe(0);
     expect(second.biometric.state()).toEqual(off("renewed"));

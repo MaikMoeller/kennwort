@@ -1,5 +1,10 @@
 import { type Certificate, encodeBytes, isCertified } from "@kennwort/core";
-import { bundleFingerprint, comparisonCode, keyBlockFingerprint } from "@kennwort/crypto";
+import {
+  bundleFingerprint,
+  comparisonCode,
+  keyBlockFingerprint,
+  overwritten,
+} from "@kennwort/crypto";
 import { flush } from "solid-js";
 import { describe, expect, it } from "vitest";
 import { annaRow, type Row } from "../members/members.test-kit.ts";
@@ -49,6 +54,41 @@ describe("renewAccount", () => {
       ok: false,
       error: "locked",
     });
+  });
+});
+
+describe("renewAccount and the lock (P-03)", () => {
+  it("opens and certifies nothing when locked before the server's answer", async () => {
+    const { c, s, api } = await renewalServer();
+    const rekey: typeof api.rekey = async (token, upload) => {
+      const answer = await api.rekey(token, upload);
+      c.session.lock();
+      flush();
+      return answer;
+    };
+    const locked = { ok: false, error: "locked" };
+    expect(await renewAccount({ ...api, rekey }, c.session, undefined, PASSPHRASE, derive)).toEqual(
+      locked,
+    );
+    flush();
+    expect(c.session.opened()).toBeUndefined();
+    expect(s.certified).toEqual([]);
+  });
+
+  it("gives no kit out when locked while the new keys are certified", async () => {
+    const { c, api } = await renewalServer();
+    const held: Uint8Array[] = [];
+    const certify: typeof api.certify = async (token, certificate) => {
+      const done = await api.certify(token, certificate);
+      held.push(c.session.opened()?.accountKey as Uint8Array);
+      c.session.lock();
+      flush();
+      return done;
+    };
+    expect(
+      await renewAccount({ ...api, certify }, c.session, undefined, PASSPHRASE, derive),
+    ).toEqual({ ok: false, error: "locked" });
+    expect(held.map(overwritten)).toEqual([true]);
   });
 });
 

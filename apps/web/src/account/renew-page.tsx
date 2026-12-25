@@ -148,6 +148,9 @@ export const RenewPage = (props: {
       props.derive,
     );
     setBusy(false);
+    // Also for whoever unlocked again meanwhile and left the page: the new kit was never shown
+    if (!renewed.ok && renewed.error === "locked")
+      told.keep({ kind: "kit", finished: 0, total: 1 });
     if (!renewed.ok) return setError(renewErrorText(renewed.error));
     setPassphrase("");
     setDone(renewed.value);

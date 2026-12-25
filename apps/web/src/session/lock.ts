@@ -16,6 +16,12 @@ type LockDeps = {
   now?: (() => number) | undefined;
 };
 
+/**
+ * Where an account under its renewed keys is now: on screen, behind another company's, nowhere as it
+ * is locked, or nowhere as another account is open
+ */
+export type RenewedPlace = "on-screen" | "behind" | "locked" | "other-open";
+
 /** Whether two open accounts are the same account */
 const sameAccount = (a: Opened, b: Opened) => encodeBytes(a.accountId) === encodeBytes(b.accountId);
 
@@ -97,9 +103,29 @@ export const createLock = (deps: LockDeps, onLock: () => void = () => {}) => {
     setOpened(value);
     touch();
   };
+  /**
+   * The account under its renewed keys (P-12), only in place of the one the renewal began with,
+   * known by its AK: locked meanwhile, it stays locked. Unlocked again since with the old keys, it
+   * is locked too: they open nothing on the server any more
+   */
+  const renew = (from: Opened, next: Opened): RenewedPlace => {
+    if (homeNow?.accountKey !== from.accountKey) {
+      if (homeNow && !sameAccount(homeNow, next)) return "other-open";
+      if (homeNow) lock();
+      return "locked";
+    }
+    if (current && sameAccount(current, next)) {
+      open(next);
+      return "on-screen";
+    }
+    wipe(homeNow);
+    setHome(next);
+    return "behind";
+  };
   return {
     opened,
     home,
+    renew,
     setOpened,
     lock,
     touch,

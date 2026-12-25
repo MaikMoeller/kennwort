@@ -31,6 +31,10 @@ export const VaultsPage = lazyPart(() =>
   import("../vaults/vaults-page.tsx").then((file) => file.VaultsPage),
 );
 
+export const RenewPage = lazyPart(() =>
+  import("../account/renew-page.tsx").then((file) => file.RenewPage),
+);
+
 /** The files of an entry (#195), with all that seals, uploads, opens and shows one */
 export const FilesCard = lazyPart(() =>
   import("../files/files-card.tsx").then((file) => file.FilesCard),
@@ -61,6 +65,7 @@ const parts = [
   SecurityPage,
   MembersPage,
   VaultsPage,
+  RenewPage,
 ];
 
 /**
