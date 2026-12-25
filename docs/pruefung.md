@@ -113,7 +113,7 @@ Sizes are lines of source with comments, without tests and generated files, roun
 | 3 | `auth`, `account`, `sync`, `tenancy`, `oidc`, `audit` in [`apps/server/src`](https://github.com/Speicherstadt/kennwort/tree/main/apps/server/src) | 6,800 | Sign-in, roles, separation of companies |
 | 3 | `audit`, `links`, `webauthn`, `totp`, `leaks`, `headers` in [`packages/core/src`](https://github.com/Speicherstadt/kennwort/tree/main/packages/core/src) | 1,800 | Is a forged audit log noticed? Do link secrets stay off the server? |
 | 4 | `import`, `export` in [`packages/core/src`](https://github.com/Speicherstadt/kennwort/tree/main/packages/core/src) | 5,100 | Parsers for foreign files |
-| 4 | [`apps/cli`](https://github.com/Speicherstadt/kennwort/tree/main/apps/cli) | 1,100 | Handling of secrets in the terminal and in files |
+| 4 | [`apps/cli`](https://github.com/Speicherstadt/kennwort/tree/main/apps/cli) | 1,700 | Handling of secrets in the terminal, in files and in the environment of started programs |
 | 4 | [`apps/mobile`](https://github.com/Speicherstadt/kennwort/tree/main/apps/mobile) | 3,400 | Autofill and the bridge to the web view; better after a first release |
 
 Priority 1 alone is about 14,500 lines. The table leaves out the interface and the smaller parts of

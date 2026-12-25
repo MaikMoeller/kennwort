@@ -3,7 +3,7 @@
  * packages/client, then login, search and get as Jonas would type them on a terminal. The server
  * runs on its own port (28320), clear of the dev (18100, 5175) and e2e ports (.agents/skills/checks, "Ports").
  */
-import { type ChildProcess, spawn, spawnSync } from "node:child_process";
+import type { ChildProcess } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -19,11 +19,10 @@ import {
   WEBER_ENTRIES,
   WLAN_PASSWORD,
 } from "./weber.test-kit.ts";
+import { compileCli, SETUP_CODE, startWeberServer } from "./weber-server.test-kit.ts";
 
 const PORT = 28320;
 const SERVER = `http://localhost:${PORT}`;
-const SETUP_CODE = "setup-code-of-weber-haustechnik";
-const root = join(import.meta.dirname, "..", "..", "..");
 const scratch = mkdtempSync(join(tmpdir(), "kennwort-cli-it-"));
 const binary = join(scratch, "kennwort");
 const env = {
@@ -39,46 +38,9 @@ const config = join(env.XDG_CONFIG_HOME, "kennwort");
 let server: ChildProcess;
 let jonas: Awaited<ReturnType<typeof setUpWeber>>;
 
-const waitForHealth = async (deadline: number): Promise<void> => {
-  const answer = await fetch(`${SERVER}/health`).catch(() => undefined);
-  if (answer?.ok) return;
-  if (Date.now() > deadline) throw new Error("server did not start");
-  await new Promise((resolve) => setTimeout(resolve, 100));
-  return waitForHealth(deadline);
-};
-
 beforeAll(async () => {
-  const built = spawnSync(
-    "bun",
-    [
-      "build",
-      "--compile",
-      "--minify",
-      "--no-compile-autoload-dotenv",
-      "--no-compile-autoload-bunfig",
-      "apps/cli/src/main.ts",
-      "--outfile",
-      binary,
-    ],
-    { cwd: root, encoding: "utf8" },
-  );
-  if (built.status !== 0) throw new Error(`compile failed: ${built.stderr}`);
-  server = spawn("bun", ["apps/server/src/main.ts"], {
-    cwd: root,
-    env: {
-      ...process.env,
-      KENNWORT_PORT: String(PORT),
-      KENNWORT_DATABASE: ":memory:",
-      KENNWORT_LOG_LEVEL: "warn",
-      KENNWORT_PUBLIC_URL: SERVER,
-      KENNWORT_AUTH_SECRET: "cli-test-only-secret-cli-test-only-secret",
-      KENNWORT_SETUP_CODE: SETUP_CODE,
-      KENNWORT_PWNED_URL: "off",
-      KENNWORT_PUSH: "false",
-    },
-    stdio: "ignore",
-  });
-  await waitForHealth(Date.now() + 20_000);
+  compileCli(binary);
+  server = await startWeberServer(PORT);
   jonas = await setUpWeber(SERVER, SETUP_CODE);
 }, 120_000);
 

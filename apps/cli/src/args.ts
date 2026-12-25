@@ -11,6 +11,8 @@ export type Options = {
   server?: string;
   account?: string;
   field?: string;
+  /** Every --env-file of `run`, in the order given */
+  envFiles?: string[];
 };
 
 export type Command =
@@ -20,7 +22,8 @@ export type Command =
   | { name: "lock" }
   | { name: "logout" }
   | { name: "search"; query: string; options: Options }
-  | { name: "get"; entry: string; options: Options };
+  | { name: "get"; entry: string; options: Options }
+  | { name: "run"; command: string[]; options: Options };
 
 export type UsageError = {
   kind:
@@ -28,6 +31,7 @@ export type UsageError = {
     | "unknown-option"
     | "missing-value"
     | "missing-argument"
+    | "missing-program"
     | "extra-argument";
   value: string;
 };
@@ -49,6 +53,9 @@ const VALUED: Record<string, Valued> = {
   "--field": "field",
 };
 
+/** The only option that may come several times */
+const ENV_FILE = "--env-file";
+
 /** The options each command takes, and how many arguments: none, exactly one, or one or more words */
 const COMMANDS: Record<Name, { options: readonly string[]; args: "none" | "one" | "words" }> = {
   login: { options: ["--server", "--account", "--passphrase-stdin"], args: "none" },
@@ -57,6 +64,7 @@ const COMMANDS: Record<Name, { options: readonly string[]; args: "none" | "one" 
   logout: { options: [], args: "none" },
   search: { options: ["--passphrase-stdin"], args: "words" },
   get: { options: ["--field", "--yes", "-y", "--passphrase-stdin"], args: "one" },
+  run: { options: [ENV_FILE, "--yes", "-y", "--passphrase-stdin"], args: "none" },
 };
 
 const isName = (value: string): value is Name => Object.hasOwn(COMMANDS, value);
@@ -92,12 +100,25 @@ const split = (name: Name, rest: readonly string[]): Split => {
     }
     const value = inline ?? rest[++i];
     if (!value) return { ok: false, error: { kind: "missing-value", value: option } };
-    options[VALUED[option] as Valued] = value;
+    if (option === ENV_FILE) options.envFiles = [...(options.envFiles ?? []), value];
+    else options[VALUED[option] as Valued] = value;
   }
   return { ok: true, options, args };
 };
 
-const commandOf = (name: Name, options: Options, args: string[]): Parsed => {
+/** `run` takes only options before "--"; everything after it is the program and its arguments */
+const runOf = (rest: readonly string[], end: number): Parsed => {
+  const command = end === -1 ? [] : rest.slice(end + 1);
+  if (!command[0]) return fail("missing-program", "run");
+  const parts = split("run", rest.slice(0, end));
+  if (!parts.ok) return parts;
+  const [extra] = parts.args;
+  return extra === undefined
+    ? { ok: true, value: { name: "run", command, options: parts.options } }
+    : fail("extra-argument", extra);
+};
+
+const commandOf = (name: Exclude<Name, "run">, options: Options, args: string[]): Parsed => {
   const shape = COMMANDS[name].args;
   if (shape !== "none" && args.length === 0) return fail("missing-argument", name);
   const extra = args[shape === "one" ? 1 : 0];
@@ -116,6 +137,7 @@ export const parseArgs = (argv: readonly string[]): Parsed => {
   const end = rest.indexOf("--");
   const own = end === -1 ? rest : rest.slice(0, end);
   if (own.includes("--help") || own.includes("-h")) return { ok: true, value: { name: "help" } };
+  if (first === "run") return runOf(rest, end);
   const parts = split(first, rest);
   return parts.ok ? commandOf(first, parts.options, parts.args) : parts;
 };

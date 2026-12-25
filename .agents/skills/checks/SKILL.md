@@ -56,7 +56,7 @@ Laufende Prozesse der Person nicht stoppen; Tests nehmen eigene Ports. Belegt si
 - E2E: der Server mit dem Build der Web-App auf 5176, Demo 5177, Leak-Check 28090, OIDC 28091; Engines 28110,
   5177 und 5178 (`e2e/*.ts`, `e2e/engines/serve.ts`).
 - Server in Tests (`apps/server/src/testing/start-server.ts`): ab 28100; Integrationstests der CLI 28320, 28330,
-  28331.
+  28331, 28332.
 - Lasttests: Server 28750, Oberfläche (`bun run load:ui`) 28770.
 
 Ein neuer Test bekommt einen freien Port daneben. Was übersprungen wurde, gehört mit Grund in die Beschreibung des
