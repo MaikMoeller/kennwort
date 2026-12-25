@@ -216,13 +216,15 @@ export const createApi = (send: typeof fetch = fetch, identity?: DeviceIdentity)
       signInWithRecoveryKey(post, accountId, recoveryKey),
     /**
      * New passphrase and Recovery Key after the old Recovery Key was used (P-12) or after company
-     * recovery (P-13); "stale" when another device wrote the account state meanwhile (P-12)
+     * recovery (P-13); "stale" when another device wrote the account state meanwhile (P-12),
+     * "unreachable" when it is open whether the server took them: no answer, or only a proxy's (#322)
      */
     replaceUnlock: async (token: string, upload: RenewalUpload | UnlockUpload) => {
       const body = unlockToWire(upload);
       const { status } = await call<typeof Renewal>("PUT", "/api/account/unlock", body, token);
       if (status === 200) return "ok" as const;
-      return status === 409 ? ("stale" as const) : ("failed" as const);
+      if (status === 409) return "stale" as const;
+      return status === 0 || status >= 500 ? ("unreachable" as const) : ("failed" as const);
     },
   };
 };

@@ -103,7 +103,7 @@ describe("recovering with the Recovery Key", () => {
       await make({ replaceUnlock: async () => "failed" }).recover(keys.recoveryKey, NEW, id),
     ).toEqual({
       ok: false,
-      error: "unexpected",
+      error: "unconfirmed",
     });
     // A server that lets anyone sign in still cannot open AK without the right Recovery Key
     const lax = make({ signInWithRecovery: async () => ({ ok: true, token: "signed-in-0" }) });

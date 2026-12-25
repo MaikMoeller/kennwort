@@ -335,6 +335,15 @@ passphrase. Kennwort then shows a new recovery kit; nobody can sign in any more 
 old passphrase. Print the new one again or save it as a PDF and keep it
 safe.
 
+Keep the old sheet until Kennwort has confirmed the new one. If the connection drops at that moment, the app
+asks the server. If the server does not show the new sheet's keys, the change may still be on its way: the app
+leaves the new sheet on the screen and says that it is open which one counts. Save it and keep **all** sheets
+until you are back in your account. Once you are connected, try the new passphrase first, on a new device with
+the details from the new sheet. If that works, the new sheet counts. Otherwise choose **Try again**, or later
+**Forgot your passphrase?**: take the Recovery Key from the older sheet first, and if it is wrong, the one from
+the newer sheet. Each try makes another sheet. Once you are in, only the last confirmed one counts, and you can
+destroy the others.
+
 If the server later delivers the state with the forgotten passphrase again, every device that already
 knows of the new one stays locked, as after [changing the passphrase](#passphrase-andern). It is best to
 reset the passphrase on the device you last unlocked with it and with a connection, and not with a

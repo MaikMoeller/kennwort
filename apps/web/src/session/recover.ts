@@ -6,7 +6,10 @@
  * before another one renewed the account's keys: that one is on the stolen kit. The account state
  * goes to the server with the new ways and names the box of AK they replace (issue #248); another
  * device that wrote the state first makes the server answer stale: then once more from the top.
+ * The new keys are shown before they are sent (`show`): the answer may get lost or the app be closed,
+ * and then they are nowhere else, while the old ones may no longer count (issue #322).
  */
+import { sentWithoutAnswer } from "@kennwort/client/account/passphrase.ts";
 import {
   bytes,
   encodeBytes,
@@ -26,23 +29,31 @@ import { keepAccount, withKeptState } from "./offline-unlock.ts";
 import {
   type NewKeys,
   type Opened,
-  type Outcome,
   type SessionDeps,
   type SessionError,
   signInError,
 } from "./session.ts";
 
 const ATTEMPTS = 2;
-const fail = (error: SessionError) => ({ ok: false as const, error });
+const fail = (error: RecoverError) => ({ ok: false as const, error });
+
+export type RecoverError =
+  | SessionError
+  /** Sent and not confirmed: the server may have taken it or still take it, so any kit may count */
+  | "unconfirmed";
+/** Takes the new kit's keys to the screen */
+export type ShowKeys = (keys: NewKeys) => void;
+type RecoverOutcome<T> = { ok: true; value: T } | { ok: false; error: RecoverError };
 
 type RecoverDeps = Pick<SessionDeps, "api" | "derive" | "random" | "storage" | "copy">;
 /** `stored`: the account as the server holds it now, made of what this device sent */
-type Recovered = Outcome<{ opened: Opened; keys: NewKeys; stored: Stored }>;
+type Recovered = RecoverOutcome<{ opened: Opened; keys: NewKeys; stored: Stored }>;
 type Recovering = {
   accountId: Uint8Array;
   token: string;
   recoveryKey: Uint8Array;
   passphrase: string;
+  show: ShowKeys | undefined;
 };
 
 /**
@@ -102,6 +113,24 @@ const accountToRenew = async (
   };
 };
 
+/**
+ * What became of the new ways (#322). Only what the server serves shows that it took them: a browser
+ * sends the PUT again by itself when the connection breaks, and then the refusal of the second one
+ * is all that arrives. Without the new box there they may still be on their way, except after
+ * "stale": the server's counter only rises, so what was behind it once is never taken later.
+ */
+const replaced = async (
+  api: RecoverDeps["api"],
+  token: string,
+  upload: ReturnType<typeof renewUnlock>["upload"],
+) => {
+  const answer = await api.replaceUnlock(token, upload);
+  if (answer === "ok") return answer;
+  const found = await sentWithoutAnswer(api, token, upload.unlock.passphrase);
+  if (found === "ok") return found;
+  return answer === "stale" && found === "unreachable" ? answer : ("unconfirmed" as const);
+};
+
 /** One attempt on top of the state the server holds now, and the next one when it was stale */
 const attempt = async (deps: RecoverDeps, by: Recovering, left: number): Promise<Recovered> => {
   const { accountId, token } = by;
@@ -114,18 +143,21 @@ const attempt = async (deps: RecoverDeps, by: Recovering, left: number): Promise
   const account = await accountToRenew(deps.copy, accountId, stored, unlocked.value);
   const options = deps.derive ? { derive: deps.derive } : {};
   const renewed = renewUnlock(account, by.passphrase, secretKey, by.recoveryKey, options);
-  const answer = await deps.api.replaceUnlock(token, renewed.upload);
+  const keys = { accountId, secretKey, recoveryKey: renewed.recoveryKey };
+  by.show?.(keys);
+  const answer = await replaced(deps.api, token, renewed.upload);
   if (answer !== "ok") {
     // Not opened after all: AK does not linger in memory
     account.accountKey.fill(0);
-    return answer === "stale" && left > 1 ? attempt(deps, by, left - 1) : fail("unexpected");
+    if (answer !== "stale") return fail(answer);
+    return left > 1 ? attempt(deps, by, left - 1) : fail("unexpected");
   }
   const { accountSalt, unlock, state, stateCounter } = renewed.upload;
   return {
     ok: true,
     value: {
       opened: { ...unlocked.value, state: renewed.state, accountId, token },
-      keys: { accountId, secretKey, recoveryKey: renewed.recoveryKey },
+      keys,
       stored: { ...stored, accountSalt, unlock, state, stateCounter },
     },
   };
@@ -136,6 +168,7 @@ export const recoverAccount = async (
   recoveryKey: Uint8Array,
   passphrase: string,
   accountIdText?: string,
+  show?: ShowKeys,
 ): Promise<Recovered> => {
   const id = bytes(16).safeParse(accountIdText ?? readDevice(deps.storage)?.accountId);
   if (!id.success) return fail("wrong-recovery-key");
@@ -145,7 +178,8 @@ export const recoverAccount = async (
     const error = signInError(signedIn.error);
     return fail(error === "wrong-passphrase" ? "wrong-recovery-key" : error);
   }
-  return attempt(deps, { accountId, token: signedIn.token, recoveryKey, passphrase }, ATTEMPTS);
+  const { token } = signedIn;
+  return attempt(deps, { accountId, token, recoveryKey, passphrase, show }, ATTEMPTS);
 };
 
 /**
@@ -158,17 +192,18 @@ export const recoverWith =
     deps: RecoverDeps,
     remember: DeviceMemory["remember"],
     open: (value: Opened) => void,
-    replaced: () => void,
+    onReplaced: () => void,
   ) =>
   async (
     recoveryKey: Uint8Array,
     passphrase: string,
     accountIdText?: string,
-  ): Promise<Outcome<NewKeys>> => {
-    const result = await recoverAccount(deps, recoveryKey, passphrase, accountIdText);
+    show?: ShowKeys,
+  ): Promise<RecoverOutcome<NewKeys>> => {
+    const result = await recoverAccount(deps, recoveryKey, passphrase, accountIdText, show);
     if (!result.ok) return result;
     const { keys, opened: served, stored } = result.value;
-    replaced();
+    onReplaced();
     remember(keys.accountId, keys.secretKey);
     // The server's state, like at every unlock, with what this device kept merged in (E-07)
     const value = { ...served, ...(await withKeptState(deps.copy, keys.accountId, served)) };

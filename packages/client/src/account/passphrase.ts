@@ -6,15 +6,10 @@
  * once more from the top. The account stays open with the same AK and session; its state now names
  * the replaced box.
  */
-import {
-  changePassphrase,
-  type Derive,
-  encodeBytes,
-  type PassphraseUpload,
-  type Stored,
-} from "@kennwort/core";
+import { changePassphrase, type Derive, encodeBytes, type Stored } from "@kennwort/core";
 import type { Api } from "../session/api.ts";
 import type { Opened } from "../session/open-account.ts";
+import type { PassphraseAnswer } from "../session/passphrase-api.ts";
 
 export type PassphraseApi = Pick<Api, "keys" | "changePassphrase">;
 export type PassphraseError =
@@ -52,15 +47,34 @@ const ERRORS = {
 type Outcome = { ok: true; value: PassphraseDone } | { ok: false; error: PassphraseError };
 
 /**
- * No answer to a change that was sent: the server may have swapped everything and only its answer
- * got lost. What it serves now decides: the new box means the change counts, another one that
- * nothing arrived; when it does not answer again, nobody can tell.
+ * No answer to a change that was sent, here or with the Recovery Key (P-12, #322): the server may
+ * have swapped everything and only its answer got lost. What it serves now decides: the new box
+ * means the change counts, another one that nothing arrived so far; when it does not answer again, nobody can tell.
  */
-const sentWithoutAnswer = async (api: PassphraseApi, token: string, upload: PassphraseUpload) => {
+export const sentWithoutAnswer = async (
+  api: Pick<Api, "keys">,
+  token: string,
+  sentBox: Uint8Array,
+) => {
   const held = await api.keys(token);
   if (!held) return "unconfirmed" as const;
-  const swapped = encodeBytes(held.unlock.passphrase) === encodeBytes(upload.unlockPassphrase);
+  const swapped = encodeBytes(held.unlock.passphrase) === encodeBytes(sentBox);
   return swapped ? ("ok" as const) : ("unreachable" as const);
+};
+
+/**
+ * What became of the change. A refusal does not settle it: a browser sends a request again by itself
+ * when the connection broke, and when the first one counted, the server refuses the second (#322).
+ */
+const settled = async (
+  api: PassphraseApi,
+  token: string,
+  sentBox: Uint8Array,
+  sent: PassphraseAnswer,
+) => {
+  if (sent === "ok") return sent;
+  const found = await sentWithoutAnswer(api, token, sentBox);
+  return found === "unreachable" ? sent : found;
 };
 
 /** One attempt on top of the state the server holds now, and the next one when it was stale */
@@ -83,7 +97,7 @@ const attempt = async (
   if (!made.ok) return { ok: false, error: ERRORS[made.error] };
   const { upload, state } = made.value;
   const sent = await api.changePassphrase(opened.token, upload);
-  const answer = sent === "unreachable" ? await sentWithoutAnswer(api, opened.token, upload) : sent;
+  const answer = await settled(api, opened.token, upload.unlockPassphrase, sent);
   if (answer === "stale") return attempt(api, opened, input, left - 1);
   if (answer !== "ok") return { ok: false, error: answer };
   return {

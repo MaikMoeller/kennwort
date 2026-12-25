@@ -2368,7 +2368,7 @@ printed or as a PDF, with company name (F-07 v2, “Own company” without it; t
 is shown as `R1-` and 52 characters of Crockford Base32 in groups of five with a check character (mod 37)
 that detects every single typo. It is generated on the device and never uploaded. Whoever uses the kit
 creates a new Recovery Key afterwards. Every page that shows a new kit takes it off the screen and out of
-the print sheet when the app locks, for good; whoever had not saved it renews the keys (below). If the device
+the print sheet when the app locks, for good (except an unconfirmed one, #322 below); whoever had not saved it renews the keys (below). If the device
 could not store account ID and Secret Key, the kit warns of that before.
 
 Passphrase forgotten: the device signs in with the Recovery Key ([P-02](#p-02-anmelden)), loads
@@ -2388,6 +2388,23 @@ state. The server takes all of it in one transaction or nothing:
 - only on the counter of the account state it holds (otherwise `409`; the device loads anew and starts
   over once on the newer state);
 - only with ciphertexts in the size of a wrapped AK.
+
+**Lost answer (#322).** The device shows the new kit before it sends anything: if the app is closed or
+the answer is lost, the new keys are nowhere else, and the old ones may no longer count. After every answer
+but a success it asks for the account's keys again (`sentWithoutAnswer` in
+`packages/client/src/account/passphrase.ts`). A refusal proves nothing either: browsers send the `PUT` again by
+themselves when the connection breaks, and if the first one counted, the second gets `403`.
+
+- Its own wrapped AK there means the new kit counts, and the account opens.
+- Another one after `409` means this change never counts, because the server's counter only rises: the
+  device starts over with another new kit.
+- In every other case it stays open, also when the server still serves the old one, because the change may
+  arrive later. The account stays locked, AK is overwritten, and the page keeps the new kit with the advice to
+  keep all of them. Trying again is possible only after the person confirms having kept it. Of several changes on
+  their way the server takes one, since the first uses up the Recovery Key that proves them all.
+
+An unconfirmed kit stays until the person leaves the page or tries again, also past the lock time,
+because nothing is open that could lock, and without it there may be no way in. The device stores nothing of it.
 
 After that the old passphrase and the old Recovery Key no longer sign in. But AK stays the same,
 so that nothing else has to be rewrapped; whoever has kept the old recovery ciphertext –

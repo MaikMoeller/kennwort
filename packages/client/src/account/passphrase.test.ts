@@ -182,6 +182,28 @@ describe("changeAccountPassphrase", () => {
     expect(unlockWithPassphrase(server.stored, NEW, account.secretKey, derive).ok).toBe(true);
   });
 
+  // Chromium sends a PUT again by itself when the connection broke; the second answer arrives (#322)
+  it.each(["refused", "stale"] as const)(
+    "counts a change the server stored although the browser's second request got %s",
+    async (second) => {
+      const { api, opened, account } = setting();
+      const resent: PassphraseApi = {
+        ...api,
+        changePassphrase: async (token, upload) => {
+          expect(await api.changePassphrase(token, upload)).toBe("ok");
+          return second;
+        },
+      };
+      const done = await changeAccountPassphrase(resent, opened, {
+        current: OLD,
+        next: NEW,
+        secretKey: account.secretKey,
+        derive,
+      });
+      expect(done.ok ? "ok" : done.error).toBe("ok");
+    },
+  );
+
   it("does not say nothing changed when it cannot tell whether the server stored it", async () => {
     const { server, api, opened, account } = setting();
     const cut: PassphraseApi = {

@@ -81,7 +81,10 @@ type KitProps = {
   keys: NewKeys;
   /** The signed name of the company (company-name.ts, #178); no line while not known */
   company: string | undefined;
-  onDone: () => void;
+  /** On from the kit; without it the page still waits for the server and offers only to keep it */
+  onDone: (() => void) | undefined;
+  /** Back to try once more, for a kit the server did not confirm (#322); only once it is kept */
+  onRetry?: (() => void) | undefined;
   /** Whether this device keeps the Secret Key: without it only the kit opens the account again */
   remembered: boolean;
   /** The browser's print dialog; tests pass their own */
@@ -143,13 +146,20 @@ export const KitContent = (props: KitProps) => {
       </dl>
       <KitButtons kit={kit()} print={props.print} />
       <KitSheet kit={kit()} />
-      <label class="flex items-start gap-2 text-[13px]">
-        <Checkbox checked={saved()} onChange={(event) => setSaved(event.currentTarget.checked)} />
-        {m.kit_saved()}
-      </label>
-      <Button variant="primary" disabled={!saved()} onClick={() => props.onDone()}>
-        {m.kit_continue()}
-      </Button>
+      <Show when={props.onDone}>
+        <label class="flex items-start gap-2 text-[13px]">
+          <Checkbox checked={saved()} onChange={(event) => setSaved(event.currentTarget.checked)} />
+          {m.kit_saved()}
+        </label>
+        <Button variant="primary" disabled={!saved()} onClick={() => props.onDone?.()}>
+          {m.kit_continue()}
+        </Button>
+        <Show when={props.onRetry}>
+          <Button disabled={!saved()} onClick={() => props.onRetry?.()}>
+            {m.recover_retry()}
+          </Button>
+        </Show>
+      </Show>
     </>
   );
 };

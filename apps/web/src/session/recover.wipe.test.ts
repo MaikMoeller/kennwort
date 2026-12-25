@@ -20,7 +20,7 @@ vi.mock("@kennwort/core", async (original) => {
 
 const zeroed = (key: Uint8Array) => key.length === 32 && key.every((byte) => byte === 0);
 
-const recoverWith = async (answer?: "stale" | "failed") => {
+const recoverWith = async (answer?: "stale" | "failed" | "unreachable") => {
   const api = fakeApi();
   const first = createSession({ api, storage: memory(), derive });
   const made = await first.setUp("richtiger-code", PASSPHRASE);
@@ -40,8 +40,11 @@ const recoverWith = async (answer?: "stale" | "failed") => {
 describe("AK opened with the Recovery Key", () => {
   it("is overwritten when the server refuses the new ways, and after every stale attempt", async () => {
     const failed = await recoverWith("failed");
-    expect(failed.result).toEqual({ ok: false, error: "unexpected" });
+    expect(failed.result).toEqual({ ok: false, error: "unconfirmed" });
     expect(failed.wiped).toEqual([true]);
+    const lost = await recoverWith("unreachable");
+    expect(lost.result).toEqual({ ok: false, error: "unconfirmed" });
+    expect(lost.wiped).toEqual([true]);
     const stale = await recoverWith("stale");
     expect(stale.result).toEqual({ ok: false, error: "unexpected" });
     expect(stale.wiped).toEqual([true, true]);

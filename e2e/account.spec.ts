@@ -251,6 +251,43 @@ test.describe("an account", { tag: "@phone" }, () => {
     );
   });
 
+  test("the answer to a new passphrase is lost: the new kit stays, and it opens the account", async ({
+    page,
+    browser,
+  }) => {
+    const owner = await setUpCompany(page);
+    const { accountId } = JSON.parse(owner.device) as { accountId: string };
+    const other = await newDevice(browser);
+    await other.goto("/recover");
+    await other.getByLabel("Konto-ID").fill(accountId);
+    await other.getByLabel("Wiederherstellungsschlüssel (Recovery Key)").fill(owner.recoveryKey);
+    await other.getByLabel("Neue Passphrase", { exact: true }).fill("Rohr Zange Ventil Kessel");
+    await other.getByLabel("Neue Passphrase wiederholen").fill("Rohr Zange Ventil Kessel");
+    // The server takes the new ways; then the connection is gone
+    await other.route("**/api/account/unlock", async (route) => {
+      expect((await route.fetch()).status()).toBe(200);
+      await other.route("**/api/account/keys", (keys) => keys.abort());
+      await route.abort();
+    });
+    await other.getByRole("button", { name: "Neue Passphrase festlegen" }).click();
+    await expect(other.getByRole("alert")).toContainText("hebe alle Blätter auf", {
+      timeout: 20_000,
+    });
+    await expect(heading(other, "Dein Notfall-Blatt")).toBeVisible();
+    await axe(other);
+    const secretKey = (await other.getByTestId("secret-key").textContent()) ?? "";
+    await other.getByRole("checkbox").check();
+    await other.getByRole("button", { name: "Weiter" }).click();
+
+    await other.unroute("**/api/account/keys");
+    await other.getByRole("button", { name: "Mit Notfall-Blatt anmelden" }).click();
+    await other.getByLabel("Konto-ID").fill(accountId);
+    await other.getByLabel("Geräteschlüssel (Secret Key)").fill(secretKey);
+    await other.getByLabel("Passphrase").fill("Rohr Zange Ventil Kessel");
+    await other.getByRole("button", { name: "Entsperren" }).click();
+    await expect(heading(other, "Alle Einträge")).toBeVisible({ timeout: 20_000 });
+  });
+
   test("a wrong setup code is refused", async ({ page }) => {
     await page.goto("/setup");
     await page.getByLabel("Einrichtungs-Code").fill("falscher-code-falscher-code");

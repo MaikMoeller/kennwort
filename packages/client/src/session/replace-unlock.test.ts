@@ -29,11 +29,19 @@ describe("replaceUnlock", () => {
     const answered = (status: number) =>
       createApi((async () => Response.json({}, { status })) as unknown as typeof fetch);
     expect(await answered(409).replaceUnlock("t", upload)).toBe("stale");
-    for (const status of [400, 403, 500])
+    for (const status of [400, 403])
       expect(await answered(status).replaceUnlock("t", upload)).toBe("failed");
+  });
+
+  it("says when it is open whether the server took them (#322)", async () => {
     const away = createApi((async () => {
       throw new TypeError("offline");
     }) as unknown as typeof fetch);
-    expect(await away.replaceUnlock("t", upload)).toBe("failed");
+    expect(await away.replaceUnlock("t", upload)).toBe("unreachable");
+    // A proxy in front of the server answers so when the server's own answer got lost
+    for (const status of [500, 502, 504]) {
+      const proxy = (async () => new Response("", { status })) as unknown as typeof fetch;
+      expect(await createApi(proxy).replaceUnlock("t", upload)).toBe("unreachable");
+    }
   });
 });
