@@ -12,6 +12,7 @@ import {
   type Policy,
   type Post,
   policyToWire,
+  type RenewalUpload,
   SessionWire,
   type Stored,
   StoredWire,
@@ -20,6 +21,7 @@ import {
   signInWithRecoveryKey,
   toWire,
   type UnlockUpload,
+  unlockToWire,
 } from "@kennwort/core";
 import { auditCalls } from "./audit-api.ts";
 import type { DeviceIdentity } from "./device-identity.ts";
@@ -188,25 +190,15 @@ export const createApi = (send: typeof fetch = fetch, identity?: DeviceIdentity)
     /** Signing in with the Recovery Key alone (P-12) */
     signInWithRecovery: (accountId: Uint8Array, recoveryKey: Uint8Array) =>
       signInWithRecoveryKey(post, accountId, recoveryKey),
-    /** New passphrase and Recovery Key after the old Recovery Key was used */
-    replaceUnlock: async (token: string, upload: UnlockUpload) =>
-      (
-        await call(
-          "PUT",
-          "/api/account/unlock",
-          {
-            accountSalt: encodeBytes(upload.accountSalt),
-            loginPublicKey: encodeBytes(upload.loginPublicKey),
-            recoveryLoginPublicKey: encodeBytes(upload.recoveryLoginPublicKey),
-            unlock: {
-              passphrase: encodeBytes(upload.unlock.passphrase),
-              recovery: encodeBytes(upload.unlock.recovery),
-            },
-            proof: encodeBytes(upload.proof),
-          },
-          token,
-        )
-      ).status === 200,
+    /**
+     * New passphrase and Recovery Key after the old Recovery Key was used (P-12) or after company
+     * recovery (P-13); "stale" when another device wrote the account state meanwhile (P-12)
+     */
+    replaceUnlock: async (token: string, upload: RenewalUpload | UnlockUpload) => {
+      const { status } = await call("PUT", "/api/account/unlock", unlockToWire(upload), token);
+      if (status === 200) return "ok" as const;
+      return status === 409 ? ("stale" as const) : ("failed" as const);
+    },
   };
 };
 

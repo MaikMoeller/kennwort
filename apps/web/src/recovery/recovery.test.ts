@@ -347,7 +347,7 @@ describe("Anna's new device (pollRecovery, finishRecovery)", () => {
           keys: async () => storedOf(anna),
           replaceUnlock: async (_t: string, upload: unknown) => {
             replaced.push(upload);
-            return true;
+            return "ok" as const;
           },
           company: async () => ({
             id: encodeBytes(weber),
@@ -409,7 +409,7 @@ describe("Anna's new device (pollRecovery, finishRecovery)", () => {
       ok: false,
       error: "unreachable",
     });
-    const refused = deps({ replaceUnlock: async () => false });
+    const refused = deps({ replaceUnlock: async () => "failed" });
     expect(await finishRecovery(refused.deps, real(), "t", "x")).toEqual({
       ok: false,
       error: "failed",

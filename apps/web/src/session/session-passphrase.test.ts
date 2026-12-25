@@ -1,4 +1,4 @@
-import { type Stored, unlockWithPassphrase } from "@kennwort/core";
+import { encodeBytes, type Stored, unlockWithPassphrase } from "@kennwort/core";
 import { flush } from "solid-js";
 import { describe, expect, it } from "vitest";
 import { changeOwnPassphrase } from "../account/passphrase-change.ts";
@@ -22,7 +22,7 @@ const idle = async (copy: ReturnType<typeof createLocalCopy>) => {
 /** Jonas set up, unlocked once online, and a second device of his that did the same */
 const jonas = async () => {
   const server = fakeApi();
-  const net = { online: true, lie: undefined as Stored | undefined };
+  const net = { online: true, lie: undefined as Stored | undefined, silentOnceReset: false };
   /** A device's calls: offline they do not answer; a lying server accepts any sign-in */
   const api = {
     ...server,
@@ -34,6 +34,11 @@ const jonas = async () => {
     signInWithLoginKey: async (...args: Parameters<typeof server.signInWithLoginKey>) =>
       net.online ? server.signInWithLoginKey(...args) : unreachable,
     keys: async (token: string) => (net.online ? (net.lie ?? server.keys(token)) : undefined),
+    replaceUnlock: async (...args: Parameters<typeof server.replaceUnlock>) => {
+      const answer = await server.replaceUnlock(...args);
+      net.online = !net.silentOnceReset;
+      return answer;
+    },
   };
   const device = (storage = memory()) => {
     const copy = createLocalCopy(memoryKeyValue());
@@ -56,7 +61,7 @@ const jonas = async () => {
   if (!before) throw new Error("no keys");
   const change = (current = PASSPHRASE, next = NEW) =>
     changeOwnPassphrase(api, laptop.session, { current, next }, derive);
-  return { server, net, api, laptop, phone, made: made.value, before, change, idle };
+  return { server, net, api, device, laptop, phone, made: made.value, before, change, idle };
 };
 
 describe("after the passphrase changed", () => {
@@ -258,5 +263,82 @@ describe("a server that plays the replaced box back", () => {
     await laptop.session.unlock(PASSPHRASE);
     net.lie = undefined;
     expect(await laptop.session.unlock(NEW)).toEqual({ ok: true, value: true });
+  });
+});
+
+// Issue #248: the passphrase is forgotten and replaced with the Recovery Key (P-12). The box of AK
+// it opened is replaced too, and playing it back must be noticed as after a change in the settings
+describe("a server that plays the box of a forgotten passphrase back", () => {
+  /** Jonas forgot his passphrase on the laptop; the phone unlocked with the new one once since */
+  const forgotten = async (whileRecovering?: (before: Stored) => Stored) => {
+    const j = await jonas();
+    j.laptop.session.lock();
+    // Unlocked online before: the laptop keeps the account's ciphertexts in its offline copy
+    expect(await j.laptop.session.unlock(PASSPHRASE)).toEqual({ ok: true, value: true });
+    await j.idle(j.laptop.copy);
+    j.laptop.session.lock();
+    j.net.lie = whileRecovering?.(j.before);
+    const recovered = await j.laptop.session.recover(j.made.recoveryKey, NEW);
+    if (!recovered.ok) throw new Error(recovered.error);
+    j.net.lie = undefined;
+    await j.idle(j.laptop.copy);
+    j.laptop.session.lock();
+    j.phone.session.lock();
+    expect(await j.phone.session.unlock(NEW)).toEqual({ ok: true, value: true });
+    await j.idle(j.phone.copy);
+    j.phone.session.lock();
+    return j;
+  };
+
+  it("with the whole old answer: both devices stay locked and say why", async () => {
+    const { laptop, phone, net, before } = await forgotten();
+    net.lie = before;
+    for (const device of [laptop, phone]) {
+      expect(await device.session.unlock(PASSPHRASE)).toEqual({ ok: false, error: "rolled-back" });
+      expect(device.session.opened()).toBeUndefined();
+    }
+  });
+
+  it("with the old box under the current state: a device that kept nothing stays locked too", async () => {
+    const { device, net, before, server, made } = await forgotten();
+    const now = await server.keys("signed-in-0");
+    if (!now) throw new Error("no keys");
+    net.lie = { ...now, accountSalt: before.accountSalt, unlock: before.unlock };
+    const fresh = device().session;
+    const id = encodeBytes(made.accountId);
+    expect(await fresh.unlock(PASSPHRASE, made.secretKey, id)).toEqual({
+      ok: false,
+      error: "rolled-back",
+    });
+    expect(fresh.opened()).toBeUndefined();
+  });
+
+  it("which does not answer once the passphrase is replaced: the device that did it knows still", async () => {
+    const { laptop, net, before, made, idle: settled } = await jonas();
+    laptop.session.lock();
+    expect(await laptop.session.unlock(PASSPHRASE)).toEqual({ ok: true, value: true });
+    await settled(laptop.copy);
+    laptop.session.lock();
+    net.silentOnceReset = true;
+    expect((await laptop.session.recover(made.recoveryKey, NEW)).ok).toBe(true);
+    await settled(laptop.copy);
+    laptop.session.lock();
+    net.online = true;
+    net.lie = before;
+    expect(await laptop.session.unlock(PASSPHRASE)).toEqual({ ok: false, error: "rolled-back" });
+    expect(laptop.session.opened()).toBeUndefined();
+    // The device kept the new stand by itself: the new passphrase opens its copy
+    net.online = false;
+    expect(await laptop.session.unlock(NEW)).toEqual({ ok: true, value: true });
+  });
+
+  it("which served another box while the Recovery Key was used: the known device names the one it kept", async () => {
+    const { laptop, phone, net, before } = await forgotten((real) => ({
+      ...real,
+      unlock: { ...real.unlock, passphrase: new Uint8Array(73).fill(1) },
+    }));
+    net.lie = before;
+    for (const device of [laptop, phone])
+      expect(await device.session.unlock(PASSPHRASE)).toEqual({ ok: false, error: "rolled-back" });
   });
 });

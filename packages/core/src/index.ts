@@ -92,13 +92,17 @@ export {
 export {
   ACCOUNT_RENEWAL_PURPOSE,
   RENEWAL_PURPOSE,
+  type RecoveredAccount,
+  type RenewalUpload,
   type RenewDeps,
+  recoveryRenewalFields,
   renewalFields,
   renewUnlock,
   renewUnlockWithAccountKey,
   type UnlockUpload,
+  unlockToWire,
 } from "./account/renew.ts";
-export { isRetiredBox, retiredBoxId } from "./account/retired-unlock.ts";
+export { isRetiredBox, mergeRetiredUnlock, retiredBoxId } from "./account/retired-unlock.ts";
 export {
   LeakCheckChoice,
   leakCheckOn,

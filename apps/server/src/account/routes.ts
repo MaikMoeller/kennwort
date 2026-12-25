@@ -3,10 +3,11 @@
  * read when a device unlocks, and the account state written back only with the next counter, so a
  * device never overwrites a newer state it has not seen. Each session reaches only its own account.
  * After the Recovery Key was used (P-12) the device replaces the unlock ways: salt, both sign-in
- * keys and the two boxes of AK, in one transaction, and only with a signature by the account's
- * current recovery sign-in key over all of them: a session alone changes nothing (review of K-303).
- * After company recovery (P-13) the account's own Ed25519 key signs instead. A new passphrase for
- * an open account is passphrase.ts (issue #185).
+ * keys, the two boxes of AK and the account state that names the replaced one (issue #248), in one
+ * transaction, only with a signature by the account's current recovery sign-in key over all of
+ * them, so a session alone changes nothing (review of K-303), and only on top of the state it
+ * holds. After company recovery (P-13) the account's own Ed25519 key signs instead, and the state
+ * stays. A new passphrase for an open account is passphrase.ts (issue #185).
  */
 import {
   ACCOUNT_RENEWAL_PURPOSE,
@@ -14,6 +15,7 @@ import {
   CertificateWire,
   encodeBytes,
   RENEWAL_PURPOSE,
+  recoveryRenewalFields,
   renewalFields,
   toWire,
 } from "@kennwort/core";
@@ -48,24 +50,30 @@ const UnlockUpdate = z.object({
   unlock: z.object({ passphrase: bytes(SEALED_ACCOUNT_KEY), recovery: bytes(SEALED_ACCOUNT_KEY) }),
   proof: bytes(65),
 });
+const StateUpdate = z.object({ state: bytes(), stateCounter: z.number().int().positive() });
+/** With the account state after the Recovery Key (P-12), without it after company recovery (P-13) */
+const Renewal = z.union([UnlockUpdate.extend(StateUpdate.shape), UnlockUpdate]);
+type Renewal = z.infer<typeof Renewal>;
 
 /**
- * True when the account's current recovery sign-in key signed exactly these new values, or, after
- * company recovery (P-13), the account's own Ed25519 key, which only AK opens
+ * True when the account's current recovery sign-in key signed exactly these new values and the
+ * account state with them, or, after company recovery (P-13), the account's own Ed25519 key, which
+ * only AK opens, the new values alone. The Recovery Key's proof counts only with the state: without
+ * it, as clients from before issue #248 send it, nothing would name the replaced box
  */
-const provenRenewal = (db: Db, accountId: string, update: z.infer<typeof UnlockUpdate>) => {
-  const key = db.select().from(loginKeys).where(eq(loginKeys.accountId, accountId)).get();
-  const keys = db.select().from(accountKeys).where(eq(accountKeys.accountId, accountId)).get();
-  const { proof, ...values } = update;
-  const fields = renewalFields(accountId, values);
-  const byRecovery =
-    key?.recoveryPublicKey &&
-    verify(bytes(32).parse(key.recoveryPublicKey), proof, RENEWAL_PURPOSE, ...fields);
-  const byAccount =
-    keys && verify(new Uint8Array(keys.edPublicKey), proof, ACCOUNT_RENEWAL_PURPOSE, ...fields);
-  return Boolean(byRecovery || byAccount);
+const provenRenewal = (
+  login: typeof loginKeys.$inferSelect,
+  keys: typeof accountKeys.$inferSelect,
+  { proof, ...values }: Renewal,
+) => {
+  if (!("state" in values)) {
+    const fields = renewalFields(keys.accountId, values);
+    return verify(new Uint8Array(keys.edPublicKey), proof, ACCOUNT_RENEWAL_PURPOSE, ...fields);
+  }
+  if (!login.recoveryPublicKey) return false;
+  const fields = recoveryRenewalFields(keys.accountId, values);
+  return verify(bytes(32).parse(login.recoveryPublicKey), proof, RENEWAL_PURPOSE, ...fields);
 };
-const StateUpdate = z.object({ state: bytes(), stateCounter: z.number().int().positive() });
 
 const same = (a: Uint8Array, b: Uint8Array) => encodeBytes(a) === encodeBytes(b);
 
@@ -105,25 +113,27 @@ const storeKeys = (db: Db, at: number, accountId: string, upload: z.infer<typeof
     return row;
   });
 
-/** Both boxes of AK, the salt and both sign-in keys at once; false for an account without keys */
-const replaceUnlock = (
-  db: Db,
-  at: number,
-  accountId: string,
-  update: z.infer<typeof UnlockUpdate>,
-) =>
-  db.transaction((tx) => {
-    const keys = tx
-      .update(accountKeys)
+/**
+ * Proof, counter and swap in one transaction: both boxes of AK, the salt, both sign-in keys and,
+ * after the Recovery Key, the account state at once, or nothing
+ */
+const replaceUnlock = (db: Db, at: number, accountId: string, update: Renewal) =>
+  db.transaction((tx): "stored" | "not-proven" | { stale: number } => {
+    const login = tx.select().from(loginKeys).where(eq(loginKeys.accountId, accountId)).get();
+    const keys = tx.select().from(accountKeys).where(eq(accountKeys.accountId, accountId)).get();
+    if (!login || !keys || !provenRenewal(login, keys, update)) return "not-proven";
+    const next = "state" in update ? update : undefined;
+    // Only the next counter: a device that missed a newer state merges it first (P-03)
+    if (next && next.stateCounter !== keys.stateCounter + 1) return { stale: keys.stateCounter };
+    tx.update(accountKeys)
       .set({
         unlockPassphrase: Buffer.from(update.unlock.passphrase),
         unlockRecovery: Buffer.from(update.unlock.recovery),
+        ...(next ? { state: Buffer.from(next.state), stateCounter: next.stateCounter } : {}),
         updatedAt: at,
       })
       .where(eq(accountKeys.accountId, accountId))
-      .returning()
-      .get();
-    if (!keys) return false;
+      .run();
     tx.update(loginKeys)
       .set({
         publicKey: encodeBytes(update.loginPublicKey),
@@ -132,7 +142,7 @@ const replaceUnlock = (
       })
       .where(eq(loginKeys.accountId, accountId))
       .run();
-    return true;
+    return "stored";
   });
 
 /** PUT /api/account/state: the sealed state, only as the next one */
@@ -215,12 +225,12 @@ export const accountRoutes = ({ db, now }: { db: Db; now: () => number }) =>
     .put(
       "/account/unlock",
       afterBody((c, body) => {
-        const parsed = UnlockUpdate.safeParse(body);
+        const parsed = Renewal.safeParse(body);
         if (!parsed.success) return c.json({ error: "invalid" }, 400);
-        const { accountId } = c.var.session;
-        if (!provenRenewal(db, accountId, parsed.data)) return c.json({ error: "not-proven" }, 403);
-        const replaced = replaceUnlock(db, now(), accountId, parsed.data);
-        return replaced ? c.json({ stored: true }) : c.json({ error: "not-found" }, 404);
+        const done = replaceUnlock(db, now(), c.var.session.accountId, parsed.data);
+        if (done === "stored") return c.json({ stored: true });
+        if (done === "not-proven") return c.json({ error: "not-proven" }, 403);
+        return c.json({ error: "stale", stateCounter: done.stale }, 409);
       }),
     )
     .put("/account/state", putState(db, now))

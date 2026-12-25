@@ -24,12 +24,11 @@ import {
   type AccountCopy,
   keepAccount,
   keepFromServer,
-  withKeptState,
   withServedState,
 } from "./offline-unlock.ts";
 import { createPasskeyUnlock, type PasskeyPlatform, type PasskeyUnlock } from "./passkey.ts";
 import { unlockWith } from "./passphrase-unlock.ts";
-import { recoverAccount } from "./recover.ts";
+import { recoverWith } from "./recover.ts";
 import { openRenewed } from "./renewed.ts";
 import { followingPassphrase, stateChanges } from "./state-changes.ts";
 
@@ -227,20 +226,9 @@ export const createSession = (deps: SessionDeps) => {
     },
     unlock: unlockWith(deps, memory, { open, passkey, biometric }),
     /** The passphrase is forgotten: the Recovery Key opens the account and is renewed (recover.ts) */
-    recover: async (
-      recoveryKey: Uint8Array,
-      passphrase: string,
-      accountIdText?: string,
-    ): Promise<Outcome<NewKeys>> => {
-      const result = await recoverAccount(deps, recoveryKey, passphrase, accountIdText);
-      if (!result.ok) return result;
-      const { keys, opened: served } = result.value;
+    recover: recoverWith(deps, remember, open, () => {
       void biometric?.end("passphrase-changed");
-      remember(keys.accountId, keys.secretKey);
-      // The server's state, like at every unlock, with what this device kept merged in (E-07)
-      openAndKeep({ ...served, ...(await withKeptState(deps.copy, keys.accountId, served)) });
-      return { ok: true, value: keys };
-    },
+    }),
     renewed: openRenewed({ ...memory, copy: deps.copy, renew, passkey, biometric }),
     ...memory.forRenewal,
     /** Unlocking with a passkey (K-707) */

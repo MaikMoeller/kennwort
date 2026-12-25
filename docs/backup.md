@@ -210,7 +210,9 @@ To lose as little as possible, always take the most recent backup, and make one 
 If someone [changed their passphrase](konto.md#passphrase-andern) after the backup, the
 server knows only the old one again: it rejects the new one, and the devices that know
 of the change no longer accept the old one. The person unlocks with their passkey or through **Forgot your passphrase?**
-with the recovery kit and chooses a new passphrase there.
+with the recovery kit and chooses a new passphrase there. If they set a new passphrase through
+**Forgot your passphrase?** after the backup, the same applies, but the server then knows only the recovery kit
+from before.
 
 ## Rehearsing the restore { #die-wiederherstellung-proben }
 

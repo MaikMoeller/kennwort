@@ -3,19 +3,26 @@
  * passphrase and get a new Recovery Key; the old one no longer signs in. A device that knows this account
  * keeps its Secret Key, so the account's other devices go on working; another device cannot know
  * it and makes a new one, which the new kit shows. So does a device whose Secret Key may be from
- * before another one renewed the account's keys: that one is on the stolen kit.
+ * before another one renewed the account's keys: that one is on the stolen kit. The account state
+ * goes to the server with the new ways and names the box of AK they replace (issue #248); another
+ * device that wrote the state first makes the server answer stale: then once more from the top.
  */
 import {
   bytes,
   encodeBytes,
   isRenewedAccount,
+  mergeRetiredUnlock,
   openState,
+  type RecoveredAccount,
   renewUnlock,
+  type Stored,
   type Unlocked,
   unlockWithRecoveryKey,
 } from "@kennwort/core";
 import { randomBytes, SECRET_KEY_LENGTH } from "@kennwort/crypto";
 import { readDevice } from "./device.ts";
+import type { DeviceMemory } from "./device-memory.ts";
+import { keepAccount, withKeptState } from "./offline-unlock.ts";
 import {
   type NewKeys,
   type Opened,
@@ -25,9 +32,18 @@ import {
   signInError,
 } from "./session.ts";
 
+const ATTEMPTS = 2;
 const fail = (error: SessionError) => ({ ok: false as const, error });
 
 type RecoverDeps = Pick<SessionDeps, "api" | "derive" | "random" | "storage" | "copy">;
+/** `stored`: the account as the server holds it now, made of what this device sent */
+type Recovered = Outcome<{ opened: Opened; keys: NewKeys; stored: Stored }>;
+type Recovering = {
+  accountId: Uint8Array;
+  token: string;
+  recoveryKey: Uint8Array;
+  passphrase: string;
+};
 
 /**
  * Whether the Secret Key this device remembers belongs to the AK just opened. AK changes only with
@@ -59,12 +75,68 @@ const secretKeyFor = async (deps: RecoverDeps, accountId: Uint8Array, unlocked: 
     : (deps.random ?? randomBytes)(SECRET_KEY_LENGTH);
 };
 
+/**
+ * The account to renew: the server's state, with every replaced box this device can name. The names
+ * in its kept state go along, since the server may hold an older state (a backup), and so does the
+ * box in its offline copy, which the served one may not be (RecoveredAccount). Only names: whatever
+ * else differs is merged as at every unlock.
+ */
+const accountToRenew = async (
+  copy: RecoverDeps["copy"],
+  accountId: Uint8Array,
+  stored: Stored,
+  unlocked: Unlocked,
+): Promise<RecoveredAccount> => {
+  const { accountKey, state } = unlocked;
+  const known = await withKeptState(copy, accountId, unlocked);
+  const kept = await copy?.keys(encodeBytes(accountId));
+  return {
+    accountKey,
+    accountId,
+    state: {
+      ...state,
+      retiredUnlock: mergeRetiredUnlock(state.retiredUnlock, known.state.retiredUnlock),
+    },
+    stateCounter: stored.stateCounter,
+    replaced: [stored, ...(kept ? [kept] : [])].map(({ unlock }) => unlock.passphrase),
+  };
+};
+
+/** One attempt on top of the state the server holds now, and the next one when it was stale */
+const attempt = async (deps: RecoverDeps, by: Recovering, left: number): Promise<Recovered> => {
+  const { accountId, token } = by;
+  const stored = await deps.api.keys(token);
+  if (!stored) return fail("unexpected");
+  const unlocked = unlockWithRecoveryKey(stored, by.recoveryKey);
+  if (!unlocked.ok)
+    return fail(unlocked.error === "wrong-key" ? "wrong-recovery-key" : "unexpected");
+  const secretKey = await secretKeyFor(deps, accountId, unlocked.value);
+  const account = await accountToRenew(deps.copy, accountId, stored, unlocked.value);
+  const options = deps.derive ? { derive: deps.derive } : {};
+  const renewed = renewUnlock(account, by.passphrase, secretKey, by.recoveryKey, options);
+  const answer = await deps.api.replaceUnlock(token, renewed.upload);
+  if (answer !== "ok") {
+    // Not opened after all: AK does not linger in memory
+    account.accountKey.fill(0);
+    return answer === "stale" && left > 1 ? attempt(deps, by, left - 1) : fail("unexpected");
+  }
+  const { accountSalt, unlock, state, stateCounter } = renewed.upload;
+  return {
+    ok: true,
+    value: {
+      opened: { ...unlocked.value, state: renewed.state, accountId, token },
+      keys: { accountId, secretKey, recoveryKey: renewed.recoveryKey },
+      stored: { ...stored, accountSalt, unlock, state, stateCounter },
+    },
+  };
+};
+
 export const recoverAccount = async (
   deps: RecoverDeps,
   recoveryKey: Uint8Array,
   passphrase: string,
   accountIdText?: string,
-): Promise<Outcome<{ opened: Opened; keys: NewKeys }>> => {
+): Promise<Recovered> => {
   const id = bytes(16).safeParse(accountIdText ?? readDevice(deps.storage)?.accountId);
   if (!id.success) return fail("wrong-recovery-key");
   const accountId = id.data;
@@ -73,25 +145,36 @@ export const recoverAccount = async (
     const error = signInError(signedIn.error);
     return fail(error === "wrong-passphrase" ? "wrong-recovery-key" : error);
   }
-  const stored = await deps.api.keys(signedIn.token);
-  if (!stored) return fail("unexpected");
-  const unlocked = unlockWithRecoveryKey(stored, recoveryKey);
-  if (!unlocked.ok)
-    return fail(unlocked.error === "wrong-key" ? "wrong-recovery-key" : "unexpected");
-  const secretKey = await secretKeyFor(deps, accountId, unlocked.value);
-  const options = deps.derive ? { derive: deps.derive } : {};
-  const { accountKey } = unlocked.value;
-  const renewed = renewUnlock(accountKey, accountId, passphrase, secretKey, recoveryKey, options);
-  if (!(await deps.api.replaceUnlock(signedIn.token, renewed.upload))) {
-    // Not opened after all: AK does not linger in memory
-    accountKey.fill(0);
-    return fail("unexpected");
-  }
-  return {
-    ok: true,
-    value: {
-      opened: { ...unlocked.value, accountId, token: signedIn.token },
-      keys: { accountId, secretKey, recoveryKey: renewed.recoveryKey },
-    },
-  };
+  return attempt(deps, { accountId, token: signedIn.token, recoveryKey, passphrase }, ATTEMPTS);
 };
+
+/**
+ * Opens the account with the Recovery Key and a new passphrase. The device keeps the new stand as it
+ * sent it: a server asked again could stay silent, and the copy with the forgotten passphrase's box
+ * and without its name would stay (issue #248)
+ */
+export const recoverWith =
+  (
+    deps: RecoverDeps,
+    remember: DeviceMemory["remember"],
+    open: (value: Opened) => void,
+    replaced: () => void,
+  ) =>
+  async (
+    recoveryKey: Uint8Array,
+    passphrase: string,
+    accountIdText?: string,
+  ): Promise<Outcome<NewKeys>> => {
+    const result = await recoverAccount(deps, recoveryKey, passphrase, accountIdText);
+    if (!result.ok) return result;
+    const { keys, opened: served, stored } = result.value;
+    replaced();
+    remember(keys.accountId, keys.secretKey);
+    // The server's state, like at every unlock, with what this device kept merged in (E-07)
+    const value = { ...served, ...(await withKeptState(deps.copy, keys.accountId, served)) };
+    // Kept before it is open: a lock between the two writes would overwrite AK, and the kept state
+    // without the new name would stay
+    await keepAccount(deps.copy, stored, value);
+    open(value);
+    return { ok: true, value: keys };
+  };

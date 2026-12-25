@@ -153,7 +153,7 @@ does not exist.
 | E-04 | `packages/core/src/adversary/emergency.test.ts`, `packages/client/src/emergency/emergency.test.ts` | waiting time running, objected to, not one's own request, replayed |
 | E-05 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/adversary/root-check.test.ts`, `packages/core/src/adversary/emergency.test.ts`, `apps/server/src/account/emergency.test.ts`, `packages/core/src/adversary/name-swap.test.ts`, `apps/server/src/adversary/name-attacks.test.ts` | uncertified author, not for me; swapped names: the signed name stays with the key, one that is only claimed is shown as “Name unconfirmed” |
 | E-06 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/membership/verify-log.test.ts`, `packages/core/src/adversary/account-deletion.test.ts`, `packages/core/src/adversary/handover.test.ts`, `packages/core/src/membership/vault-life.test.ts`, `apps/server/src/adversary/vault-life-attacks.test.ts` | not a manager, wrong signature; also for renaming and deleting a vault |
-| E-07 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/membership/verify-log.test.ts`, `packages/core/src/adversary/exit.test.ts`, `packages/core/src/adversary/account-deletion.test.ts`, `packages/core/src/adversary/handover.test.ts`, `apps/web/src/session/offline-unlock.test.ts`, `apps/extension/src/account/popup-restart.test.ts`, `apps/server/src/adversary/passphrase-attacks.test.ts`, `apps/web/src/session/session-passphrase.test.ts`, `packages/core/src/account/change-passphrase.test.ts`, `apps/extension/src/account/popup-account.test.ts`, `apps/cli/src/account.test.ts`, `apps/server/src/adversary/vault-life-attacks.test.ts`, `apps/web/src/vaults/vault-life.test.ts` | gap, rollback, newer or unknown epoch; replayed name, faked or withdrawn deletion of a vault; a retired wrapped AK after a new passphrase: retired, stays locked |
+| E-07 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/membership/verify-log.test.ts`, `packages/core/src/adversary/exit.test.ts`, `packages/core/src/adversary/account-deletion.test.ts`, `packages/core/src/adversary/handover.test.ts`, `apps/web/src/session/offline-unlock.test.ts`, `apps/extension/src/account/popup-restart.test.ts`, `apps/server/src/adversary/passphrase-attacks.test.ts`, `apps/server/src/adversary/forgotten-passphrase-attacks.test.ts`, `apps/web/src/session/session-passphrase.test.ts`, `packages/core/src/account/change-passphrase.test.ts`, `packages/core/src/account/renew.test.ts`, `apps/web/src/session/recover.known-state.test.ts`, `apps/extension/src/account/popup-account.test.ts`, `apps/cli/src/account.test.ts`, `apps/server/src/adversary/vault-life-attacks.test.ts`, `apps/web/src/vaults/vault-life.test.ts` | gap, rollback, newer or unknown epoch; replayed name, faked or withdrawn deletion of a vault; a retired wrapped AK after a new passphrase: retired, stays locked |
 | E-08 | `packages/core/src/membership/verify-log.test.ts`, `packages/core/src/adversary/epoch-order.test.ts`, `packages/core/src/adversary/handover.test.ts`, `packages/core/src/account/merge-fork.test.ts` | fork, older epoch, not an editor |
 | E-09 | `packages/core/src/adversary/catalog.test.ts`, `apps/web/src/pairing/pairing.test.ts`, `apps/server/src/auth/pairing.test.ts`, `apps/server/src/adversary/pairing-attacks.test.ts`, `apps/web/src/account/add-device-page.test.tsx`, `apps/web/src/recovery/recovery.test.ts` | a device of the server gets no AK: the fingerprint from the QR code does not match, the package does not open without the pairing secret. A device whose link someone sends does not get one either: wrong device code, wrong passphrase, no package before the confirmation. Kennwort has no device keys that anything would be shared to; sharing goes only to certified account keys (E-05) |
 | E-10 | `packages/core/src/adversary/eth.test.ts`, `apps/server/src/adversary/root-attacks.test.ts`, `packages/core/src/membership/root-change.test.ts`, `packages/core/src/membership/verify-log.root.test.ts`, `apps/server/src/account/root.test.ts` | uncertified signer, fork, replaced root key |
@@ -298,7 +298,9 @@ login      = kdf(p₁, secretKey (16 bytes), "kennwort/login/v1", account ID)
 ```
 
 The account ID goes in here as its 16 bytes, not as its Base64url text, under which the server
-keeps it; only the signature of the sign-in names the text, just as the server checks it.
+keeps it. Only the signatures of the sign-in and those with the purposes `passphrase-change`,
+`unlock-renewal`, `unlock-renewal-account`, `key-block` and `delete-account` name the text, just as the
+server checks it.
 
 The parameters belong to the format version and are not in the database; the server cannot
 lower them (E-18). Stronger parameters are called v2. The salt is exactly 16 bytes, as libsodium
@@ -708,8 +710,9 @@ company root key, known key bundles, the latest head of every membership log,
 the highest version of every entry shared with the account ([P-10](#p-10-einzelnen-eintrag-teilen)), the invitations that the account has certified, together with the account
 for each, per account the issue date of the newest certificate it has seen, and the
 highest version of the company policy with its lock time and its company name (`companyName`) and the confirmed changes of the
-root key (`retiredRoots`, P-07), plus the name of every wrapped AK that a passphrase changed in the
-settings has retired (`retiredUnlock`, [P-03](#p-03-entsperren)); also the length and last hash of the
+root key (`retiredRoots`, P-07), plus the name of every wrapped AK that a new passphrase has
+retired, changed in the settings ([P-03](#p-03-entsperren)) or set with the Recovery Key
+([P-12](#p-12-recovery-kit); `retiredUnlock`); also the length and last hash of the
 audit log as the account last checked it, and how often a person has accepted a new state (`auditSeen`, [P-20](#p-20-audit-log)); also the access data for the account's further companies
 (`linked`, [P-27](#p-27-mehrere-firmen-ubergabe-an-den-kunden-und-qr-etiketten)); also, not a check but a
 setting that should not be on the disk in plaintext on any device: the hosts for which the extension never offers
@@ -1118,7 +1121,7 @@ signature with `node:crypto` (`packages/core/src/account/change-passphrase.test.
 - A device without a kept account state, or one that has neither unlocked nor written the account state since
   the change, does not detect a server that replays ciphertext, salt and account state from before the change
   together.
-- A new passphrase after the Recovery Key (P-12) does not enter the retired ciphertext in the account state.
+- After company recovery (P-13) the retired ciphertext is not named in the account state.
 - A client from before this version leaves `retiredUnlock` out when it writes the account state back; devices
   that have kept their account state bring it back in.
 
@@ -2334,17 +2337,49 @@ could not store account ID and Secret Key, the kit warns of that before.
 
 Passphrase forgotten: the device signs in with the Recovery Key ([P-02](#p-02-anmelden)), loads
 the ciphertexts and opens AK with the Recovery Key. Then the user chooses a new passphrase,
-and the device generates a new account salt and a new Recovery Key, rewraps AK under both
-and replaces in one step (`PUT /api/account/unlock`) both ciphertexts, the salt and both
-login keys. The server accepts this only with a signature of the previous recovery login
-key over account and all new values (purpose `unlock-renewal`) and only with ciphertexts in
-the size of a wrapped AK: a session alone, such as a stolen token, replaces nothing.
+and the device (`renewUnlock` in `packages/core/src/account/renew.ts`) generates a new account salt and
+a new Recovery Key, rewraps AK under both and writes the name of the wrapped AK that the new
+passphrase retires into the account state (`retiredUnlock`, as in [P-03](#p-03-entsperren)). In one
+step (`PUT /api/account/unlock`) it replaces both ciphertexts, the salt, both login keys and the account
+state. The server takes all of it in one transaction or nothing:
+
+- only with the proof of the previous recovery login key over every new value,
+  `sign("unlock-renewal", account ID, salt, login pk, recovery login pk, AK under the passphrase,
+  AK under the Recovery Key, account state, counter)` (F-03; the account ID as its Base64url text,
+  F-05): a session alone, such as a stolen token, replaces nothing. A client from before #248 sends and
+  signs no account state; the server refuses that (`403`), or the retired ciphertext would stay
+  without a name;
+- only on the counter of the account state it holds (otherwise `409`; the device loads anew and starts
+  over once on the newer state);
+- only with ciphertexts in the size of a wrapped AK.
 
 After that the old passphrase and the old Recovery Key no longer sign in. But AK stays the same,
 so that nothing else has to be rewrapped; whoever has kept the old recovery ciphertext –
 the server, or whoever recorded an earlier answer – still opens AK with the old Recovery
-Key. If the kit has fallen into the wrong hands, only the renewal of AK and the
+Key, and `retiredUnlock` does not name that ciphertext. If the kit has fallen into the wrong hands, only the renewal of AK and the
 user keys protects (below, K-307 part e).
+
+**Rollback protection (#248).** If a server delivers the retired wrapped AK of the forgotten passphrase
+again, no device opens it whose account state names it; this is checked in the same places as after a
+change in the settings ([P-03](#p-03-entsperren), E-07), and the residual risks named there apply here too.
+What the reset adds:
+
+- The device takes along every name from the account state it kept: after a restored backup the
+  server holds an older one.
+- It keeps the new state in its offline copy ([P-22](#p-22-offline-kopie)) as it sent it, without asking
+  the server again, which could stay silent.
+- It cannot check whether the wrapped AK the server delivers is the real one, because the passphrase
+  for it is forgotten: a server that lies already then could deliver another one and hold the real one
+  back for later. So the device also names the one from its offline copy.
+
+**Residual risk:** The last point helps only if the copy holds the real one. It does not if there is
+none, if the passphrase was changed on another device and this one has not unlocked with the new one
+since, or if the passphrase never opened the wrapped AK in the copy and the server already lied when it
+delivered it. The copy takes what the server delivers after setup, an invitation, company recovery or
+pairing (until the first unlock with the passphrase and a connection), after unlocking with a passkey
+and after signing in again after unlocking offline. If someone resets the passphrase on such a device
+while the server lies again, the real ciphertext does not stand out later. Nor does it if the tab is
+closed while the device writes its copy.
 
 A device that knows the account keeps its Secret Key, so that the other devices continue to
 work; a foreign device does not know it and generates a new one, which the new kit shows.
@@ -2599,7 +2634,7 @@ hash of the account state match what the server delivers, AK opens key block and
 account state, and the company's root key has the fingerprint from the key block and has
 certified exactly its keys for this account (`checkRecovered`). After that the
 employee chooses a new passphrase; the device generates a new Secret Key and a new Recovery
-Key and replaces the ways to unlock as in P-12 (`PUT /api/account/unlock`), proven with the
+Key and replaces the ways to unlock as in P-12 (`PUT /api/account/unlock`), but without the account state, proven with the
 account's Ed25519 key from the key block (purpose `unlock-renewal-account`), since neither
 passphrase nor Recovery Key is there. The new recovery kit is shown. AK stays the same; the
 owner knew it anyway (that is the point of the deposit).
