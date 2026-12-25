@@ -3,11 +3,12 @@ import { emptyState } from "@kennwort/core";
 import { setLocale } from "@kennwort/ui";
 import { render } from "@solidjs/web";
 import { createSignal, flush } from "solid-js";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { readInvitation } from "./account/invite-page.tsx";
 import { readDeviceLink } from "./account/unlock-page.tsx";
 import { App } from "./app.tsx";
 import { createNavigation, type Navigation, takeStartFragment } from "./navigation.ts";
+import { preloadParts } from "./parts/parts.ts";
 import { createCutShort } from "./session/cut-short.ts";
 import type { Session } from "./session/session.ts";
 
@@ -15,6 +16,9 @@ import type { Session } from "./session/session.ts";
 const unreachable = createApi(async () => {
   throw new TypeError("offline");
 });
+
+// Pages with a file of their own show at once when loaded; lazy-part.test.tsx has the time before
+beforeAll(async () => void (await preloadParts()));
 
 let dispose = () => {};
 let nav: Navigation | undefined;

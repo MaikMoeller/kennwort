@@ -6,9 +6,9 @@
 import type { ShownEntry } from "@kennwort/client/entries/entries.ts";
 import type { LinkApi } from "@kennwort/client/session/links-api.ts";
 import { createSignal, Show } from "solid-js";
+import { LinksPage } from "../parts/parts.ts";
 import type { Session } from "../session/session.ts";
 import { LinkDialog } from "./link-dialog.tsx";
-import { LinksPage } from "./links-page.tsx";
 
 export const createLinks = (api: LinkApi, session: Session) => {
   const [linking, setLinking] = createSignal<ShownEntry>();

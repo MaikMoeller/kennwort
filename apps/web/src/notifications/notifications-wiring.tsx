@@ -6,12 +6,12 @@ import type { NotificationApi } from "@kennwort/client/session/notifications-api
 import { encodeBytes } from "@kennwort/core";
 import { personLabel } from "../members/person-name.ts";
 import type { Navigation } from "../navigation.ts";
+import { NotificationsPage } from "../parts/parts.ts";
 import type { Session } from "../session/session.ts";
 import type { VaultStore } from "../vaults/vault-store.ts";
 import { NotificationBell } from "./bell.tsx";
 import type { Names } from "./notification-text.ts";
 import { NotificationsLive } from "./notifications-live.tsx";
-import { NotificationsPage } from "./notifications-page.tsx";
 import { createVaultNews } from "./vault-news.ts";
 
 /** The people and vault names as the vaults' load checked them; none before it */

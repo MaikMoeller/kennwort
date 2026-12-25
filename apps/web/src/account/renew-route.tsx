@@ -1,7 +1,7 @@
-/** Konto → Schlüssel erneuern (K-307 part e) as the open account's frame shows it */
+/** Konto → Schlüssel erneuern (K-307 part e) and Passphrase ändern as the open account's frame shows them */
 import type { Loaded } from "@kennwort/client/vaults/vaults.ts";
 import type { Navigation } from "../navigation.ts";
-import { RenewPage } from "../parts/parts.ts";
+import { PassphrasePage, RenewPage } from "../parts/parts.ts";
 import type { Session } from "../session/session.ts";
 import type { VaultStore } from "../vaults/vault-store.ts";
 import type { RenewDeps } from "./renew.ts";
@@ -30,3 +30,8 @@ export const renewPage =
       onRenewed={reload}
     />
   );
+
+/** The page to change the passphrase (#185) */
+export const passphrasePage = (props: Parameters<typeof PassphrasePage>[0]) => () => (
+  <PassphrasePage nav={props.nav} session={props.session} api={props.api} />
+);
