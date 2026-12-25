@@ -2,8 +2,8 @@
 // renewed her keys and Jonas certified the new ones after comparing the code. Then Sandra left with a
 // copy of the root, and Petra replaced it. While the server still hides that from Jonas, it lists
 // Anna with a certificate Sandra dates later, for Anna's OLD keys, which Sandra holds. They are the
-// ones Jonas once confirmed for the invitation, so both places his client checks hold them. Once he
-// has confirmed the new root, he must not certify the replaced keys again.
+// ones Jonas once confirmed for the invitation, so his client takes them for the known ones again.
+// Once he has confirmed the new root, he must not certify the replaced keys again.
 import { confirmRootChange } from "@kennwort/client/root/root-change.ts";
 import { certify, createAccount, emptyState, encodeBytes, rotateRoot } from "@kennwort/core";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";

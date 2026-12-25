@@ -196,10 +196,13 @@ A member whose name, role or keys were signed anew after the backup appears as *
 every device that has already seen that
 ([P-07](sicherheitsdesign.md#p-07-firmen-wurzelschlussel-und-zertifikate)), and a vault whose log names
 them does not open there. An owner or admin whose account has not seen it yet can confirm the member again
-for everyone by signing their name anew. This confirms the role and the keys from the backup: set the role
-again afterwards, and whoever had renewed their keys has to
-[renew them](konto.md#schlussel-erneuern) again, because the old ones count until then. Otherwise the app
-offers no way back yet.
+for everyone by signing their name anew; if all of them have seen it, the app offers no way back yet. This
+confirms the role and the keys from the backup:
+
+- Set the role again afterwards.
+- Whoever had renewed their keys signs in with the recovery kit from before that and
+  [renews them](konto.md#schlussel-erneuern) again, because the old keys count until then. Without that kit,
+  only [company recovery](konto.md#firmen-recovery) helps, if it is on, otherwise a new invitation.
 
 If the [company key](konto.md#neuer-firmenschlussel) was replaced after the backup, as happens whenever an
 owner or admin leaves or becomes an employee, devices that know the new one show no members and open no

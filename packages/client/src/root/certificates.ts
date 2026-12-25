@@ -8,6 +8,7 @@ import {
   type Certificate,
   certificateFingerprint,
   encodeBytes,
+  knowBundle,
   type MemberView,
   newerCertificates,
   trustedRoot,
@@ -25,15 +26,14 @@ export const withCertificates = (
   state: AccountState,
   checked: readonly Certificate[],
 ): AccountState => {
-  const certificates = { ...state.certificates };
-  const bundles = { ...state.bundles };
+  let next = state;
   for (const certificate of checked) {
     const id = encodeBytes(certificate.accountId);
-    if (certificate.issuedAt <= (certificates[id] ?? 0)) continue;
-    certificates[id] = certificate.issuedAt;
-    bundles[id] = certificateFingerprint(certificate);
+    if (certificate.issuedAt <= (next.certificates[id] ?? 0)) continue;
+    const certificates = { ...next.certificates, [id]: certificate.issuedAt };
+    next = { ...knowBundle(next, id, certificateFingerprint(certificate)), certificates };
   }
-  return { ...state, certificates, bundles };
+  return next;
 };
 
 /**

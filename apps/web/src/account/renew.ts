@@ -13,6 +13,7 @@ import {
   certifyRenewed,
   type Derive,
   encodeBytes,
+  knowBundle,
   type MemberView,
 } from "@kennwort/core";
 import { bundleFingerprint, comparisonCode, keyBlockFingerprint } from "@kennwort/crypto";
@@ -42,13 +43,10 @@ export const renewedCode = (view: MemberView) =>
 const remembering = (state: AccountState, view: MemberView, issuedAt: number): AccountState => {
   const id = encodeBytes(view.accountId);
   const renewed = view.renewed as NonNullable<MemberView["renewed"]>;
+  const fingerprint = bundleFingerprint(renewed.xwingPublicKey, renewed.edPublicKey);
   return {
-    ...state,
+    ...knowBundle(state, id, fingerprint),
     certificates: { ...state.certificates, [id]: issuedAt },
-    bundles: {
-      ...state.bundles,
-      [id]: bundleFingerprint(renewed.xwingPublicKey, renewed.edPublicKey),
-    },
   };
 };
 

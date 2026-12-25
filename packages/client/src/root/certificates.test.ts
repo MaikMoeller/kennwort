@@ -93,7 +93,7 @@ describe("rememberCertificates", () => {
   it("takes over what another device of the account remembered first", async () => {
     const second = laptop(knowing(first), knowing(renewed));
     await second.remember(listed);
-    expect(second.state()).toMatchObject(knowing(renewed));
+    expect(second.state()).toMatchObject({ ...knowing(renewed), rekeyed: [anna] });
   });
 
   it("notes the bundle with the certificate for an account it knew none of", async () => {
@@ -120,7 +120,8 @@ describe("rememberCertificates", () => {
     await device.remember(
       twice.map((certificate) => ({ ...(listed[0] as MemberView), certificate })),
     );
-    expect(device.state()).toMatchObject(knowing(renewed));
+    const { certificates, bundles } = knowing(renewed);
+    expect(device.state()).toMatchObject({ certificates, bundles });
   });
 
   it("changes nothing for a certificate older than the one known", async () => {
