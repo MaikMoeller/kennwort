@@ -241,17 +241,19 @@ describe("MembersPage roles", () => {
     const c = await jonasCompany();
     const { row } = annaRow(c);
     const root = c.opened.state.rootSecretKey ?? new Uint8Array();
-    const certificate = certify(root, {
+    const signed = {
       accountId: row.id,
       xwingPublicKey: row.xwingPublicKey ?? new Uint8Array(),
       edPublicKey: row.edPublicKey ?? new Uint8Array(),
       companyId: c.certificate.companyId,
-      role: "member",
+      role: "member" as const,
       issuedAt: 1,
       // Her name signed with her keys, as Jonas's confirmation does it (#190)
       name: "Anna",
-    });
-    const s = server(c, [ownerRow(c), { ...row, certificate, invitation: null }]);
+    };
+    const anna = { ...row, certificate: certify(root, signed), invitation: null };
+    const rows = [ownerRow(c), anna];
+    const s = server(c, rows);
     const page = await show(c, s.api);
     expect(page.querySelectorAll("select")).toHaveLength(1);
     const select = page.querySelector<HTMLSelectElement>('select[aria-label="Rolle von Anna"]');
@@ -262,16 +264,33 @@ describe("MembersPage roles", () => {
     await settle();
     expect(s.roles.map((r) => r.certificate.role)).toEqual(["admin"]);
     expect(s.roles[0]?.rootGrant).toBeDefined();
-    s.api.changeRole = async () => false;
+    // Another owner was first (#315): the page says so and shows the role she has now
+    s.api.changeRole = async () => {
+      rows[1] = { ...anna, certificate: certify(root, { ...signed, issuedAt: 5_000_000_000 }) };
+      return "stale";
+    };
+    expect(select.value).toBe("admin");
+    select.value = "admin";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    await vi.waitFor(() => {
+      flush();
+      expect(page.querySelector('[role="alert"]')?.textContent).toBe(
+        "Jemand anderes hat dieses Mitglied gerade geändert. Hier steht jetzt der neue Stand. Ändere die Rolle noch einmal, falls sie nicht passt.",
+      );
+      expect(select.value).toBe("member");
+    });
+    s.api.changeRole = async () => "failed";
     select.value = "owner";
     select.dispatchEvent(new Event("change", { bubbles: true }));
     await settle();
     // „Inhaber“ asks first (#186, members-invitations.test.tsx)
     button(page.querySelector("dialog[open]") ?? page, "Zum Inhaber machen")?.click();
-    await settle();
-    expect(page.querySelector('[role="alert"]')?.textContent).toBe(
-      "Die Rolle konnte nicht geändert werden.",
-    );
+    await vi.waitFor(() => {
+      flush();
+      expect(page.querySelector('[role="alert"]')?.textContent).toBe(
+        "Die Rolle konnte nicht geändert werden, zum Beispiel weil die Verbindung abgebrochen ist. Schau nach, welche Rolle hier steht, und ändere sie noch einmal, falls sie nicht passt.",
+      );
+    });
   });
 });
 

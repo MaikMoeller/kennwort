@@ -13,6 +13,7 @@ import {
 import type { Deposit } from "@kennwort/crypto";
 import { describe, expect, it } from "vitest";
 import { derive } from "../session/session.test-kit.ts";
+import { laptopReplacesRoot } from "./laptop.test-kit.ts";
 import { jonasCompany, ownerRow, type Row, server } from "./members.test-kit.ts";
 import { leaveCompany, loadMembers, setRole } from "./members.ts";
 
@@ -148,12 +149,12 @@ describe("setRole with company recovery", () => {
       recoveryGrant: async () => grantRecoveryKey(s.key.secretKey, c.certificate),
       changeRole: async (_t: string, _c: unknown, _r: unknown, recoveryGrant?: Uint8Array) => {
         grants.push(recoveryGrant);
-        return true;
+        return "ok" as const;
       },
     };
     const [, view] = await viewsOf(api, c);
     if (!view) throw new Error("Sandra is listed");
-    expect(await setRole(api, c.session, view, "owner")).toBe(true);
+    expect(await setRole(api, c.session, view, "owner")).toBe("ok");
     const opened = openRecoveryGrant(
       member.account.keyBlock,
       member.account.accountId,
@@ -162,7 +163,7 @@ describe("setRole with company recovery", () => {
       fingerprint,
     );
     expect(opened.ok).toBe(true);
-    expect(await setRole(api, c.session, view, "admin")).toBe(true);
+    expect(await setRole(api, c.session, view, "admin")).toBe("ok");
     expect(grants[1]).toBeUndefined();
     expect(s.keys).toEqual([]);
   });
@@ -173,7 +174,7 @@ describe("setRole with company recovery", () => {
     const s = withRecovery(c, [ownerRow(c), member.row], true);
     const [, view] = await viewsOf(s.api, c);
     if (!view) throw new Error("Sandra is listed");
-    expect(await setRole(s.api, c.session, view, "owner")).toBe(false);
+    expect(await setRole(s.api, c.session, view, "owner")).toBe("failed");
     expect(s.roles).toEqual([]);
   });
 
@@ -183,7 +184,30 @@ describe("setRole with company recovery", () => {
     const s = withRecovery(c, [ownerRow(c), owner.row], true);
     const [, view] = await viewsOf(s.api, c);
     if (!view) throw new Error("Sandra is listed");
-    expect(await setRole(s.api, c.session, view, "admin")).toBe(true);
+    expect(await setRole(s.api, c.session, view, "admin")).toBe("ok");
+    expect(s.keys).toHaveLength(1);
+  });
+});
+
+describe("setRole while another device replaces the root", () => {
+  it("makes a new recovery key all the same when an owner steps down", async () => {
+    const c = await jonasCompany();
+    const rows = [ownerRow(c), sandra(c, "owner").row];
+    const s = withRecovery(c, rows, true);
+    const [, view] = await viewsOf(s.api, c);
+    if (!view) throw new Error("Sandra is listed");
+    const api = {
+      ...s.api,
+      changeRole: async (...args: Parameters<typeof s.api.changeRole>) => {
+        const taken = await s.api.changeRole(...args);
+        const { policy } = await s.api.company();
+        await laptopReplacesRoot(c, s, rows, Math.floor(Date.now() / 1000), policy);
+        return taken;
+      },
+    };
+    expect(await setRole(api, c.session, view, "member")).toBe("stale");
+    expect((await viewsOf(s.api, c))[1]).toMatchObject({ status: "certified", role: "member" });
+    // Sandra still holds the old one, and with it every deposit (P-13)
     expect(s.keys).toHaveLength(1);
   });
 });

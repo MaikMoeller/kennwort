@@ -21,6 +21,7 @@ import {
 } from "@kennwort/core";
 import type { Call } from "./api.ts";
 
+export type RoleAnswer = "ok" | "stale" | "failed";
 export type StateWrite = { ok: true } | { ok: false; stale: boolean };
 
 /** Invitations an owner or admin makes, lists and takes back (P-08) */
@@ -84,24 +85,27 @@ export const memberCalls = (call: Call) => ({
     const parsed = RootGrantWire.safeParse(answer.json);
     return answer.status === 200 && parsed.success ? parsed.data.rootGrant : undefined;
   },
+  /** "stale": another owner changed the member first, the list this one saw is old (#315) */
   changeRole: async (
     token: string,
     certificate: Certificate,
     rootGrant: Uint8Array | undefined,
     recoveryGrant?: Uint8Array,
-  ) =>
-    (
-      await call<typeof RoleChange>(
-        "PUT",
-        `/api/members/${encodeBytes(certificate.accountId)}/role`,
-        {
-          certificate: toWire(certificate),
-          ...(rootGrant ? { rootGrant: encodeBytes(rootGrant) } : {}),
-          ...(recoveryGrant ? { recoveryGrant: encodeBytes(recoveryGrant) } : {}),
-        },
-        token,
-      )
-    ).status === 200,
+  ): Promise<RoleAnswer> => {
+    const { status, json } = await call<typeof RoleChange>(
+      "PUT",
+      `/api/members/${encodeBytes(certificate.accountId)}/role`,
+      {
+        certificate: toWire(certificate),
+        ...(rootGrant ? { rootGrant: encodeBytes(rootGrant) } : {}),
+        ...(recoveryGrant ? { recoveryGrant: encodeBytes(recoveryGrant) } : {}),
+      },
+      token,
+    );
+    if (status === 200) return "ok";
+    const { error } = (json ?? {}) as { error?: unknown };
+    return status === 409 && error === "stale" ? "stale" : "failed";
+  },
   /**
    * The account leaves the company (K-307, P-11): the server shuts it out at once; its vaults then
    * owe a removal and a key rotation, which a manager's client signs

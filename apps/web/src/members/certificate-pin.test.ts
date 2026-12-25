@@ -17,19 +17,12 @@ it("certifies no other keys for a member it confirmed, after her role and the ro
   const { row, invitation } = annaRow(jonas);
   const rows = [ownerRow(jonas), row];
   const s = server(jonas, rows);
-  // As the real server: it lists the certificate it was given last
-  const list = (certificate: NonNullable<typeof row.certificate>) => {
-    rows[1] = { ...row, role: certificate.role, certificate, invitation: null };
-  };
   const api: MembersDeps = {
     ...s.api,
+    // As the real server: it lists the certificate from now on
     certify: async (token, certificate) => {
-      list(certificate);
+      rows[1] = { ...row, certificate, invitation: null };
       return s.api.certify(token, certificate);
-    },
-    changeRole: async (token, certificate, grant, recovery) => {
-      list(certificate);
-      return s.api.changeRole(token, certificate, grant, recovery);
     },
   };
   const load = () => loadListed(api, jonas, row);
@@ -39,8 +32,8 @@ it("certifies no other keys for a member it confirmed, after her role and the ro
   };
 
   expect(await confirmAnna()).toEqual({ ok: true });
-  expect(await setRole(api, jonas.session, (await load()).listed, "admin")).toBe(true);
-  expect(await setRole(api, jonas.session, (await load()).listed, "member")).toBe(true);
+  expect(await setRole(api, jonas.session, (await load()).listed, "admin")).toBe("ok");
+  expect(await setRole(api, jonas.session, (await load()).listed, "member")).toBe("ok");
   expect(s.calls).toContain("root");
   expect((await load()).listed.status).toBe("certified");
 

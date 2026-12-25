@@ -84,7 +84,7 @@ describe("a new role", () => {
     const c = await jonasCompany();
     const anna = colleague(c, "Anna", "admin");
     const s = server(c, [ownerRow(c), anna.row]);
-    expect(await setRole(s.api, c.session, anna.view, "member")).toBe(true);
+    expect(await setRole(s.api, c.session, anna.view, "member")).toBe("ok");
     expect(s.calls.filter((call) => call === "root")).toHaveLength(1);
   });
 
@@ -92,7 +92,7 @@ describe("a new role", () => {
     const c = await jonasCompany();
     const anna = colleague(c, "Anna", "member");
     const s = server(c, [ownerRow(c), anna.row]);
-    expect(await setRole(s.api, c.session, anna.view, "admin")).toBe(true);
+    expect(await setRole(s.api, c.session, anna.view, "admin")).toBe("ok");
     expect(s.calls).not.toContain("root");
   });
 });

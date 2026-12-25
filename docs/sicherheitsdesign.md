@@ -1577,9 +1577,19 @@ has let through.
     - If the server does not accept the account state, what the device has seen still counts as long as the
       account stays open there, and after that where the device keeps the account state itself (the home
       account's offline copy, extension, command line).
-    - A client issues a new certificate later than the one it replaces. For a role the server does not check
-      this: if two owners change the same role at almost the same time and the second one's clock is behind,
-      the account is invalid on every device that has seen the first certificate.
+    - A client issues a new certificate later than the one it replaces, whatever its own clock says, and the
+      server takes no other. If two owners change the same role at almost the same time, it refuses a
+      certificate that is not later than the one it holds, and one signed by a root key that was replaced
+      meanwhile (409, `stale`): otherwise the account would be invalid on every device that has seen the
+      first one. The second owner's client then loads the members anew and says that someone else was first.
+    - The client that gives a role or a name remembers the new certificate as soon as the server has taken it,
+      not before: if the upload fails, the server rightly still serves the earlier one. If only the answer is
+      lost, the next load of the members shows the new one, and the client remembers it then. A server that
+      claims a failure although it has stored the new role can still show this client the earlier one until
+      then, and so can one whose answer finds the app closed; the owner then has no confirmation that the
+      change went through. When another device of the account has replaced the root key meanwhile, the client never
+      counts the change as taken, whatever the server claims. If the server takes a role but refuses the account
+      state, the app reports a failure too, because only this device knows the new certificate.
     - A client accepts a new bundle for a known account only with a newer certificate; when it merges two
       account states, the bundle of the side wins that has seen the newer certificate, otherwise a different
       bundle remains an attack, except where both count as seen just before a change of the root key: there the

@@ -7,9 +7,9 @@
 
 import { loadPolicy } from "@kennwort/client/policy/policy.ts";
 import { makeRecoveryKey, ownRecoveryKey } from "@kennwort/client/policy/recovery.ts";
-import { rememberCertificates } from "@kennwort/client/root/certificates.ts";
+import { rememberCertificates, withCertificates } from "@kennwort/client/root/certificates.ts";
 import { replaceRoot } from "@kennwort/client/root/root-change.ts";
-import type { MembersApi } from "@kennwort/client/session/members-api.ts";
+import type { MembersApi, RoleAnswer } from "@kennwort/client/session/members-api.ts";
 import type { UpdateState } from "@kennwort/client/session/open-account.ts";
 import type { PolicyApi } from "@kennwort/client/session/policy-api.ts";
 import type { RecoveryApi } from "@kennwort/client/session/recovery-api.ts";
@@ -193,34 +193,49 @@ const recoveryGrantFor = async (api: MembersDeps, opened: Opened, certificate: C
 };
 
 /**
- * An owner gives another certified member a new role (root-grant.ts); the new certificate is
- * remembered before it is uploaded, so the old role never counts again on this account's devices
+ * An owner gives another certified member a new role (root-grant.ts). The new certificate is
+ * remembered once the server took it, so the old role never counts again on this account's devices.
+ * Not before: were the upload lost or refused, they would take the certificate the server still
+ * holds for one played back (#352). "failed" also when the account state could not be written: then
+ * only this device knows the new certificate
  */
 export const setRole = async (
   api: MembersDeps,
   session: Session,
   view: MemberView,
   role: CompanyRole,
-) => {
+): Promise<RoleAnswer> => {
   const opened = session.opened();
   const root = opened?.state.rootSecretKey;
-  if (!opened || !root || !view.certificate) return false;
+  if (!opened || !root || !view.certificate) return "failed";
   const { certificate, rootGrant } = changeRole(root, view.certificate, role);
   const recovery = await recoveryGrantFor(api, opened, certificate);
-  if (!recovery.ok) return false;
-  const id = encodeBytes(certificate.accountId);
-  const remembered = await session.updateState(api, (state) => ({
-    ...state,
-    certificates: { ...state.certificates, [id]: certificate.issuedAt },
-  }));
-  const saved =
-    remembered.ok && (await api.changeRole(opened.token, certificate, rootGrant, recovery.grant));
-  if (!saved) return false;
+  if (!recovery.ok) return "failed";
+  const saved = await api.changeRole(opened.token, certificate, rootGrant, recovery.grant);
+  // Another device of this account may have been first and replaced the root (P-07): with its state
+  // the list loads anew under that root, instead of asking this owner to compare its code
+  if (saved === "stale") await session.updateState(api, (state) => state);
+  if (saved !== "ok") return saved;
+  const signedNow = (state: Opened["state"]) =>
+    same(state.rootFingerprint, opened.state.rootFingerprint);
+  const remembered = await session.updateState(
+    api,
+    (state) => (signedNow(state) ? withCertificates(state, [certificate]) : state),
+    { seen: true },
+  );
+  // Another device replaced the root that signed it, and no honest server takes such a certificate:
+  // the old role still counts, so nothing may go on as if it were gone (P-07)
+  const now = session.opened();
+  const ownerLeft = view.role === "owner" && role !== "owner";
+  if (now && !signedNow(now.state)) {
+    // Unless the root was replaced just after: a former owner still holds the recovery key (P-13)
+    return ownerLeft && !(await afterOwnerLeft(api, session)) ? "failed" : "stale";
+  }
   // Whoever loses the root with the new role still has a copy of it (P-07)
   if (view.role !== "member" && role === "member" && !(await afterManagerLeft(api, session)))
-    return false;
-  if (view.role !== "owner" || role === "owner") return true;
-  return afterOwnerLeft(api, session);
+    return "failed";
+  if (ownerLeft && !(await afterOwnerLeft(api, session))) return "failed";
+  return remembered.ok ? "ok" : "failed";
 };
 
 /** Who invites and to which company, as the link says it (#326): each only when it is signed */

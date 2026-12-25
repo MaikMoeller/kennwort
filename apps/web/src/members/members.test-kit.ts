@@ -137,6 +137,25 @@ export const noRecovery: RecoveryApi = {
   auditAction: async () => false,
 };
 
+/** As the real server: an invitation stays open until it is accepted, revoked or a week old */
+const invitationCalls = (calls: string[], open: OpenInvitation[]) => {
+  const invitedAt = Date.UTC(2026, 11, 11, 9);
+  return {
+    invite: async (_token, invitation, label) => {
+      const expiresAt = invitedAt + 7 * 24 * 60 * 60 * 1000;
+      open.push({ id: invitation.id, label, createdAt: invitedAt, expiresAt });
+      return { token: "einmal", expiresAt };
+    },
+    openInvitations: async () => [...open],
+    revokeInvitation: async (_token, id) => {
+      calls.push("revoke");
+      const index = open.findIndex((invitation) => encodeBytes(invitation.id) === encodeBytes(id));
+      if (index >= 0) open.splice(index, 1);
+      return index >= 0;
+    },
+  } satisfies Partial<MembersDeps>;
+};
+
 export const server = (c: Awaited<ReturnType<typeof jonasCompany>>, rows: Row[]) => {
   const state = stateServer(c.upload);
   const calls: string[] = [];
@@ -150,9 +169,7 @@ export const server = (c: Awaited<ReturnType<typeof jonasCompany>>, rows: Row[])
     policy: null as Policy | null,
   };
   const rotations: Omit<RootRotation, "rootSecretKey">[] = [];
-  // As the real server: an invitation stays open until it is accepted, revoked or a week old
   const open: OpenInvitation[] = [];
-  const invitedAt = Date.UTC(2026, 11, 11, 9);
   const keyBlocks: Uint8Array[] = [];
   const api: MembersDeps = {
     ...state.deps,
@@ -168,18 +185,7 @@ export const server = (c: Awaited<ReturnType<typeof jonasCompany>>, rows: Row[])
       rootChanges: company.rootChanges,
     }),
     members: async () => rows,
-    invite: async (_token, invitation, label) => {
-      const expiresAt = invitedAt + 7 * 24 * 60 * 60 * 1000;
-      open.push({ id: invitation.id, label, createdAt: invitedAt, expiresAt });
-      return { token: "einmal", expiresAt };
-    },
-    openInvitations: async () => [...open],
-    revokeInvitation: async (_token, id) => {
-      calls.push("revoke");
-      const index = open.findIndex((invitation) => encodeBytes(invitation.id) === encodeBytes(id));
-      if (index >= 0) open.splice(index, 1);
-      return index >= 0;
-    },
+    ...invitationCalls(calls, open),
     certify: async (_token, certificate) => {
       calls.push("certify");
       certified.push(certificate);
@@ -220,10 +226,15 @@ export const server = (c: Awaited<ReturnType<typeof jonasCompany>>, rows: Row[])
       return true;
     },
     ...noRecovery,
+    // as the real server: only a later certificate takes the place of the one before (#315)
     changeRole: async (_token, certificate, rootGrant) => {
       calls.push("role");
+      const index = rows.findIndex((r) => encodeBytes(r.id) === encodeBytes(certificate.accountId));
+      const row = rows[index];
+      if (row?.certificate && row.certificate.issuedAt >= certificate.issuedAt) return "stale";
+      if (row) rows[index] = { ...row, role: certificate.role, certificate };
       roles.push({ certificate, rootGrant });
-      return true;
+      return "ok";
     },
     // as the real server: the account is marked as left and listed with the time
     leave: async (_token, accountId) => {

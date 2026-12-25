@@ -5,10 +5,12 @@
  * and the MAC go only to the invitation's creator, whose client alone can open the secret.
  */
 import {
+  bytes,
   type Certificate,
   CertificateWire,
   DoneWire,
   encodeBytes,
+  isCertified,
   MembersWire,
   RoleChange,
   RoleChangedWire,
@@ -23,6 +25,7 @@ import {
   accountKeys,
   accounts,
   authSession,
+  companies,
   emergencyGrants,
   emergencyRevocations,
   entryShares,
@@ -37,7 +40,7 @@ import { dropOpenAttachments } from "../sync/attachment-scope.ts";
 import { afterBody, onlyRoles } from "../tenancy/after-body.ts";
 import type { TenantEnv } from "../tenancy/routes.ts";
 import { refuse, reply, storedJson } from "../web/reply.ts";
-import { nameMember, storedName } from "./member-name.ts";
+import { nameMember, storedCertificate } from "./member-name.ts";
 import { supersededOf } from "./rekey.ts";
 
 type KeysRow = typeof accountKeys.$inferSelect;
@@ -122,6 +125,19 @@ const fitsKeys = (certificate: Certificate, member: Member, companyId: string, k
   same(certificate.edPublicKey, keys.edPublicKey);
 
 /**
+ * Whether another owner was first (#315): the certificate held is as late as this one or later, or
+ * the root that signed this one was replaced. Every device that saw the certificate held would take
+ * the member for one not to trust
+ */
+const isOvertaken = (db: Pick<Db, "select">, member: Member, next: Certificate) => {
+  const keys = db.select().from(accountKeys).where(eq(accountKeys.accountId, member.id)).get();
+  const held = storedCertificate(keys?.certificate);
+  const company = db.select().from(companies).where(eq(companies.id, member.companyId)).get();
+  const root = bytes(32).safeParse(company?.rootPublicKey);
+  return !held || next.issuedAt <= held.issuedAt || !root.success || !isCertified(root.data, next);
+};
+
+/**
  * Role, certificate and root key at once; a member keeps no root key on the server. The caller is
  * checked again inside the transaction: it is an owner and never the member it changes, so one owner
  * always remains, also when two owners demote each other at the same time (review of K-304)
@@ -133,9 +149,10 @@ const storeRole = (
   member: Member,
   change: z.infer<typeof RoleChange>,
 ) =>
-  db.transaction((tx) => {
+  db.transaction((tx): "stored" | "forbidden" | "stale" => {
     const caller = tx.select().from(accounts).where(eq(accounts.id, callerId)).get();
-    if (caller?.role !== "owner") return false;
+    if (caller?.role !== "owner") return "forbidden";
+    if (isOvertaken(tx, member, change.certificate)) return "stale";
     tx.update(accounts)
       .set({ role: change.certificate.role })
       .where(eq(accounts.id, member.id))
@@ -147,7 +164,7 @@ const storeRole = (
       .all();
     if (owners.length === 0) {
       tx.rollback();
-      return false;
+      return "forbidden";
     }
     tx.update(accountKeys)
       .set({ certificate: JSON.stringify(toWire(change.certificate)), updatedAt: at })
@@ -163,7 +180,7 @@ const storeRole = (
       tx.insert(recoveryGrants)
         .values({ accountId: member.id, wrapped: Buffer.from(change.recoveryGrant), createdAt: at })
         .run();
-    return true;
+    return "stored";
   });
 
 /**
@@ -302,12 +319,13 @@ const changeRole = (db: Db, now: () => number) =>
     // A new role keeps the signed name; only PUT /members/:id/name changes one (#190)
     if (
       !fitsKeys(certificate, member, session.companyId, keys) ||
-      certificate.name !== storedName(keys.certificate) ||
+      certificate.name !== storedCertificate(keys.certificate)?.name ||
       (certificate.role === "member") !== (rootGrant === undefined) ||
       (certificate.role === "owner" && recoveryKept) !== (recoveryGrant !== undefined)
     )
       return refuse(c, "invalid", 400);
-    if (!storeRole(db, now(), me.id, member, parsed.data)) return refuse(c, "forbidden", 403);
+    const done = storeRole(db, now(), me.id, member, parsed.data);
+    if (done !== "stored") return refuse(c, done, done === "stale" ? 409 : 403);
     scope.audit({
       time: now(),
       actor: me.id,

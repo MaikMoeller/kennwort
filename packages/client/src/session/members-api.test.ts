@@ -68,3 +68,26 @@ describe("invitation calls", () => {
     expect(await recording({ status: 404, json: {} }).api.revokeInvitation("t", id)).toBe(false);
   });
 });
+
+describe("changeRole", () => {
+  const certificate = {
+    accountId: new Uint8Array(16).fill(3),
+    companyId: new Uint8Array(16).fill(4),
+    xwingPublicKey: new Uint8Array(1216),
+    edPublicKey: new Uint8Array(32),
+    role: "member" as const,
+    issuedAt: 7,
+    signature: new Uint8Array(65),
+  };
+
+  it.each([
+    [200, { role: "member" }, "ok"],
+    [409, { error: "stale" }, "stale"],
+    [409, { error: "left" }, "failed"],
+    [400, { error: "stale" }, "failed"],
+    [0, undefined, "failed"],
+  ])("reads %i %o as %s", async (status, json, answer) => {
+    const { api } = recording({ status, json });
+    expect(await api.changeRole("t", certificate, undefined)).toBe(answer);
+  });
+});

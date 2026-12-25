@@ -5,6 +5,7 @@
  * someone from the company here, and read the exit report of someone who left (K-307). They also
  * sign each member's name (#190); the rows are in member-row.tsx.
  */
+import type { RoleAnswer } from "@kennwort/client/session/members-api.ts";
 import type { MemberView } from "@kennwort/core";
 import { encodeBytes } from "@kennwort/core";
 import { Badge, cn, Icon, introClass, m, pageClass } from "@kennwort/ui";
@@ -124,7 +125,8 @@ const Header = (props: { views: readonly MemberView[] | undefined }) => {
   );
 };
 
-const roleProblem = (done: boolean) => (done ? undefined : m.members_role_failed());
+const roleProblem = (done: RoleAnswer) =>
+  done === "ok" ? undefined : done === "stale" ? m.members_role_stale() : m.members_role_failed();
 
 type Right = (opened: Opened, me: MemberView | undefined) => boolean;
 
