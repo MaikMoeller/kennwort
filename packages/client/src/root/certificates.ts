@@ -16,15 +16,20 @@ import type { Opened, UpdateState } from "../session/open-account.ts";
 import type { StateDeps } from "../session/state-sync.ts";
 
 /**
- * Each certificate with its bundle, also for an account whose bundle was not known: the time alone
- * would end up beside the earlier bundle another device knows, and the same certificate beside two
- * bundles looks like an attack when the account's devices merge their states (mergeStates)
+ * The state with the newest certificate per account, also when a server lists an account twice. Each
+ * with its bundle, also for an account whose bundle was not known: the time alone would end up
+ * beside the earlier bundle another device knows, and the same certificate beside two bundles looks
+ * like an attack when the account's devices merge their states (mergeStates)
  */
-const remembering = (state: AccountState, newer: readonly Certificate[]): AccountState => {
+export const withCertificates = (
+  state: AccountState,
+  checked: readonly Certificate[],
+): AccountState => {
   const certificates = { ...state.certificates };
   const bundles = { ...state.bundles };
-  for (const certificate of newer) {
+  for (const certificate of checked) {
     const id = encodeBytes(certificate.accountId);
+    if (certificate.issuedAt <= (certificates[id] ?? 0)) continue;
     certificates[id] = certificate.issuedAt;
     bundles[id] = certificateFingerprint(certificate);
   }
@@ -50,7 +55,7 @@ export const rememberCertificates = async (
     api,
     (state) =>
       trustedRoot(state.rootFingerprint, root) &&
-      remembering(state, newerCertificates(root, views, state.certificates)),
+      withCertificates(state, newerCertificates(root, views, state.certificates)),
     { seen: true },
   );
 };

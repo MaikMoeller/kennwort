@@ -195,11 +195,18 @@ backup: only with that can they tell the message from an attack and
 A member whose name, role or keys were signed anew after the backup appears as **Not trustworthy** on
 every device that has already seen that
 ([P-07](sicherheitsdesign.md#p-07-firmen-wurzelschlussel-und-zertifikate)), and a vault whose log names
-them does not open there. If an owner or admin has an account that has not seen it yet, they sign the
-member's name anew, and it is right again for everyone; otherwise the app offers no way back yet.
+them does not open there. An owner or admin whose account has not seen it yet can confirm the member again
+for everyone by signing their name anew. This confirms the role and the keys from the backup: set the role
+again afterwards, and whoever had renewed their keys has to
+[renew them](konto.md#schlussel-erneuern) again, because the old ones count until then. Otherwise the app
+offers no way back yet.
+
+If the [company key](konto.md#neuer-firmenschlussel) was replaced after the backup, as happens whenever an
+owner or admin leaves or becomes an employee, devices that know the new one show no members and open no
+vault.
 
 To lose as little as possible, always take the most recent backup, and make one before every update and
-after changing names or roles.
+after changing names, roles or keys, the company key included.
 
 If someone [changed their passphrase](konto.md#passphrase-andern) after the backup, the
 server knows only the old one again: it rejects the new one, and the devices that know

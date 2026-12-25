@@ -121,10 +121,11 @@ export const rootOf = (pinned: Pinned, served: ServedRoot, now: number): RootVie
 };
 
 /**
- * What a state that still pins a replaced root remembers of the certificates it saw: nothing from
+ * What a state that still pins a replaced root remembers of when it saw certificates: nothing from
  * the change on. Whoever left kept that root and could date a certificate later than the account's
  * new one, which would then pass for one played back (#247). Nothing real is lost: whoever stays
- * was certified anew, never earlier than the change (rotateRoot)
+ * was certified anew, never earlier than the change (rotateRoot). The bundles stay: without them a
+ * server could pass off other keys for a member this account confirmed (P-08)
  */
 export const forgetSinceRetired = (
   state: AccountState,
@@ -132,19 +133,16 @@ export const forgetSinceRetired = (
 ): AccountState => {
   const own = retired.find((r) => same(rootFingerprint(r.publicKey), state.rootFingerprint));
   if (!own) return state;
-  const isKept = ([id]: [string, unknown]) => (state.certificates[id] ?? 0) < own.until;
-  return {
-    ...state,
-    certificates: Object.fromEntries(Object.entries(state.certificates).filter(isKept)),
-    bundles: Object.fromEntries(Object.entries(state.bundles).filter(isKept)),
-  };
+  const earlier = Object.entries(state.certificates).filter(([, seenAt]) => seenAt < own.until);
+  return { ...state, certificates: Object.fromEntries(earlier) };
 };
 
 /**
  * The account state once the person confirmed the changes: the new root pinned, each old one
- * retired with its successor and time, the old root's private key gone, and with it what it could
- * have certified since. The rotating owner passes the new private key. Undefined when the changes do not start at the pinned root (another device
- * of the account confirmed something else meanwhile).
+ * retired with its successor and time, the old root's private key gone, and with it the time of what
+ * it could have certified since. The rotating owner passes the new private key. Undefined when the
+ * changes do not start at the pinned root (another device of the account confirmed something else
+ * meanwhile).
  */
 export const acceptRootChange = (
   state: AccountState,

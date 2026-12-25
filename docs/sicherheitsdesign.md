@@ -1571,18 +1571,32 @@ has let through.
   part has the pinned fingerprint; it rejects a key that the server wrapped itself.
   After that it is in the account state, for every device of the account. Only an owner gives roles, and
   never to themselves: so there is always an owner left; for this the server checks the caller once more in
-  the same transaction in which it writes. A new certificate is always issued later than
-  the one it replaces. When a client loads the members (for the members page, the vaults, emergency
-  access; extension and command line with the vaults), it remembers for each account the newest valid
-  one it has seen, in the account state (`rememberCertificates` in
-  `packages/client/src/root/certificates.ts`), and only one signed by the root key in force: with a
-  replaced one, whoever kept it could displace the real one. For the same reason the account state
-  forgets, once a new root key is confirmed, what it had remembered from the change on
-  (`forgetSinceRetired`). An older one that the server replays
-  afterwards no longer counts, neither for name and role nor for accepting a root key: the account is
-  then invalid, and nobody wraps anything to it. If the server does not accept the account state, what
-  the device has seen still counts there: until the lock, and after it where the device keeps the account
-  state itself (the home account's offline copy, extension, command line). If an account has renewed its keys ([P-12](#p-12-recovery-kit)),
+  the same transaction in which it writes. Whoever becomes an employee loses the
+  root key on the server, but not a copy they already have; the new
+  root key protects against that (below).
+- **Remembering certificates.** When a client loads the members, it remembers in the account state, for
+  each account, the newest valid certificate it has seen, together with its bundle (`rememberCertificates` in
+  `packages/client/src/root/certificates.ts`). The web app does so for the members page, the vaults,
+  emergency access, “Add device” and after renewing one's own keys, the extension and the command line with
+  the vaults.
+    - An older one that the server replays afterwards no longer counts, neither for name and role nor for
+      accepting a root key: the account is then invalid, and nobody wraps anything to it.
+    - Only a certificate signed by the root key in force is remembered: with a
+      replaced one, whoever kept it could displace the real one. For the same reason the account state
+      forgets, once a new root key is confirmed, the time of every certificate from the change on
+      (`forgetSinceRetired`). The bundles stay, so that nobody passes off other keys for a known account.
+    - If the server does not accept the account state, what the device has seen still counts as long as the
+      account stays open there, and after that where the device keeps the account state itself (the home
+      account's offline copy, extension, command line).
+    - A client issues a new certificate later than the one it replaces. For a role the server does not check
+      this: if two owners change the same role at almost the same time and the second one's clock is behind,
+      the account is invalid on every device that has seen the first certificate.
+    - A client accepts a new bundle for a known account only with a newer certificate; when it merges two
+      account states, the bundle of the side wins that has seen the newer certificate, otherwise a different
+      bundle remains an attack.
+    - The server can still deceive a device that does not know the newer certificate this way; only a signed
+      log of the company roles will bring gapless proof.
+- **Certificates of replaced bundles.** If an account has renewed its keys ([P-12](#p-12-recovery-kit)),
   the server keeps the certificates of the replaced bundles (table `superseded_certificates`,
   in `GET /api/members` as `previous`), so that the logs and records signed by the old
   keys verify; every client checks these too under the pinned root key and
@@ -1590,13 +1604,7 @@ has let through.
   correct, or none although the client has seen a newer one than the newest of the previous ones,
   it has hidden or falsified the certificate that limits the previous ones: the account then counts as
   invalid, and the previous ones do not count, instead of the old keys signing without a limit
-  again. A client accepts a new bundle for a known account
-  only with a newer certificate and remembers the two together; in the account state, merging lets the
-  bundle of the side win that has seen the newer certificate, otherwise a different bundle remains an
-  attack. The server can still deceive a device that has never seen the newer certificate
-  this way; only a signed log of the company roles will bring gapless proof. Whoever becomes an employee loses the
-  root key on the server, but not a copy they already have; the new
-  root key protects against that (below).
+  again.
 - The root key signs the employees' key bundles (F-06) and the
   company policies, among them the company recovery key and whether company recovery is on.
 - **Member names (F-06 v2).** Whoever picks someone when sharing or adding picks them by
@@ -1646,8 +1654,8 @@ has let through.
       key”, or the previous certificate of a renewed bundle) counts like the server's
       word: whoever kept the old key can backdate a certificate with any
       name.
-    - Residual risks: if the server replays an earlier certificate of an account, a device that has
-      never seen the newer one shows the earlier signed name or, for a certificate without a name,
+    - Residual risks: if the server replays an earlier certificate of an account, a device that does
+      not know the newer one shows the earlier signed name or, for a certificate without a name,
       “Name unconfirmed”; never the name of another account. Whoever adds a name without comparing the code
       signs what they believe to be right; as with every comparison code, only the
       comparison protects. Letters of different scripts that look the same (Latin a,
@@ -3813,7 +3821,7 @@ server has in any case:
 | --- | --- | --- |
 | `account` | account ID to which the copy belongs | when an account is opened |
 | `keys` | account salt, AK wrapped under passphrase and Recovery Key, key block, account state (all F-01 under AK or the unlock keys) | after every unlock with the server, after a new passphrase on this device and as soon as an open device learns of one on another ([P-03](#p-03-entsperren)); only if the account state opens with this AK |
-| `state` | the account state as this device last knew it (F-01 under AK, purpose `account-state`, with counter) | after unlocking and after every write of the account state |
+| `state` | the account state as this device last knew it (F-01 under AK, purpose `account-state`, with counter) | after unlocking, after every write of the account state, and when a write that remembers newly seen certificates fails ([P-07](#p-07-firmen-wurzelschlussel-und-zertifikate)) |
 | `read:<path>` | the server's answers for the vault list, log and wrapped vault keys per vault, company with its signed name, members (the name only in the signed certificate) and shares | on every 200 answer to these fetches |
 | `records:<vault>` | for each entry the record with the highest version that passed the check according to P-09, encrypted as the server sends it; an empty list if the server answered without entries, so that offline an empty vault differs from one that never answered (the server knows both, and the vault's ID is in `read:<path>` anyway) | after every fetch and write |
 | `synced` | when the vault list last came from the server | with the vault list |
