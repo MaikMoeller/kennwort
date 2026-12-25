@@ -41,7 +41,7 @@ import {
   vaultRequests,
   vaults,
 } from "../db/schema.ts";
-import { membersOf, storedEntries } from "../sync/vault-chain.ts";
+import { storedMembers } from "../sync/vault-chain.ts";
 import type { TenantEnv } from "../tenancy/routes.ts";
 import { refuse, reply, storedJson } from "../web/reply.ts";
 
@@ -159,7 +159,7 @@ const vaultsOf = (db: Db, companyId: string, id: string) =>
     .where(eq(vaults.companyId, companyId))
     .all()
     .flatMap((vault) => {
-      const member = membersOf(storedEntries(db, vault.id)).get(id);
+      const member = storedMembers(db, vault.id).get(id);
       return member
         ? [
             {

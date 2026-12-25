@@ -152,6 +152,9 @@ const liveRoute = ({ hub, keepAliveMs = 20_000 }: NotificationRouteDeps) =>
       };
       const unsubscribe = hub.subscribe(c.var.session.accountId, (event) => {
         if (!stillIn()) return;
+        // Whoever wrote the version has it, and pulled the vault right before (issue #339); a change
+        // someone else makes at the same time comes with an event of its own
+        if (event?.by !== undefined && event.by === c.var.session.sessionId) return;
         // A vault's change names only the vault; who may hear it the sync worked out (P-21)
         void stream.writeSSE(
           event ? { event: "vault", data: event.vault } : { event: "notification", data: "" },

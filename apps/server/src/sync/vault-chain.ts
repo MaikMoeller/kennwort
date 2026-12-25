@@ -17,33 +17,42 @@ import {
   RootChangeWire,
   verifyLog,
 } from "@kennwort/core";
-import { asc, eq } from "drizzle-orm";
+import { asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { supersededOf } from "../account/rekey.ts";
 import type { Db } from "../db/database.ts";
 import { accountKeys, accounts, companies, rootChanges, vaultLog } from "../db/schema.ts";
 
 type Member = { role: LogEntry["role"]; validUntil: number };
 
+/** What a log entry says about who is in the vault */
+type Step = Pick<LogEntry, "action" | "role" | "validUntil"> & { accountId: string };
+
+export const stepOf = (e: LogEntry): Step => ({
+  action: e.action,
+  role: e.role,
+  validUntil: e.validUntil,
+  accountId: encodeBytes(e.accountId),
+});
+
 /**
  * Who is in the vault by the stored entries, each of which passed verifyLog when it came. A
  * deleted vault has no members: nothing of it is read or written any more (issue #177)
  */
-export const membersOf = (entries: LogEntry[]) => {
+export const membersOf = (steps: readonly Step[]) => {
   const members = new Map<string, Member>();
-  for (const e of entries) {
-    const id = encodeBytes(e.accountId);
+  for (const e of steps) {
     if (e.action === "delete") return new Map<string, Member>();
-    if (e.action === "remove") members.delete(id);
+    if (e.action === "remove") members.delete(e.accountId);
     // A rotation and a rename name their signer, not a member's access
     else if (e.action !== "rotate" && !isLifeAction(e.action))
-      members.set(id, { role: e.role, validUntil: e.validUntil });
+      members.set(e.accountId, { role: e.role, validUntil: e.validUntil });
   }
   return members;
 };
 
 /** Who was in the vault when a manager deleted it; nobody for a vault that is not deleted */
-export const membersAtDeletion = (entries: LogEntry[]) =>
-  entries.at(-1)?.action === "delete" ? membersOf(entries.slice(0, -1)) : new Map<string, Member>();
+export const membersAtDeletion = (steps: readonly Step[]) =>
+  steps.at(-1)?.action === "delete" ? membersOf(steps.slice(0, -1)) : new Map<string, Member>();
 
 /** A member whose access has not run out, at a time in Unix seconds */
 export const isCurrent = (member: Member | undefined, now: number) =>
@@ -144,12 +153,43 @@ export const storedEntries = (db: Db, vaultId: string) =>
     .all()
     .map((row) => LogEntryWire.parse(JSON.parse(row.entry)));
 
+/**
+ * The stored logs of these vaults, only what they say about members, in one query: a request asks
+ * who is a member far more often than for the log itself, and parsing every whole entry for it was
+ * most of the time a request took (issue #339)
+ */
+export const storedSteps = (db: Db, vaultIds: readonly string[]) =>
+  Map.groupBy(
+    db
+      .select({
+        vaultId: vaultLog.vaultId,
+        action: sql<Step["action"]>`${vaultLog.entry} ->> 'action'`,
+        role: sql<Step["role"]>`${vaultLog.entry} ->> 'role'`,
+        validUntil: sql<number>`${vaultLog.entry} ->> 'validUntil'`,
+        accountId: sql<string>`${vaultLog.entry} ->> 'accountId'`,
+      })
+      .from(vaultLog)
+      .where(inArray(vaultLog.vaultId, [...vaultIds]))
+      .orderBy(asc(vaultLog.vaultId), asc(vaultLog.seq))
+      .all(),
+    (step) => step.vaultId,
+  );
+
+/** Who is in the vault by its stored log, also those whose access has run out */
+export const storedMembers = (db: Db, vaultId: string) =>
+  membersOf(storedSteps(db, [vaultId]).get(vaultId) ?? []);
+
 /** The accounts that are current members of a vault by its stored log, at a time in Unix seconds */
 export const currentMembers = (db: Db, vaultId: string, now: number) => {
-  const members = membersOf(storedEntries(db, vaultId));
-  return new Map([...members].filter(([, member]) => isCurrent(member, now)));
+  return new Map([...storedMembers(db, vaultId)].filter(([, member]) => isCurrent(member, now)));
 };
 
 /** The epoch of the stored log's newest entry: records are written in it only (P-11) */
 export const currentEpoch = (db: Db, vaultId: string) =>
-  storedEntries(db, vaultId).at(-1)?.epoch ?? 0;
+  db
+    .select({ epoch: sql<number>`${vaultLog.entry} ->> 'epoch'` })
+    .from(vaultLog)
+    .where(eq(vaultLog.vaultId, vaultId))
+    .orderBy(desc(vaultLog.seq))
+    .limit(1)
+    .get()?.epoch ?? 0;

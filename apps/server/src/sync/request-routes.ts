@@ -3,16 +3,16 @@
  * current managers see the requests and decline them or add the member (log-routes.ts clears the
  * request with the add). The server never gives access itself: only a manager's signed entry does.
  */
-import { DoneWire, LogEntryWire, VaultRequestsWire } from "@kennwort/core";
+import { DoneWire, VaultRequestsWire } from "@kennwort/core";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import type { Context } from "hono";
 import { Hono } from "hono";
 import type { Db } from "../db/database.ts";
-import { vaultLog, vaultRequests, vaults } from "../db/schema.ts";
+import { vaultRequests, vaults } from "../db/schema.ts";
 import { type Notify, noNotify } from "../notifications/notify.ts";
 import type { TenantEnv } from "../tenancy/routes.ts";
 import { refuse, reply } from "../web/reply.ts";
-import { currentMembers, isCurrent, membersOf } from "./vault-chain.ts";
+import { currentMembers } from "./vault-chain.ts";
 
 /** The vault's current managers by its stored log: they hear of a request (K-602) */
 const vaultManagers = (db: Db, vaultId: string, now: number) =>
@@ -39,17 +39,8 @@ const access = (deps: Deps) => {
       )
       .get() !== undefined;
   /** The session's place in the vault by its stored log: undefined when not a current member */
-  const memberOf = (c: Context<TenantEnv>, vaultId: string) => {
-    const rows = db
-      .select()
-      .from(vaultLog)
-      .where(eq(vaultLog.vaultId, vaultId))
-      .orderBy(asc(vaultLog.seq))
-      .all();
-    const entries = rows.map((row) => LogEntryWire.parse(JSON.parse(row.entry)));
-    const member = membersOf(entries).get(c.var.session.accountId);
-    return isCurrent(member, seconds()) ? member : undefined;
-  };
+  const memberOf = (c: Context<TenantEnv>, vaultId: string) =>
+    currentMembers(db, vaultId, seconds()).get(c.var.session.accountId);
   const isManager = (c: Context<TenantEnv>, vaultId: string) =>
     memberOf(c, vaultId)?.role === "manage";
   return { db, seconds, inCompany, memberOf, isManager };

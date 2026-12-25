@@ -11,6 +11,7 @@ import {
   type StoredEntry,
   shown,
 } from "@kennwort/client/entries/entries.ts";
+import { gatherChanges, namingLost } from "@kennwort/client/entries/entry-live.ts";
 import type { EntryCopy } from "@kennwort/client/entries/entry-servers.ts";
 import { createEntryStore, type ServerFor } from "@kennwort/client/entries/entry-store.ts";
 import { newTries, saveTry, type Tries } from "@kennwort/client/entries/save-tries.ts";
@@ -120,8 +121,15 @@ const shownOnce = () => {
   };
 };
 
+/** The entries and what to call when a vault has changed: by the live channel, or a lost answer */
+const liveStore = (serverFor: ServerFor, session: Session, copy?: EntryCopy) => {
+  const vaultChanged = gatherChanges((vaultIdText) => store.pullVault(vaultIdText));
+  const store = createEntryStore(namingLost(serverFor, vaultChanged), session, copy);
+  return { store, live: { vaultChanged, pullVault: store.pullVault } };
+};
+
 export const createEntries = (serverFor: ServerFor, session: Session, copy?: EntryCopy) => {
-  const store = createEntryStore(serverFor, session, copy);
+  const { store, live } = liveStore(serverFor, session, copy);
   const cutSave = createCutSave(session);
   const conflict = createConflictNotice();
   const [editing, setEditing] = createSignal<Editing>();
@@ -195,8 +203,8 @@ export const createEntries = (serverFor: ServerFor, session: Session, copy?: Ent
     moveEntries: store.moveEntries,
     /** Deletes for good what lay in the trash for longer than it keeps entries */
     purgeExpired: store.purgeExpired,
-    /** A vault pulled anew when the live channel names it (P-21) */
-    pullVault: store.pullVault,
+    /** The live channel names a vault (P-21): pulled anew, a burst of changes at once */
+    ...live,
     /** The vaults and entries as this device knows them, for the exit report */
     seen: store.seen,
     /** Names an uploaded file in its entry, takes one out, and ticks one off (#195, P-29) */

@@ -22,7 +22,7 @@ import {
   VaultListWire,
   VaultLogWire,
 } from "@kennwort/core";
-import { and, asc, eq, isNotNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, or, sql } from "drizzle-orm";
 import type { Context } from "hono";
 import { Hono } from "hono";
 import type { z } from "zod";
@@ -39,8 +39,16 @@ import {
 import { type Notify, noNotify } from "../notifications/notify.ts";
 import { afterBody } from "../tenancy/after-body.ts";
 import type { TenantEnv } from "../tenancy/routes.ts";
-import { refuse, reply } from "../web/reply.ts";
-import { chainRefusal, isCurrent, membersAtDeletion, membersOf } from "./vault-chain.ts";
+import { refuse, reply, storedJson } from "../web/reply.ts";
+import {
+  chainRefusal,
+  isCurrent,
+  membersAtDeletion,
+  membersOf,
+  stepOf,
+  storedMembers,
+  storedSteps,
+} from "./vault-chain.ts";
 
 type WrappedKeys = NonNullable<z.infer<typeof LogAppend>["wrappedKeys"]>;
 
@@ -68,13 +76,15 @@ const store = (deps: Deps) => {
   /** A current member of a vault of the session's company */
   const isMemberNow = (c: Context<TenantEnv>, vaultId: string) =>
     vaultOf(c.var.session.companyId, vaultId) !== undefined &&
-    isCurrent(membersOf(entriesOf(rowsOf(vaultId))).get(c.var.session.accountId), seconds());
+    isCurrent(storedMembers(db, vaultId).get(c.var.session.accountId), seconds());
   /** Whether the session may read the log: a current member, or one when the vault was deleted */
   const readsLog = (c: Context<TenantEnv>, vaultId: string) =>
     isMemberNow(c, vaultId) ||
     (vaultOf(c.var.session.companyId, vaultId)?.deletedAt != null &&
       isCurrent(
-        membersAtDeletion(entriesOf(rowsOf(vaultId))).get(c.var.session.accountId),
+        membersAtDeletion(storedSteps(db, [vaultId]).get(vaultId) ?? []).get(
+          c.var.session.accountId,
+        ),
         seconds(),
       ));
   return { db, vaultOf, rowsOf, entriesOf, seconds, isMemberNow, readsLog };
@@ -83,7 +93,7 @@ type Store = ReturnType<typeof store>;
 
 /** A rotation carries the new key for exactly the members the log names after it, once each */
 const keysFitMembers = (entries: LogEntry[], keys: WrappedKeys) => {
-  const members = membersOf(entries);
+  const members = membersOf(entries.map(stepOf));
   const ids = new Set(keys.map((key) => encodeBytes(key.accountId)));
   return (
     ids.size === keys.length && ids.size === members.size && [...ids].every((id) => members.has(id))
@@ -112,7 +122,7 @@ const refusal = (
   // anything, any member her own rekey with her renewed keys (P-12)
   const entries = s.entriesOf(rows);
   if (rows.length > 0) {
-    if (!isCurrent(membersOf(entries).get(accountId), s.seconds())) return "forbidden";
+    if (!isCurrent(membersOf(entries.map(stepOf)).get(accountId), s.seconds())) return "forbidden";
   } else if (s.vaultOf(companyId, encodeBytes(entry.vaultId))?.createdBy !== accountId) {
     // Only who created the vault writes its genesis: no colleague takes a new vault over
     return "forbidden";
@@ -245,7 +255,7 @@ const append = (s: Store, deps: Deps) =>
         const refused = refusal(s, c, rows, entry, wrappedKeys);
         if (refused) return { refused, seq: rows.length, heard: [] };
         // Who hears of a rename or a deletion: the current members as they were before it
-        const heard = [...membersOf(s.entriesOf(rows))]
+        const heard = [...membersOf(s.entriesOf(rows).map(stepOf))]
           .filter(([, member]) => isCurrent(member, s.seconds()))
           .map(([id]) => id);
         storeEntry(tx, deps.now(), vaultId, parsed.data);
@@ -288,37 +298,61 @@ const keysOf = (s: Store, vaultId: string, accountId: string) =>
     .orderBy(asc(vaultKeys.epoch))
     .all();
 
-/** The company's deleted vaults the session was a member of: only their log is left to read */
-const deletedFor = (s: Store, c: Context<TenantEnv>) =>
-  s.db
-    .select({ id: vaults.id })
+/**
+ * The vaults the session is a current member of, with their sealed names, then the company's
+ * deleted ones it was a member of: only their log is left to read. A few queries for all vaults
+ * together (issue #339); whoever holds a key without being a member any more gets nothing.
+ */
+const vaultsFor = (s: Store, c: Context<TenantEnv>) => {
+  const { accountId, companyId } = c.var.session;
+  const keys = s.db
+    .select({ vaultId: vaultKeys.vaultId })
+    .from(vaultKeys)
+    .where(eq(vaultKeys.accountId, accountId))
+    // In the order the account got them, as the app lists them
+    .orderBy(sql`rowid`)
+    .all();
+  const held = [...new Set(keys.map((key) => key.vaultId))];
+  const rows = s.db
+    .select()
     .from(vaults)
-    .where(and(eq(vaults.companyId, c.var.session.companyId), isNotNull(vaults.deletedAt)))
-    .all()
-    .filter(({ id }) => s.readsLog(c, id))
+    .where(
+      and(
+        eq(vaults.companyId, companyId),
+        or(inArray(vaults.id, held), isNotNull(vaults.deletedAt)),
+      ),
+    )
+    .all();
+  const steps = storedSteps(
+    s.db,
+    rows.map((vault) => vault.id),
+  );
+  const now = s.seconds();
+  const isIn = (members: ReturnType<typeof membersOf>) => isCurrent(members.get(accountId), now);
+  const ours = new Map(rows.map((vault) => [vault.id, vault]));
+  const named = held.flatMap((id) => {
+    const vault = ours.get(id);
+    if (!vault || !isIn(membersOf(steps.get(id) ?? []))) return [];
+    return [{ id, name: vault.name && encodeBytes(vault.name), nameEpoch: vault.nameEpoch }];
+  });
+  const deleted = rows
+    .filter(
+      (vault) => vault.deletedAt !== null && isIn(membersAtDeletion(steps.get(vault.id) ?? [])),
+    )
     .map(({ id }) => ({ id, name: null, nameEpoch: null, deleted: true as const }));
+  return [...named, ...deleted];
+};
 
 export const logRoutes = (deps: Deps) => {
   const s = store(deps);
   return new Hono<TenantEnv>()
-    .get("/vaults", (c) => {
-      const me = c.var.session.accountId;
-      const held = s.db.select().from(vaultKeys).where(eq(vaultKeys.accountId, me)).all();
-      const ids = [...new Set(held.map((row) => row.vaultId))].filter((id) => s.isMemberNow(c, id));
-      const named = ids.map((id) => {
-        const vault = s.vaultOf(c.var.session.companyId, id);
-        return {
-          id,
-          name: vault?.name ? encodeBytes(vault.name) : null,
-          nameEpoch: vault?.nameEpoch ?? null,
-        };
-      });
-      return reply(c, VaultListWire, { vaults: [...named, ...deletedFor(s, c)] });
-    })
+    .get("/vaults", (c) => reply(c, VaultListWire, { vaults: vaultsFor(s, c) }))
     .get("/vaults/:vaultId/log", (c) => {
       const vaultId = c.req.param("vaultId");
       if (!s.readsLog(c, vaultId)) return refuse(c, "not-found", 404);
-      return reply(c, VaultLogWire, { entries: s.entriesOf(s.rowsOf(vaultId)).map(toWire) });
+      // As stored: each entry was written as toWire gives it, once it had passed every check
+      const entries = s.rowsOf(vaultId).map((row) => storedJson(LogEntryWire, row.entry));
+      return reply(c, VaultLogWire, { entries });
     })
     .get("/vaults/:vaultId/keys", (c) => {
       const vaultId = c.req.param("vaultId");

@@ -179,7 +179,7 @@ const OpenedFrame = (props: {
       <NotRemembered session={props.session} />
       {entries.conflictNotice()}
       <EmergencyNotice api={props.api} session={props.session} nav={props.nav} />
-      {notifications.live(entries.pullVault)}
+      {notifications.live(entries.vaultChanged)}
       {props.autofill?.({ entries: allEntries, onSave: inPane(props.nav, entries.startNewLogin) })}
     </QueryClientProvider>
   );

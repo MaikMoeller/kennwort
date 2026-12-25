@@ -1,5 +1,5 @@
 import { flush } from "solid-js";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { passkey } from "./entry-store-move.test-kit.ts";
 import {
   closeForm,
@@ -228,17 +228,21 @@ describe("while the form is open", () => {
   });
 });
 
-it("a favorite whose answer was lost is one after a second click, without a conflict", async () => {
+it("a favorite whose answer was lost comes up by itself, and a second click takes it back", async () => {
   const f = await formOpen();
-  const click = async () => {
+  const shown = () => {
+    flush();
     const [entry] = f.entries.entries();
     if (!entry) throw new Error("no entry");
-    return (await f.entries.toggleFavorite(entry)).ok;
+    return entry;
   };
+  const click = async () => (await f.entries.toggleFavorite(shown())).ok;
   f.net.lost = true;
   expect(await click()).toBe(false);
   f.net.lost = false;
+  await vi.waitFor(() => expect(shown().favorite).toBe(true));
+  expect((await f.stored())?.favorite).toBe(true);
   expect(await click()).toBe(true);
   const now = await f.stored();
-  expect([now?.favorite, now?.history]).toEqual([true, []]);
+  expect([now?.favorite, now?.history]).toEqual([false, []]);
 });

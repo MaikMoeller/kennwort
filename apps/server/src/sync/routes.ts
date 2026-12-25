@@ -68,10 +68,15 @@ export const roleIn = (db: Db, c: Context<TenantEnv>, vaultId: string, now: numb
 /**
  * Who may hear of a new version in a vault of the writer's company: its current members by the
  * stored log who have not left the company. Once per change, so a write costs the same whether
- * one device listens or a hundred (K-702)
+ * one device listens or a hundred (K-702), and with one query for all members (issue #339)
  */
 const audienceOf = (c: Context<TenantEnv>, members: Members) =>
-  new Set([...members.keys()].filter((id) => c.var.scope.account(id)?.leftAt == null));
+  new Set(
+    c.var.scope
+      .accounts()
+      .filter((account) => account.leftAt === null && members.has(account.id))
+      .map((account) => account.id),
+  );
 
 /**
  * Whether the record carries its author's signature, by the key the server holds for the account.
@@ -162,7 +167,8 @@ const putRecord = ({ db, hub, accounts, now, limits, usage }: SyncDeps) => {
         audience,
       });
       // One stream per account serves every vault: an app with many vaults needs no more (P-21)
-      for (const accountId of audience) accounts?.publish(accountId, { vault: vaultId });
+      const news = { vault: vaultId, by: c.var.session.sessionId };
+      for (const accountId of audience) accounts?.publish(accountId, news);
       return reply(c, DoneWire, { stored: true });
     },
     (c) => notWriting(c, membersIn(db, c, c.req.param("vaultId") ?? "", now())),

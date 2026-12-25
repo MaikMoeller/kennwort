@@ -34,7 +34,7 @@ import { noSecurityEvents, type SecurityEvents } from "../auth/security-events.t
 import type { Db } from "../db/database.ts";
 import { accounts, loginChallenges, loginKeys, vaults } from "../db/schema.ts";
 import type { Notify } from "../notifications/notify.ts";
-import { membersOf, storedEntries } from "../sync/vault-chain.ts";
+import { storedMembers } from "../sync/vault-chain.ts";
 import { afterBody } from "../tenancy/after-body.ts";
 import type { TenantEnv } from "../tenancy/routes.ts";
 import { refuse, reply } from "../web/reply.ts";
@@ -66,7 +66,7 @@ const planFor = (db: Db, companyId: string, accountId: string, now: number) => {
     .all()
     .map(({ id }) => ({
       id,
-      members: new Map([...membersOf(storedEntries(db, id))].filter(([key]) => active.has(key))),
+      members: new Map([...storedMembers(db, id)].filter(([key]) => active.has(key))),
     }));
   const company = companyFate(companyAccounts, accountId);
   return { company, vaults: deletionPlan(companyVaults, accountId, Math.floor(now / 1000)) };

@@ -33,9 +33,10 @@ export type NotifyEvent = {
 export type Notify = (event: NotifyEvent) => void;
 /**
  * What an account's live channel says: something is new among its notifications (null), nothing
- * more; or a vault it is a member of has a new version of an entry (P-21), so its devices pull it
+ * more; or a vault it is a member of has a new version of an entry (P-21), so its devices pull it.
+ * `by` is the session that wrote it, which needs no news of it; it never goes out
  */
-export type AccountEvent = null | { vault: string };
+export type AccountEvent = null | { vault: string; by?: string | undefined };
 export type NotificationHub = ReturnType<typeof createHub<AccountEvent>>;
 
 export const prefsOf = (db: Db, accountId: string): NotificationPrefs => {

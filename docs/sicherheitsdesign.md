@@ -4057,7 +4057,9 @@ five minutes. If the stream brings a new notification about a vault (`vault-adde
 `vault-deleted`), the web app also loads the vaults anew and checks their logs as on every load; so a new name or a deleted vault appears for all members
 at once, without the notification itself deciding anything. The same stream says `vault` with the ID
 of a vault in which the account is a member and which has a new version of an entry
-([P-21](#p-21-sync)); there is nothing in it beyond the ID.
+([P-21](#p-21-sync)); there is nothing in it beyond the ID. The session that wrote the version does not hear of it.
+The app pulls the vault at once, and changes that follow each other closely together; after a save of its
+own that got no answer it pulls once by itself, as the server may have stored it.
 
 **Web push** (RFC 8030, VAPID according to RFC 8292): A device switches push on only after a click; only
 then does the browser ask for permission for notifications. It subscribes at its browser's push
