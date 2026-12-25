@@ -90,8 +90,8 @@ const unlockBody = (upload: UnlockUpload) => ({
 });
 
 /**
- * One request. A call with a body names the schema the server reads it with, so a body the server
- * would refuse does not compile (issue #169); without a schema there is no body to give.
+ * One request. A call with a body names the schema the server reads it with, so a missing field or
+ * a wrong type does not compile (issue #169); without a schema there is no body to give.
  */
 export type Call = <S extends WireSchema = never>(
   method: string,
