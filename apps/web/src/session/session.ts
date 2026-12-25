@@ -216,6 +216,35 @@ const unlockWith =
   };
 
 /**
+ * Opens the account with the Recovery Key and a new passphrase (recover.ts). The device keeps the
+ * new stand as it sent it: a server asked again could stay silent, and the copy with the forgotten
+ * passphrase's box and without its name would stay (issue #248)
+ */
+const recoverWith =
+  (
+    deps: SessionDeps,
+    remember: ReturnType<typeof deviceMemory>["remember"],
+    open: (value: Opened) => void,
+    replaced: () => void,
+  ) =>
+  async (
+    recoveryKey: Uint8Array,
+    passphrase: string,
+    accountIdText?: string,
+  ): Promise<Outcome<NewKeys>> => {
+    const result = await recoverAccount(deps, recoveryKey, passphrase, accountIdText);
+    if (!result.ok) return result;
+    const { keys, opened: served, stored } = result.value;
+    replaced();
+    remember(keys.accountId, keys.secretKey);
+    // The server's state, like at every unlock, with what this device kept merged in (E-07)
+    const value = { ...served, ...(await withKeptState(deps.copy, keys.accountId, served)) };
+    open(value);
+    await keepAccount(deps.copy, stored, value);
+    return { ok: true, value: keys };
+  };
+
+/**
  * The lock with the home account and the further companies of the account (K-605), dropped
  * together: with every lock goes a vault on its way to another company, which holds decrypted
  * contents, and the offline copy is the home's again
@@ -300,24 +329,9 @@ export const createSession = (deps: SessionDeps) => {
     },
     unlock: unlockWith(deps, device, remember, open, biometric?.passphraseTyped),
     /** The passphrase is forgotten: the Recovery Key opens the account and is renewed (recover.ts) */
-    recover: async (
-      recoveryKey: Uint8Array,
-      passphrase: string,
-      accountIdText?: string,
-    ): Promise<Outcome<NewKeys>> => {
-      const result = await recoverAccount(deps, recoveryKey, passphrase, accountIdText);
-      if (!result.ok) return result;
-      const { keys, opened: served, stored } = result.value;
+    recover: recoverWith(deps, remember, open, () => {
       void biometric?.end("passphrase-changed");
-      remember(keys.accountId, keys.secretKey);
-      // The server's state, like at every unlock, with what this device kept merged in (E-07)
-      const value = { ...served, ...(await withKeptState(deps.copy, keys.accountId, served)) };
-      open(value);
-      // As this device sent it: a server asked again could stay silent, and the copy with the
-      // forgotten passphrase's box and without its name would stay (issue #248)
-      await keepAccount(deps.copy, stored, value);
-      return { ok: true, value: keys };
-    },
+    }),
     renewed: openRenewed(deps.copy, remember, open, () => {
       passkey.forget();
       void biometric?.end("renewed");

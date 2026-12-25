@@ -1,6 +1,6 @@
 // Issue #248: the account state written with a forgotten passphrase (P-12) must
-// carry what this device knows, as every other write of it does (docs/sicherheitsdesign.md,
-// "Kontozustand": each device merges it with its own before it writes it back)
+// carry what this device knows, as every other write of it does (docs/sicherheitsdesign.md on the
+// account state: each device merges it with its own before it writes it back)
 import { encodeBytes, isRetiredBox, openState, type Stored } from "@kennwort/core";
 import { describe, expect, it } from "vitest";
 import { changeOwnPassphrase } from "../account/passphrase-change.ts";
