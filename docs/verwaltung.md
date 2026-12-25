@@ -164,7 +164,7 @@ Adjustable per server, as an environment variable ([Installation](installation.m
 Every limit is a whole number from 1 up. Storage counts the encrypted data and signatures of all
 versions of all entries of the company. The personal vault of each member counts toward the vaults.
 
-The server can already store attached files, the apps do not offer them yet. They count apart from the
+[Files attached to entries](eintraege.md#dateien) count apart from the
 entries, with their padded length (at most 6.25 % more than the file, at least 4 KiB), from the moment an upload is announced.
 Uploads that no entry names yet can reserve at most a quarter of this storage per account, but always one
 file of the largest size, and at most 20 at a time; a cancelled upload gives its room back at once, one that broke off after 24 hours.

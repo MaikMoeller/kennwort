@@ -56,6 +56,8 @@ export type DemoStore = {
   sessions: Map<string, string>;
   challenges: Map<string, { accountId: string; way: "passphrase" | "recovery"; challenge: string }>;
   vaults: Map<string, DemoVault>;
+  /** Sealed chunks of attached files, by the file's ID (#195) */
+  files: Map<string, Uint8Array<ArrayBuffer>[]>;
   /** Open access requests: vault → account → when */
   requests: Map<string, Map<string, DemoRequest>>;
 };
@@ -70,6 +72,7 @@ export const emptyStore = (): DemoStore => ({
   sessions: new Map(),
   challenges: new Map(),
   vaults: new Map(),
+  files: new Map(),
   requests: new Map(),
 });
 

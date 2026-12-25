@@ -1,5 +1,6 @@
 /**
- * The search over all entries (K-306 part 5): title, type, tags and the value of every field that
+ * The search over all entries (K-306 part 5): title, type, tags, the names of attached
+ * files and the value of every field that
  * is not secret, without regard to case or accents, so "buro" finds "Büro". Secret values and TOTP
  * keys are never searched: typing a password must not show which entry holds it.
  */
@@ -20,6 +21,7 @@ export const searchedTexts = (entry: ShownEntry): string[] => [
   entry.title,
   typeLabel(entry.type),
   ...entry.tags,
+  ...(entry.files ?? []).map((file) => file.name),
   ...entry.fields.filter((f) => SEARCHED.has(f.kind) && !isAttachment(f)).map((f) => f.value),
 ];
 

@@ -22,6 +22,14 @@ const Limit = z.object({
 });
 const Progress = z.object({ next: z.number().int().nonnegative() });
 
+/** What the person sees of a transfer, and how it stops: the fetch then rejects */
+export type TransferOptions = {
+  signal?: AbortSignal | undefined;
+  /** After every chunk: how many are through, of how many; at the start with those already there */
+  onProgress?: ((done: number, total: number) => void) | undefined;
+};
+const stopping = ({ signal }: TransferOptions) => (signal ? { signal } : {});
+
 const attachmentsUrl = (connection: Connection, { vaultId, entryId }: AttachmentPlace) =>
   `${vaultUrl(connection, vaultId)}/entries/${encodeBytes(entryId)}/attachments`;
 
@@ -33,6 +41,7 @@ export const uploadAttachment = async (
   connection: Connection,
   place: AttachmentPlace,
   { id, chunks }: { id: Uint8Array; chunks: readonly Uint8Array[] },
+  options: TransferOptions = {},
 ): Promise<Result<undefined, UploadRefusal>> => {
   const url = attachmentsUrl(connection, place);
   const length = chunks.reduce((sum, chunk) => sum + chunk.length - ATTACHMENT_CHUNK_OVERHEAD, 0);
@@ -40,20 +49,24 @@ export const uploadAttachment = async (
     method: "POST",
     headers: { ...authorization(connection), "content-type": "application/json" },
     body: JSON.stringify({ id: encodeBytes(id), length }),
+    ...stopping(options),
   });
   const body: unknown = await announced.json().catch(() => undefined);
   const limit = Limit.safeParse(body);
   if (limit.success) return err(limit.data.limit);
   const progress = Progress.safeParse(body);
   if (!announced.ok || !progress.success) throw unexpected("announce", announced.status);
+  options.onProgress?.(progress.data.next, chunks.length);
   for (const [index, chunk] of chunks.entries()) {
     if (index < progress.data.next) continue;
     const stored = await connection.fetch(`${url}/${encodeBytes(id)}/chunks/${index}`, {
       method: "PUT",
       headers: { ...authorization(connection), "content-type": "application/octet-stream" },
       body: chunk as Uint8Array<ArrayBuffer>,
+      ...stopping(options),
     });
     if (!stored.ok) throw unexpected("upload", stored.status);
+    options.onProgress?.(index + 1, chunks.length);
   }
   return ok(undefined);
 };
@@ -85,18 +98,22 @@ export const downloadAttachment = async (
   place: AttachmentPlace,
   { id, size }: Pick<AttachmentSecret, "id" | "size">,
   shared = false,
+  options: TransferOptions = {},
 ): Promise<Uint8Array[] | undefined> => {
+  const total = attachmentChunks(size);
   const base = shared
     ? `${connection.baseUrl}/api/shared/${encodeBytes(place.vaultId)}/${encodeBytes(place.entryId)}/attachments`
     : attachmentsUrl(connection, place);
   const chunks: Uint8Array[] = [];
-  while (chunks.length < attachmentChunks(size)) {
+  while (chunks.length < total) {
     const response = await connection.fetch(`${base}/${encodeBytes(id)}/chunks/${chunks.length}`, {
       headers: authorization(connection),
+      ...stopping(options),
     });
     if (response.status === 404) return undefined;
     if (!response.ok) throw unexpected("download", response.status);
     chunks.push(new Uint8Array(await response.arrayBuffer()));
+    options.onProgress?.(chunks.length, total);
   }
   return chunks;
 };

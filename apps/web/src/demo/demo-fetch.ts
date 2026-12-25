@@ -4,6 +4,7 @@
  * error instead of reaching the network; the demo page's CSP (connect-src 'none') forbids it too.
  */
 
+import { demoFiles } from "./demo-files.ts";
 import { route } from "./demo-routes.ts";
 import type { DemoStore } from "./demo-store.ts";
 
@@ -49,6 +50,8 @@ export const demoFetch =
     const method = (init?.method ?? "GET").toUpperCase();
     const headers = new Headers(init?.headers);
     if (method === "GET" && path.endsWith("/events")) return openStream(init?.signal);
+    const file = demoFiles(store, method, path, bearer(headers), init?.body);
+    if (file) return file;
     const { status, json } = route(
       store,
       method,

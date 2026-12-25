@@ -80,12 +80,25 @@ describe("appFetch", () => {
     expect(calls).toEqual([]);
   });
 
-  it("sends text bodies only", async () => {
+  it("sends text and the chunks of attached files only", async () => {
     const { invoke, calls } = fakeInvoke();
-    await expect(
-      appFetch(SERVER, invoke)("/api/x", { method: "POST", body: new Uint8Array([1]) }),
-    ).rejects.toThrow(TypeError);
+    for (const body of [new Blob(["x"]), new FormData(), new URLSearchParams("a=b")])
+      await expect(appFetch(SERVER, invoke)("/api/x", { method: "POST", body })).rejects.toThrow(
+        TypeError,
+      );
     expect(calls).toEqual([]);
+  });
+
+  it("carries a chunk there and back byte by byte (#195)", async () => {
+    const chunk = Uint8Array.from({ length: 1024 * 1024 + 41 }, (_, i) => (i * 7) % 256);
+    const text = Buffer.from(chunk).toString("base64url");
+    const { invoke, calls } = fakeInvoke({ status: 200, body: text, binary: true });
+    const answer = await appFetch(SERVER, invoke)("/api/x", { method: "PUT", body: chunk });
+    expect(calls[0]?.args).toMatchObject({ request: { body: null, chunk: text } });
+    expect(Buffer.from(await answer.arrayBuffer()).equals(Buffer.from(chunk))).toBe(true);
+    // What is no chunk is no answer
+    const broken = fakeInvoke({ status: 200, body: "no bytes", binary: true });
+    await expect(appFetch(SERVER, broken.invoke)("/api/x")).rejects.toThrow(TypeError);
   });
 
   it("gives a bodiless status an empty body", async () => {

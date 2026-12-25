@@ -18,7 +18,13 @@ import {
 } from "@kennwort/ui";
 import { createSignal, createUniqueId, For, Match, Show, Switch } from "solid-js";
 import { Alert } from "../import/import-steps.tsx";
-import { type ExportDeps, type ExportOutcome, MIN_PASSPHRASE, runExport } from "./export.ts";
+import {
+  type ExportDeps,
+  type ExportOutcome,
+  filesLeft,
+  MIN_PASSPHRASE,
+  runExport,
+} from "./export.ts";
 
 export type ExportPageDeps = ExportDeps & {
   /** Only owners and admins export; the page says so to anyone else */
@@ -38,7 +44,7 @@ const scopeOf = (value: string): ExportScope =>
 type State =
   | { state: "form"; error?: string | undefined }
   | { state: "busy" }
-  | { state: "done"; count: number; name: string; csv: boolean };
+  | { state: "done"; count: number; files: number; name: string; csv: boolean };
 
 /** Why the passphrase fields do not do, if they do not */
 const passphraseError = (passphrase: string, repeated: string) => {
@@ -55,7 +61,7 @@ const ERROR_TEXT = {
 
 const outcomeState = (outcome: ExportOutcome, csv: boolean): State =>
   outcome.ok
-    ? { state: "done", count: outcome.count, name: outcome.name, csv }
+    ? { state: "done", count: outcome.count, files: outcome.files, name: outcome.name, csv }
     : {
         state: "form",
         error: ERROR_TEXT[outcome.error](),
@@ -65,6 +71,18 @@ const CsvWarning = () => (
   <p role="note" class="rounded-lg border border-danger px-3 py-2 text-[13px] text-danger">
     {m.export_csv_warning()}
   </p>
+);
+
+/** Said before the export and after it: who keeps the file as a backup must not count on these */
+const FilesLeft = (props: { count: number }) => (
+  <Show when={props.count > 0}>
+    <p
+      role="note"
+      class="rounded-lg border border-warning bg-warning-surface px-3 py-2 text-[13px] text-warning"
+    >
+      {m.export_files_left({ count: props.count })}
+    </p>
+  </Show>
 );
 
 const FormatChoice = (props: { value: ExportFormat; onChange: (format: ExportFormat) => void }) => {
@@ -187,6 +205,7 @@ const ExportForm = (props: {
           {m.export_csv_confirm()}
         </label>
       </Show>
+      <FilesLeft count={filesLeft(scopeOf(scope()), props.deps.vaults())} />
       <p class="text-xs text-muted-foreground">{m.export_audit_hint()}</p>
       <Alert text={missing() ?? props.error} />
       <Button type="submit" variant="primary" class="w-fit">
@@ -196,10 +215,17 @@ const ExportForm = (props: {
   );
 };
 
-const DoneStep = (props: { count: number; name: string; csv: boolean; onAgain: () => void }) => (
+const DoneStep = (props: {
+  count: number;
+  files: number;
+  name: string;
+  csv: boolean;
+  onAgain: () => void;
+}) => (
   <div class={`${panelClass} gap-4`} role="status">
     <h2 class={panelTitleClass}>{m.export_done_title()}</h2>
     <p>{m.export_done({ count: props.count, name: props.name })}</p>
+    <FilesLeft count={props.files} />
     <p
       role="note"
       class="rounded-lg border border-warning bg-warning-surface px-3 py-2 text-[13px] text-warning"
@@ -242,6 +268,7 @@ export const ExportPage = (props: { deps: ExportPageDeps }) => {
             {(done) => (
               <DoneStep
                 count={done().count}
+                files={done().files}
                 name={done().name}
                 csv={done().csv}
                 onAgain={() => setState({ state: "form" })}

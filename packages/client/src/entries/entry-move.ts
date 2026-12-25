@@ -3,11 +3,14 @@
  * seals the entry anew under the target vault's key, as a new entry with a new ID there, with all
  * its content: fields, earlier passwords, tags, favorite, change marks, a passkey's key. Only once
  * the target took it does a tombstone end it in the vault it came from. An entry's ID does not come
- * back after its tombstone, so a move never reuses one: an entry may move back later.
+ * back after its tombstone, so a move never reuses one: an entry may move back later. An entry with
+ * attached files stays where it is: they are sealed for it (F-16, #195).
  */
 import {
+  attachmentIds,
   bytes,
   type Device,
+  type EntryContent,
   encodeBytes,
   idKey,
   leaving,
@@ -19,6 +22,9 @@ import {
 import { randomBytes } from "@kennwort/crypto";
 import { queuedAsBefore } from "./entry-import.ts";
 import type { SaveError, SyncEntries, VaultState } from "./entry-store.ts";
+
+/** Whether files are attached to the entry: the tombstone of a move would delete them (P-29) */
+const holdsFiles = (content: EntryContent) => attachmentIds(content).length > 0;
 
 /**
  * moved: in the target now, from the old ID to the new. notMoved: not taken by the target, still
@@ -113,10 +119,13 @@ export const entryMove = (deps: StoreAccess) => ({
     if (from.vault.role === "read") return { ok: false, error: "read-only" };
     if (from.vault.log.rotationDue) return { ok: false, error: "rotation-due" };
     const exposures = pastExposures(from.vault.entries);
-    const moving = parsed(entryIdTexts).flatMap((entryId) => {
+    const found = parsed(entryIdTexts).flatMap((entryId) => {
       const content = leaving(from.device, entryId, exposures);
       return content ? [{ entryId, to: randomBytes(16), content }] : [];
     });
+    const { staying = [], moving = [] } = Object.groupBy(found, (m) =>
+      holdsFiles(m.content) ? "staying" : "moving",
+    );
     const targets = moving.map((m) => m.to);
     const added = await syncEntries(toIdText, targets, (device) =>
       moving.reduce((d, m) => moveIn(d, m.to, m.content), device),
@@ -134,7 +143,9 @@ export const entryMove = (deps: StoreAccess) => ({
       ok: true,
       value: {
         moved: arrived.map((m) => ({ from: encodeBytes(m.entryId), to: encodeBytes(m.to) })),
-        notMoved: moving.filter((m) => left.has(idKey(m.to))).map((m) => encodeBytes(m.entryId)),
+        notMoved: [...staying, ...moving.filter((m) => left.has(idKey(m.to)))].map((m) =>
+          encodeBytes(m.entryId),
+        ),
         notDeleted: endedAs("kept"),
         gone: endedAs("gone"),
       },

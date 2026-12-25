@@ -7,7 +7,7 @@
 import type { LoginInput } from "@kennwort/client/entries/entries.ts";
 import { historyAfter } from "@kennwort/client/entries/entry-history.ts";
 import { type EntryType, fieldsOf, templateField } from "@kennwort/client/entries/entry-types.ts";
-import { type EntryContent, EXPIRES_FIELD } from "@kennwort/core";
+import { type EntryContent, EXPIRES_FIELD, isAttachment } from "@kennwort/core";
 
 type StoredField = EntryContent["fields"][number];
 /**
@@ -51,7 +51,8 @@ export const loginInput = (login: LoginInput): EntryInput => {
 export const inputOf = (content: EntryContent): EntryInput => {
   const stored = (id: string) => content.fields.find((f) => f.id === id);
   const own = content.fields
-    .filter((f) => !templateField(content.type, f.id))
+    // Files are no fields to type in: they are attached and removed in the entry itself (P-29)
+    .filter((f) => !templateField(content.type, f.id) && !isAttachment(f))
     .map((f) => ({ ...f, own: true }));
   return {
     type: content.type,
@@ -101,14 +102,16 @@ const isStored = (field: InputField) =>
 /**
  * The content to save; a field added in the dialog and left without a name is left out, and so
  * is an expiry without a day, so an entry that never expires is stored as before. `now`
- * (seconds, as the merge's) dates the secrets the change replaced.
+ * (seconds, as the merge's) dates the secrets the change replaced. The files are those of the
+ * stored entry now, not of when the form opened: one attached meanwhile must not get lost (P-29).
  */
 export const contentOf = (
   input: EntryInput,
   base?: EntryContent,
   now = Math.floor(Date.now() / 1000),
 ): EntryContent => {
-  const fields = input.fields.filter(isStored).map(trimmed);
+  const files = base?.fields.filter(isAttachment) ?? [];
+  const fields = [...input.fields.filter(isStored).map(trimmed), ...files];
   return {
     type: input.type,
     title: input.title.trim(),

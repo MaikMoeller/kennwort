@@ -188,6 +188,7 @@ const FieldsPanel = (props: {
           <Icon icon={Plus} /> {m.entry_editor_add_field()}
         </Button>
       </div>
+      <p class="text-xs text-muted-foreground">{m.file_editor_hint()}</p>
     </section>
   );
 };

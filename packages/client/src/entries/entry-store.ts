@@ -32,6 +32,7 @@ import { createSignal } from "solid-js";
 import type { OpenAccount } from "../session/open-account.ts";
 import type { Vault } from "../vaults/vaults.ts";
 import { withPulled, withSynced } from "./device-merge.ts";
+import { entryFiles } from "./entry-files.ts";
 import { entryImport } from "./entry-import.ts";
 import { entryLive } from "./entry-live.ts";
 import { entryMove } from "./entry-move.ts";
@@ -60,7 +61,8 @@ export type VaultState = {
 };
 /**
  * rotation-due: someone left and the vault key is not rotated yet, so nothing is written (P-11).
- * too-large, versions, storage: the server's limits (#181); the change stays queued
+ * too-large, versions, storage: the server's limits (#181); missing-file: a file the change adds is
+ * not on the server (P-29); the change stays queued
  */
 export type SaveError =
   | "locked"
@@ -140,8 +142,8 @@ const keeping = (server: SyncServer, keep: (records: EntryRecord[]) => void): Sy
     keep(records);
     return records;
   },
-  push: async (record) => {
-    const result = await server.push(record);
+  push: async (record, attachments) => {
+    const result = await server.push(record, attachments);
     if (result.ok) keep([record]);
     return result;
   },
@@ -370,6 +372,7 @@ export const createEntryStore = (serverFor: ServerFor, session: Session, copy?: 
     trashed,
     refresh,
     ...entryWrites(syncChange, current, update),
+    ...entryFiles(syncChange, current, update),
     ...entryImport(syncEntries, current, update),
     ...entryRotation({ current, states, pullNow, syncDevice }),
     ...entryResave({ current, pullNow, syncDevice, serverNow }),

@@ -6,6 +6,7 @@
  */
 import type { LogState, Trust } from "../membership/verify-log.ts";
 import { idKey } from "../membership/verify-log.ts";
+import { pushNaming } from "./attachment-claims.ts";
 import { markForChange, marksOf, settleMarks, withMarks } from "./change-marks.ts";
 import { type EntryContent, mergeContent } from "./content.ts";
 import type { PushRefusal, SyncServer } from "./memory-server.ts";
@@ -346,7 +347,7 @@ const pushChange = async (
     if (isSettled(op, current)) return { state, done: true, settled: true };
     const version = Math.max(current?.version ?? 0, refusedAbove(state.refused, op.entryId)) + 1;
     const next = nextVersion(op, ctx, current, version);
-    const pushed = await server.push(next.record);
+    const pushed = await pushNaming(server, next.record, next.known.content, current?.content);
     if (pushed.ok) {
       const known = new Map(state.device.known).set(idKey(op.entryId), next.known);
       return { state: { ...state, device: { ...state.device, known } }, done: true };

@@ -11,6 +11,7 @@ package app.kennwort
 // checks each one again; `close` ends it at the lock or the logout.
 
 import android.app.Activity
+import android.util.Base64
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
 import app.tauri.annotation.TauriPlugin
@@ -38,6 +39,10 @@ class FetchArgs {
   lateinit var method: String
   var headers: Array<HeaderArg> = arrayOf()
   var body: String? = null
+  // A sealed chunk of an attached file (#195) as base64url, in place of the text
+  var chunk: String? = null
+  // Rust saw that the address is a chunk's: a good answer is bytes
+  var binary: Boolean = false
 }
 
 @InvokeArg
@@ -59,23 +64,27 @@ private const val MAX_STREAMS = 8
 private val LOCAL = setOf("localhost", "127.0.0.1", "[::1]")
 // The same cap as MAX_BODY in server.rs, for answers
 private const val MAX_ANSWER = 32 * 1024 * 1024
+// MAX_CHUNK in server.rs
+private const val MAX_CHUNK = 1024 * 1024 + 41
+// As packages/core writes bytes (sync/bytes.ts)
+private const val BASE64URL = Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP
 
 private fun allowed(url: URL) =
   url.protocol == "https" || (url.protocol == "http" && url.host in LOCAL)
 
-private fun readCapped(stream: InputStream?): String {
-  if (stream == null) return ""
+private fun readCapped(stream: InputStream?, max: Int): ByteArray {
+  if (stream == null) return ByteArray(0)
   val out = ByteArrayOutputStream()
   val buffer = ByteArray(16 * 1024)
   stream.use {
     while (true) {
       val read = it.read(buffer)
       if (read < 0) break
-      if (out.size() + read > MAX_ANSWER) throw IllegalStateException("too large")
+      if (out.size() + read > max) throw IllegalStateException("too large")
       out.write(buffer, 0, read)
     }
   }
-  return out.toString(Charsets.UTF_8.name())
+  return out.toByteArray()
 }
 
 private fun send(args: FetchArgs): JSObject {
@@ -90,19 +99,28 @@ private fun send(args: FetchArgs): JSObject {
     connection.readTimeout = 60_000
     connection.requestMethod = args.method
     args.headers.forEach { connection.setRequestProperty(it.name, it.value) }
-    args.body?.let { body ->
+    val sent =
+      args.chunk?.let { Base64.decode(it, BASE64URL) } ?: args.body?.toByteArray(Charsets.UTF_8)
+    sent?.let { bytes ->
       connection.doOutput = true
-      connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+      connection.outputStream.use { it.write(bytes) }
     }
     val status = connection.responseCode
     check(status in 200..599 && status !in 300..399)
     // Still the address that was asked for: no redirect slipped through
     check(connection.url.toString() == url.toString())
     val stream = if (status >= 400) connection.errorStream else connection.inputStream
+    // Only a chunk itself is bytes; a refusal is JSON like any other
+    val binary = args.binary && status == 200
+    val answer = readCapped(stream, if (binary) MAX_CHUNK else MAX_ANSWER)
     return JSObject().apply {
       put("status", status)
       put("contentType", connection.contentType)
-      put("body", readCapped(stream))
+      put("binary", binary)
+      put(
+        "body",
+        if (binary) Base64.encodeToString(answer, BASE64URL) else answer.toString(Charsets.UTF_8),
+      )
     }
   } finally {
     connection.disconnect()

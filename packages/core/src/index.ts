@@ -269,13 +269,17 @@ export * from "./notifications/index.ts";
 export {
   type Attachment,
   attachFile,
+  attachmentField,
+  attachmentIds,
   isAttachment,
   MAX_ATTACHMENT_SIZE,
   readAttachment,
+  withoutAttachments,
 } from "./sync/attachment.ts";
 export {
   cancelAttachment,
   downloadAttachment,
+  type TransferOptions,
   type UploadRefusal,
   uploadAttachment,
 } from "./sync/attachment-transfer.ts";

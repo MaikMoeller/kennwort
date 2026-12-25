@@ -36,8 +36,10 @@ import { type CompanySwitcher, createCompanySwitch } from "./companies/company-s
 import { nameRows } from "./companies/name-rows.tsx";
 import { EmergencyNotice } from "./emergency/emergency-notice.tsx";
 import { createEntryActions } from "./entries/entry-actions.tsx";
+import { inPane } from "./entries/in-pane.ts";
 import { markToChange } from "./entries/to-change.ts";
 import { createToday } from "./entries/today.ts";
+import { createFiles } from "./files/files-wiring.tsx";
 import { Frame } from "./frame/frame.tsx";
 import { createHandover } from "./handover/handover-wiring.tsx";
 import { createLabels } from "./labels/label-wiring.tsx";
@@ -124,6 +126,7 @@ const OpenedFrame = (props: {
     stored: entries.stored,
     saveImport: entries.saveImport,
   });
+  const files = createFiles(props, { entries, shared: sharing.stored, offline });
   const labels = createLabels();
   const actions = createEntryActions(entries, store, vaultName, props.nav);
   // The links of the invitations made since unlocking: gone with this frame at the lock (P-08)
@@ -153,6 +156,7 @@ const OpenedFrame = (props: {
         trash={online(actions.trash)}
         onMoveEntry={online(actions.moveOne())}
         bulk={online(actions.bulk())}
+        files={files}
         companies={props.switcher}
         companiesPage={() => (
           <CompaniesPage session={props.session} api={props.api} switcher={props.switcher} />
@@ -188,14 +192,6 @@ const OpenedFrame = (props: {
     </QueryClientProvider>
   );
 };
-
-/** Opens the editor where it lives, in the entry pane, from any page (the mobile autofill) */
-const inPane =
-  <T,>(nav: Navigation, open: (value: T) => void) =>
-  (value: T) => {
-    open(value);
-    if (nav.route().page !== "entries") nav.go("/entries");
-  };
 
 /** The fragment meant for a page, empty for any other */
 const hashFor = (shown: TakenFragment, page: TakenFragment["page"]) =>

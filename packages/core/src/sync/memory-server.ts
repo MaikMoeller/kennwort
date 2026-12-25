@@ -7,12 +7,17 @@
 import { idKey } from "../membership/verify-log.ts";
 import { type EntryRecord, isTombstone } from "./record.ts";
 
-/** Why the server takes no such record however often it is sent: its size or a limit (#181) */
-export type PushRefusal = "too-large" | "versions" | "storage";
+/**
+ * Why the server takes no such record however often it is sent: its size, a limit (#181), or a file
+ * it newly names is not there whole (P-29)
+ */
+export type PushRefusal = "too-large" | "versions" | "storage" | "missing-file";
 export type PushResult =
   | { ok: true }
   | { ok: false; current: EntryRecord | undefined }
-  | { ok: false; refused: PushRefusal };
+  | { ok: false; refused: PushRefusal }
+  /** The files the version names that the server does not have whole; it stored nothing (P-29) */
+  | { ok: false; missing: Uint8Array[] };
 /** What a device needs from a server: the memory stand-in answers at once, HTTP later (K-204) */
 export type SyncServer = {
   /**

@@ -7,6 +7,7 @@ import type { StoredEntry } from "@kennwort/client/entries/entries.ts";
 import type { Imported, ImportWrite } from "@kennwort/client/entries/entry-import.ts";
 import type { SaveError } from "@kennwort/client/entries/entry-store.ts";
 import { newVault, type Vault, type VaultDeps } from "@kennwort/client/vaults/vaults.ts";
+import { isAttachment } from "@kennwort/core";
 import { m } from "@kennwort/ui";
 import { createSignal, Show } from "solid-js";
 import type { CompanySwitcher } from "../companies/company-switch.ts";
@@ -34,6 +35,8 @@ export const createHandover = (
 ) => {
   const companies = () => props.session.companies;
   const [startOf, setStartOf] = createSignal<Vault>();
+  const inVault = (vault: Vault) =>
+    stores.stored().filter((entry) => entry.vaultIdText === vault.idText);
   /** The other companies of the account: where a vault can go */
   const targets = () =>
     props.switcher.options().filter((option) => option.id !== companies().activeId());
@@ -71,7 +74,8 @@ export const createHandover = (
         {(vault) => (
           <HandoverStart
             vault={vault()}
-            count={stores.stored().filter((e) => e.vaultIdText === vault().idText).length}
+            count={inVault(vault()).length}
+            files={inVault(vault()).some((e) => e.content.fields.some(isAttachment))}
             companies={targets()}
             busy={props.switcher.busy()}
             onStart={(target) => void start(vault(), target)}

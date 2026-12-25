@@ -146,6 +146,39 @@ If two devices changed the same field at the same time, the value that does not 
 to the earlier values of the entry; of these, Kennwort shows secret fields under
 **Earlier passwords**.
 
+## Files { #dateien }
+
+An entry can hold files: the photo of a distribution board, a certificate, a list of ports. They are under
+**Files** in the entry. **Add file** opens your device's file picker, on the phone with photos and
+camera too; on the computer you can also drop files onto the entry. Each may have up to 25 MiB, all files of
+the company together 1 GiB unless your [operator](verwaltung.md#grenzen) set another limit.
+
+Your device encrypts the file, uploads it whole and only then writes it into the entry. So an entry never
+names a file that is not there. While it uploads, the entry shows how far it is; you can cancel until it is
+being saved in the entry. If the
+connection breaks, the file stays in the list with the reason, and trying again goes on
+where it stopped. Locking Kennwort or closing the window ends an upload.
+
+- **Looking at a file** works for images (PNG, JPEG, WebP, GIF, shown as a still picture) and plain text, right in
+  Kennwort. Everything else, PDF, SVG and HTML included, you can only download: showing them would mean
+  letting a file someone else attached run its own content inside Kennwort. What a file is, Kennwort reads from its content, not from its
+  name; if the two do not fit, it shows nothing.
+- **Downloading** hands you the file only once your device has the whole of it and has checked it. If the server
+  changed, swapped or shortened it, Kennwort says so and gives you nothing of it. Characters that hide a
+  file's real ending are taken out of its name. A downloaded file lies unencrypted on your device; open it only if you
+  trust whoever attached it.
+- **Deleting** a file takes it out of the entry on all devices. The server deletes it for good 30 days later.
+  Whoever has downloaded it keeps it.
+
+Whoever may edit the entry may attach and delete files; whoever may read it, also through a
+[share](#einen-einzelnen-eintrag-teilen), can open them. The search finds an entry by its files' names, not by
+what is in them.
+
+Files need the connection to the server: they are not in the copy for reading
+[without a connection](konto.md#ohne-verbindung). [Emergency access](konto.md#notfallzugriff) shows which files an
+entry has but cannot open them. The extension and the command line do not show files. An entry with files
+cannot be moved to another vault yet, and a [handover](handwerk.md) leaves its files out; both say so.
+
 ## Deleting an entry { #einen-eintrag-loschen }
 
 **⋯ → Delete …** in the entry asks for confirmation and then puts it in the **Trash** of its vault.
@@ -184,6 +217,7 @@ there.
   members. Change it at the service if that matters.
 - The earlier versions on the server go with the old entry; the earlier passwords are
   in the entry itself and come along.
+- An entry with [files](#dateien) stays where it is; the dialog names it.
 
 Moving is available as soon as you may edit in at least two vaults. Kennwort first creates the
 entry in the new vault and only then deletes it in the old one. If creating it fails, everything stays

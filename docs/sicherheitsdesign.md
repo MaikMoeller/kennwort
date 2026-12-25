@@ -2834,8 +2834,9 @@ The other headers, on every answer:
 | `Strict-Transport-Security` | `max-age=31536000`, only if `KENNWORT_PUBLIC_URL` starts with `https://`; without `includeSubDomains`, because other hosts under the operator's domain may not have https |
 
 Answers of the server that the service worker passes on for a navigation (`/api`, `/auth`,
-see the steps above) it still turns into text with `Content-Security-Policy: sandbox`. There are no
-attachments yet; if the app shows them one day, then likewise in a sandbox with an opaque origin.
+see the steps above) it still turns into text with `Content-Security-Policy: sandbox`. Attached
+files ([P-29](#p-29-anhange)) come from the API as encrypted chunks and never become a document: the app shows an image as pixels on a
+canvas and plain text as a text node, so no `blob:` and no frame had to be allowed for them.
 
 **For operators.** The simplest way is for the server to serve the web app itself
 (`KENNWORT_WEB_ROOT`) and for the reverse proxy to pass everything on to it unchanged, for example with Caddy:
@@ -4314,9 +4315,9 @@ Implemented in `packages/core/src/membership/account-deletion.ts` (mutation test
 
 ### P-29 Attachments { #p-29-anhange }
 
-!!! note "Format and server so far"
-    The format with its checks and the server's side exist (#195, parts 1 and 2). No client offers attachments yet;
-    what is marked “to be built” below is what the clients have to keep to.
+!!! note "Moving, ticking off and earlier files are missing"
+    Attaching, opening and deleting files works in the web app and the Android app (#195). What is marked “to be built”
+    below is not there yet.
 
 Everything about a file that the server must not see is a **field of the entry** ([F-16](#f-16-anhang-v1)): name, type,
 size, key and digest. So it is encrypted, signed, versioned and merged like every field
@@ -4333,8 +4334,9 @@ size, key and digest. So it is encrypted, signed, versioned and merged like ever
    cancel the upload, which deletes it and frees its room at once.
 3. **Claim**: The client pushes the version of the entry with the IDs of all files it names beside it (`attachments`). In
    the same transaction in which the server stores the version it checks that each of them belongs to this entry and is
-   whole; otherwise it stores nothing (409 `attachments` with the missing IDs). So no version of a client that
-   follows this names a file the server does not have. From then on nothing of the file changes.
+   whole; otherwise it stores nothing (409 `attachments` with the missing IDs). So no version names a new
+   file the server does not have. If a file the version before already named is lost, the client pushes again without
+   claiming it: the entry stays editable and keeps the reference, and opening the file says it is gone. From then on nothing of the file changes.
 4. **Release**: A file the next version no longer names stays readable for the members for 30 days, because earlier versions
    name it, and is then deleted; a version that names it again within that time takes it back. An upload no
    entry names is deleted 24 hours after its announcement.
@@ -4371,8 +4373,8 @@ subtitle. Tests hold this for the sync, the web app's editor and the extension's
   earlier version, the chunks of a removed one open nothing.
 - **Moving and copying** to another vault: The AAD binds the chunks to vault and entry, so the client has to open the
   file and seal it anew for the target, with a new ID and key: first the chunks, then the entry
-  there, then the tombstone here (to be built). The same goes for a handover ([P-27](#p-27-mehrere-firmen-ubergabe-an-den-kunden-und-qr-etiketten))
-  and for an export (P-19): today both would carry only the reference. Keeping the old place in the reference would be cheaper, but the
+  there, then the tombstone here (to be built; until then an entry with files stays where it is and the app says so). The same goes for a handover ([P-27](#p-27-mehrere-firmen-ubergabe-an-den-kunden-und-qr-etiketten))
+  and for an export (P-19): the handover leaves the files out and says so, the encrypted export carries only the reference. Keeping the old place in the reference would be cheaper, but the
   readers of the target would then need access to the old vault, and the old vault's former members would know the key.
 - **Old clients that move an entry** take the reference along, not the file; the file still opens only under its old
   vault and entry. So that it is not lost, the server refuses a tombstone for an entry with files from a client that does not
@@ -4388,13 +4390,32 @@ subtitle. Tests hold this for the sync, the web app's editor and the extension's
 - **Leaving Kennwort as text**: The field's value holds the file's key, so nothing that hands out fields as text may
   take it along. One-time links, the CSV and KDBX export, `kennwort get` (with and without `--field`), `kennwort run`, the search and the line under
   an entry's title leave out every field that `isAttachment` recognizes by its ID. Copying in the list, filling in and
-  the checks for weak, reused and leaked passwords read only fields with fixed IDs. Kennwort's own
+  the checks for weak, reused and leaked passwords read only fields with fixed IDs. The search finds the file's name only. The entry's page shows a file with its
+  name and size, the emergency access view with its name; the editor and the trash do not show files. None shows the field's value. Kennwort's own
   encrypted export ([F-13](#f-13-verschlusselter-export-v1)) still carries the reference, without the file (to be
-  decided with the export). The entry's page, its editor and the emergency access view would show the
-  value masked, like any secret field, until they show files (to be built).
-- **Opening**: name and type come from whoever attached the file. The interface must clean the name for
-  downloads and show a file only in a sandbox with an opaque origin
-  ([P-16](#csp-und-sicherheits-kopfzeilen)) (to be built).
+  decided with the export).
+- **Sealing and opening** run in a web worker of the app's own origin, one per file, which ends with its job, and at once when
+  the app locks. Keys and plaintext in its memory and in the app's are overwritten after use, as far as
+  JavaScript allows: what the browser itself copied (the chosen file, the `Blob` of a download, the text on the screen) it
+  cannot reach. Nothing of a file leaves the worker before `openAttachment` has passed the whole of it. The address
+  of a download is revoked as soon as the browser has taken it.
+- **Names**: name and type come from whoever attached the file. The app takes paths, control characters, characters that turn
+  the direction of text and names Windows reserves out of the name, when attaching and again when showing or saving it
+  (`packages/client/src/entries/file-name.ts`); a double ending such as `.pdf.exe` stays visible. A download always has the type
+  `application/octet-stream`, whatever the entry says.
+- **Showing a file**: only data, never a document. An image (PNG, JPEG, WebP, GIF, recognized by its bytes, at most 50 megapixels) the
+  app reads through to every place that names a size: a file whose places disagree, or that decoders may read in two ways, gets no
+  preview (`apps/web/src/files/image-head.ts`). What passes, the
+  browser decodes to pixels, which go onto a canvas; text (UTF-8 without control characters, at most 256 KiB, not
+  beginning with `<`) goes into a text node, with invisible characters spelled out. That needs no frame, no `blob:` address and
+  no change to the policy ([P-16](#csp-und-sicherheits-kopfzeilen)), so there is no sandbox that could be left: nothing in the file
+  is ever interpreted as a page. SVG and HTML are never shown. Nor is PDF: the browser's own viewer needs a
+  frame with a `blob:` address and does not run in one with an opaque origin, and a viewer in JavaScript would be a large new
+  dependency that parses foreign files beside the open vault.
+- **In the Android app** a chunk crosses the bridge as base64url in a field of its own. Rust takes and gives it only for exactly the
+  chunk addresses (`PUT` and `GET` in a vault, `GET` through a share) and no longer than a sealed chunk
+  (`apps/mobile/src-tauri/src/server.rs`). The app does not save files: the web view has no download, and handing
+  over plaintext to other apps needs a design of its own.
 
 Residual risks:
 
@@ -4407,14 +4428,17 @@ Residual risks:
 - Emergency access ([P-14](#p-14-notfallzugriff)) has no route to the chunks: the person sees the entry, but does not get its files.
 - Someone using a client from before attachments can edit the reference by hand like any secret field, and such a client
   still puts it into one-time links, plaintext exports and the output of `kennwort get`. The key in it opens nothing without the chunks, which the server gives only to those with access.
+- A decoder of the browser reads the bytes of an image someone else attached. A flaw in it would reach the app, as it would on
+  any website that shows pictures; the size in the header is checked first.
 - A field counts as a file by its ID alone. Someone who may edit can, with a client of their own, put any secret into a field
   `attachment:…`; it is then missing from plaintext exports, one-time links, `kennwort get` and `kennwort run`. The entry's page and
-  the mark “To change” still show it. The interface should name a reference it cannot read (to be built).
+  the mark “To change” still show it. The entry's page names a file it cannot read, with the reason, and never shows the value.
 
 Implemented on the server in `apps/server/src/sync/attachment-routes.ts`, `attachment-scope.ts` and
 `attachment-sweep.ts` (tables `attachments` and `attachment_chunks`), for clients in
 `packages/core/src/sync/attachment-wire.ts` and `attachment-transfer.ts`; server and stand-in keep the same
-contract (`sync/test/attachment-contract.ts`). Attacks: `apps/server/src/adversary/attachment-attacks.test.ts`.
+contract (`sync/test/attachment-contract.ts`); the interface is in `apps/web/src/files/`. Attacks:
+`apps/server/src/adversary/attachment-attacks.test.ts`, `apps/web/src/files/file-store.test.ts`, `e2e/files.spec.ts`.
 
 **Defends against:** E-12, E-13, E-15, E-16, E-17.
 

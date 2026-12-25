@@ -3,6 +3,7 @@
  * to pull. Every answer is parsed against the schemas before the device checks signatures; a
  * record that does not parse is left out, and if the device knew it, pull reports it as missing.
  */
+import { ATTACHMENT_ID_LENGTH } from "@kennwort/crypto";
 import { z } from "zod";
 import { bytes, encodeBytes } from "./bytes.ts";
 import type { SyncServer } from "./memory-server.ts";
@@ -14,6 +15,11 @@ export type Connection = { fetch: typeof fetch; baseUrl: string; token: string }
 const Conflict = z.object({ current: z.unknown() });
 /** A limit of the server that keeps this record out (#181) */
 const Limit = z.object({ error: z.literal("limit"), limit: z.enum(["versions", "storage"]) });
+/** Files the version names that the server does not have whole, so it stored nothing (P-29) */
+const Missing = z.object({
+  error: z.literal("attachments"),
+  missing: z.array(bytes(ATTACHMENT_ID_LENGTH)),
+});
 const Change = z.object({ entryId: bytes(16), version: z.number().int().positive() });
 const ParsedChange = z.object({ ok: z.literal(true), value: Change });
 export type LiveEvent = { type: "ready" } | ({ type: "change" } & z.infer<typeof Change>);
@@ -59,6 +65,8 @@ export const httpServer = (connection: Connection, vaultId: Uint8Array): SyncSer
     const limit = Limit.safeParse(response.status === 403 ? body : undefined);
     if (limit.success) return { ok: false, refused: limit.data.limit };
     if (response.status !== 409) throw unexpected("push", response.status);
+    const files = Missing.safeParse(body);
+    if (files.success) return { ok: false, missing: files.data.missing };
     const conflict = Conflict.safeParse(body);
     const current = EntryRecord.safeParse(conflict.success ? conflict.data.current : undefined);
     return { ok: false, current: current.success ? current.data : undefined };

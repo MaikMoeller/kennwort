@@ -31,7 +31,13 @@ export const VaultsPage = lazyPart(() =>
   import("../vaults/vaults-page.tsx").then((file) => file.VaultsPage),
 );
 
+/** The files of an entry (#195), with all that seals, uploads, opens and shows one */
+export const FilesCard = lazyPart(() =>
+  import("../files/files-card.tsx").then((file) => file.FilesCard),
+);
+
 const pages = [
+  FilesCard,
   ImportPage,
   ExportPage,
   AuditSection,

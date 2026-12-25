@@ -8,28 +8,51 @@
  * serverFetch (packages/client), so the webview side refuses other origins and redirects as well.
  */
 import type { Send } from "@kennwort/client/session/server-fetch.ts";
+import { bytesUpTo, encodeBytes } from "@kennwort/core";
+import { ATTACHMENT_CHUNK_LENGTH, ATTACHMENT_CHUNK_OVERHEAD } from "@kennwort/crypto";
 import type { OpenStream } from "./native-stream.ts";
 
 /** Tauri's IPC as @tauri-apps/api/core calls it, without the package: one function */
 export type Invoke = <T>(command: string, args?: Record<string, unknown>) => Promise<T>;
 
-type NativeAnswer = { status: number; contentType?: string | null; body: string };
+/** binary: the body is a sealed chunk of an attached file as base64url (#195) */
+type NativeAnswer = {
+  status: number;
+  contentType?: string | null;
+  body: string;
+  binary?: boolean;
+};
 
 /** The IPC when the page runs inside the Tauri shell, else nothing */
 export const tauriInvoke = (scope: object = globalThis): Invoke | undefined =>
   (scope as { __TAURI_INTERNALS__?: { invoke?: Invoke } }).__TAURI_INTERNALS__?.invoke;
 
+const refused = () => new TypeError("the server cannot be reached"); // i18n-ignore
+
 /** Statuses whose Response may carry no body (Fetch standard, "null body status") */
 const NULL_BODY = new Set([101, 103, 204, 205, 304]);
 
-const bodyOf = (body: BodyInit | null | undefined): string | null => {
-  if (body === undefined || body === null) return null;
-  if (typeof body === "string") return body;
-  // The API sends JSON text only; anything else would need its own encoding over the IPC
-  throw new TypeError("only text bodies reach the server"); // i18n-ignore
+/**
+ * The IPC carries text: JSON as it is, and the one kind of bytes the API takes, a sealed chunk of an
+ * attached file (#195), as base64url in a field of its own, which Rust lets through to a chunk's
+ * address only (bridge.rs)
+ */
+const bodyOf = (body: BodyInit | null | undefined) => {
+  if (body === undefined || body === null) return { body: null };
+  if (typeof body === "string") return { body };
+  if (body instanceof Uint8Array) return { body: null, chunk: encodeBytes(body) };
+  throw new TypeError("only text and chunks reach the server"); // i18n-ignore
 };
 
-const refused = () => new TypeError("the server cannot be reached"); // i18n-ignore
+const Chunk = bytesUpTo(ATTACHMENT_CHUNK_LENGTH + ATTACHMENT_CHUNK_OVERHEAD);
+const chunkOf = (text: string) => {
+  const chunk = Chunk.safeParse(text);
+  if (!chunk.success) throw refused();
+  return chunk.data as Uint8Array<ArrayBuffer>;
+};
+
+const answerBody = ({ status, body, binary }: NativeAnswer) =>
+  NULL_BODY.has(status) ? null : binary ? chunkOf(body) : body;
 
 /**
  * fetch through the Rust side to the stored origin; to be wrapped in serverFetch(server, …). A live
@@ -55,12 +78,12 @@ export const nativeSend =
         method: (init?.method ?? request?.method ?? "GET").toUpperCase(),
         path: url.pathname + url.search,
         headers,
-        body: bodyOf(init?.body),
+        ...bodyOf(init?.body),
       },
     }).catch(() => {
       throw refused();
     });
-    return new Response(NULL_BODY.has(answer.status) ? null : answer.body, {
+    return new Response(answerBody(answer), {
       status: answer.status,
       headers: answer.contentType ? { "content-type": answer.contentType } : {},
     });

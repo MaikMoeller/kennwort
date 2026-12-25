@@ -47,6 +47,7 @@ the build of the web app, with the same interface and the same
 | Connection to your own server | available | missing, comes with the build on the Mac |
 | Live sync of notifications and vaults | available | – |
 | Filling in other apps and browsers | available (autofill service) | AutoFill extension with passkeys to follow |
+| Files of an entry | attach and look at images and text, not yet tried on a real phone; no saving | – |
 | Clearing the clipboard, screen protection | available | copies like the web app |
 | Unlocking with fingerprint or face | built, not yet tried on a real phone ([more](#fingerabdruck-oder-gesicht)) | not yet |
 | Sign-in via OIDC | not yet | not yet |
@@ -75,6 +76,11 @@ come no faster than 20 per second (briefly up to 200 at once). If the server sen
 the app ends the stream and reconnects after a pause: first after 2 seconds, then each time
 twice as long, at most after 30 seconds. When locking and signing out, the app closes the stream.
 None of this is logged.
+
+[Files](eintraege.md#dateien) of an entry go the same way, in encrypted pieces of 1 MiB, which the core of the app passes on only
+to and from the addresses for files. You attach them with the phone's own picker, photos included, and can
+look at images and text. **Saving a file on the phone** the app does not offer: its interface has no way to
+hand a file to the phone, and building one is a step of its own. Use the web app in the browser for that.
 
 Not in the app yet: sign-in through your company's identity provider (OIDC). On the
 iPhone the connection is still missing entirely; it comes with the build on the Mac.

@@ -68,6 +68,19 @@ describe("uploading (P-29)", () => {
     expect(urls(whole.asked)).toEqual([files]);
   });
 
+  it("says how far it is, and hands every request the way to stop it", async () => {
+    const steps: [number, number][] = [];
+    const { signal } = new AbortController();
+    const { asked, connection } = answering(json({ next: 1 }), json({ next: 2 }));
+    const onProgress = (done: number, total: number) => steps.push([done, total]);
+    await uploadAttachment(connection, place, file, { signal, onProgress });
+    expect(steps).toEqual([
+      [1, 2],
+      [2, 2],
+    ]);
+    expect(asked.map(({ init }) => init.signal)).toEqual([signal, signal]);
+  });
+
   it("names the limit that keeps the file out", async () => {
     for (const limit of ["attachment-size", "attachments", "open-attachments"]) {
       const { connection } = answering(json({ error: "limit", limit }, 403));
@@ -144,6 +157,19 @@ describe("downloading (P-29)", () => {
     expect(urls(asked)).toEqual([
       `${base}/api/shared/${encodeBytes(vaultId)}/${encodeBytes(place.entryId)}/attachments/${encodeBytes(file.id)}/chunks/0`,
     ]);
+  });
+
+  it("says how far it is, and hands every request the way to stop it", async () => {
+    const steps: [number, number][] = [];
+    const { signal } = new AbortController();
+    const { asked, connection } = answering(bytes(0), bytes(1));
+    const onProgress = (done: number, total: number) => steps.push([done, total]);
+    await downloadAttachment(connection, place, secret, false, { signal, onProgress });
+    expect(steps).toEqual([
+      [1, 2],
+      [2, 2],
+    ]);
+    expect(asked.map(({ init }) => init.signal)).toEqual([signal, signal]);
   });
 
   it("gives nothing when the server has the file no more, and throws at any other refusal", async () => {

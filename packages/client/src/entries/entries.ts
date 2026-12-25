@@ -10,6 +10,7 @@ import {
   isAttachment,
   type VaultRole,
 } from "@kennwort/core";
+import { fileLabel, filesOf, type ShownFile } from "./entry-files.ts";
 import { type EntryType, labelOf } from "./entry-types.ts";
 
 /** A field as the detail shows it: its label in the app's language, its value and kind */
@@ -37,6 +38,8 @@ export type ShownEntry = {
   /** What the list shows under the title: the first filled field that is not secret or long */
   subtitle: string;
   fields: ShownField[];
+  /** The attached files (P-29), which are none of the fields: their values hold the files' keys */
+  files?: ShownFile[];
   username: string;
   password: string;
   website: string;
@@ -84,23 +87,33 @@ export type StoredEntry = {
   content: EntryContent;
 };
 
+/** Every field but the attached files, which show as files and never as text (P-29) */
 const shownFields = (content: EntryContent): ShownField[] =>
-  content.fields.map((f) => ({
-    id: f.id,
-    label: labelOf(content, f),
-    value: f.value,
-    kind: f.kind,
-  }));
+  content.fields
+    .filter((f) => !isAttachment(f))
+    .map((f) => ({
+      id: f.id,
+      label: labelOf(content, f),
+      value: f.value,
+      kind: f.kind,
+    }));
+
+/** What a field is called in a sentence; an attached file by its cleaned name */
+const nameOf = (content: EntryContent, field: EntryContent["fields"][number]) =>
+  isAttachment(field) ? fileLabel(field) : labelOf(content, field);
 
 /**
  * The earlier values of the entry's secret fields, newest first. The history also keeps a title,
  * a type or another field's value the merge kept (P-21), and a TOTP key; those stay in the
- * content but are not earlier passwords, and a TOTP key shows nowhere in plain text.
+ * content but are not earlier passwords, and a TOTP key shows nowhere in plain text, nor does the
+ * key of an attached file, which a client from before attachments may have edited like a password.
  */
 const historyOf = (content: EntryContent): ShownHistory[] =>
   content.history
     .flatMap((item) => {
-      const field = content.fields.find((f) => f.id === item.fieldId && f.kind === "secret");
+      const field = content.fields.find(
+        (f) => f.id === item.fieldId && f.kind === "secret" && !isAttachment(f),
+      );
       return field ? [{ ...item, label: labelOf(content, field) }] : [];
     })
     .sort((a, b) => b.replacedAt - a.replacedAt);
@@ -110,9 +123,7 @@ const marksOf = (content: EntryContent): ShownMark[] =>
   (content.toChange ?? []).map((mark) => ({
     account: mark.account,
     at: mark.at,
-    fields: content.fields
-      .filter((f) => mark.fields.includes(f.id))
-      .map((f) => labelOf(content, f)),
+    fields: content.fields.filter((f) => mark.fields.includes(f.id)).map((f) => nameOf(content, f)),
   }));
 
 /**
@@ -134,6 +145,7 @@ export const shown = (entry: StoredEntry): ShownEntry => ({
   type: entry.content.type,
   subtitle: subtitleOf(shownFields(entry.content)),
   fields: shownFields(entry.content),
+  files: filesOf(entry.content),
   ...loginOf(entry.content),
   vault: entry.vaultIdText,
   favorite: entry.content.favorite,

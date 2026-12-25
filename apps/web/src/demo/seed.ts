@@ -14,9 +14,11 @@ import { createApi } from "@kennwort/client/session/api.ts";
 import { loadVaults, newVault, type Vault } from "@kennwort/client/vaults/vaults.ts";
 import {
   addMember,
+  attachFile,
   bytes,
   type Certificate,
   type CompanyRole,
+  type Connection,
   certify,
   createAccount,
   type Derive,
@@ -24,6 +26,7 @@ import {
   emptyState,
   encodeBytes,
   toWire,
+  uploadAttachment,
   type VaultRole,
 } from "@kennwort/core";
 import { randomBytes } from "@kennwort/crypto";
@@ -131,6 +134,27 @@ export const contentOf = (entry: (typeof data.entries)[number]): EntryContent =>
   history: [],
 });
 
+/** The one attached file of the demo (#195): a note on the office Wi-Fi */
+const FILE = {
+  entry: "wlan",
+  name: "Zugangspunkte.txt",
+  type: "text/plain",
+  text: "Router: Flur Erdgeschoss\nZugangspunkt 1: Werkstatt\nZugangspunkt 2: Lager, über dem Tor\n", // i18n-ignore: sample data
+};
+
+/** Attaches it to the entry just saved, as the app does: uploaded whole, then named */
+const attachDemoFile = async (
+  entries: ReturnType<typeof createEntryStore>,
+  connection: Connection,
+  vault: string,
+  entry: string,
+) => {
+  const place = { vaultId: bytes(16).parse(vault), entryId: bytes(16).parse(entry) };
+  const file = attachFile({ ...FILE, bytes: new TextEncoder().encode(FILE.text) }, place);
+  if (!file.ok || !(await uploadAttachment(connection, place, file.value)).ok) return false;
+  return (await entries.addFile(vault, entry, file.value.field)).ok;
+};
+
 export type Seeded = { store: DemoStore; accountId: Uint8Array; secretKey: Uint8Array };
 
 type SeedOptions = { derive?: Derive; passphrase?: string };
@@ -208,6 +232,10 @@ export const seedDemo = async (options: SeedOptions = {}): Promise<Seeded> => {
   for (const entry of data.entries) {
     const saved = await entries.save(ids.get(entry.vault) ?? "", contentOf(entry));
     if (!saved.ok) return fail(`entry ${entry.id}`);
+    if (entry.id !== FILE.entry) continue;
+    const connection = { fetch: api.syncFetch, baseUrl: "", token: owner.token };
+    if (!(await attachDemoFile(entries, connection, ids.get(entry.vault) ?? "", saved.value)))
+      return fail("file");
   }
   session.lock();
   return { store, accountId: made.value.accountId, secretKey: made.value.secretKey };

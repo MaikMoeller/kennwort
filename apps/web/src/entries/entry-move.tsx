@@ -60,31 +60,44 @@ const titlesOf = (entries: readonly ShownEntry[], ids: readonly string[]) =>
     .map((entry) => m.move_quoted({ title: entry.title }))
     .join(", ");
 
+/** Those of these entries that hold files, which a move does not take along yet (#195) */
+const idsWithFiles = (entries: readonly ShownEntry[], ids: readonly string[]) =>
+  entries
+    .filter((entry) => ids.includes(entry.id) && (entry.files?.length ?? 0) > 0)
+    .map((entry) => entry.id);
+
 /** What a move that worked in part did: what is in both vaults now, what stayed, what was gone */
 const MoveReport = (props: {
   entries: ShownEntry[];
   outcome: MoveOutcome;
   onClose: () => void;
-}) => (
-  <>
-    <div role="status" class="grid gap-2">
-      <Show when={props.outcome.notDeleted.length > 0}>
-        <p>{m.move_not_deleted({ titles: titlesOf(props.entries, props.outcome.notDeleted) })}</p>
-      </Show>
-      <Show when={props.outcome.notMoved.length > 0}>
-        <p>{m.move_not_moved({ titles: titlesOf(props.entries, props.outcome.notMoved) })}</p>
-      </Show>
-      <Show when={props.outcome.gone.length > 0}>
-        <p>{m.move_gone({ titles: titlesOf(props.entries, props.outcome.gone) })}</p>
-      </Show>
-    </div>
-    <DialogFooter>
-      <Button variant="primary" onClick={() => props.onClose()}>
-        {m.ui_close()}
-      </Button>
-    </DialogFooter>
-  </>
-);
+}) => {
+  const withFiles = () => idsWithFiles(props.entries, props.outcome.notMoved);
+  const rest = () => props.outcome.notMoved.filter((id) => !withFiles().includes(id));
+  return (
+    <>
+      <div role="status" class="grid gap-2">
+        <Show when={props.outcome.notDeleted.length > 0}>
+          <p>{m.move_not_deleted({ titles: titlesOf(props.entries, props.outcome.notDeleted) })}</p>
+        </Show>
+        <Show when={rest().length > 0}>
+          <p>{m.move_not_moved({ titles: titlesOf(props.entries, rest()) })}</p>
+        </Show>
+        <Show when={withFiles().length > 0}>
+          <p>{m.move_files({ titles: titlesOf(props.entries, withFiles()) })}</p>
+        </Show>
+        <Show when={props.outcome.gone.length > 0}>
+          <p>{m.move_gone({ titles: titlesOf(props.entries, props.outcome.gone) })}</p>
+        </Show>
+      </div>
+      <DialogFooter>
+        <Button variant="primary" onClick={() => props.onClose()}>
+          {m.ui_close()}
+        </Button>
+      </DialogFooter>
+    </>
+  );
+};
 
 const MoveForm = (props: {
   targets: TargetVault[];
@@ -138,7 +151,8 @@ const MoveDialog = (props: {
     const done = await moveAll(props.deps, props.entries, to);
     setBusy(false);
     const { notMoved, notDeleted, gone } = done;
-    if (done.moved.length === 0) return setError(done.error ?? "not-saved");
+    const files = !done.error && idsWithFiles(props.entries, notMoved).length > 0;
+    if (done.moved.length === 0 && !files) return setError(done.error ?? "not-saved");
     const whole = notMoved.length + notDeleted.length + gone.length === 0;
     if (!whole) return setPartly({ to, value: done });
     props.onClose({ to, value: done });

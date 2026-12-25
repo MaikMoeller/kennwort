@@ -24,6 +24,8 @@ const stepText = (step: HandoverStep) =>
 export const HandoverStart = (props: {
   vault: Vault;
   count: number;
+  /** Whether files are attached to its entries: they stay (#195) */
+  files: boolean;
   companies: { id: string; name: string }[];
   busy: boolean;
   onStart: (target: string) => void;
@@ -59,6 +61,9 @@ export const HandoverStart = (props: {
         <div class="grid gap-1 rounded-lg bg-accent p-3">
           <p class="text-[13px] font-medium">{m.handover_count({ count: props.count })}</p>
           <p class="text-xs text-muted-foreground">{m.handover_stays()}</p>
+          <Show when={props.files}>
+            <p class="text-xs">{m.handover_files()}</p>
+          </Show>
         </div>
         <DialogFooter>
           <Button onClick={() => props.onClose()}>{m.handover_cancel()}</Button>
