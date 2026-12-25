@@ -1,6 +1,6 @@
 /**
- * Re-saving entries when a manager reduces an editor to reading (P-09, resave.ts in the core):
- * before the role entry every entry whose newest version that editor wrote goes out again under
+ * Re-saving entries when a manager reduces an editor to reading (P-09, resave.ts in the core) or
+ * takes them out of the vault (P-11): before the log entry every entry whose newest version that editor wrote goes out again under
  * the manager's signature; after it, and whenever a manager's client catches up, the newest
  * version that still counts is written anew above what the device refused.
  */
@@ -25,7 +25,10 @@ type Deps = {
 
 export type ResaveDone = { ok: true } | { ok: false; error: SaveError };
 
-/** Syncs what change queues; not saved while anything stays queued */
+/**
+ * Syncs what change queues; not saved while anything stays queued. rotation-due: nothing is written
+ * before the rotation the vault still owes
+ */
 const syncAll = async (
   syncDevice: SyncDevice,
   state: VaultState,
@@ -33,12 +36,14 @@ const syncAll = async (
 ): Promise<ResaveDone> => {
   const done = await syncDevice(state, change);
   if (typeof done === "string") return { ok: false, error: done };
-  const { device, limit } = done.synced;
-  return device.queue.length > 0 ? { ok: false, error: limit ?? "not-saved" } : { ok: true };
+  const { device, limit, blocked } = done.synced;
+  if (device.queue.length === 0) return { ok: true };
+  if (blocked === "rotation-due") return { ok: false, error: blocked };
+  return { ok: false, error: limit ?? "not-saved" };
 };
 
 export const entryResave = ({ current, pullNow, syncDevice, serverNow }: Deps) => ({
-  /** Before the role entry: the account's entries written again under this device's signature */
+  /** Before the role or removal entry: the account's entries written again under this device's signature */
   resave: async (vaultIdText: string, accountId: Uint8Array): Promise<ResaveDone> => {
     const state = current(vaultIdText);
     const open = state && serverNow(state);

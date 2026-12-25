@@ -32,7 +32,6 @@ const ERRORS: Record<DeleteError, () => string> = {
   "last-owner": () => m.privacy_error_last_owner(),
   "sole-manager": () => m.privacy_error_sole_manager(),
   "linked-unreachable": () => m.privacy_error_linked(),
-  "removal-refused": () => m.privacy_error_failed(),
   unreachable: () => m.privacy_error_failed(),
   unexpected: () => m.privacy_error_failed(),
 };

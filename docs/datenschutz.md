@@ -116,8 +116,8 @@ Deleted are:
 - uploads of yours that no entry names yet
 
 A manager's device takes you out of shared vaults and changes the key, just
-as when [leaving the company](konto.md#austritt-aus-der-firma). If you are one of the managers of a
-shared vault, your device itself signs and records your leaving beforehand. No protocol can
+as when [leaving the company](konto.md#austritt-aus-der-firma), also in vaults you manage together with
+others. Your entries there stay for the others in their last version. No protocol can
 take back what you had already decrypted when you deleted your account; the entries you could read appear
 under “To change” for the others.
 

@@ -21,7 +21,8 @@ export type DemoteStores = {
 
 type Done = { ok: true } | { ok: false; error: ExitError };
 
-const mayEdit = (role: VaultRole | undefined) => role === "edit" || role === "manage";
+/** Whether what this role writes counts: the entries of whoever loses it are signed anew first */
+export const mayEdit = (role: VaultRole | undefined) => role === "edit" || role === "manage";
 
 /** Another role for a member; down to reading, with the re-save around the role entry */
 export const changeRole = async (

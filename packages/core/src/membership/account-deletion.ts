@@ -1,8 +1,7 @@
 /**
  * Deleting an account (K-607, docs/sicherheitsdesign.md P-28): what becomes of each vault and of the
- * company when a person deletes their account. The same rules hold on the device, which signs its
- * own removal where another manager remains, and on the server, which refuses a deletion that would
- * leave a vault or the company without anyone to manage it. Pure: members and accounts in, a plan
+ * company when a person deletes their account. The server refuses a deletion that would leave a
+ * vault or the company without anyone to manage it. Pure: members and accounts in, a plan
  * out; the members are keyed however the caller keys them (hex in a checked log, base64url on the
  * server), `me` in the same way.
  */
@@ -12,7 +11,8 @@ export type DeletionMember = { role: string; validUntil: number };
 
 /**
  * - `drop`: nobody else is in the vault; the server deletes it with its entries
- * - `leave`: another manager remains; the device signs its own `remove`, a manager rotates (P-11)
+ * - `leave`: another manager remains, who removes them and rotates (P-11). The device signs no
+ *   `remove` of its own: the entries the person wrote last would then count for nobody (#320)
  * - `await`: the person does not manage the vault; a manager removes them and rotates (P-11)
  * - `sole-manager`: others remain but nobody else may manage it; the deletion waits
  */

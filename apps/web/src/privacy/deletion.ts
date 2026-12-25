@@ -1,9 +1,10 @@
 /**
  * Deleting the account in the web app (K-607, P-28), only from the home account (K-605): the
  * passphrase is checked first; then every company linked to it is checked and deleted, signed in
- * with the way in the home keeps; then the home signs its own removal from each vault where
- * another manager remains, and deletes itself last, so a failure on the way never strands a
- * further company whose way in only the home knew. Afterwards the device forgets the account.
+ * with the way in the home keeps; the home deletes itself last, so a failure on the way never
+ * strands a further company whose way in only the home knew. Afterwards the device forgets the
+ * account. It takes itself out of no shared vault: the entries the person wrote last would count for
+ * nobody from then on, and only a remaining manager can sign them anew before the removal (#320).
  */
 import {
   checkPassphrase,
@@ -13,18 +14,7 @@ import {
   type DeletionError,
 } from "@kennwort/client/account/deletion.ts";
 import type { PrivacyApi, ServerDeletionPlan } from "@kennwort/client/session/privacy-api.ts";
-import type { Appended } from "@kennwort/client/session/vaults-api.ts";
-import type { Loaded } from "@kennwort/client/vaults/vaults.ts";
-import {
-  activeLinks,
-  bytes,
-  type Derive,
-  deletionPlan,
-  idKey,
-  type LogEntry,
-  removeMember,
-  type SignInResult,
-} from "@kennwort/core";
+import { activeLinks, bytes, type Derive, type SignInResult } from "@kennwort/core";
 
 export type DeletionDeps = {
   api: DeletionApi &
@@ -35,19 +25,14 @@ export type DeletionDeps = {
         secretKey: Uint8Array,
         derive?: Derive,
       ) => Promise<SignInResult>;
-      appendLog: (token: string, entry: LogEntry) => Promise<Appended>;
     };
   derive?: Derive | undefined;
 };
 
-/** The home account as the device holds it, with the vaults it loaded */
-export type Home = DeletingAccount & {
-  edSecretKey: Uint8Array;
-  linked: Parameters<typeof activeLinks>[0];
-  loaded: Loaded | undefined;
-};
+/** The home account as the device holds it, with the companies linked to it */
+export type Home = DeletingAccount & { linked: Parameters<typeof activeLinks>[0] };
 
-export type DeleteError = DeletionError | "linked-unreachable" | "removal-refused";
+export type DeleteError = DeletionError | "linked-unreachable";
 /** What stopped a deletion, and in which further company, if it was one */
 export type DeleteOutcome =
   | { ok: true }
@@ -77,27 +62,6 @@ const refusalOf = (plan: ServerDeletionPlan | undefined) =>
       ? { error: plan.refused, vaults: plan.vaults["sole-manager"] }
       : undefined;
 
-/**
- * The home's own `remove` in each vault where another manager remains (P-28): the deletion is then
- * signed by the person, not only told by the server, and that manager rotates the key (P-11)
- */
-export const signOwnRemovals = async (deps: DeletionDeps, home: Home) => {
-  const loaded = home.loaded;
-  if (!loaded) return true;
-  const me = idKey(home.accountId);
-  const time = Math.floor(Date.now() / 1000);
-  const vaults = loaded.vaults.map((v) => ({ id: v.idText, members: v.log.members, vault: v }));
-  const { leave } = deletionPlan(vaults, me, time);
-  const signer = { accountId: home.accountId, edSecretKey: home.edSecretKey };
-  for (const { vault } of vaults.filter((v) => leave.includes(v.id))) {
-    // Signed times never go back (P-06)
-    const at = Math.max(time, vault.log.time);
-    const entry = removeMember(signer, vault.log, vault.ring.vaultId, home.accountId, at);
-    if ((await deps.api.appendLog(home.token, entry)) !== "ok") return false;
-  }
-  return true;
-};
-
 export const deleteAccount = async (
   deps: DeletionDeps,
   home: Home,
@@ -118,7 +82,6 @@ export const deleteAccount = async (
     const done = await confirmDeletion(deps.api, company, company.passphrase, deps.derive);
     if (!done.ok) return { ok: false, error: done.error, company: company.name };
   }
-  if (!(await signOwnRemovals(deps, home))) return { ok: false, error: "removal-refused" };
   const done = await confirmDeletion(deps.api, home, passphrase, deps.derive);
   return done.ok ? { ok: true } : { ok: false, error: done.error };
 };

@@ -9,10 +9,13 @@ import {
   bytes,
   changeAccess,
   createVault,
+  type EntryContent,
   encodeBytes,
   loginKeyPair,
   MembersWire,
+  recordToWire,
   removeMember,
+  sealRecord,
   toWire,
 } from "@kennwort/core";
 import { ed25519KeyPair } from "@kennwort/crypto";
@@ -410,6 +413,43 @@ describe("deleting one's own account (K-607, P-28)", () => {
     expect((await annaDeletes(w)).status).toBe(200);
     const after = await logOf(w, vaultId);
     expect(Array.isArray(after) && after.at(-1)?.action).toBe("remove");
+  });
+
+  it("attack: a deleted manager the log still names reads and writes nothing (#320)", async () => {
+    const w = await withAnnaLogin();
+    const { vault, vaultId, entries } = await bueroWithAnna(w, "manage");
+    expect((await annaDeletes(w)).status).toBe(200);
+    // Until Jonas's client takes her out the log names her as manager, and she holds the vault key
+    const state = stateOf(w, vault.ring.vaultId, entries);
+    if (!state.ok) throw new Error(state.error);
+    const annas = { id: w.annaId, edSecretKey: w.annaEd.secretKey };
+    const signer = { accountId: w.annaId, edSecretKey: w.annaEd.secretKey };
+    const demote = changeAccess(
+      signer,
+      state.value,
+      vault.ring.vaultId,
+      w.o.owner.accountId,
+      { role: "read", validUntil: 0 },
+      NOW + 3,
+    );
+    const entryId = new Uint8Array(16).fill(0x5a);
+    const content: EntryContent = {
+      type: "note",
+      title: "Heizung",
+      fields: [],
+      tags: [],
+      favorite: false,
+      history: [],
+    };
+    const record = sealRecord(annas, vault.ring, entryId, 1, content, state.value.hash);
+    const { setup } = w.o;
+    const records = `/api/vaults/${vaultId}/records`;
+    const put = { method: "PUT", token: w.annaToken, body: recordToWire(record) };
+    expect((await post(w, vaultId, { entry: toWire(demote) }, w.annaToken)).status).toBe(401);
+    expect((await setup.request(records, put)).status).toBe(401);
+    expect((await setup.request(records, { token: w.annaToken })).status).toBe(401);
+    expect(await logOf(w, vaultId, w.annaToken)).toBe(401);
+    expect(await logOf(w, vaultId)).toHaveLength(2);
   });
 
   it("keeps the last owner while others remain, until another owner is named", async () => {

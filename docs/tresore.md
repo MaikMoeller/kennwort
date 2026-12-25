@@ -83,16 +83,18 @@ to make the change once more.
 
 ## When someone leaves { #wenn-jemand-geht }
 
-**Remove from vault** does four things in one go on the manager's device:
+**Remove from vault** does five things in one go on the manager's device:
 
-1. It signs in the log that the person is out, and right after that a
+1. It saves the entries the person changed last once more, unchanged and under your signature. So
+   nothing is lost, even if the connection breaks off in the middle.
+2. It signs in the log that the person is out, and right after that a
    **key change**.
-2. It creates a new vault key and wraps it for every member who stays, to
+3. It creates a new vault key and wraps it for every member who stays, to
    their confirmed keys. If a member has no confirmed keys, Kennwort stops
    and removes nobody instead of silently leaving someone out.
-3. It rewrites every entry, encrypted with the new key, which the person never
+4. It rewrites every entry, encrypted with the new key, which the person never
    gets; the name of the vault too. They cannot read what is written after that.
-4. It wraps the [shares of single entries](eintraege.md#einen-einzelnen-eintrag-teilen) anew so that
+5. It wraps the [shares of single entries](eintraege.md#einen-einzelnen-eintrag-teilen) anew so that
    they remain valid. Shares that the removed person made themselves end in the process.
 
 Every secret field the person could read is then listed under

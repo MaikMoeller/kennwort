@@ -10,6 +10,7 @@ import {
   openVaults,
   selectVault,
 } from "./company.ts";
+import { addEntry, unique } from "./entries.ts";
 
 // K-607: Anna of Weber Haustechnik downloads what the server keeps about her and deletes her
 // account; Jonas, the last owner, may not leave his company without one, and Jonas's client takes
@@ -53,12 +54,12 @@ const deleteWith = async (page: Page, passphrase: string) => {
   return dialog;
 };
 
-/** Jonas creates Büro and takes Anna in to edit */
+/** Jonas creates Büro and takes Anna in to manage it with him */
 const annaInBuero = async (page: Page) => {
   await openVaults(page);
   await createVault(page, "Büro");
   await selectVault(page, "Büro");
-  await addVaultMembers(page, ["Anna"], "Bearbeiten");
+  await addVaultMembers(page, ["Anna"], "Verwalten");
   await expect(page.getByRole("main")).toContainText("Anna");
 };
 
@@ -79,6 +80,12 @@ test.describe("privacy", { tag: "@phone" }, () => {
       "Du bist der letzte Inhaber. Mach zuerst jemand anderen zum Inhaber.",
     );
     await refused.getByRole("button", { name: "Schließen" }).click();
+
+    // Anna saves an entry there that nobody else ever writes
+    await anna.goto("/entries");
+    await unlock(anna, ANNA);
+    const title = unique("Lieferant");
+    await addEntry(anna, { title, vault: "Büro", password: "Anna-2026!" });
 
     await openPrivacy(anna);
     await expect(anna.getByRole("list", { name: "Was der Server nie sieht" })).toContainText(
@@ -117,6 +124,10 @@ test.describe("privacy", { tag: "@phone" }, () => {
     await openVaults(page);
     await selectVault(page, "Büro");
     await expect(page.getByRole("main")).toContainText("1 Person");
+    // Her entry stays, though Jonas opened Kennwort only after she was gone (#320)
+    await page.goto("/entries");
+    await unlock(page);
+    await expect(page.getByText(title).first()).toBeVisible();
   });
 
   test("Jonas, alone in his company, deletes it with his account", async ({ page }) => {

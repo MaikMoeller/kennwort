@@ -1,12 +1,11 @@
 /**
  * Deleting one's own account (K-607, docs/sicherheitsdesign.md P-28). The person confirms with the
  * passphrase: the device answers a challenge with the sign-in key (P-02) under the purpose
- * `delete-account`, so a stolen session alone deletes nothing. The same rules as on the device
- * (`deletionPlan`, `companyFate` in packages/core) decide: the last owner does not leave others
+ * `delete-account`, so a stolen session alone deletes nothing. The rules in packages/core
+ * (`deletionPlan`, `companyFate`) decide: the last owner does not leave others
  * behind without one, the only manager of a vault others are in does not leave it without one.
  * Then the account leaves the company as on removal (P-11): the vaults it was in owe a removal and
- * a rotation, which the managers' clients sign; where the device could, it signed its own removal
- * first. A vault nobody else is in goes with it; the last account of a company takes the company.
+ * a rotation, which the managers' clients sign. A vault nobody else is in goes with it; the last account of a company takes the company.
  */
 import { bytes, companyFate, DELETION_PURPOSE, deletionPlan, encodeBytes } from "@kennwort/core";
 import { verify } from "@kennwort/crypto";

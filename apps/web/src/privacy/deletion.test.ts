@@ -1,17 +1,13 @@
 import type { ServerDeletionPlan } from "@kennwort/client/session/privacy-api.ts";
-import type { Loaded, Vault } from "@kennwort/client/vaults/vaults.ts";
 import {
-  changeAccess,
   createAccount,
   emptyState,
   encodeBytes,
   type LinkedCompanies,
-  type LogEntry,
   linkCompany,
   newLinkPassphrase,
-  verifyLog,
 } from "@kennwort/core";
-import { anna, jonas, log, logEntries, trust, vaultId } from "@kennwort/core/testing";
+import { jonas } from "@kennwort/core/testing";
 import { passphraseKeysWith } from "@kennwort/crypto";
 import { describe, expect, it } from "vitest";
 import { type DeletionDeps, deleteAccount, type Home } from "./deletion.ts";
@@ -37,38 +33,11 @@ const plan = (refused: ServerDeletionPlan["refused"] = null): ServerDeletionPlan
   refused,
 });
 
-/** Jonas manages the fixtures' vault; with `withAnna` Anna manages it too */
-const loadedWith = (withAnna: boolean): Loaded => {
-  const promote = changeAccess(
-    { accountId: jonas.id, edSecretKey: jonas.ed.secretKey },
-    log,
-    vaultId,
-    anna.id,
-    { role: "manage", validUntil: 0 },
-    1_800_000_010,
-  );
-  const entries: LogEntry[] = withAnna ? [...logEntries, promote] : logEntries;
-  const state = verifyLog(vaultId, entries, trust);
-  if (!state.ok) throw new Error(state.error);
-  const vault = {
-    idText: encodeBytes(vaultId),
-    name: "Werkstatt",
-    role: "manage",
-    ring: { vaultId, epoch: 0, vaultKey: new Uint8Array(32) },
-    older: [],
-    log: state.value,
-    entries,
-  } as Vault;
-  return { vaults: [vault], refused: [], deleted: [], people: [], trust, left: new Set() };
-};
-
-const homeOf = (loaded?: Loaded): Home => ({
+const homeOf = (): Home => ({
   accountId: jonas.id,
   token: "t-jonas",
   secretKey: account.secretKey,
-  edSecretKey: jonas.ed.secretKey,
   linked,
-  loaded,
 });
 
 /** A server stand-in that records each call; plans and deletions as told */
@@ -108,10 +77,6 @@ const server = (opts: { plans?: Record<string, ServerDeletionPlan>; signIn?: boo
     deleteAccount: async (token) => {
       calls.push(`delete:${token}`);
       return { ok: true, company: false };
-    },
-    appendLog: async (token, entry) => {
-      calls.push(`append:${token}:${entry.action}:${encodeBytes(entry.accountId)}`);
-      return "ok";
     },
   };
   return { deps: { api, derive: quick }, calls };
@@ -168,28 +133,5 @@ describe("deleteAccount in the web app", () => {
       company: "Müller Elektro",
     });
     expect(calls.filter((c) => c.startsWith("delete:"))).toEqual([]);
-  });
-
-  it("signs its own removal where Anna also manages, and none where it alone does", async () => {
-    const shared = server();
-    await deleteAccount(shared.deps, homeOf(loadedWith(true)), PASSPHRASE);
-    const removal = `append:t-jonas:remove:${encodeBytes(jonas.id)}`;
-    expect(shared.calls).toContain(removal);
-    // Before the home's deletion, after the linked company's
-    expect(shared.calls.indexOf(removal)).toBeGreaterThan(shared.calls.indexOf("delete:t-mueller"));
-    expect(shared.calls.indexOf(removal)).toBeLessThan(shared.calls.indexOf("delete:t-jonas"));
-    const alone = server();
-    await deleteAccount(alone.deps, homeOf(loadedWith(false)), PASSPHRASE);
-    expect(alone.calls.some((c) => c.startsWith("append:"))).toBe(false);
-  });
-
-  it("keeps the home when the server refuses its removal", async () => {
-    const { deps, calls } = server();
-    const refusing = { ...deps, api: { ...deps.api, appendLog: async () => "refused" as const } };
-    expect(await deleteAccount(refusing, homeOf(loadedWith(true)), PASSPHRASE)).toEqual({
-      ok: false,
-      error: "removal-refused",
-    });
-    expect(calls).not.toContain("delete:t-jonas");
   });
 });
