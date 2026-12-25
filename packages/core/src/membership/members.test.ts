@@ -172,16 +172,17 @@ describe("checkMembers", () => {
       expect(checkMembers(root.publicKey, [listed], { [id]: seen })[0]?.status).toBe(status);
   });
 
-  it("names the newer issue times to remember, and nothing when none is newer", () => {
+  it("names the newer certificates to remember, and none when none is newer", () => {
+    const jonasCert = cert(jonas, "owner");
     const views = checkMembers(root.publicKey, [
-      row(jonas, { role: "owner", certificate: cert(jonas, "owner") }),
+      row(jonas, { role: "owner", certificate: jonasCert }),
       row(anna),
     ]);
     const id = Buffer.from(jonas.id).toString("base64url");
-    expect(newerCertificates(views, {})).toEqual({ [id]: 1 });
-    expect(newerCertificates(views, { [id]: 1 })).toBeUndefined();
-    expect(newerCertificates(views, { [id]: 0, other: 4 })).toEqual({ [id]: 1, other: 4 });
-    expect(newerCertificates(views, { [id]: 2 })).toBeUndefined();
+    expect(newerCertificates(root.publicKey, views, {})).toEqual([jonasCert]);
+    expect(newerCertificates(root.publicKey, views, { [id]: 0, other: 4 })).toEqual([jonasCert]);
+    expect(newerCertificates(root.publicKey, views, { [id]: 1 })).toEqual([]);
+    expect(newerCertificates(root.publicKey, views, { [id]: 2 })).toEqual([]);
   });
 
   it("refuses to offer one invitation for two accounts", () => {

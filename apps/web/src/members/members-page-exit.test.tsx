@@ -91,6 +91,7 @@ describe("removing someone from the company", () => {
 
   it("asks first, then has the server shut her out and the vaults catch up", async () => {
     const { root, s, left } = await show();
+    s.calls.length = 0; // the load before remembered the certificates (#247)
     button(root, "Anna aus der Firma entfernen")?.click();
     flush();
     const dialog = [...document.querySelectorAll("dialog")].find((d) =>

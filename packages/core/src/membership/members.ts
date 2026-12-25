@@ -267,7 +267,7 @@ export const checkMembers = (
   });
 };
 
-/** The newest of an account's earlier certificates, which a renewed bundle's certificate follows */
+/** The newest of an account's certificates; of its earlier ones, the one a renewed bundle's follows */
 const newestOf = (certificates: readonly Certificate[]) =>
   certificates.reduce<Certificate | undefined>(
     (newest, c) => (newest && newest.issuedAt >= c.issuedAt ? newest : c),
@@ -311,19 +311,24 @@ const trustedHistory = (
   previous.length === 0 ||
   (status.status !== "invalid" && Math.max(...previous.map((c) => c.issuedAt)) >= known);
 
-/** The issue times to remember after a check, or undefined when nothing is newer than known */
+/**
+ * The certificates to remember after a check: each account's newest, if it is newer than known. An
+ * account's earlier ones count as seen too: while a renewed bundle waits, there is no other. Only
+ * what the root in force signed: whoever left with the replaced one could date a certificate later
+ * than the account's own, which would then pass for one played back (P-07)
+ */
 export const newerCertificates = (
-  views: MemberView[],
+  root: Uint8Array,
+  views: readonly MemberView[],
   seen: Readonly<Record<string, number>>,
-): Record<string, number> | undefined => {
-  const newer = views.flatMap((v) => {
-    const id = encodeBytes(v.accountId);
-    return v.certificate && v.certificate.issuedAt > (seen[id] ?? 0)
-      ? [[id, v.certificate.issuedAt] as const]
-      : [];
+): Certificate[] =>
+  views.flatMap((v) => {
+    const known = seen[encodeBytes(v.accountId)] ?? 0;
+    const isNewer = (c: Certificate | undefined): c is Certificate =>
+      c !== undefined && c.issuedAt > known && isCertified(root, c);
+    const newest = newestOf([v.certificate, v.previous].flat().filter(isNewer));
+    return newest ? [newest] : [];
   });
-  return newer.length > 0 ? { ...seen, ...Object.fromEntries(newer) } : undefined;
-};
 
 /**
  * The certificate for a renewed bundle (P-12), once an owner or admin compared its code with the

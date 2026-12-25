@@ -127,7 +127,7 @@ export const loadEmergency = async (
 ): Promise<{ ok: true; value: Overview } | { ok: false; error: LoadError }> => {
   const [list, checked] = await Promise.all([
     api.emergencyList(opened.token),
-    trustOf(api, opened),
+    trustOf(api, opened, updateState),
   ]);
   if (!list) return { ok: false, error: "unreachable" };
   if (!checked) return { ok: false, error: "untrusted" };

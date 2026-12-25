@@ -28,6 +28,7 @@ import {
 import type { MembersApi } from "../session/members-api.ts";
 import type { OpenAccount, Opened } from "../session/open-account.ts";
 import type { StateDeps } from "../session/state-sync.ts";
+import { withCertificates } from "./certificates.ts";
 
 export type RootDeps = Pick<MembersApi, "company" | "members" | "replaceRoot" | "writeKeyBlock"> &
   StateDeps;
@@ -89,12 +90,8 @@ const rotatedState = (
 ) => {
   const accepted = acceptRootChange(state, [change], rootSecretKey);
   if (!accepted) return undefined;
-  const seen = { ...accepted.certificates };
-  for (const c of certificates) {
-    const id = encodeBytes(c.accountId);
-    seen[id] = Math.max(seen[id] ?? 0, c.issuedAt);
-  }
-  return { ...accepted, certificates: seen, policy: Math.max(accepted.policy, policyVersion) };
+  const policy = Math.max(accepted.policy, policyVersion);
+  return { ...withCertificates(accepted, certificates), policy };
 };
 
 /** The root in force, the policy and the members, as this owner's client checks them */

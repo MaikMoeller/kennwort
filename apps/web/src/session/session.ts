@@ -4,6 +4,7 @@
  * nothing usable lingers once the references are gone.
  */
 import type { AccountApi } from "@kennwort/client/session/api.ts";
+import type { MembersApi } from "@kennwort/client/session/members-api.ts";
 import { type Opened, stateUpdater } from "@kennwort/client/session/open-account.ts";
 import { LOCK_AFTER_MS, type Outcome, type SessionError } from "@kennwort/client/session/unlock.ts";
 import { createAccount, type Derive, emptyState, encodeBytes } from "@kennwort/core";
@@ -30,7 +31,7 @@ import { createPasskeyUnlock, type PasskeyPlatform, type PasskeyUnlock } from ".
 import { unlockWith } from "./passphrase-unlock.ts";
 import { recoverWith } from "./recover.ts";
 import { openRenewed } from "./renewed.ts";
-import { followingPassphrase, stateChanges } from "./state-changes.ts";
+import { followingOtherDevices, stateChanges } from "./state-changes.ts";
 
 export { signInError } from "@kennwort/client/session/unlock.ts";
 // Shared with the extension (packages/client); named here as well for the app's own modules
@@ -40,8 +41,11 @@ export { LOCK_AFTER_MS };
 /** What the recovery kit shows: the account ID is needed to unlock on a device that does not know it */
 export type NewKeys = { accountId: Uint8Array; secretKey: Uint8Array; recoveryKey: Uint8Array };
 
+/** The account's own calls, and the member list for the offline copy (state-changes.ts) */
+export type SessionApi = AccountApi & Pick<MembersApi, "members">;
+
 export type SessionDeps = {
-  api: AccountApi;
+  api: SessionApi;
   storage: Pick<Storage, "getItem" | "setItem" | "removeItem"> | undefined;
   lockAfterMs?: number;
   schedule?: (run: () => void, ms: number) => unknown;
@@ -121,7 +125,7 @@ const accountsInMemory = (
 ) => {
   let reset = () => {};
   const lock = createLock(deps, () => reset(), locked);
-  const updateState = followingPassphrase(
+  const updateState = followingOtherDevices(
     deps.api,
     deps.copy,
     lock.opened,
@@ -180,7 +184,7 @@ export const createSession = (deps: SessionDeps) => {
     void biometric?.end();
     return finishEnrolment(account, token, upload, remember, openAndKeep);
   };
-  const changes = stateChanges(deps.copy, opened, setOpened, updateState);
+  const changes = stateChanges(deps.api, deps.copy, opened, setOpened, updateState);
 
   return {
     opened,

@@ -121,10 +121,31 @@ export const rootOf = (pinned: Pinned, served: ServedRoot, now: number): RootVie
 };
 
 /**
+ * What a state that still pins a replaced root remembers of when it saw certificates: every one from
+ * the change on counts as seen just before it. Whoever left kept that root and could date a
+ * certificate later than the account's new one, which would then pass for one played back (#247);
+ * a real new one is never earlier than the change (rotateRoot). Not forgotten: without a time, keys
+ * the member has replaced would win again when an earlier state of the account is merged in
+ */
+export const capAtRootChange = (
+  state: AccountState,
+  retired: readonly RetiredRoot[],
+): AccountState => {
+  const own = retired.find((r) => same(rootFingerprint(r.publicKey), state.rootFingerprint));
+  if (!own) return state;
+  const capped = Object.entries(state.certificates).map(([id, seenAt]) => [
+    id,
+    Math.min(seenAt, own.until - 1),
+  ]);
+  return { ...state, certificates: Object.fromEntries(capped) };
+};
+
+/**
  * The account state once the person confirmed the changes: the new root pinned, each old one
- * retired with its successor and time, the old root's private key gone. The rotating owner passes
- * the new private key. Undefined when the changes do not start at the pinned root (another device
- * of the account confirmed something else meanwhile).
+ * retired with its successor and time, the old root's private key gone, and what it could have
+ * certified since counted as before the change (capAtRootChange). The rotating owner passes the new
+ * private key. Undefined when the changes do not start at the pinned root (another device of the
+ * account confirmed something else meanwhile).
  */
 export const acceptRootChange = (
   state: AccountState,
@@ -135,15 +156,16 @@ export const acceptRootChange = (
   const chain = (target && chainOf(state.rootFingerprint, newOf(target), changes)) || [];
   const end = chain.at(-1);
   if (!end) return undefined;
-  const { rootSecretKey: _, ...rest } = state;
+  const retiredRoots = [
+    ...state.retiredRoots,
+    ...chain.map((c) => ({ publicKey: c.oldRootPublicKey, next: newOf(c), until: c.time })),
+  ];
+  const { rootSecretKey: _, ...rest } = capAtRootChange(state, retiredRoots);
   return {
     ...rest,
     ...(rootSecretKey ? { rootSecretKey } : {}),
     rootFingerprint: newOf(end),
-    retiredRoots: [
-      ...state.retiredRoots,
-      ...chain.map((c) => ({ publicKey: c.oldRootPublicKey, next: newOf(c), until: c.time })),
-    ],
+    retiredRoots,
   };
 };
 

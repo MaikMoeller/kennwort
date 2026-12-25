@@ -1,4 +1,3 @@
-import type { AccountApi as Api } from "@kennwort/client/session/api.ts";
 import {
   encodeBytes,
   loginKeyPair,
@@ -10,7 +9,7 @@ import {
 import { describe, expect, it } from "vitest";
 import { readDevice } from "./device.ts";
 import { derive, fakeApi, memory, PASSPHRASE } from "./session.test-kit.ts";
-import { createSession } from "./session.ts";
+import { type SessionApi as Api, createSession } from "./session.ts";
 
 // K-303 part 3b (P-12): the passphrase is forgotten, the Recovery Key opens the account
 const NEW = "Rohr Zange Ventil Kessel";

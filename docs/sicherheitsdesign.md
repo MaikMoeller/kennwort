@@ -151,7 +151,7 @@ does not exist.
 | E-02 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/membership/invitation.test.ts`, `packages/core/src/membership/members.enrolled.test.ts`, `apps/server/src/adversary/oidc-attacks.test.ts` | MAC does not match; through the identity provider only an account without a certificate until the codes are compared |
 | E-03 | `apps/server/src/adversary/oidc-attacks.test.ts`, `e2e/oidc.spec.ts` | no session, no key: the identity provider is not a key service |
 | E-04 | `packages/core/src/adversary/emergency.test.ts`, `packages/client/src/emergency/emergency.test.ts` | waiting time running, objected to, not one's own request, replayed |
-| E-05 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/adversary/root-check.test.ts`, `packages/core/src/adversary/emergency.test.ts`, `apps/server/src/account/emergency.test.ts`, `packages/core/src/adversary/name-swap.test.ts`, `apps/server/src/adversary/name-attacks.test.ts` | uncertified author, not for me; swapped names: the signed name stays with the key, one that is only claimed is shown as “Name unconfirmed” |
+| E-05 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/adversary/root-check.test.ts`, `packages/core/src/adversary/emergency.test.ts`, `apps/server/src/account/emergency.test.ts`, `packages/core/src/adversary/name-swap.test.ts`, `apps/server/src/adversary/name-attacks.test.ts`, `apps/web/src/members/certificate-rollback.test.ts`, `apps/web/src/members/certificate-pin.test.ts`, `apps/web/src/members/certificate-forged-pin.test.ts`, `apps/web/src/members/certificate-renewed-pin.test.ts`, `apps/web/src/members/certificate-old-keys-pin.test.ts`, `apps/web/src/members/enrolled-old-keys-pin.test.ts` | uncertified author, not for me; swapped names: the signed name stays with the key, one that is only claimed is shown as “Name unconfirmed”; an earlier certificate replayed (name, role): invalid |
 | E-06 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/membership/verify-log.test.ts`, `packages/core/src/adversary/account-deletion.test.ts`, `packages/core/src/adversary/handover.test.ts`, `packages/core/src/membership/vault-life.test.ts`, `apps/server/src/adversary/vault-life-attacks.test.ts` | not a manager, wrong signature; also for renaming and deleting a vault |
 | E-07 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/membership/verify-log.test.ts`, `packages/core/src/adversary/exit.test.ts`, `packages/core/src/adversary/account-deletion.test.ts`, `packages/core/src/adversary/handover.test.ts`, `apps/web/src/session/offline-unlock.test.ts`, `apps/extension/src/account/popup-restart.test.ts`, `apps/server/src/adversary/passphrase-attacks.test.ts`, `apps/server/src/adversary/forgotten-passphrase-attacks.test.ts`, `apps/web/src/session/session-passphrase.test.ts`, `packages/core/src/account/change-passphrase.test.ts`, `packages/core/src/account/renew.test.ts`, `apps/web/src/session/recover.known-state.test.ts`, `apps/extension/src/account/popup-account.test.ts`, `apps/cli/src/account.test.ts`, `apps/server/src/adversary/vault-life-attacks.test.ts`, `apps/web/src/vaults/vault-life.test.ts` | gap, rollback, newer or unknown epoch; replayed name, faked or withdrawn deletion of a vault; a retired wrapped AK after a new passphrase: retired, stays locked |
 | E-08 | `packages/core/src/membership/verify-log.test.ts`, `packages/core/src/adversary/epoch-order.test.ts`, `packages/core/src/adversary/handover.test.ts`, `packages/core/src/account/merge-fork.test.ts` | fork, older epoch, not an editor |
@@ -706,7 +706,8 @@ Implemented in `packages/crypto/src/account.ts` (AK, key block, ways to unlock),
 `commitment.ts` (commitments), `company-recovery.ts` (P-13) and `emergency.ts` (P-14).
 
 What a client remembers in order to check the server is in the **account state**: the fingerprint of the
-company root key, known key bundles, the latest head of every membership log,
+company root key, known key bundles and which accounts had another one before (`rekeyed`,
+[P-08](#p-08-einladung)), the latest head of every membership log,
 the highest version of every entry shared with the account ([P-10](#p-10-einzelnen-eintrag-teilen)), the invitations that the account has certified, together with the account
 for each, per account the issue date of the newest certificate it has seen, and the
 highest version of the company policy with its lock time and its company name (`companyName`) and the confirmed changes of the
@@ -1089,7 +1090,7 @@ also in P-01, P-08, P-12, P-13 and P-25.
 4. **The devices:** The changing device replaces the wrapped AK in its offline copy (P-22). The others keep
    their session; at the next unlock, the server rejects the old login key, and they ask for the new
    passphrase. A device that stayed open learns of the change with the next account state it writes, and
-   fetches the ciphertexts for its offline copy anew (`followingPassphrase` in
+   fetches the ciphertexts for its offline copy anew (`followingOtherDevices` in
    `apps/web/src/session/state-changes.ts`): otherwise the retired wrapped AK would sit there next to an
    account state that rejects it.
 5. **Without an answer** to the replacement, the changing device asks what the server holds: the new wrapped
@@ -1556,10 +1557,36 @@ has let through.
   After that it is in the account state, for every device of the account. Only an owner gives roles, never to
   an account that has left (409, `left`) and
   never to themselves: so there is always an owner left; for this the server checks the caller once more in
-  the same transaction in which it writes. A new certificate is always issued later than
-  the one it replaces, and every client remembers for each account the newest one it has seen (in
-  the account state); an older one that the server replays no longer counts, not even for accepting a
-  root key. If an account has renewed its keys ([P-12](#p-12-recovery-kit)),
+  the same transaction in which it writes. Whoever becomes an employee loses the
+  root key on the server, but not a copy they already have; the new
+  root key protects against that (below).
+- **Remembering certificates.** When a client loads the members, it remembers in the account state, for
+  each account, the newest valid certificate it has seen, together with its bundle (`rememberCertificates` in
+  `packages/client/src/root/certificates.ts`). The web app does so for the members page, the vaults,
+  emergency access, “Add device” and renewing the own keys; the extension and the command line do so with
+  the vaults.
+    - An older one that the server replays afterwards no longer counts, neither for name and role nor for
+      accepting a root key: the account is then invalid, and nobody wraps anything to it.
+    - Only a certificate signed by the root key in force is remembered: with a
+      replaced one, whoever kept it could displace the real one. For the same reason, once a new root key is
+      confirmed, the account state counts every certificate from the change on as seen just before it
+      (`capAtRootChange`): a real new one is never earlier than the change. It also notes for good which
+      accounts had other keys before (`rekeyed`), so that neither an invitation ([P-08](#p-08-einladung)) nor the
+      first confirmation of someone who came through the identity provider
+      ([P-25](#p-25-anmeldung-uber-openid-connect)) confirms them again.
+    - If the server does not accept the account state, what the device has seen still counts as long as the
+      account stays open there, and after that where the device keeps the account state itself (the home
+      account's offline copy, extension, command line).
+    - A client issues a new certificate later than the one it replaces. For a role the server does not check
+      this: if two owners change the same role at almost the same time and the second one's clock is behind,
+      the account is invalid on every device that has seen the first certificate.
+    - A client accepts a new bundle for a known account only with a newer certificate; when it merges two
+      account states, the bundle of the side wins that has seen the newer certificate, otherwise a different
+      bundle remains an attack, except where both count as seen just before a change of the root key: there the
+      next certificate decides.
+    - The server can still deceive a device that does not know the newer certificate this way; only a signed
+      log of the company roles will bring gapless proof.
+- **Certificates of replaced bundles.** If an account has renewed its keys ([P-12](#p-12-recovery-kit)),
   the server keeps the certificates of the replaced bundles (table `superseded_certificates`,
   in `GET /api/members` as `previous`), so that the logs and records signed by the old
   keys verify; every client checks these too under the pinned root key and
@@ -1567,13 +1594,7 @@ has let through.
   correct, or none although the client has seen a newer one than the newest of the previous ones,
   it has hidden or falsified the certificate that limits the previous ones: the account then counts as
   invalid, and the previous ones do not count, instead of the old keys signing without a limit
-  again. A client accepts a new bundle for a known account
-  only with a newer certificate; in the account state, merging lets the
-  bundle of the side win that has seen the newer certificate, otherwise a different bundle remains an
-  attack. The server can still deceive a device that has never seen the newer role
-  this way; only a signed log of the company roles will bring gapless proof. Whoever becomes an employee loses the
-  root key on the server, but not a copy they already have; the new
-  root key protects against that (below).
+  again.
 - The root key signs the employees' key bundles (F-06) and the
   company policies, among them the company recovery key and whether company recovery is on.
 - **Member names (F-06 v2).** Whoever picks someone when sharing or adding picks them by
@@ -1623,11 +1644,9 @@ has let through.
       key”, or the previous certificate of a renewed bundle) counts like the server's
       word: whoever kept the old key can backdate a certificate with any
       name.
-    - Residual risks: if the server replays an earlier certificate of an account, a device shows
-      the earlier signed name or, for a certificate without a name, “Name unconfirmed”; never
-      the name of another account. So far only the account that signs itself (name, role, confirmation)
-      remembers the newest certificate seen for each account; the devices of the other
-      members do not detect the replay. Whoever adds a name without comparing the code
+    - Residual risks: if the server replays an earlier certificate of an account, a device that does
+      not know the newer one shows the earlier signed name or, for a certificate without a name,
+      “Name unconfirmed”; never the name of another account. Whoever adds a name without comparing the code
       signs what they believe to be right; as with every comparison code, only the
       comparison protects. Letters of different scripts that look the same (Latin a,
       Cyrillic а) remain possible: only an owner or admin signs a name, and they
@@ -1832,8 +1851,8 @@ before the client uploads the certificate, it remembers invitation and account i
 the bundle's fingerprint among the known bundles). In doing so it checks against the account state
 that it has just merged with the server's, so also against what other devices of the
 account have remembered: if the server shows a second account with the same invitation, for example with someone
-who has seen the link, or if the account state knows a different bundle for the account, the
-client refuses and writes nothing. It calls two
+who has seen the link, if the account state knows a different bundle for the account, or if the account
+had another one before, the client refuses and writes nothing. It calls two
 accounts with the same invitation in one list not trustworthy. The name that the
 inviter typed in is signed into the certificate by their client when confirming (F-06 v2,
 [P-07](#p-07-firmen-wurzelschlussel-und-zertifikate), “Member names”): from its own
@@ -3832,7 +3851,7 @@ server has in any case:
 | --- | --- | --- |
 | `account` | account ID to which the copy belongs | when an account is opened |
 | `keys` | account salt, AK wrapped under passphrase and Recovery Key, key block, account state (all F-01 under AK or the unlock keys) | after every unlock with the server, after a new passphrase on this device and as soon as an open device learns of one on another ([P-03](#p-03-entsperren)); only if the account state opens with this AK |
-| `state` | the account state as this device last knew it (F-01 under AK, purpose `account-state`, with counter) | after unlocking and after every write of the account state |
+| `state` | the account state as this device last knew it (F-01 under AK, purpose `account-state`, with counter) | after unlocking, after every write of the account state, and when a write that remembers newly seen certificates fails ([P-07](#p-07-firmen-wurzelschlussel-und-zertifikate)) |
 | `read:<path>` | the server's answers for the vault list, log and wrapped vault keys per vault, company with its signed name, members (the name only in the signed certificate) and shares | on every 200 answer to these fetches |
 | `records:<vault>` | for each entry the record with the highest version that passed the check according to P-09, encrypted as the server sends it; an empty list if the server answered without entries, so that offline an empty vault differs from one that never answered (the server knows both, and the vault's ID is in `read:<path>` anyway) | after every fetch and write |
 | `synced` | when the vault list last came from the server | with the vault list |
@@ -3893,6 +3912,12 @@ fetched vault is being checked for the screen any more, but not for a vault that
 and runs in portions like the fetch itself; before writing, the client looks whether another tab
 has kept something meanwhile, and if so starts from that.
 
+**Another device saw a newer certificate** ([P-07](#p-07-firmen-wurzelschlussel-und-zertifikate)): An open
+device learns of it with the next account state it writes, also with a new passphrase, and fetches the member
+list for its copy anew (`apps/web/src/session/state-changes.ts`). Otherwise the copy would still hold
+the earlier certificate, which the account state refuses, and without the server every vault whose log
+names that member would stay shut.
+
 **One account only**: Everything written into the copy, and every read served from it, belongs to the account
 for which it began. If another one has been opened since, in this tab or another, it is dropped. The store
 checks the account in the same IndexedDB transaction as it writes.
@@ -3915,6 +3940,8 @@ Residual risk:
   since, or an access that a manager has revoked since, is still readable in the old version on this device until the
   next sync. In any case, only with a
   key change does revoking protect against what someone already had (P-11).
+- If the connection drops before the member list has been fetched for a newer certificate (above), the vaults
+  whose log names that member stay shut until the server answers again.
 - If this device is signed out from another one, this deletes the copy only when this device itself
   is signed out; it stays encrypted.
 - If the passphrase was changed on another device, the login key from the

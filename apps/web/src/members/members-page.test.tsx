@@ -65,10 +65,12 @@ describe("MembersPage", () => {
       ownerRow(c),
       { ...row, certificate: s.certified[0] ?? null, invitation: null },
     ];
+    s.calls.length = 0; // the load before remembered Jonas's certificate (#247)
     button(root, "Bestätigen")?.click();
     await settle();
     await settle();
-    expect(s.calls).toEqual(["state", "certify"]);
+    // Remembered, uploaded, and the certificate remembered once the list shows it (#247)
+    expect(s.calls).toEqual(["state", "certify", "state"]);
     expect(rows(root)[1]).toContain("Bestätigt");
   });
 

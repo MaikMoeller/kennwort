@@ -182,7 +182,11 @@ export const MembersPage = (props: {
   const may = (right: Right, me?: MemberView) => allowed(opened(), right, me);
   // The list as the client checked it, errors as values; null while the account is locked. The
   // account is read with the options, so a load uses the state the page shows
-  const query = createMembersQuery(client, () => props.api);
+  const query = createMembersQuery(
+    client,
+    () => props.api,
+    () => props.session.updateState,
+  );
   const members = useQuery(() => query(opened()));
   const leaving = createLeaving({
     exits: () => props.exits,

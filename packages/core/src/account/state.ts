@@ -5,12 +5,13 @@
  */
 import { assertNotOverwritten, constantTimeEqual, open, overwritten, seal } from "@kennwort/crypto";
 import { z } from "zod";
-import { type RetiredRoot, successorOf } from "../membership/root-change.ts";
+import { capAtRootChange, type RetiredRoot, successorOf } from "../membership/root-change.ts";
 import { err, ok, type Result } from "../result.ts";
 import { bytes, encodeBytes } from "../sync/bytes.ts";
 import { parseJson } from "../sync/record.ts";
 import { AuditSeen, auditSeenToJson, mergeAuditSeen } from "./audit-seen.ts";
 import { EmergencySeen, mergeEmergency } from "./emergency-seen.ts";
+import { mergeBundles } from "./known-bundles.ts";
 import { LinkedCompanies, linkedToJson, mergeLinked } from "./linked.ts";
 import { mergePasskeys, passkeysToJson, UnlockPasskeys } from "./passkeys.ts";
 import { mergeRetiredUnlock, RetiredUnlock } from "./retired-unlock.ts";
@@ -29,6 +30,8 @@ export const AccountState = z.object({
   rootSecretKey: bytes(32).optional(),
   /** Bundle fingerprints of accounts the client has seen, by account ID */
   bundles: z.record(z.string(), bytes(32)),
+  /** The accounts among them that had another bundle before, by ID (#247, known-bundles.ts) */
+  rekeyed: z.array(z.string()).default([]),
   /** The newest state of each membership log, by vault ID */
   logs: z.record(z.string(), Remembered),
   /** The highest version of each entry, by entry ID */
@@ -206,24 +209,6 @@ const newerPolicy = (mine: AccountState, theirs: AccountState) => {
 export type MergeError = "other-root" | "other-bundle" | "other-log" | "other-invitation";
 
 /**
- * Each account's bundle from either side. Another bundle for a known account counts only from the
- * side that saw a newer certificate for it: the account renewed its keys (P-12); with none newer
- * it is an attack (P-07)
- */
-const mergeBundles = (mine: AccountState, theirs: AccountState) => {
-  const merged = { ...theirs.bundles, ...mine.bundles };
-  for (const [id, fingerprint] of Object.entries(theirs.bundles)) {
-    const known = mine.bundles[id];
-    if (!known || constantTimeEqual(known, fingerprint)) continue;
-    const mineAt = mine.certificates[id] ?? 0;
-    const theirsAt = theirs.certificates[id] ?? 0;
-    if (theirsAt > mineAt) merged[id] = fingerprint;
-    else if (theirsAt === mineAt) return undefined;
-  }
-  return merged;
-};
-
-/**
  * The confirmed root changes of both sides; the same old root with another successor or time is a
  * fork, never merged (P-07)
  */
@@ -266,8 +251,10 @@ export const mergeStates = (
   const retiredRoots = mergeRetired(mine.retiredRoots, theirs.retiredRoots);
   const root = retiredRoots && newerRoot(mine, theirs, retiredRoots);
   if (!retiredRoots || !root) return err("other-root");
-  const bundles = mergeBundles(mine, theirs);
-  if (!bundles) return err("other-bundle");
+  const seenHere = capAtRootChange(mine, retiredRoots);
+  const seenThere = capAtRootChange(theirs, retiredRoots);
+  const known = mergeBundles(seenHere, seenThere, retiredRoots);
+  if (!known) return err("other-bundle");
   const logs = newerLogs(mine.logs, theirs.logs);
   if (!logs) return err("other-log");
   for (const [id, account] of Object.entries(theirs.invitations)) {
@@ -278,7 +265,7 @@ export const mergeStates = (
   return ok({
     rootFingerprint: root,
     ...(rootSecretKey ? { rootSecretKey } : {}),
-    bundles,
+    ...known,
     logs,
     versions: Object.fromEntries(
       [...new Set([...Object.keys(mine.versions), ...Object.keys(theirs.versions)])].map((id) => [
@@ -288,7 +275,7 @@ export const mergeStates = (
     ),
     invitations: { ...theirs.invitations, ...mine.invitations },
     invitationNames: { ...theirs.invitationNames, ...mine.invitationNames },
-    certificates: newest(mine.certificates, theirs.certificates),
+    certificates: newest(seenHere.certificates, seenThere.certificates),
     ...newerPolicy(mine, theirs),
     neverSave: [...new Set([...mine.neverSave, ...theirs.neverSave])].sort(),
     emergency: mergeEmergency(mine.emergency, theirs.emergency),
@@ -314,6 +301,7 @@ export const emptyState = (
   rootFingerprint,
   ...(rootSecretKey ? { rootSecretKey } : {}),
   bundles: {},
+  rekeyed: [],
   logs: {},
   versions: {},
   invitations: {},

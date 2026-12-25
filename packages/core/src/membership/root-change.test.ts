@@ -176,6 +176,22 @@ describe("confirming a change (acceptRootChange)", () => {
     ]);
   });
 
+  it("counts a certificate from the change on as seen just before it, and keeps the keys (#247)", () => {
+    // Sandra kept the old root: with the server she dated Max's and Lea's certificates after it
+    const bundle = (byte: number) => new Uint8Array(32).fill(byte);
+    const state = {
+      ...pinned(),
+      certificates: { anna: NOW - 102, max: NOW - 100, lea: NOW + 1_000_000 },
+      bundles: { anna: bundle(1), max: bundle(2), lea: bundle(3), tim: bundle(4) },
+    };
+    const next = change(second, third, NOW - 50);
+    for (const changes of [[change()], [change(), next]]) {
+      const accepted = acceptRootChange(state, changes);
+      expect(accepted?.certificates).toEqual({ anna: NOW - 102, max: NOW - 101, lea: NOW - 101 });
+      expect(accepted?.bundles).toEqual(state.bundles);
+    }
+  });
+
   it("takes nothing that does not start at the pinned root, and no empty chain", () => {
     expect(acceptRootChange(confirmed, [change()])).toBeUndefined();
     expect(acceptRootChange(pinned(), [])).toBeUndefined();

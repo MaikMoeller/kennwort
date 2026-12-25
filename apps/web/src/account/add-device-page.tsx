@@ -173,7 +173,7 @@ export const AddDevicePage = (props: {
   onSettled(() => {
     const opened = props.session.opened();
     if (!opened) return;
-    void loadMembers(props.api, opened).then((loaded) => {
+    void loadMembers(props.api, opened, props.session.updateState).then((loaded) => {
       if (loaded.ok) setMembers(recoverable(loaded.value.views, loaded.value.me));
     });
   });

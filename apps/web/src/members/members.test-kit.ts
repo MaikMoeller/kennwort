@@ -17,7 +17,7 @@ import { ed25519KeyPair, type RootChange } from "@kennwort/crypto";
 import { derive, fakeApi, memory, PASSPHRASE } from "../session/session.test-kit.ts";
 import { createSession } from "../session/session.ts";
 import { stateServer } from "../session/state-server.test-kit.ts";
-import type { MembersDeps } from "./members.ts";
+import { loadMembers, type MembersDeps } from "./members.ts";
 
 export type Row = Parameters<typeof MembersWire.parse>[0] extends unknown
   ? ReturnType<typeof MembersWire.parse>["members"][number]
@@ -81,6 +81,49 @@ export const annaRow = (c: Awaited<ReturnType<typeof jonasCompany>>, secret?: Ui
     },
   };
   return { row, invitation, account: anna };
+};
+
+/** The device someone accepted Jonas's invitation on: the open session, its upload and its bundle */
+export const invitedDevice = async (c: Awaited<ReturnType<typeof jonasCompany>>) => {
+  let upload: AccountUpload | undefined;
+  const api = fakeApi({
+    accept: async (_id, _token, u) => {
+      upload = u;
+      return { ok: true, value: "token-2" };
+    },
+  });
+  const session = createSession({ api, storage: memory(), derive });
+  await session.accept(
+    "BQUFBQUFBQUFBQUFBQUFBQ",
+    "einladung",
+    c.opened.state.rootFingerprint,
+    new Uint8Array(32).fill(8),
+    PASSPHRASE,
+  );
+  const opened = session.opened();
+  if (!opened || !upload) throw new Error("accept");
+  const bundle = {
+    accountId: opened.accountId,
+    xwingPublicKey: opened.keyBlock.xwing.publicKey,
+    edPublicKey: opened.keyBlock.ed.publicKey,
+  };
+  return { session, opened, upload, bundle };
+};
+
+/** The members as Jonas's session loads them now, with the view of the one in this row */
+export const loadListed = async (
+  api: MembersDeps,
+  c: Awaited<ReturnType<typeof jonasCompany>>,
+  row: Row,
+) => {
+  const opened = c.session.opened();
+  if (!opened) throw new Error("locked");
+  const loaded = await loadMembers(api, opened, c.session.updateState);
+  if (!loaded.ok) throw new Error(loaded.error);
+  const { views, me } = loaded.value;
+  const listed = views.find((v) => encodeBytes(v.accountId) === encodeBytes(row.id));
+  if (!listed) throw new Error("not listed");
+  return { views, me, listed };
 };
 
 /** A company without company recovery (K-307 part c): no key, no grant, no deposit */

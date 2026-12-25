@@ -222,9 +222,9 @@ cryptography.
   letters from different scripts that look the same; it rejects invisible characters and characters
   that change the writing direction.
 - **Withholding new entries:** The server can conceal what a device has never seen.
-- **Replaying an earlier certificate:** The server can show a device the earlier certificate of an
-  account, that is, its earlier signed name or its earlier role, never the name of
-  another account ([P-07](sicherheitsdesign.md#p-07-firmen-wurzelschlussel-und-zertifikate),
+- **Replaying an earlier certificate:** The server can show a device that does not know the newer
+  one the earlier certificate of an account, that is, its earlier signed name or its earlier role,
+  never the name of another account ([P-07](sicherheitsdesign.md#p-07-firmen-wurzelschlussel-und-zertifikate),
   residual risks).
 - **Signing in with a passphrase is slowed down per origin:** After five failed attempts in 15 minutes, only
   whoever made them has to wait (their address, with IPv6 their /64), not the account. Whoever has many addresses

@@ -1,5 +1,4 @@
 import {
-  type AccountUpload,
   type Certificate,
   certify,
   encodeBytes,
@@ -10,53 +9,22 @@ import {
 } from "@kennwort/core";
 import { ed25519KeyPair } from "@kennwort/crypto";
 import { describe, expect, it } from "vitest";
-import { derive, fakeApi, memory, PASSPHRASE } from "../session/session.test-kit.ts";
-import { createSession } from "../session/session.ts";
 import { stateServer } from "../session/state-server.test-kit.ts";
-import { jonasCompany, server } from "./members.test-kit.ts";
-import {
-  adoptRoot,
-  mayChangeRoles,
-  mayConfirm,
-  needsRoot,
-  rememberCertificates,
-  setRole,
-} from "./members.ts";
+import { invitedDevice, jonasCompany, server } from "./members.test-kit.ts";
+import { adoptRoot, mayChangeRoles, mayConfirm, needsRoot, setRole } from "./members.ts";
 
 // K-304 part 3: Jonas makes Anna an admin; Anna's client takes the root key
 const company = new Uint8Array(16).fill(0xc0);
 
-/** Anna accepted Jonas's invitation on her device: her session, her upload, her certificate */
+/** Anna on the device she accepted Jonas's invitation on, with her certificate */
 const annaDevice = async (
   jonas: Awaited<ReturnType<typeof jonasCompany>>,
   role: Certificate["role"],
 ) => {
-  let upload: AccountUpload | undefined;
-  const api = fakeApi({
-    accept: async (_id, _token, u) => {
-      upload = u;
-      return { ok: true, value: "token-2" };
-    },
-  });
-  const session = createSession({ api, storage: memory(), derive });
-  await session.accept(
-    "BQUFBQUFBQUFBQUFBQUFBQ",
-    "einladung",
-    jonas.opened.state.rootFingerprint,
-    new Uint8Array(32).fill(8),
-    PASSPHRASE,
-  );
-  const opened = session.opened();
+  const { session, opened, upload, bundle } = await invitedDevice(jonas);
   const root = jonas.opened.state.rootSecretKey;
-  if (!opened || !upload || !root) throw new Error("accept");
-  const certificate = certify(root, {
-    accountId: opened.accountId,
-    xwingPublicKey: opened.keyBlock.xwing.publicKey,
-    edPublicKey: opened.keyBlock.ed.publicKey,
-    companyId: company,
-    role,
-    issuedAt: 1,
-  });
+  if (!root) throw new Error("root");
+  const certificate = certify(root, { ...bundle, companyId: company, role, issuedAt: 1 });
   const me: MemberView = {
     accountId: opened.accountId,
     name: "Anna",
@@ -171,21 +139,5 @@ describe("adoptRoot", () => {
     expect(await adoptRoot(noState, anna.session, anna.me)).toEqual({ ok: false, error: "failed" });
     expect(state.current().stateCounter).toBe(0);
     expect(encodeBytes(anna.opened.accountId)).toHaveLength(22);
-  });
-});
-
-describe("rememberCertificates", () => {
-  it("keeps the newest certificate per account and writes nothing when none is newer", async () => {
-    const jonas = await jonasCompany();
-    const anna = await annaDevice(jonas, "member");
-    const s = server(jonas, []);
-    const id = encodeBytes(anna.opened.accountId);
-    expect((await rememberCertificates(s.api, jonas.session, [anna.me])).ok).toBe(true);
-    expect(jonas.session.opened()?.state.certificates[id]).toBe(1);
-    expect(await rememberCertificates(s.api, jonas.session, [anna.me])).toEqual({
-      ok: false,
-      error: "refused",
-    });
-    expect(s.calls).toEqual(["state"]);
   });
 });

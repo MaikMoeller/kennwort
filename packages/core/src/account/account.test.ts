@@ -15,6 +15,7 @@ describe("account state", () => {
   const state: AccountState = {
     rootFingerprint: root,
     bundles: { anna: new Uint8Array(32).fill(2) },
+    rekeyed: ["sandra"],
     logs: { buero: { seq: 3, hash: new Uint8Array(32).fill(3) } },
     versions: { bank: 2 },
     invitations: { einladung1: "anna" },
@@ -65,6 +66,7 @@ describe("account state", () => {
       rootFingerprint: root,
       rootSecretKey: rootKey.secretKey,
       bundles: { max: new Uint8Array(32).fill(5) },
+      rekeyed: ["max"],
       logs: {
         buero: { seq: 2, hash: new Uint8Array(32).fill(8) },
         kunden: { seq: 1, hash: new Uint8Array(32).fill(6) },
@@ -91,6 +93,7 @@ describe("account state", () => {
         rootFingerprint: root,
         rootSecretKey: rootKey.secretKey,
         bundles: { anna: new Uint8Array(32).fill(2), max: new Uint8Array(32).fill(5) },
+        rekeyed: ["max", "sandra"],
         logs: {
           buero: { seq: 3, hash: new Uint8Array(32).fill(3) },
           kunden: { seq: 1, hash: new Uint8Array(32).fill(6) },
@@ -233,6 +236,7 @@ describe("account state", () => {
       policyLock: ____,
       neverSave: _____,
       retiredRoots: ______,
+      rekeyed: _______,
       ...older
     } = state;
     const place = { purpose: "account-state", context: [account, 2] };
@@ -254,6 +258,7 @@ describe("account state", () => {
         policyLock: 10,
         neverSave: [],
         retiredRoots: [],
+        rekeyed: [],
       },
     });
   });

@@ -33,8 +33,9 @@ import {
   withEarlierCertificates,
 } from "@kennwort/core";
 import { overwritten } from "@kennwort/crypto";
+import { rememberCertificates } from "../root/certificates.ts";
 import type { MembersApi } from "../session/members-api.ts";
-import type { OpenAccount, Opened } from "../session/open-account.ts";
+import type { OpenAccount, Opened, UpdateState } from "../session/open-account.ts";
 import type { StateDeps } from "../session/state-sync.ts";
 import type { Appended, ListedVault, VaultApi } from "../session/vaults-api.ts";
 
@@ -77,8 +78,15 @@ const seconds = () => Math.floor(Date.now() / 1000);
 
 type Checked = { trust: Trust; people: MemberView[] };
 
-/** The pinned root and every certificate it confirms; nothing at all if the root does not match */
-export const trustOf = async (api: VaultDeps, opened: Opened): Promise<Checked | undefined> => {
+/**
+ * The pinned root and every certificate it confirms, the newest remembered (P-07); nothing at all
+ * if the root does not match
+ */
+export const trustOf = async (
+  api: VaultDeps,
+  opened: Opened,
+  updateState: UpdateState,
+): Promise<Checked | undefined> => {
   const [company, members] = await Promise.all([
     api.company(opened.token),
     api.members(opened.token),
@@ -94,6 +102,7 @@ export const trustOf = async (api: VaultDeps, opened: Opened): Promise<Checked |
     earlierRoots(root, company.id, company.rootChanges),
     seen,
   );
+  await rememberCertificates(api, opened, updateState, root, people);
   const certificates = new Map<string, Certificate>();
   // Earlier certificates of accounts that renewed their keys: what their old keys signed (P-12)
   const history = new Map<string, Certificate[]>();
@@ -169,7 +178,10 @@ export const loadVaults = async (
 ): Promise<{ ok: true; value: Loaded } | { ok: false; error: "unreachable" | "untrusted" }> => {
   const opened = session.opened();
   if (!opened) return { ok: false, error: "unreachable" };
-  const [listed, checked] = await Promise.all([api.vaults(opened.token), trustOf(api, opened)]);
+  const [listed, checked] = await Promise.all([
+    api.vaults(opened.token),
+    trustOf(api, opened, session.updateState),
+  ]);
   if (!listed) return { ok: false, error: "unreachable" };
   if (!checked) return { ok: false, error: "untrusted" };
   const { trust, people } = checked;
@@ -227,7 +239,7 @@ export const newVault = async (
 ): Promise<{ ok: true; value: string } | { ok: false; error: CreateError }> => {
   const opened = session.opened();
   if (!opened) return { ok: false, error: "unreachable" };
-  const checked = await trustOf(api, opened);
+  const checked = await trustOf(api, opened, session.updateState);
   // Locked meanwhile (P-03): the personal vault's ID would come from the overwritten AK
   if (overwritten(opened.accountKey)) return { ok: false, error: "locked" };
   const me = checked && certificateOf(checked.trust, opened.accountId);

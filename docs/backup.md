@@ -205,7 +205,27 @@ is missing or was written anew. So tell the owners and admins when you restored 
 backup: only with that can they tell the message from an attack and
 [accept the new state](verwaltung.md#neuen-stand-annehmen), each for their own account.
 
-To lose as little as possible, always take the most recent backup, and make one before every update.
+A member whose name, role or keys were signed anew after the backup appears as **Not trustworthy** on
+every device that has already seen that
+([P-07](sicherheitsdesign.md#p-07-firmen-wurzelschlussel-und-zertifikate)), and a vault whose log names
+them does not open there. An owner or admin whose account has not seen it yet can confirm the member again
+for everyone by signing their name anew. If all of them have seen it, one of them first signs in with a
+browser that does not know their account yet: it starts with the account state from the backup. This works
+only as long as no other device of that account has written its newer state to the server. Signing the name
+confirms the role and the keys from the backup:
+
+- Set the role again afterwards.
+- Whoever had renewed their keys signs in with the recovery kit from before that and
+  [renews them](konto.md#schlussel-erneuern) again, because the old keys count until then. Without that kit,
+  a device that has not been online since the renewal still unlocks with the passphrase; otherwise only
+  [company recovery](konto.md#firmen-recovery) helps, if it is on, or a new invitation.
+
+If the [company key](konto.md#neuer-firmenschlussel) was replaced after the backup, as happens whenever an
+owner or admin leaves or becomes an employee, devices that know the new one show no members and open no
+vault.
+
+To lose as little as possible, always take the most recent backup, and make one before every update and
+after changing names, roles or keys, the company key included.
 
 If someone [changed their passphrase](konto.md#passphrase-andern) after the backup, the
 server knows only the old one again: it rejects the new one, and the devices that know

@@ -48,7 +48,7 @@ describe("renewAccount", () => {
 
   it("sends nothing when the device cannot keep the new Secret Key", async () => {
     const { c, api, uploads } = await renewalServer();
-    const before = c.session.opened();
+    const before = c.session.opened()?.accountKey;
     const renewal: typeof c.session.renewal = (...a) => ({
       ...c.session.renewal(...a),
       keep: () => false,
@@ -59,7 +59,8 @@ describe("renewAccount", () => {
       error: "not-kept",
     });
     expect(uploads).toEqual([]);
-    expect(c.session.opened()).toBe(before);
+    expect(before).toBeDefined();
+    expect(c.session.opened()?.accountKey).toBe(before);
   });
 
   it("shows the new kit when only the answer was lost and the server says what it holds", async () => {

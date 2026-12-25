@@ -1,4 +1,3 @@
-import type { AccountApi as Api } from "@kennwort/client/session/api.ts";
 import type { Opened } from "@kennwort/client/session/open-account.ts";
 import { emptyState, encodeBytes, openState, type Stored, sealState } from "@kennwort/core";
 import { flush } from "solid-js";
@@ -8,7 +7,7 @@ import { memoryKeyValue } from "../offline/key-value.ts";
 import { createLocalCopy } from "../offline/local-copy.ts";
 import { keepAccount } from "./offline-unlock.ts";
 import { derive, fakeApi, memory, PASSPHRASE } from "./session.test-kit.ts";
-import { createSession } from "./session.ts";
+import { type SessionApi as Api, createSession } from "./session.ts";
 import { stateServer } from "./state-server.test-kit.ts";
 
 // K-308 part b: the device keeps the wrapped AK and the account state as ciphertext, unlocks with

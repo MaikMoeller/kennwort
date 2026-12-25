@@ -15,7 +15,7 @@ import {
 import { ed25519KeyPair, passphraseKeysWith, verify } from "@kennwort/crypto";
 
 /** The session's calls, the change of the passphrase (issue #185) and the renewal of keys (P-12) */
-type Api = AccountApi & Pick<FullApi, "changePassphrase" | "rekey">;
+type Api = AccountApi & Pick<FullApi, "changePassphrase" | "rekey" | "members">;
 
 export const derive = (p: string, salt: Uint8Array, key: Uint8Array, account: Uint8Array) =>
   passphraseKeysWith({ m: 8, t: 1, p: 1 }, p, salt, key, account);
@@ -45,6 +45,7 @@ export const fakeApi = (overrides: Partial<Api> = {}) => {
       return { ok: true, value: "token-2" };
     },
     uploadKeys: async () => true,
+    members: async () => [],
     keys: async (token): Promise<Stored | undefined> => {
       const upload = [...accounts.values()].find((_, i) => token === `signed-in-${i}`);
       return upload;

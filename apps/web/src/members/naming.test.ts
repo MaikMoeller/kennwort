@@ -15,7 +15,7 @@ type Company = Awaited<ReturnType<typeof jonasCompany>>;
 const listed = async (c: Company, api: ReturnType<typeof server>["api"]) => {
   const opened = c.session.opened();
   if (!opened) throw new Error("open");
-  const loaded = await loadMembers(api, opened);
+  const loaded = await loadMembers(api, opened, c.session.updateState);
   if (!loaded.ok) throw new Error(loaded.error);
   return loaded.value;
 };
@@ -100,6 +100,7 @@ describe("signing a member's name (#190)", () => {
     expect(personLabel(view)).toBe(m.name_unconfirmed({ name: "Anna" }));
     expect(mayName(c.opened, before.me, view)).toBe(true);
 
+    s.calls.length = 0; // the load before remembered the certificates (#247)
     expect(await signName(s.api, c.session, before.views, view, " Anna  Weber ")).toEqual({
       ok: true,
     });

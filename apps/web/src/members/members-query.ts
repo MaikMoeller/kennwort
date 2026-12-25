@@ -4,6 +4,7 @@
  * list is asked for again, soon at first and then ever more rarely, so that a page left open does
  * not keep the server busy. An answer that fails takes nothing off the screen.
  */
+import type { UpdateState } from "@kennwort/client/session/open-account.ts";
 import type { QueryClient } from "@tanstack/solid-query";
 import { queryKeys } from "../queries.ts";
 import type { Opened } from "../session/session.ts";
@@ -25,13 +26,17 @@ const orKept = (loaded: Answer, last: Loaded | undefined): Answer =>
     ? { ok: true, value: { ...last, stale: true } }
     : loaded;
 
-export const createMembersQuery = (client: QueryClient, api: () => MembersDeps) => {
+export const createMembersQuery = (
+  client: QueryClient,
+  api: () => MembersDeps,
+  updateState: () => UpdateState,
+) => {
   /** Whose keys are missing, and how often the list was asked for since */
   const waiting = { whose: "", times: 0 };
   const load = async (current: Opened | undefined): Promise<Answer> => {
     if (!current) return null;
     const loaded = orKept(
-      await loadMembers(api(), current),
+      await loadMembers(api(), current, updateState()),
       listOf(client.getQueryData<Load>(queryKeys.members)),
     );
     const whose = listOf(loaded)?.keyless.join() ?? "";

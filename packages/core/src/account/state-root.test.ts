@@ -71,6 +71,45 @@ describe("merging states across a root change", () => {
     expect(mergeStates(stale, after)).toEqual({ ok: false, error: "other-root" });
   });
 
+  it("counts what the side still on the old root saw from the change on as seen before it (#247)", () => {
+    // Sandra kept the old root: with the server she had the laptop remember a bundle of hers for Anna
+    const [hers, annas, leas] = [1, 2, 3].map((byte) => new Uint8Array(32).fill(byte)) as [
+      Uint8Array,
+      Uint8Array,
+      Uint8Array,
+    ];
+    const laptop = {
+      ...before,
+      certificates: { anna: 500, lea: 99 },
+      bundles: { anna: hers, lea: leas },
+    };
+    const phone = { ...after, certificates: { anna: 100 }, bundles: { anna: annas } };
+    const both = {
+      ...after,
+      certificates: { anna: 100, lea: 99 },
+      bundles: { anna: annas, lea: leas },
+      rekeyed: ["anna"],
+    };
+    expect(mergeStates(laptop, phone)).toEqual({ ok: true, value: both });
+    expect(mergeStates(phone, laptop)).toEqual({ ok: true, value: both });
+  });
+
+  it("still merges two devices that saw other keys from the change on (#247)", () => {
+    // Sandra showed the laptop keys of hers for Anna, the phone Anna's own: after the change both
+    // count as seen just before it, and which came last nobody can say any more
+    const [hers, annas] = [1, 2].map((byte) => new Uint8Array(32).fill(byte)) as [
+      Uint8Array,
+      Uint8Array,
+    ];
+    const laptop = { ...before, certificates: { anna: 500 }, bundles: { anna: hers } };
+    const phone = { ...after, certificates: { anna: 99 }, bundles: { anna: annas } };
+    expect(mergeStates(laptop, phone).ok).toBe(true);
+    expect(mergeStates(phone, laptop).ok).toBe(true);
+    const undated = { ...phone, certificates: { anna: 98 } };
+    const other = { ...undated, bundles: { anna: hers } };
+    expect(mergeStates(undated, other)).toEqual({ ok: false, error: "other-bundle" });
+  });
+
   it("keeps the confirmed changes through sealing and opening", () => {
     const key32 = new Uint8Array(32).fill(9);
     const account = new Uint8Array(16).fill(4);
