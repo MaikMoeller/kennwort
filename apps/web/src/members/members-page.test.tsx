@@ -278,19 +278,15 @@ describe("MembersPage roles", () => {
 describe("the invitation link of the members page", () => {
   // #326: only the name the company root signed, not what the server's list says
   it("puts the signed name of who invites into the link, never one only the server states", async () => {
-    const c = await jonasCompany();
-    const root = c.opened.state.rootSecretKey;
-    if (!root) throw new Error("no root key");
-    const signed = certify(root, {
-      ...c.certificate,
-      issuedAt: c.certificate.issuedAt + 1,
-      name: "Jonas Weber",
-    });
-    const cases = [
-      [{ ...ownerRow(c), certificate: signed }, "Jonas Weber"],
-      [{ ...ownerRow(c), name: "Eve" }, undefined],
-    ] as const;
-    for (const [row, by] of cases) {
+    // Each on its own device: one that saw the signed name takes no earlier certificate (#247)
+    for (const by of ["Jonas Weber", undefined]) {
+      const c = await jonasCompany();
+      const root = c.opened.state.rootSecretKey;
+      if (!root) throw new Error("no root key");
+      const issuedAt = c.certificate.issuedAt + 1;
+      const row = by
+        ? { ...ownerRow(c), certificate: certify(root, { ...c.certificate, issuedAt, name: by }) }
+        : { ...ownerRow(c), name: "Eve" };
       const page = await show(c, server(c, [row]).api);
       const name = page.querySelector<HTMLInputElement>("form input") as HTMLInputElement;
       name.value = "Sandra";
