@@ -318,9 +318,9 @@ safe.
 
 If the server later delivers the state with the forgotten passphrase again, every device that already
 knows of the new one stays locked, as after [changing the passphrase](#passphrase-andern). It is best to
-reset the passphrase on the device you last unlocked with it and with a connection: its
-[offline copy](#ohne-verbindung) holds the state that applied until then, even if the server
-delivers a wrong one during the reset ([Security design](sicherheitsdesign.md#p-12-recovery-kit)).
+reset the passphrase on the device you last unlocked with it and with a connection, and not with a
+passkey since: its [offline copy](#ohne-verbindung) holds the state that applied until then, even if
+the server delivers a wrong one during the reset ([Security design](sicherheitsdesign.md#p-12-recovery-kit)).
 
 !!! warning "If the sheet has fallen into the wrong hands"
     The new Recovery Key blocks signing in with the old one. But whoever obtained a copy of your account's

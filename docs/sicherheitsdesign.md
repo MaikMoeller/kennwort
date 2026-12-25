@@ -2265,9 +2265,12 @@ What the reset adds:
 
 **Residual risk:** The last point helps only if the copy holds the real one. It does not if there is
 none, if the passphrase was changed on another device and this one has not unlocked with the new one
-since, or if the server already lied when the device renewed its copy without checking the passphrase
-(unlocking with a passkey, signing in again after unlocking offline). If someone resets the passphrase
-on such a device while the server lies, the real ciphertext does not stand out later.
+since, or if the passphrase never opened the wrapped AK in the copy and the server already lied when it
+delivered it. The copy takes what the server delivers after setup, an invitation, company recovery or
+pairing (until the first unlock with the passphrase and a connection), after unlocking with a passkey
+and after signing in again after unlocking offline. If someone resets the passphrase on such a device
+while the server lies again, the real ciphertext does not stand out later. Nor does it if the tab is
+closed while the device writes its copy.
 
 A device that knows the account keeps its Secret Key, so that the other devices continue to
 work; a foreign device does not know it and generates a new one, which the new kit shows.
