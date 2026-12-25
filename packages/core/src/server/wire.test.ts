@@ -7,7 +7,6 @@ import {
   HealthWire,
   LimitWire,
   OperatorStatusWire,
-  PrivacyExportWire,
   RangeWire,
   RefusedWire,
 } from "./wire.ts";
@@ -54,12 +53,9 @@ describe("what every part of the server answers", () => {
     expect(AccountsWire.safeParse(account).success).toBe(false);
   });
 
-  it("passes on a range as text and an export as it is", () => {
+  it("passes on a range as text", () => {
     expect(RangeWire.parse({ range: "" })).toEqual({ range: "" });
     refuses(RangeWire, { range: "AB:1" }, { range: [3, undefined] });
-    expect(PrivacyExportWire.parse({ format: "x", a: [1] })).toEqual({ format: "x", a: [1] });
-    for (const bad of ["text", null, [1]])
-      expect(PrivacyExportWire.safeParse(bad).success).toBe(false);
   });
 });
 

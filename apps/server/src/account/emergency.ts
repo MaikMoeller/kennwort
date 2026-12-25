@@ -257,8 +257,9 @@ const released = (deps: Deps, c: Env) => {
     c.var.session.accountId,
   );
   const state = row ? releaseState(row, deps.now()) : "none";
-  if (!row || state !== "released") return { refused: state as keyof typeof RELEASE_STATUS };
-  return { row };
+  if (!row?.request || state !== "released")
+    return { refused: state as keyof typeof RELEASE_STATUS };
+  return { row, request: row.request };
 };
 
 const release = (deps: Deps) => (c: Env) => {
@@ -275,7 +276,7 @@ const release = (deps: Deps) => (c: Env) => {
   const keyBlock = grant.scope === "full" ? keysOf(deps.db, row.grantor)?.keyBlock : undefined;
   return reply(c, ReleaseWire, {
     packages: withoutDeleted(c.var.scope, storedJson(EmergencyPackages, row.packages)),
-    request: storedJson(Statement, row.request ?? "null"),
+    request: storedJson(Statement, found.request),
     approval: row.approval === null ? null : storedJson(Statement, row.approval),
     keyBlock: keyBlock ? encodeBytes(new Uint8Array(keyBlock)) : null,
   });

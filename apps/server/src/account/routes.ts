@@ -125,7 +125,8 @@ export const accountRoutes = ({ db, now }: { db: Db; now: () => number }) =>
       const { accountId } = c.var.session;
       const row = db.select().from(accountKeys).where(eq(accountKeys.accountId, accountId)).get();
       const login = db.select().from(loginKeys).where(eq(loginKeys.accountId, accountId)).get();
-      // Both are written when the account enrols and go with it: one without the other opens nothing
+      // The salt is in the sign-in key's row, there since the account enrolled; keys without it open
+      // nothing
       if (!row || !login) return refuse(c, "not-found", 404);
       return reply(c, AccountKeysWire, {
         accountId,

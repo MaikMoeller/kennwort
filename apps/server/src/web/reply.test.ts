@@ -20,7 +20,7 @@ describe("reply", () => {
       (c: Context) => reply(c, StaleWire, { error: "stale", stateCounter: "3" }),
       // @ts-expect-error a field has a value the schema does not know
       (c: Context) => reply(c, StaleWire, { error: "old", stateCounter: 3 }),
-      // @ts-expect-error a field the schema does not have
+      // @ts-expect-error a field the schema does not have, written out here
       (c: Context) => reply(c, StaleWire, { error: "stale", stateCounter: 3, more: 1 }),
       // @ts-expect-error bytes go out as text
       (c: Context) => reply(c, PairingKeyWire, { publicKey: new Uint8Array(1216) }),
@@ -57,12 +57,14 @@ describe("reply", () => {
     expect(storedJson(PairingKeyWire, JSON.stringify({ publicKey }))).toEqual({ publicKey });
   });
 
-  it("is the only way out: no route calls c.json itself", () => {
+  it("is the only way out: no route builds JSON itself", () => {
     const src = join(import.meta.dir, "..");
     const direct = readdirSync(src, { recursive: true, encoding: "utf8" })
       .filter((file) => file.endsWith(".ts") && !file.endsWith(".test.ts"))
-      .filter((file) => /\bc\.json\(/.test(readFileSync(join(src, file), "utf8")))
-      .map((file) => file.replaceAll("\\", "/"));
+      .filter((file) => /\b(c|Response)\.json\(/.test(readFileSync(join(src, file), "utf8")))
+      .map((file) => file.replaceAll("\\", "/"))
+      // The identity provider the tests play is no part of the server
+      .filter((file) => !file.startsWith("testing/"));
     expect(direct).toEqual(["web/reply.ts"]);
   });
 });

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { certificate, jonas } from "../sync/test/fixtures.ts";
+import { policyToWire, signPolicy, standardPolicy } from "../membership/policy.ts";
+import { certificate, jonas, root } from "../sync/test/fixtures.ts";
 import { around, b, needsAllOf, raw, refuses } from "../sync/test/wire-cases.ts";
 import { toWire } from "../sync/wire.ts";
 import {
@@ -42,11 +43,16 @@ it("a sealed secret is 73 bytes long, a sealed key block 149", () => {
 });
 
 describe("setting up and enrolling", () => {
-  it("reads a setup, the IDs and the root key checked but kept as text", () => {
+  it("reads a setup, the IDs checked but kept as text, with the first policy or without", () => {
     const body = { code: "c", companyId: b(16, 1), ...enrolment, rootPublicKey: b(32, 5) };
-    expect(SetupRequest.parse(body)).toEqual({ ...body, ...enrolmentRead });
-    needsAllOf(SetupRequest, body);
-    refuses(SetupRequest, body, {
+    const read = { ...body, ...enrolmentRead, rootPublicKey: raw(32, 5) };
+    expect(SetupRequest.parse(body)).toEqual(read);
+    const policy = signPolicy(root.secretKey, { ...standardPolicy(raw(16, 1)), version: 1 });
+    const named = { ...body, policy: policyToWire(policy) };
+    expect(SetupRequest.parse(named)).toEqual({ ...read, policy });
+    needsAllOf(SetupRequest, named, ["policy"]);
+    refuses(SetupRequest, named, {
+      policy: [{}, null],
       code: ["x".repeat(257), 1],
       companyId: around(16),
       rootPublicKey: around(32),

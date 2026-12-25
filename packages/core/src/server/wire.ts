@@ -38,9 +38,6 @@ export const AccountsWire = z.array(AccountWire);
 /** GET /api/pwned/:prefix: the service's range as text; parseRange reads it (P-23) */
 export const RangeWire = z.object({ range: z.string() });
 
-/** GET /api/account/export: a download for the person, which no client reads (privacy-export.ts) */
-export const PrivacyExportWire = z.record(z.string(), z.unknown());
-
 /** GET /health, for the container's health check */
 export const HealthWire = z.object({
   status: z.enum(["ok", "unavailable"]),

@@ -295,11 +295,19 @@ describe("AuditExport", () => {
 // What GET and POST /api/audit carry beyond the export (issue #169)
 describe("the audit log on the wire", () => {
   it("comes in pages that name the next one, or none after the last", () => {
-    const page = { companyId: company, events: events.map((e) => toWire(e)), next: 1 };
-    expect(AuditPageWire.parse(page)).toEqual({ companyId: company, events, next: 1 });
-    expect(AuditPageWire.parse({ ...page, next: null }).next).toBeNull();
-    needsAllOf(AuditPageWire, page);
-    refuses(AuditPageWire, page, { next: [0, 1.5, "1"] });
+    const log = { companyId: company, events: events.map((e) => toWire(e)) };
+    // Forwards with `next` (#181), backwards with `previous` (#184)
+    for (const place of ["next", "previous"]) {
+      const page = { ...log, [place]: 1 };
+      expect(AuditPageWire.parse(page)).toEqual({ companyId: company, events, [place]: 1 });
+      expect(AuditPageWire.parse({ ...page, [place]: null })).toEqual({
+        companyId: company,
+        events,
+        [place]: null,
+      });
+      needsAllOf(AuditPageWire, page);
+      refuses(AuditPageWire, page, { [place]: [0, 1.5, "1"] });
+    }
   });
 
   it("takes an action a client signs, about 1 to 200 characters of canonical text", () => {

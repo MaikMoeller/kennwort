@@ -1,7 +1,8 @@
 /**
  * Every JSON answer of the server goes out through here, typed by its schema in packages/core
- * (issue #169): a body the schema would not read does not compile. The schema is only named, not
- * run: what the server stored itself goes out as it is, and the client checks what it reads.
+ * (issue #169): a missing field or a wrong type does not compile. TypeScript sees neither lengths and
+ * formats nor an extra field in a body that is not written out in the call. The schema is only
+ * named, not run: what the server stored itself goes out as it is, and the client checks it.
  */
 import { RefusedWire, type WireInput, type WireSchema } from "@kennwort/core";
 import type { Context } from "hono";

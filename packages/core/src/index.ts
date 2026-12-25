@@ -80,6 +80,7 @@ export {
   removePasskey,
   UnlockPasskeys,
 } from "./account/passkeys.ts";
+export { PrivacyExportWire } from "./account/privacy-wire.ts";
 export {
   type Current,
   derivedPersonalVault,
