@@ -25,6 +25,7 @@ import {
   cleanMemberName,
   encodeBytes,
   grantRecoveryKey,
+  isFirstBundle,
   isNameTaken,
   type MemberView,
   newInvitation,
@@ -32,12 +33,7 @@ import {
   type PendingMember,
   rootOf,
 } from "@kennwort/core";
-import {
-  bundleFingerprint,
-  comparisonCode,
-  constantTimeEqual,
-  type RootChange,
-} from "@kennwort/crypto";
+import { bundleFingerprint, comparisonCode, type RootChange } from "@kennwort/crypto";
 import type { Opened, Session } from "../session/session.ts";
 
 export type MembersDeps = MembersApi & PolicyApi & StateDeps & RecoveryApi;
@@ -284,11 +280,8 @@ const certifyAgainst = (
   const typed = state.invitationNames[invitation];
   const free = typed !== undefined && !isNameTaken(views, pending.accountId, typed);
   const account = encodeBytes(pending.accountId);
-  const known = state.bundles[account];
   const fingerprint = bundleFingerprint(pending.xwingPublicKey, pending.edPublicKey);
-  // Nor any keys once others took the place of the first ones (#247, known-bundles.ts)
-  if (state.rekeyed.includes(account) || (known && !constantTimeEqual(known, fingerprint)))
-    return { ok: false, error: "other-keys" };
+  if (!isFirstBundle(state, account, fingerprint)) return { ok: false, error: "other-keys" };
   return certifyInvited(
     {
       accountKey: opened.accountKey,

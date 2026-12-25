@@ -1,6 +1,6 @@
 // #247, P-07, P-08: which bundle Jonas's account knows of Anna, and that she had another one before
 import { describe, expect, it } from "vitest";
-import { knowBundle, mergeBundles } from "./known-bundles.ts";
+import { isFirstBundle, knowBundle, mergeBundles } from "./known-bundles.ts";
 
 const [first, renewed] = [1, 2].map((byte) => new Uint8Array(32).fill(byte)) as [
   Uint8Array,
@@ -24,6 +24,20 @@ describe("knowBundle", () => {
   it("keeps the note, also when the first bundle comes back", () => {
     const back = knowBundle(seen(renewed, 20, ["anna", "max"]), "anna", first);
     expect(back).toEqual(seen(first, 20, ["anna", "max"]));
+  });
+});
+
+describe("isFirstBundle", () => {
+  it("is true for an account not known yet and for the keys it is known with", () => {
+    expect(isFirstBundle(empty, "anna", first)).toBe(true);
+    expect(isFirstBundle(seen(first), "anna", Uint8Array.from(first))).toBe(true);
+    expect(isFirstBundle(seen(first, 10, ["max"]), "anna", first)).toBe(true);
+  });
+
+  it("is false for other keys, and for any once others took the first ones' place", () => {
+    expect(isFirstBundle(seen(first), "anna", renewed)).toBe(false);
+    expect(isFirstBundle(seen(renewed, 20, ["anna"]), "anna", renewed)).toBe(false);
+    expect(isFirstBundle({ bundles: {}, rekeyed: ["anna"] }, "anna", first)).toBe(false);
   });
 });
 

@@ -10,10 +10,11 @@ import {
   type Certificate,
   certifyEnrolled,
   encodeBytes,
+  isFirstBundle,
   isNameTaken,
   type MemberView,
 } from "@kennwort/core";
-import { bundleFingerprint, comparisonCode, constantTimeEqual } from "@kennwort/crypto";
+import { bundleFingerprint, comparisonCode } from "@kennwort/crypto";
 import type { Session } from "../session/session.ts";
 import type { MembersDeps } from "./members.ts";
 
@@ -43,14 +44,13 @@ export const ownCodes = (session: Session) => {
 const seconds = () => Math.floor(Date.now() / 1000);
 
 /**
- * The certificate remembered with its bundle in the merged account state; undefined when another
- * device of this account already knows other keys for the person (as with an invitation, P-08)
+ * The certificate remembered with its bundle in the merged account state; undefined when this
+ * account knows the person with other keys, now or before (as with an invitation, P-08)
  */
 const remembering = (state: AccountState, view: MemberView, certificate: Certificate) => {
   const id = encodeBytes(view.accountId);
   const fingerprint = bundleFingerprint(certificate.xwingPublicKey, certificate.edPublicKey);
-  const known = state.bundles[id];
-  if (known && !constantTimeEqual(known, fingerprint)) return undefined;
+  if (!isFirstBundle(state, id, fingerprint)) return undefined;
   return {
     ...state,
     certificates: { ...state.certificates, [id]: certificate.issuedAt },

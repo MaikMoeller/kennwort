@@ -202,7 +202,8 @@ confirms the role and the keys from the backup:
 - Set the role again afterwards.
 - Whoever had renewed their keys signs in with the recovery kit from before that and
   [renews them](konto.md#schlussel-erneuern) again, because the old keys count until then. Without that kit,
-  only [company recovery](konto.md#firmen-recovery) helps, if it is on, otherwise a new invitation.
+  a device that has not been online since the renewal still unlocks with the passphrase; otherwise only
+  [company recovery](konto.md#firmen-recovery) helps, if it is on, or a new invitation.
 
 If the [company key](konto.md#neuer-firmenschlussel) was replaced after the backup, as happens whenever an
 owner or admin leaves or becomes an employee, devices that know the new one show no members and open no

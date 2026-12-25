@@ -1,9 +1,9 @@
 /**
  * The bundles this account knows of others (docs/sicherheitsdesign.md P-07, P-08): each account's
  * newest, by fingerprint, and which accounts ever had another one before (`rekeyed`). An invitation
- * confirms an account's first keys only: later ones come with a certificate or by comparing the code
- * (P-12), and whoever kept a replaced root could have put them there (#247). The IDs only grow, so
- * two devices' states merge as their union.
+ * or a first comparison (P-25) confirms an account's first keys only: later ones come with a
+ * certificate or as renewed ones (P-12), and whoever kept a replaced root could have put them there
+ * (#247). The IDs only grow, so two devices' states merge as their union.
  */
 import { constantTimeEqual } from "@kennwort/crypto";
 
@@ -15,6 +15,16 @@ type Known = {
 
 const union = (some: readonly string[], more: readonly string[]) =>
   [...new Set([...some, ...more])].sort();
+
+/** Whether these can be the account's first keys: it is known with no other ones, now or before */
+export const isFirstBundle = (
+  state: Pick<Known, "bundles" | "rekeyed">,
+  id: string,
+  fingerprint: Uint8Array,
+) => {
+  const known = state.bundles[id];
+  return !state.rekeyed.includes(id) && (!known || constantTimeEqual(known, fingerprint));
+};
 
 /** The state with this bundle for the account; another one known before stays noted for good */
 export const knowBundle = <S extends Known>(state: S, id: string, fingerprint: Uint8Array): S => {

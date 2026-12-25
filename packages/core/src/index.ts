@@ -44,7 +44,7 @@ export {
   noteRevocation,
 } from "./account/emergency-seen.ts";
 export { KEY_BLOCK_PURPOSE, keyBlockFields, proveKeyBlock } from "./account/key-block-proof.ts";
-export { knowBundle } from "./account/known-bundles.ts";
+export { isFirstBundle, knowBundle } from "./account/known-bundles.ts";
 export {
   type ActiveLink,
   activeLinks,
