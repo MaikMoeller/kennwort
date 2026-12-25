@@ -5,7 +5,14 @@ import { refuse, reply, storedJson } from "../web/reply.ts";
 import type { CompanyScope } from "./scope.ts";
 import type { Session } from "./session.ts";
 
-export type TenantEnv = { Variables: { session: Session; scope: CompanyScope } };
+export type TenantEnv = {
+  Variables: {
+    session: Session;
+    scope: CompanyScope;
+    /** Whether the session and its account still hold, asked after a body came in (after-body.ts) */
+    stillSignedIn: () => boolean;
+  };
+};
 
 const publicAccount = (row: { id: string; createdAt: number }) => ({
   id: row.id,

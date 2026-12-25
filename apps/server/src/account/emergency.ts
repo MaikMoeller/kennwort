@@ -32,6 +32,7 @@ import type { Db } from "../db/database.ts";
 import { accountKeys } from "../db/schema.ts";
 import { type Notify, noNotify } from "../notifications/notify.ts";
 import { currentEpoch, currentMembers } from "../sync/vault-chain.ts";
+import { afterBody } from "../tenancy/after-body.ts";
 import type { TenantEnv } from "../tenancy/routes.ts";
 import { refuse, reply, storedJson } from "../web/reply.ts";
 import {
@@ -66,9 +67,6 @@ const SKEW_SECONDS = 300;
 
 const keysOf = (db: Db, accountId: string) =>
   db.select().from(accountKeys).where(eq(accountKeys.accountId, accountId)).get();
-
-const parsed = async <T>(c: Env, schema: { safeParse: (v: unknown) => z.ZodSafeParseResult<T> }) =>
-  schema.safeParse(await c.req.json().catch(() => undefined)).data;
 
 /** The account in the path, a current colleague of the session in its company */
 const colleague = (c: Env, id: string) => {
@@ -119,35 +117,36 @@ const grantRefusal = (deps: Deps, c: Env, upload: Upload, grantee: string) => {
   return undefined;
 };
 
-const putGrant = (deps: Deps) => async (c: Env) => {
-  const grantee = c.req.param("grantee") ?? "";
-  const upload = await parsed(c, GrantUpload);
-  if (!upload) return refuse(c, "invalid", 400);
-  const refused = grantRefusal(deps, c, upload, grantee);
-  if (refused) return refuse(c, refused[0].error, refused[1]);
-  const store = emergencyStore(deps.db, c.var.session.companyId);
-  const old = store.row(c.var.session.accountId, grantee);
-  if (old && old.time >= upload.grant.time) return refuse(c, "stale", 409);
-  // A new grant ends a running request: requests, objections and approvals name the grant they are
-  // about, so none of them answers this one (F-09)
-  store.put({
-    grantor: c.var.session.accountId,
-    grantee,
-    grant: JSON.stringify(grantToWire(upload.grant)),
-    packages: JSON.stringify(packagesToWire(upload.packages)),
-    time: upload.grant.time,
-    request: null,
-    requestedAt: null,
-    objection: null,
-    approval: null,
-    releasedAt: null,
-    storedAt: deps.now(),
+const putGrant = (deps: Deps) =>
+  afterBody((c, body) => {
+    const grantee = c.req.param("grantee") ?? "";
+    const upload = GrantUpload.safeParse(body).data;
+    if (!upload) return refuse(c, "invalid", 400);
+    const refused = grantRefusal(deps, c, upload, grantee);
+    if (refused) return refuse(c, refused[0].error, refused[1]);
+    const store = emergencyStore(deps.db, c.var.session.companyId);
+    const old = store.row(c.var.session.accountId, grantee);
+    if (old && old.time >= upload.grant.time) return refuse(c, "stale", 409);
+    // A new grant ends a running request: requests, objections and approvals name the grant they are
+    // about, so none of them answers this one (F-09)
+    store.put({
+      grantor: c.var.session.accountId,
+      grantee,
+      grant: JSON.stringify(grantToWire(upload.grant)),
+      packages: JSON.stringify(packagesToWire(upload.packages)),
+      time: upload.grant.time,
+      request: null,
+      requestedAt: null,
+      objection: null,
+      approval: null,
+      releasedAt: null,
+      storedAt: deps.now(),
+    });
+    audit(deps, c, "emergency-granted", grantee);
+    // A grant made anew after a key rotation is no news to the grantee
+    if (!old) tell(deps, c, "emergency-granted", grantee);
+    return reply(c, DoneWire, { stored: true });
   });
-  audit(deps, c, "emergency-granted", grantee);
-  // A grant made anew after a key rotation is no news to the grantee
-  if (!old) tell(deps, c, "emergency-granted", grantee);
-  return reply(c, DoneWire, { stored: true });
-};
 
 const audit = (
   deps: Deps,
@@ -169,14 +168,14 @@ const audit = (
   });
 
 /** A statement of this kind naming exactly the stored grant, signed by the account given */
-const signedStatement = async (
+const signedStatement = (
   deps: Deps,
-  c: Env,
+  body: unknown,
   row: GrantRow,
   kind: EmergencyStatement,
   signer: string,
 ) => {
-  const statement = await parsed(c, Statement);
+  const statement = Statement.safeParse(body).data;
   const keys = keysOf(deps.db, signer);
   const grant = EmergencyGrant.parse(JSON.parse(row.grant));
   if (!statement || !keys) return undefined;
@@ -185,67 +184,86 @@ const signedStatement = async (
     : undefined;
 };
 
-const revoke = (deps: Deps) => async (c: Env) => {
-  const grantee = c.req.param("grantee") ?? "";
+/** Refused unread: no grant between the session and the account in the path, its `other` party */
+const noGrant = (deps: Deps, other: "grantor" | "grantee") => (c: Env) => {
   const store = emergencyStore(deps.db, c.var.session.companyId);
-  const row = store.row(c.var.session.accountId, grantee);
-  if (!row) return refuse(c, "not-found", 404);
-  const statement = await signedStatement(deps, c, row, "emergency-revocation", row.grantor);
-  if (!statement || statement.at !== row.time) return refuse(c, "invalid", 400);
-  store.revoke(row.grantor, grantee, JSON.stringify(statementToWire(statement)), deps.now());
-  audit(deps, c, "emergency-revoked", grantee);
-  return reply(c, DoneWire, { revoked: true });
+  const [me, them] = [c.var.session.accountId, c.req.param(other) ?? ""];
+  const row = other === "grantee" ? store.row(me, them) : store.row(them, me);
+  return row ? undefined : refuse(c, "not-found", 404);
 };
 
-const request = (deps: Deps) => async (c: Env) => {
-  const grantor = c.req.param("grantor") ?? "";
-  const store = emergencyStore(deps.db, c.var.session.companyId);
-  const row = store.row(grantor, c.var.session.accountId);
-  if (!row) return refuse(c, "not-found", 404);
-  const state = releaseState(row, deps.now());
-  if (state === "waiting" || state === "released") return refuse(c, "pending", 409);
-  const statement = await signedStatement(deps, c, row, "emergency-request", row.grantee);
-  const seconds = Math.floor(deps.now() / 1000);
-  // A new request is later than the one before: an objection to that one stays with it
-  const before = row.request === null ? -1 : Statement.parse(JSON.parse(row.request)).at;
-  if (!statement || Math.abs(statement.at - seconds) > SKEW_SECONDS || statement.at <= before)
-    return refuse(c, "invalid", 400);
-  store.update(grantor, row.grantee, {
-    request: JSON.stringify(statementToWire(statement)),
-    requestedAt: deps.now(),
-    objection: null,
-    approval: null,
-    releasedAt: null,
-  });
-  audit(deps, c, "emergency-requested", grantor);
-  // The grantor must learn of it within the waiting time to object (P-14)
-  tell(deps, c, "emergency-requested", grantor);
-  const until = releaseAt({ ...row, requestedAt: deps.now() }) ?? 0;
-  return reply(c, EmergencyRequestedWire, { releaseAt: Math.floor(until / 1000) }, 201);
-};
+const revoke = (deps: Deps) =>
+  afterBody(
+    (c, body) => {
+      const grantee = c.req.param("grantee") ?? "";
+      const store = emergencyStore(deps.db, c.var.session.companyId);
+      const row = store.row(c.var.session.accountId, grantee);
+      if (!row) return refuse(c, "not-found", 404);
+      const statement = signedStatement(deps, body, row, "emergency-revocation", row.grantor);
+      if (!statement || statement.at !== row.time) return refuse(c, "invalid", 400);
+      store.revoke(row.grantor, grantee, JSON.stringify(statementToWire(statement)), deps.now());
+      audit(deps, c, "emergency-revoked", grantee);
+      return reply(c, DoneWire, { revoked: true });
+    },
+    noGrant(deps, "grantee"),
+  );
+
+const request = (deps: Deps) =>
+  afterBody(
+    (c, body) => {
+      const grantor = c.req.param("grantor") ?? "";
+      const store = emergencyStore(deps.db, c.var.session.companyId);
+      const row = store.row(grantor, c.var.session.accountId);
+      if (!row) return refuse(c, "not-found", 404);
+      const state = releaseState(row, deps.now());
+      if (state === "waiting" || state === "released") return refuse(c, "pending", 409);
+      const statement = signedStatement(deps, body, row, "emergency-request", row.grantee);
+      const seconds = Math.floor(deps.now() / 1000);
+      // A new request is later than the one before: an objection to that one stays with it
+      const before = row.request === null ? -1 : Statement.parse(JSON.parse(row.request)).at;
+      if (!statement || Math.abs(statement.at - seconds) > SKEW_SECONDS || statement.at <= before)
+        return refuse(c, "invalid", 400);
+      store.update(grantor, row.grantee, {
+        request: JSON.stringify(statementToWire(statement)),
+        requestedAt: deps.now(),
+        objection: null,
+        approval: null,
+        releasedAt: null,
+      });
+      audit(deps, c, "emergency-requested", grantor);
+      // The grantor must learn of it within the waiting time to object (P-14)
+      tell(deps, c, "emergency-requested", grantor);
+      const until = releaseAt({ ...row, requestedAt: deps.now() }) ?? 0;
+      return reply(c, EmergencyRequestedWire, { releaseAt: Math.floor(until / 1000) }, 201);
+    },
+    noGrant(deps, "grantor"),
+  );
 
 /** The grantor objects to the running request or approves it early, naming its time */
-const answer =
-  (deps: Deps, kind: "emergency-objection" | "emergency-approval") => async (c: Env) => {
-    const grantee = c.req.param("grantee") ?? "";
-    const store = emergencyStore(deps.db, c.var.session.companyId);
-    const row = store.row(c.var.session.accountId, grantee);
-    if (!row) return refuse(c, "not-found", 404);
-    if (releaseState(row, deps.now()) !== "waiting") return refuse(c, "not-waiting", 409);
-    const statement = await signedStatement(deps, c, row, kind, row.grantor);
-    const requested = Statement.parse(JSON.parse(row.request ?? ""));
-    if (!statement || statement.at !== requested.at) return refuse(c, "invalid", 400);
-    const text = JSON.stringify(statementToWire(statement));
-    if (kind === "emergency-objection") {
-      store.update(row.grantor, grantee, { objection: text });
-      audit(deps, c, "emergency-objected", grantee);
-    } else {
-      store.update(row.grantor, grantee, { approval: text, releasedAt: deps.now() });
-      audit(deps, c, "emergency-released", grantee);
-    }
-    tell(deps, c, "emergency-answered", grantee);
-    return reply(c, DoneWire, { stored: true });
-  };
+const answer = (deps: Deps, kind: "emergency-objection" | "emergency-approval") =>
+  afterBody(
+    (c, body) => {
+      const grantee = c.req.param("grantee") ?? "";
+      const store = emergencyStore(deps.db, c.var.session.companyId);
+      const row = store.row(c.var.session.accountId, grantee);
+      if (!row) return refuse(c, "not-found", 404);
+      if (releaseState(row, deps.now()) !== "waiting") return refuse(c, "not-waiting", 409);
+      const statement = signedStatement(deps, body, row, kind, row.grantor);
+      const requested = Statement.parse(JSON.parse(row.request ?? ""));
+      if (!statement || statement.at !== requested.at) return refuse(c, "invalid", 400);
+      const text = JSON.stringify(statementToWire(statement));
+      if (kind === "emergency-objection") {
+        store.update(row.grantor, grantee, { objection: text });
+        audit(deps, c, "emergency-objected", grantee);
+      } else {
+        store.update(row.grantor, grantee, { approval: text, releasedAt: deps.now() });
+        audit(deps, c, "emergency-released", grantee);
+      }
+      tell(deps, c, "emergency-answered", grantee);
+      return reply(c, DoneWire, { stored: true });
+    },
+    noGrant(deps, "grantee"),
+  );
 
 const RELEASE_STATUS = { none: 404, waiting: 403, objected: 409 } as const;
 

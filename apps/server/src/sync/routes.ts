@@ -34,6 +34,7 @@ import {
   type UsageMeter,
 } from "../limits/limits.ts";
 import type { NotificationHub } from "../notifications/notify.ts";
+import { afterBody } from "../tenancy/after-body.ts";
 import type { TenantEnv } from "../tenancy/routes.ts";
 import { refuse, reply } from "../web/reply.ts";
 import type { Hub, LiveChange } from "./hub.ts";
@@ -51,23 +52,24 @@ export type SyncDeps = {
   usage: UsageMeter;
 };
 
+/** The current members of a vault of the session's company by its stored log (K-305) */
+const membersIn = (db: Db, c: Context<TenantEnv>, vaultId: string, now: number) =>
+  c.var.scope.vault(vaultId)
+    ? currentMembers(db, vaultId, Math.floor(now / 1000))
+    : new Map<string, never>();
+type Members = ReturnType<typeof membersIn>;
+
 /** The session's role in the vault by its stored log, if it is a current member (K-305) */
 export const roleIn = (db: Db, c: Context<TenantEnv>, vaultId: string, now: number) =>
-  c.var.scope.vault(vaultId)
-    ? currentMembers(db, vaultId, Math.floor(now / 1000)).get(c.var.session.accountId)?.role
-    : undefined;
+  membersIn(db, c, vaultId, now).get(c.var.session.accountId)?.role;
 
 /**
  * Who may hear of a new version in a vault of the writer's company: its current members by the
  * stored log who have not left the company. Once per change, so a write costs the same whether
  * one device listens or a hundred (K-702)
  */
-const audienceOf = (db: Db, c: Context<TenantEnv>, vaultId: string, now: number) =>
-  new Set(
-    [...currentMembers(db, vaultId, Math.floor(now / 1000)).keys()].filter(
-      (id) => c.var.scope.account(id)?.leftAt == null,
-    ),
-  );
+const audienceOf = (c: Context<TenantEnv>, members: Members) =>
+  new Set([...members.keys()].filter((id) => c.var.scope.account(id)?.leftAt == null));
 
 /**
  * Whether the record carries its author's signature, by the key the server holds for the account.
@@ -96,54 +98,21 @@ const conflictOf = (refused: Refused): WireInput<typeof ConflictWire> => {
   return refused.deleted ? { error: "deleted", current } : { current };
 };
 
-export const syncRoutes = ({
-  db,
-  hub,
-  accounts,
-  now,
-  keepAliveMs = 20_000,
-  limits,
-  usage,
-}: SyncDeps) =>
-  new Hono<TenantEnv>()
-    .post("/vaults", async (c) => {
-      const parsed = VaultIdWire.safeParse(await c.req.json().catch(() => undefined));
-      if (!parsed.success) return refuse(c, "invalid", 400);
-      const id = encodeBytes(parsed.data.id);
-      const at = now();
-      const created = c.var.scope.createVault(id, at, c.var.session.accountId, limits);
-      if (created === "taken") return refuse(c, "taken", 409);
-      if (created !== "created") return reply(c, LimitWire, limitReached(created), 403);
-      c.var.scope.audit({
-        time: at,
-        actor: c.var.session.accountId,
-        action: "vault-created",
-        subject: id,
-        signature: new Uint8Array(),
-      });
-      return reply(c, VaultIdWire, { id }, 201);
-    })
-    .get("/vaults/:vaultId/records", (c) => {
-      if (!roleIn(db, c, c.req.param("vaultId"), now())) return refuse(c, "not-found", 404);
-      const records = c.var.scope.latest(c.req.param("vaultId"));
-      return records
-        ? reply(c, RecordsWire, records.map(recordToWire))
-        : refuse(c, "not-found", 404);
-    })
-    .get("/vaults/:vaultId/entries/:entryId/versions", (c) => {
-      if (!roleIn(db, c, c.req.param("vaultId"), now())) return refuse(c, "not-found", 404);
-      const records = c.var.scope.versions(c.req.param("vaultId"), c.req.param("entryId"));
-      return records
-        ? reply(c, RecordsWire, records.map(recordToWire))
-        : refuse(c, "not-found", 404);
-    })
-    .put("/vaults/:vaultId/records", limitRecord, async (c) => {
-      const vaultId = c.req.param("vaultId");
-      const role = roleIn(db, c, vaultId, now());
-      if (!role) return refuse(c, "not-found", 404);
-      // A reader or a non-member could only fill the history with versions clients refuse
-      if (role !== "edit" && role !== "manage") return refuse(c, "forbidden", 403);
-      const parsed = EntryRecord.safeParse(await c.req.json().catch(() => undefined));
+/** Stores the next version of an entry */
+const putRecord = ({ db, hub, accounts, now, limits, usage }: SyncDeps) => {
+  // A reader or a non-member could only fill the history with versions clients refuse
+  const notWriting = (c: Context<TenantEnv>, members: Members) => {
+    const role = members.get(c.var.session.accountId)?.role;
+    if (!role) return refuse(c, "not-found", 404);
+    return role === "edit" || role === "manage" ? undefined : refuse(c, "forbidden", 403);
+  };
+  return afterBody(
+    (c, body) => {
+      const vaultId = c.req.param("vaultId") ?? "";
+      const members = membersIn(db, c, vaultId, now());
+      const refused = notWriting(c, members);
+      if (refused) return refused;
+      const parsed = EntryRecord.safeParse(body);
       if (!parsed.success || encodeBytes(parsed.data.vaultId) !== vaultId)
         return refuse(c, "invalid", 400);
       // Signed as someone else: the client would refuse it anyway, the server does not store it
@@ -162,7 +131,7 @@ export const syncRoutes = ({
       if ("limit" in appended) return reply(c, LimitWire, limitReached(appended.limit), 403);
       if (!appended.stored) return reply(c, ConflictWire, conflictOf(appended), 409);
       usage.add(companyId, appended.bytes);
-      const audience = audienceOf(db, c, vaultId, now());
+      const audience = audienceOf(c, members);
       hub.publish(vaultId, {
         entryId: encodeBytes(parsed.data.entryId),
         version: parsed.data.version,
@@ -171,7 +140,49 @@ export const syncRoutes = ({
       // One stream per account serves every vault: an app with many vaults needs no more (P-21)
       for (const accountId of audience) accounts?.publish(accountId, { vault: vaultId });
       return reply(c, DoneWire, { stored: true });
+    },
+    (c) => notWriting(c, membersIn(db, c, c.req.param("vaultId") ?? "", now())),
+  );
+};
+
+export const syncRoutes = (deps: SyncDeps) => {
+  const { db, hub, now, keepAliveMs = 20_000, limits } = deps;
+  return new Hono<TenantEnv>()
+    .post(
+      "/vaults",
+      afterBody((c, body) => {
+        const parsed = VaultIdWire.safeParse(body);
+        if (!parsed.success) return refuse(c, "invalid", 400);
+        const id = encodeBytes(parsed.data.id);
+        const at = now();
+        const created = c.var.scope.createVault(id, at, c.var.session.accountId, limits);
+        if (created === "taken") return refuse(c, "taken", 409);
+        if (created !== "created") return reply(c, LimitWire, limitReached(created), 403);
+        c.var.scope.audit({
+          time: at,
+          actor: c.var.session.accountId,
+          action: "vault-created",
+          subject: id,
+          signature: new Uint8Array(),
+        });
+        return reply(c, VaultIdWire, { id }, 201);
+      }),
+    )
+    .get("/vaults/:vaultId/records", (c) => {
+      if (!roleIn(db, c, c.req.param("vaultId"), now())) return refuse(c, "not-found", 404);
+      const records = c.var.scope.latest(c.req.param("vaultId"));
+      return records
+        ? reply(c, RecordsWire, records.map(recordToWire))
+        : refuse(c, "not-found", 404);
     })
+    .get("/vaults/:vaultId/entries/:entryId/versions", (c) => {
+      if (!roleIn(db, c, c.req.param("vaultId"), now())) return refuse(c, "not-found", 404);
+      const records = c.var.scope.versions(c.req.param("vaultId"), c.req.param("entryId"));
+      return records
+        ? reply(c, RecordsWire, records.map(recordToWire))
+        : refuse(c, "not-found", 404);
+    })
+    .put("/vaults/:vaultId/records", limitRecord, putRecord(deps))
     .get("/vaults/:vaultId/events", (c) => {
       const vaultId = c.req.param("vaultId");
       if (!roleIn(db, c, vaultId, now())) return refuse(c, "not-found", 404);
@@ -202,3 +213,4 @@ export const syncRoutes = ({
         }
       });
     });
+};

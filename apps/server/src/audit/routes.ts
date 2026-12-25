@@ -13,6 +13,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import type { Db } from "../db/database.ts";
 import { AUDIT_EVENTS_PER_DAY } from "../limits/limits.ts";
+import { afterBody } from "../tenancy/after-body.ts";
 import type { TenantEnv } from "../tenancy/routes.ts";
 import type { CompanyScope } from "../tenancy/scope.ts";
 import { refuse, reply } from "../web/reply.ts";
@@ -70,30 +71,33 @@ export const auditRoutes = ({ db, now }: { db: Db; now: () => number }) =>
         ...place,
       });
     })
-    .post("/audit", async (c) => {
-      const parsed = ClientEventRequest.safeParse(await c.req.json().catch(() => undefined));
-      if (!parsed.success) return refuse(c, "invalid", 400);
-      const { action, subject, signature } = parsed.data;
-      const who = {
-        companyId: c.var.session.companyId,
-        role: c.var.scope.account(c.var.session.accountId)?.role,
-      };
-      const refused = refusalOf(db, who, action, subject);
-      if (refused) return refuse(c, refused, REFUSAL_STATUS[refused]);
-      // A signed action happens once; the same subject again would read as a replay (P-20)
-      if (c.var.scope.auditHas(action, subject)) return refuse(c, "duplicate", 409);
-      const at = now();
-      const today = c.var.scope.auditCount(c.var.session.accountId, CLIENT_ACTIONS, at - DAY_MS);
-      if (today >= AUDIT_EVENTS_PER_DAY) return refuse(c, "too-many-requests", 429);
-      const { accountId, companyId } = c.var.session;
-      if (!signedWithCurrentKey(db, { companyId, actor: accountId, action, subject, signature }))
-        return refuse(c, "bad-signature", 403);
-      const event = c.var.scope.audit({
-        time: at,
-        actor: c.var.session.accountId,
-        action,
-        subject,
-        signature,
-      });
-      return reply(c, SeqWire, { seq: event.seq }, 201);
-    });
+    .post(
+      "/audit",
+      afterBody((c, body) => {
+        const parsed = ClientEventRequest.safeParse(body);
+        if (!parsed.success) return refuse(c, "invalid", 400);
+        const { action, subject, signature } = parsed.data;
+        const who = {
+          companyId: c.var.session.companyId,
+          role: c.var.scope.account(c.var.session.accountId)?.role,
+        };
+        const refused = refusalOf(db, who, action, subject);
+        if (refused) return refuse(c, refused, REFUSAL_STATUS[refused]);
+        // A signed action happens once; the same subject again would read as a replay (P-20)
+        if (c.var.scope.auditHas(action, subject)) return refuse(c, "duplicate", 409);
+        const at = now();
+        const today = c.var.scope.auditCount(c.var.session.accountId, CLIENT_ACTIONS, at - DAY_MS);
+        if (today >= AUDIT_EVENTS_PER_DAY) return refuse(c, "too-many-requests", 429);
+        const { accountId, companyId } = c.var.session;
+        if (!signedWithCurrentKey(db, { companyId, actor: accountId, action, subject, signature }))
+          return refuse(c, "bad-signature", 403);
+        const event = c.var.scope.audit({
+          time: at,
+          actor: c.var.session.accountId,
+          action,
+          subject,
+          signature,
+        });
+        return reply(c, SeqWire, { seq: event.seq }, 201);
+      }),
+    );

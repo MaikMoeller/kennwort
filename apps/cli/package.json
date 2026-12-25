@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "bun build --compile --minify src/main.ts --outfile dist/kennwort"
+    "build": "bun build --compile --minify --no-compile-autoload-dotenv --no-compile-autoload-bunfig src/main.ts --outfile dist/kennwort"
   },
   "dependencies": {
     "@kennwort/client": "workspace:*",

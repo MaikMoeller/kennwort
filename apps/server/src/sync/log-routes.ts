@@ -36,6 +36,7 @@ import {
   vaults,
 } from "../db/schema.ts";
 import { type Notify, noNotify } from "../notifications/notify.ts";
+import { afterBody } from "../tenancy/after-body.ts";
 import type { TenantEnv } from "../tenancy/routes.ts";
 import { refuse, reply } from "../web/reply.ts";
 import { chainRefusal, isCurrent, membersAtDeletion, membersOf } from "./vault-chain.ts";
@@ -219,30 +220,39 @@ const announce = (
     });
 };
 
-const append = (s: Store, deps: Deps) => async (c: Context<TenantEnv>) => {
-  const vaultId = c.req.param("vaultId") ?? "";
-  if (!s.vaultOf(c.var.session.companyId, vaultId)) return refuse(c, "not-found", 404);
-  const body = LogAppend.safeParse(await c.req.json().catch(() => undefined));
-  if (!body.success || !wellFormed(vaultId, body.data)) return refuse(c, "invalid", 400);
-  const { entry, wrappedKeys } = body.data;
-  const stored = s.db.transaction((tx) => {
-    const rows = s.rowsOf(vaultId, tx);
-    const refused = refusal(s, c, rows, entry, wrappedKeys);
-    if (refused) return { refused, seq: rows.length, heard: [] };
-    // Who hears of a rename or a deletion: the current members as they were before it
-    const heard = [...membersOf(s.entriesOf(rows))]
-      .filter(([, member]) => isCurrent(member, s.seconds()))
-      .map(([id]) => id);
-    storeEntry(tx, deps.now(), vaultId, body.data);
-    return { refused: undefined, seq: entry.seq, heard };
-  });
-  if (stored.refused === "stale")
-    return reply(c, StaleLogWire, { error: "stale", seq: stored.seq }, 409);
-  if (stored.refused === "forbidden") return refuse(c, "forbidden", 403);
-  if (stored.refused) return refuse(c, "invalid", 400);
-  announce(c, deps, entry, vaultId, stored.heard);
-  return reply(c, SeqWire, { seq: stored.seq }, 201);
-};
+/** A vault of another company does not exist; a vault's row stays, so this is asked once */
+const unknownVault = (s: Store, c: Context<TenantEnv>) =>
+  s.vaultOf(c.var.session.companyId, c.req.param("vaultId") ?? "")
+    ? undefined
+    : refuse(c, "not-found", 404);
+
+const append = (s: Store, deps: Deps) =>
+  afterBody(
+    (c, body) => {
+      const vaultId = c.req.param("vaultId") ?? "";
+      const parsed = LogAppend.safeParse(body);
+      if (!parsed.success || !wellFormed(vaultId, parsed.data)) return refuse(c, "invalid", 400);
+      const { entry, wrappedKeys } = parsed.data;
+      const stored = s.db.transaction((tx) => {
+        const rows = s.rowsOf(vaultId, tx);
+        const refused = refusal(s, c, rows, entry, wrappedKeys);
+        if (refused) return { refused, seq: rows.length, heard: [] };
+        // Who hears of a rename or a deletion: the current members as they were before it
+        const heard = [...membersOf(s.entriesOf(rows))]
+          .filter(([, member]) => isCurrent(member, s.seconds()))
+          .map(([id]) => id);
+        storeEntry(tx, deps.now(), vaultId, parsed.data);
+        return { refused: undefined, seq: entry.seq, heard };
+      });
+      if (stored.refused === "stale")
+        return reply(c, StaleLogWire, { error: "stale", seq: stored.seq }, 409);
+      if (stored.refused === "forbidden") return refuse(c, "forbidden", 403);
+      if (stored.refused) return refuse(c, "invalid", 400);
+      announce(c, deps, entry, vaultId, stored.heard);
+      return reply(c, SeqWire, { seq: stored.seq }, 201);
+    },
+    (c) => unknownVault(s, c),
+  );
 
 const NEWS: Partial<Record<LogEntry["action"], NotificationKind>> = {
   add: "vault-added",

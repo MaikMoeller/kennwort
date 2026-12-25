@@ -7,6 +7,7 @@ import { EnrolmentWire, OidcLinkWire, OidcStatusWire } from "@kennwort/core";
 import { eq } from "drizzle-orm";
 import { type Context, Hono } from "hono";
 import { oidcCompanies } from "../db/schema.ts";
+import { afterBody, onlyRoles } from "../tenancy/after-body.ts";
 import type { TenantEnv } from "../tenancy/routes.ts";
 import { refuse, reply } from "../web/reply.ts";
 import { type OidcDeps, startFlow } from "./routes.ts";
@@ -33,20 +34,26 @@ export const oidcApiRoutes = (deps: OidcDeps) =>
         enrolmentUrl: `${origin}/auth/oidc/start?company=${encodeURIComponent(companyId)}`,
       });
     })
-    .put("/oidc/enrolment", async (c) => {
-      if (!isAdmin(c)) return refuse(c, "forbidden", 403);
-      const parsed = EnrolmentWire.safeParse(await c.req.json().catch(() => undefined));
-      if (!parsed.success) return refuse(c, "invalid", 400);
-      const { companyId, accountId } = c.var.session;
-      if (parsed.data.open)
-        deps.db
-          .insert(oidcCompanies)
-          .values({ companyId, enabledBy: accountId, enabledAt: deps.now() })
-          .onConflictDoNothing()
-          .run();
-      else deps.db.delete(oidcCompanies).where(eq(oidcCompanies.companyId, companyId)).run();
-      return reply(c, EnrolmentWire, { open: parsed.data.open });
-    })
+    .put(
+      "/oidc/enrolment",
+      afterBody(
+        (c, body) => {
+          if (!isAdmin(c)) return refuse(c, "forbidden", 403);
+          const parsed = EnrolmentWire.safeParse(body);
+          if (!parsed.success) return refuse(c, "invalid", 400);
+          const { companyId, accountId } = c.var.session;
+          if (parsed.data.open)
+            deps.db
+              .insert(oidcCompanies)
+              .values({ companyId, enabledBy: accountId, enabledAt: deps.now() })
+              .onConflictDoNothing()
+              .run();
+          else deps.db.delete(oidcCompanies).where(eq(oidcCompanies.companyId, companyId)).run();
+          return reply(c, EnrolmentWire, { open: parsed.data.open });
+        },
+        onlyRoles("owner", "admin"),
+      ),
+    )
     // Linking starts like a login, with the cookie set on this answer; the callback links
     .post("/oidc/link", async (c) => {
       const url = await startFlow(deps, c, {

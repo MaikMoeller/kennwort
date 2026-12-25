@@ -10,6 +10,7 @@ import { and, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import type { Db } from "../db/database.ts";
 import { authPasskey, unlockPasskeys } from "../db/schema.ts";
+import { afterBody } from "../tenancy/after-body.ts";
 import type { TenantEnv } from "../tenancy/routes.ts";
 import { refuse, reply } from "../web/reply.ts";
 
@@ -32,25 +33,28 @@ export const passkeyWays = (db: Db, accountId: string) =>
 
 export const unlockPasskeyRoutes = ({ db, now }: { db: Db; now: () => number }) =>
   new Hono<TenantEnv>()
-    .put("/account/unlock-passkeys", async (c) => {
-      const parsed = UnlockPasskeyUpload.safeParse(await c.req.json().catch(() => undefined));
-      if (!parsed.success) return refuse(c, "invalid", 400);
-      const { accountId } = c.var.session;
-      const passkey = ownPasskey(db, accountId, parsed.data.credentialId);
-      if (!passkey) return refuse(c, "not-found", 404);
-      const inserted = db
-        .insert(unlockPasskeys)
-        .values({
-          passkeyId: passkey.id,
-          accountId,
-          sealed: Buffer.from(parsed.data.sealed),
-          createdAt: now(),
-        })
-        .onConflictDoNothing()
-        .returning()
-        .get();
-      return inserted ? reply(c, DoneWire, { stored: true }, 201) : refuse(c, "exists", 409);
-    })
+    .put(
+      "/account/unlock-passkeys",
+      afterBody((c, body) => {
+        const parsed = UnlockPasskeyUpload.safeParse(body);
+        if (!parsed.success) return refuse(c, "invalid", 400);
+        const { accountId } = c.var.session;
+        const passkey = ownPasskey(db, accountId, parsed.data.credentialId);
+        if (!passkey) return refuse(c, "not-found", 404);
+        const inserted = db
+          .insert(unlockPasskeys)
+          .values({
+            passkeyId: passkey.id,
+            accountId,
+            sealed: Buffer.from(parsed.data.sealed),
+            createdAt: now(),
+          })
+          .onConflictDoNothing()
+          .returning()
+          .get();
+        return inserted ? reply(c, DoneWire, { stored: true }, 201) : refuse(c, "exists", 409);
+      }),
+    )
     .delete("/account/unlock-passkeys/:credentialId", (c) => {
       const credentialId = CredentialIdText.safeParse(c.req.param("credentialId"));
       if (!credentialId.success) return refuse(c, "invalid", 400);

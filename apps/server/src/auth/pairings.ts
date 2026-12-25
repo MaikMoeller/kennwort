@@ -31,6 +31,7 @@ import { hasDeposit } from "../account/company-recovery.ts";
 import type { Db } from "../db/database.ts";
 import { pairings } from "../db/schema.ts";
 import { type Notify, noNotify } from "../notifications/notify.ts";
+import { afterBody } from "../tenancy/after-body.ts";
 import type { TenantEnv } from "../tenancy/routes.ts";
 import { refuse, reply } from "../web/reply.ts";
 import type { Auth } from "./better-auth.ts";
@@ -192,30 +193,33 @@ export const pairingApiRoutes = ({
         ? reply(c, PairingKeyWire, { publicKey: encodeBytes(row.publicKey) })
         : refuse(c, "not-found", 404);
     })
-    .put("/pairings/:id", async (c) => {
-      const parsed = PairingAnswer.safeParse(await c.req.json().catch(() => undefined));
-      if (!parsed.success) return refuse(c, "invalid", 400);
-      const target = answerFor(db, c.var, parsed.data);
-      if (typeof target !== "string") return refuse(c, target.error, target.status);
-      // The first answer wins; a pairing never changes hands afterwards
-      const answered = db
-        .update(pairings)
-        .set({
-          accountId: target,
-          answeredBy: c.var.session.accountId,
-          package: Buffer.from(parsed.data.package),
-        })
-        .where(
-          and(
-            eq(pairings.id, c.req.param("id")),
-            gt(pairings.expiresAt, now()),
-            isNull(pairings.package),
-          ),
-        )
-        .returning()
-        .get();
-      return answered ? reply(c, DoneWire, { stored: true }) : refuse(c, "not-found", 404);
-    })
+    .put(
+      "/pairings/:id",
+      afterBody((c, body) => {
+        const parsed = PairingAnswer.safeParse(body);
+        if (!parsed.success) return refuse(c, "invalid", 400);
+        const target = answerFor(db, c.var, parsed.data);
+        if (typeof target !== "string") return refuse(c, target.error, target.status);
+        // The first answer wins; a pairing never changes hands afterwards
+        const answered = db
+          .update(pairings)
+          .set({
+            accountId: target,
+            answeredBy: c.var.session.accountId,
+            package: Buffer.from(parsed.data.package),
+          })
+          .where(
+            and(
+              eq(pairings.id, c.req.param("id") ?? ""),
+              gt(pairings.expiresAt, now()),
+              isNull(pairings.package),
+            ),
+          )
+          .returning()
+          .get();
+        return answered ? reply(c, DoneWire, { stored: true }) : refuse(c, "not-found", 404);
+      }),
+    )
     .post("/pairings/:id/confirm", (c) => {
       const id = c.req.param("id");
       const me = c.var.session.accountId;

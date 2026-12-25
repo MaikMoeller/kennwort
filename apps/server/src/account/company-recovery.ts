@@ -34,6 +34,7 @@ import {
   recoveryDeposits,
   recoveryGrants,
 } from "../db/schema.ts";
+import { afterBody, onlyRoles } from "../tenancy/after-body.ts";
 import type { TenantEnv } from "../tenancy/routes.ts";
 import { refuse, reply } from "../web/reply.ts";
 
@@ -106,65 +107,67 @@ const storeKey = (db: Db, at: number, company: Company, upload: Upload) =>
   });
 
 /** PUT /api/company/recovery-key: a new recovery key with its grants and the policy naming it */
-const putRecoveryKey = (db: Db, now: () => number) => async (c: Context<TenantEnv>) => {
-  const { scope, session } = c.var;
-  if (scope.account(session.accountId)?.role !== "owner") return refuse(c, "forbidden", 403);
-  const parsed = RecoveryKeyUpload.safeParse(await c.req.json().catch(() => undefined));
-  if (!parsed.success) return refuse(c, "invalid", 400);
-  const upload = parsed.data;
-  const company = scope.company();
-  const fresh = freshPolicy(company, upload.policy);
-  if (fresh === "stale") return refuse(c, "stale", 409);
-  const recovery = upload.policy.companyRecovery;
-  if (
-    fresh ||
-    !recovery.enabled ||
-    encodeBytes(recovery.fingerprint) !== encodeBytes(recoveryFingerprint(upload.publicKey)) ||
-    !grantsFitOwners(db, session.companyId, upload.grants)
-  )
-    return refuse(c, "invalid", 400);
-  storeKey(db, now(), company as Company, upload);
-  scope.audit({
-    time: now(),
-    actor: session.accountId,
-    action: "policy-changed",
-    subject: String(upload.policy.version),
-    signature: new Uint8Array(),
-  });
-  return reply(c, PolicySavedWire, { version: upload.policy.version });
-};
+const putRecoveryKey = (db: Db, now: () => number) =>
+  afterBody((c, body) => {
+    const { scope, session } = c.var;
+    if (scope.account(session.accountId)?.role !== "owner") return refuse(c, "forbidden", 403);
+    const parsed = RecoveryKeyUpload.safeParse(body);
+    if (!parsed.success) return refuse(c, "invalid", 400);
+    const upload = parsed.data;
+    const company = scope.company();
+    const fresh = freshPolicy(company, upload.policy);
+    if (fresh === "stale") return refuse(c, "stale", 409);
+    const recovery = upload.policy.companyRecovery;
+    if (
+      fresh ||
+      !recovery.enabled ||
+      encodeBytes(recovery.fingerprint) !== encodeBytes(recoveryFingerprint(upload.publicKey)) ||
+      !grantsFitOwners(db, session.companyId, upload.grants)
+    )
+      return refuse(c, "invalid", 400);
+    storeKey(db, now(), company as Company, upload);
+    scope.audit({
+      time: now(),
+      actor: session.accountId,
+      action: "policy-changed",
+      subject: String(upload.policy.version),
+      signature: new Uint8Array(),
+    });
+    return reply(c, PolicySavedWire, { version: upload.policy.version });
+  }, onlyRoles("owner"));
 
 /** PUT /api/account/recovery-deposit: the account's own deposit, signed by it for the key in force */
-const putDeposit = (db: Db, now: () => number) => async (c: Context<TenantEnv>) => {
-  const { scope, session } = c.var;
-  const parsed = DepositWire.safeParse(await c.req.json().catch(() => undefined));
-  if (!parsed.success) return refuse(c, "invalid", 400);
-  const recoveryKey = bytesOf(scope.company()?.recoveryPublicKey, 1216);
-  const keys = db
-    .select()
-    .from(accountKeys)
-    .where(eq(accountKeys.accountId, session.accountId))
-    .get();
-  const companyId = bytesOf(session.companyId, 16);
-  const accountId = bytesOf(session.accountId, 16);
-  if (!recoveryKey || !keys || !companyId || !accountId) return refuse(c, "no-recovery", 409);
-  const place = { companyId, accountId };
-  const fingerprint = recoveryFingerprint(recoveryKey);
-  // The server checks what it can: a deposit by this account for the key it holds
-  if (!isSignedDeposit(new Uint8Array(keys.edPublicKey), parsed.data, place, fingerprint))
-    return refuse(c, "invalid", 400);
-  const row = {
-    pkg: Buffer.from(parsed.data.pkg),
-    commitment: Buffer.from(parsed.data.commitment),
-    signature: Buffer.from(parsed.data.signature),
-    storedAt: now(),
-  };
-  db.insert(recoveryDeposits)
-    .values({ accountId: session.accountId, ...row })
-    .onConflictDoUpdate({ target: recoveryDeposits.accountId, set: row })
-    .run();
-  return reply(c, DoneWire, { stored: true });
-};
+const putDeposit = (db: Db, now: () => number) =>
+  afterBody((c, body) => {
+    const { scope, session } = c.var;
+    const parsed = DepositWire.safeParse(body);
+    if (!parsed.success) return refuse(c, "invalid", 400);
+    const recoveryKey = bytesOf(scope.company()?.recoveryPublicKey, 1216);
+    const keys = db
+      .select()
+      .from(accountKeys)
+      .where(eq(accountKeys.accountId, session.accountId))
+      .get();
+    const companyId = bytesOf(session.companyId, 16);
+    const accountId = bytesOf(session.accountId, 16);
+    if (!recoveryKey || !keys || !companyId || !accountId) return refuse(c, "no-recovery", 409);
+    const place = { companyId, accountId };
+    const fingerprint = recoveryFingerprint(recoveryKey);
+    // The server checks what it can: a deposit by this account for the key it holds
+    if (!isSignedDeposit(new Uint8Array(keys.edPublicKey), parsed.data, place, fingerprint))
+      return refuse(c, "invalid", 400);
+    const row = {
+      pkg: Buffer.from(parsed.data.pkg),
+      commitment: Buffer.from(parsed.data.commitment),
+      signature: Buffer.from(parsed.data.signature),
+      storedAt: now(),
+    };
+    db.insert(recoveryDeposits)
+      .values({ accountId: session.accountId, ...row })
+      .onConflictDoUpdate({ target: recoveryDeposits.accountId, set: row })
+      .run();
+    return reply(c, DoneWire, { stored: true });
+  });
 
 const depositOf = (db: Db, accountId: string) =>
   db.select().from(recoveryDeposits).where(eq(recoveryDeposits.accountId, accountId)).get();

@@ -18,6 +18,7 @@ import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 import type { Db } from "../db/database.ts";
 import { notificationPrefs, notifications, pushSubscriptions } from "../db/schema.ts";
+import { afterBody } from "../tenancy/after-body.ts";
 import type { TenantEnv } from "../tenancy/routes.ts";
 import { refuse, reply } from "../web/reply.ts";
 import { newDeviceHold, withinHold } from "./held.ts";
@@ -125,16 +126,19 @@ const listRoutes = ({ db, now }: NotificationRouteDeps) =>
     .get("/notifications/preferences", (c) =>
       reply(c, NotificationPrefs, prefsOf(db, c.var.session.accountId)),
     )
-    .put("/notifications/preferences", async (c) => {
-      const parsed = NotificationPrefs.safeParse(await c.req.json().catch(() => undefined));
-      if (!parsed.success) return refuse(c, "invalid", 400);
-      const prefs = JSON.stringify(parsed.data);
-      db.insert(notificationPrefs)
-        .values({ accountId: c.var.session.accountId, prefs })
-        .onConflictDoUpdate({ target: notificationPrefs.accountId, set: { prefs } })
-        .run();
-      return reply(c, NotificationPrefs, parsed.data);
-    });
+    .put(
+      "/notifications/preferences",
+      afterBody((c, body) => {
+        const parsed = NotificationPrefs.safeParse(body);
+        if (!parsed.success) return refuse(c, "invalid", 400);
+        const prefs = JSON.stringify(parsed.data);
+        db.insert(notificationPrefs)
+          .values({ accountId: c.var.session.accountId, prefs })
+          .onConflictDoUpdate({ target: notificationPrefs.accountId, set: { prefs } })
+          .run();
+        return reply(c, NotificationPrefs, parsed.data);
+      }),
+    );
 
 /** "ready" once listening, then "notification" with no data for each new row, and pings */
 const liveRoute = ({ hub, keepAliveMs = 20_000 }: NotificationRouteDeps) =>
@@ -177,43 +181,58 @@ const pushRoutes = ({ db, now, push }: NotificationRouteDeps) =>
         ? reply(c, PushKey, { publicKey: encodeBytes((await push.vapid()).publicKey) })
         : refuse(c, "not-found", 404),
     )
-    .put("/push/subscription", async (c) => {
-      if (!push) return refuse(c, "not-found", 404);
-      const parsed = PushSubscriptionWire.safeParse(await c.req.json().catch(() => undefined));
-      const sessionId = c.var.session.sessionId;
-      if (!parsed.success || !push.allowHost(parsed.data.endpoint) || !sessionId)
-        return refuse(c, "invalid", 400);
-      const { endpoint } = parsed.data;
-      const accountId = c.var.session.accountId;
-      const mine = db
-        .select()
-        .from(pushSubscriptions)
-        .where(
-          and(eq(pushSubscriptions.endpoint, endpoint), eq(pushSubscriptions.accountId, accountId)),
-        )
-        .get();
-      if (!mine && subscriptionCount(db, accountId) >= MAX_SUBSCRIPTIONS)
-        return refuse(c, "too-many", 409);
-      // The same browser signed in to another account takes its address along: one account per device
-      db.insert(pushSubscriptions)
-        .values({ endpoint, accountId, sessionId, createdAt: now() })
-        .onConflictDoUpdate({ target: pushSubscriptions.endpoint, set: { accountId, sessionId } })
-        .run();
-      return reply(c, DoneWire, { ok: true });
-    })
-    .delete("/push/subscription", async (c) => {
-      const parsed = PushSubscriptionWire.safeParse(await c.req.json().catch(() => undefined));
-      if (!parsed.success) return refuse(c, "invalid", 400);
-      db.delete(pushSubscriptions)
-        .where(
-          and(
-            eq(pushSubscriptions.endpoint, parsed.data.endpoint),
-            eq(pushSubscriptions.accountId, c.var.session.accountId),
-          ),
-        )
-        .run();
-      return reply(c, DoneWire, { ok: true });
-    });
+    .put(
+      "/push/subscription",
+      afterBody(
+        (c, body) => {
+          if (!push) return refuse(c, "not-found", 404);
+          const parsed = PushSubscriptionWire.safeParse(body);
+          const sessionId = c.var.session.sessionId;
+          if (!parsed.success || !push.allowHost(parsed.data.endpoint) || !sessionId)
+            return refuse(c, "invalid", 400);
+          const { endpoint } = parsed.data;
+          const accountId = c.var.session.accountId;
+          const mine = db
+            .select()
+            .from(pushSubscriptions)
+            .where(
+              and(
+                eq(pushSubscriptions.endpoint, endpoint),
+                eq(pushSubscriptions.accountId, accountId),
+              ),
+            )
+            .get();
+          if (!mine && subscriptionCount(db, accountId) >= MAX_SUBSCRIPTIONS)
+            return refuse(c, "too-many", 409);
+          // The same browser signed in to another account takes its address along: one account per device
+          db.insert(pushSubscriptions)
+            .values({ endpoint, accountId, sessionId, createdAt: now() })
+            .onConflictDoUpdate({
+              target: pushSubscriptions.endpoint,
+              set: { accountId, sessionId },
+            })
+            .run();
+          return reply(c, DoneWire, { ok: true });
+        },
+        (c) => (push ? undefined : refuse(c, "not-found", 404)),
+      ),
+    )
+    .delete(
+      "/push/subscription",
+      afterBody((c, body) => {
+        const parsed = PushSubscriptionWire.safeParse(body);
+        if (!parsed.success) return refuse(c, "invalid", 400);
+        db.delete(pushSubscriptions)
+          .where(
+            and(
+              eq(pushSubscriptions.endpoint, parsed.data.endpoint),
+              eq(pushSubscriptions.accountId, c.var.session.accountId),
+            ),
+          )
+          .run();
+        return reply(c, DoneWire, { ok: true });
+      }),
+    );
 
 export const notificationRoutes = (deps: NotificationRouteDeps) =>
   new Hono<TenantEnv>()

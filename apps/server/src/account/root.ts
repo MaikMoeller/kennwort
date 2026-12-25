@@ -29,7 +29,7 @@ import {
 } from "@kennwort/core";
 import { isSignedRootChange, recoveryFingerprint, verify } from "@kennwort/crypto";
 import { and, eq, inArray, isNull } from "drizzle-orm";
-import { type Context, Hono } from "hono";
+import { Hono } from "hono";
 import type { z } from "zod";
 import type { Db } from "../db/database.ts";
 import {
@@ -42,6 +42,7 @@ import {
 } from "../db/schema.ts";
 import { type Notify, noNotify } from "../notifications/notify.ts";
 import { companyAccounts } from "../notifications/recipients.ts";
+import { afterBody, onlyRoles } from "../tenancy/after-body.ts";
 import type { TenantEnv } from "../tenancy/routes.ts";
 import { refuse, reply } from "../web/reply.ts";
 import { bytesOf } from "./company-recovery.ts";
@@ -174,54 +175,56 @@ const storeRotation = (db: Db, at: number, company: Company, rotation: Rotation)
 const ROTATION_STATUS = { invalid: 400, stale: 409 } as const;
 
 /** PUT /api/company/root: an owner's client replaces the company root */
-const putRoot = (db: Db, now: () => number, notify: Notify) => async (c: Context<TenantEnv>) => {
-  const { scope, session } = c.var;
-  if (scope.account(session.accountId)?.role !== "owner") return refuse(c, "forbidden", 403);
-  const parsed = RootRotationWire.safeParse(await c.req.json().catch(() => undefined));
-  const company = scope.company();
-  if (!parsed.success || !company) return refuse(c, "invalid", 400);
-  const refused = refusal(db, company, parsed.data, Math.floor(now() / 1000));
-  if (refused) return refuse(c, refused, ROTATION_STATUS[refused]);
-  storeRotation(db, now(), company, parsed.data);
-  scope.audit({
-    time: now(),
-    actor: session.accountId,
-    action: "root-changed",
-    subject: encodeBytes(parsed.data.change.newRootPublicKey),
-    signature: new Uint8Array(),
-  });
-  // Every client takes the change only once its person confirmed it (P-07): all hear of it
-  notify({
-    companyId: session.companyId,
-    recipients: companyAccounts(db, session.companyId),
-    kind: "root-changed",
-    actor: session.accountId,
-  });
-  return reply(c, DoneWire, { changed: true });
-};
+const putRoot = (db: Db, now: () => number, notify: Notify) =>
+  afterBody((c, body) => {
+    const { scope, session } = c.var;
+    if (scope.account(session.accountId)?.role !== "owner") return refuse(c, "forbidden", 403);
+    const parsed = RootRotationWire.safeParse(body);
+    const company = scope.company();
+    if (!parsed.success || !company) return refuse(c, "invalid", 400);
+    const refused = refusal(db, company, parsed.data, Math.floor(now() / 1000));
+    if (refused) return refuse(c, refused, ROTATION_STATUS[refused]);
+    storeRotation(db, now(), company, parsed.data);
+    scope.audit({
+      time: now(),
+      actor: session.accountId,
+      action: "root-changed",
+      subject: encodeBytes(parsed.data.change.newRootPublicKey),
+      signature: new Uint8Array(),
+    });
+    // Every client takes the change only once its person confirmed it (P-07): all hear of it
+    notify({
+      companyId: session.companyId,
+      recipients: companyAccounts(db, session.companyId),
+      kind: "root-changed",
+      actor: session.accountId,
+    });
+    return reply(c, DoneWire, { changed: true });
+  }, onlyRoles("owner"));
 
 /**
  * PUT /api/account/key-block: the account's key block under AK, written anew after a root change,
  * only with a signature of the account's own Ed25519 key over it: the block holds the private
  * keys, and a session alone must not replace them (key-block-proof.ts)
  */
-const putKeyBlock = (db: Db, now: () => number) => async (c: Context<TenantEnv>) => {
-  const parsed = KeyBlockUpdate.safeParse(await c.req.json().catch(() => undefined));
-  if (!parsed.success) return refuse(c, "invalid", 400);
-  const { accountId } = c.var.session;
-  const keys = db.select().from(accountKeys).where(eq(accountKeys.accountId, accountId)).get();
-  if (!keys) return refuse(c, "not-found", 404);
-  const fields = keyBlockFields(accountId, parsed.data.keyBlock);
-  if (!verify(new Uint8Array(keys.edPublicKey), parsed.data.proof, KEY_BLOCK_PURPOSE, ...fields))
-    return refuse(c, "not-proven", 403);
-  const stored = db
-    .update(accountKeys)
-    .set({ keyBlock: Buffer.from(parsed.data.keyBlock), updatedAt: now() })
-    .where(eq(accountKeys.accountId, c.var.session.accountId))
-    .returning()
-    .get();
-  return stored ? reply(c, DoneWire, { stored: true }) : refuse(c, "not-found", 404);
-};
+const putKeyBlock = (db: Db, now: () => number) =>
+  afterBody((c, body) => {
+    const parsed = KeyBlockUpdate.safeParse(body);
+    if (!parsed.success) return refuse(c, "invalid", 400);
+    const { accountId } = c.var.session;
+    const keys = db.select().from(accountKeys).where(eq(accountKeys.accountId, accountId)).get();
+    if (!keys) return refuse(c, "not-found", 404);
+    const fields = keyBlockFields(accountId, parsed.data.keyBlock);
+    if (!verify(new Uint8Array(keys.edPublicKey), parsed.data.proof, KEY_BLOCK_PURPOSE, ...fields))
+      return refuse(c, "not-proven", 403);
+    const stored = db
+      .update(accountKeys)
+      .set({ keyBlock: Buffer.from(parsed.data.keyBlock), updatedAt: now() })
+      .where(eq(accountKeys.accountId, c.var.session.accountId))
+      .returning()
+      .get();
+    return stored ? reply(c, DoneWire, { stored: true }) : refuse(c, "not-found", 404);
+  });
 
 export const rootRoutes = ({
   db,

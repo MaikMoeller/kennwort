@@ -22,7 +22,7 @@ import {
 } from "@kennwort/core";
 import { verify } from "@kennwort/crypto";
 import { and, eq, gt } from "drizzle-orm";
-import { type Context, Hono } from "hono";
+import { Hono } from "hono";
 import type { ClientAddress, ClientEnv } from "../auth/client-address.ts";
 import {
   clearFailures,
@@ -36,6 +36,7 @@ import type { Db } from "../db/database.ts";
 import { accounts, loginChallenges, loginKeys, vaults } from "../db/schema.ts";
 import type { Notify } from "../notifications/notify.ts";
 import { membersOf, storedEntries } from "../sync/vault-chain.ts";
+import { afterBody } from "../tenancy/after-body.ts";
 import type { TenantEnv } from "../tenancy/routes.ts";
 import { refuse, reply } from "../web/reply.ts";
 import { eraseAccount, eraseCompany, eraseVault } from "./erase.ts";
@@ -121,52 +122,53 @@ const erase = (db: Db, companyId: string, accountId: string, plan: Plan, at: num
     eraseAccount(tx, accountId, true);
   });
 
-const deleteAccount = (deps: DeletionDeps) => async (c: Context<TenantEnv>) => {
-  const { db, now, security = noSecurityEvents } = deps;
-  const { session, scope } = c.var;
-  const parsed = ChallengeAnswer.safeParse(await c.req.json().catch(() => undefined));
-  if (!parsed.success) return refuse(c, "invalid", 400);
-  const at = now();
-  const { accountId, companyId } = session;
-  const challenge = takeChallenge(db, parsed.data.challengeId, accountId, at);
-  if (!challenge) return refuse(c, "unknown-challenge", 401);
-  // Counted like a failed sign-in, for this device or session only (#180); every session Better
-  // Auth makes has an ID, the account stands in only for an Authenticate that names none
-  const origin =
-    knownDeviceOrigin(db, accountId, c.req.raw) ?? sessionOrigin(session.sessionId ?? accountId);
-  const attempt = { accountId, address: deps.address(c.req.raw, c.env as ClientEnv) };
-  if (isLocked(db, accountId, origin, at)) {
-    security.signInWhileLocked(attempt);
-    return refuse(c, "locked", 423);
-  }
-  if (!confirmed(db, accountId, challenge.challenge, parsed.data.signature)) {
-    const locked = failedSignIn(deps, accountId, origin, at);
-    security.signInFailed({ ...attempt, way: challenge.way, at, locked });
-    return refuse(c, "denied", 401);
-  }
-  clearFailures(db, accountId, origin);
-  const plan = planFor(db, companyId, accountId, at);
-  const refused = refusal(plan);
-  if (refused)
-    return reply(
-      c,
-      DeletionRefusedWire,
-      { error: refused, vaults: plan.vaults["sole-manager"] },
-      409,
-    );
-  if (!plan.company) return refuse(c, "not-found", 404);
-  erase(db, companyId, accountId, plan, at);
-  // Who deleted whom: the account itself, by ID only; the chain goes with an erased company
-  if (plan.company !== "erase")
-    scope.audit({
-      time: at,
-      actor: accountId,
-      action: "member-left",
-      subject: accountId,
-      signature: new Uint8Array(),
-    });
-  return reply(c, DeletedWire, { deleted: true, company: plan.company === "erase" });
-};
+const deleteAccount = (deps: DeletionDeps) =>
+  afterBody((c, body) => {
+    const { db, now, security = noSecurityEvents } = deps;
+    const { session, scope } = c.var;
+    const parsed = ChallengeAnswer.safeParse(body);
+    if (!parsed.success) return refuse(c, "invalid", 400);
+    const at = now();
+    const { accountId, companyId } = session;
+    const challenge = takeChallenge(db, parsed.data.challengeId, accountId, at);
+    if (!challenge) return refuse(c, "unknown-challenge", 401);
+    // Counted like a failed sign-in, for this device or session only (#180); every session Better
+    // Auth makes has an ID, the account stands in only for an Authenticate that names none
+    const origin =
+      knownDeviceOrigin(db, accountId, c.req.raw) ?? sessionOrigin(session.sessionId ?? accountId);
+    const attempt = { accountId, address: deps.address(c.req.raw, c.env as ClientEnv) };
+    if (isLocked(db, accountId, origin, at)) {
+      security.signInWhileLocked(attempt);
+      return refuse(c, "locked", 423);
+    }
+    if (!confirmed(db, accountId, challenge.challenge, parsed.data.signature)) {
+      const locked = failedSignIn(deps, accountId, origin, at);
+      security.signInFailed({ ...attempt, way: challenge.way, at, locked });
+      return refuse(c, "denied", 401);
+    }
+    clearFailures(db, accountId, origin);
+    const plan = planFor(db, companyId, accountId, at);
+    const refused = refusal(plan);
+    if (refused)
+      return reply(
+        c,
+        DeletionRefusedWire,
+        { error: refused, vaults: plan.vaults["sole-manager"] },
+        409,
+      );
+    if (!plan.company) return refuse(c, "not-found", 404);
+    erase(db, companyId, accountId, plan, at);
+    // Who deleted whom: the account itself, by ID only; the chain goes with an erased company
+    if (plan.company !== "erase")
+      scope.audit({
+        time: at,
+        actor: accountId,
+        action: "member-left",
+        subject: accountId,
+        signature: new Uint8Array(),
+      });
+    return reply(c, DeletedWire, { deleted: true, company: plan.company === "erase" });
+  });
 
 export const deletionRoutes = (deps: DeletionDeps) =>
   new Hono<TenantEnv>()

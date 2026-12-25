@@ -36,7 +36,8 @@ bun run --cwd apps/cli build      # dist/kennwort, one file without dependencies
 | `kennwort --help` | Shows all commands and options |
 
 `get` takes an entry only by its ID (from `search`) or its whole title, ignoring
-upper and lower case and accents, and never guesses from a part. If two entries have the same name,
+upper and lower case and accents, and never guesses from a part. What is written like an ID (22 characters)
+counts only as an ID, never as a title. If two entries have the same name,
 `get` names both with their ID.
 
 ### Options { #optionen }
