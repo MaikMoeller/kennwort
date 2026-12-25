@@ -187,7 +187,12 @@ const LockedKit = (props: AfterLock & { remembered: boolean }) => (
 
 /** The kit of the account open now; locking takes it off the page and out of the printed sheet */
 export const Kit = (
-  props: Omit<KitProps, "remembered"> & AfterLock & { session: Pick<Session, "opened" | "device"> },
+  props: Omit<KitProps, "remembered"> &
+    AfterLock & {
+      session: Pick<Session, "opened" | "device">;
+      /** Something to read before the keys are kept, such as another company than the link said */
+      warning?: string | undefined;
+    },
 ) => {
   const open = createStillOpen(untrack(() => props.session));
   const remembered = () => isRemembered(props.session, props.keys);
@@ -198,7 +203,7 @@ export const Kit = (
         <LockedKit remembered={remembered()} joined={props.joined} onUnlock={props.onUnlock} />
       }
     >
-      <Card title={m.kit_title()}>
+      <Card title={m.kit_title()} error={props.warning}>
         <KitContent
           keys={props.keys}
           company={props.company}

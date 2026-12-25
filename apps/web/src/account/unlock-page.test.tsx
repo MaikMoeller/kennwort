@@ -181,3 +181,88 @@ describe("typing right away and empty fields (#325)", () => {
     expect(page.submit()).toBe("Gib den Wiederherstellungsschlüssel (Recovery Key) ein.");
   });
 });
+
+// #326: the error stands at the field when it is certain which one is wrong
+describe("where the unlock page shows an error", () => {
+  const open = async (link?: { accountId: string; secretKey: string }) => {
+    setLocale("de", { reload: false });
+    const session = createSession({ api: fakeApi(), storage: memory(), derive });
+    const made = await session.setUp("richtiger-code", PASSPHRASE);
+    if (!made.ok) throw new Error(made.error);
+    session.lock();
+    flush();
+    const root = document.createElement("div");
+    document.body.append(root);
+    dispose = render(
+      () => <UnlockPage nav={createNavigation(window)} session={session} link={link} />,
+      root,
+    );
+    flush();
+    const submit = async (passphrase: string) => {
+      const input = root.querySelector<HTMLInputElement>("input[type=password]");
+      if (!input) throw new Error("no field");
+      input.value = passphrase;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      flush();
+      root.querySelector("form")?.dispatchEvent(new Event("submit", { cancelable: true }));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      flush();
+      return root.querySelector('[role="alert"]');
+    };
+    return { root, submit, made: made.value };
+  };
+
+  it("marks the passphrase on a known device, each time it is wrong", async () => {
+    const { root, submit } = await open();
+    for (const typed of ["", OTHER, OTHER]) {
+      root.querySelector<HTMLElement>("button[type=submit]")?.focus();
+      const alert = await submit(typed);
+      const field = root.querySelector("input");
+      expect(field?.getAttribute("aria-invalid")).toBe("true");
+      expect(field?.getAttribute("aria-describedby")).toBe(alert?.id);
+      expect(document.activeElement).toBe(field);
+    }
+  });
+
+  it("marks no field when any of the three can be the wrong one", async () => {
+    const device = await open();
+    const { accountId, secretKey } = device.made;
+    dispose();
+    const link = { accountId: encodeBytes(accountId), secretKey: formatSecretKey(secretKey) };
+    const { root, submit } = await open(link);
+    expect((await submit(OTHER))?.textContent).toBe(
+      "Konto-ID, Geräteschlüssel oder Passphrase stimmt nicht.",
+    );
+    expect(root.querySelector("[aria-invalid]")).toBeNull();
+  });
+});
+
+describe("where the page for a forgotten passphrase shows an error", () => {
+  it("marks the empty field, and none when account ID or Recovery Key can be the wrong one", async () => {
+    setLocale("de", { reload: false });
+    const session = createSession({ api: fakeApi(), storage: memory(), derive });
+    const root = document.createElement("div");
+    document.body.append(root);
+    dispose = render(() => <RecoverPage nav={createNavigation(window)} session={session} />, root);
+    flush();
+    const inputs = [...root.querySelectorAll("input")];
+    const submit = (values: string[]) => {
+      for (const [i, value] of values.entries()) {
+        const input = inputs[i] as HTMLInputElement;
+        input.value = value;
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+      flush();
+      root.querySelector("form")?.dispatchEvent(new Event("submit", { cancelable: true }));
+      flush();
+      return root.querySelector<HTMLInputElement>('[aria-invalid="true"]')?.labels?.[0]
+        ?.textContent;
+    };
+    expect(submit([])).toBe("Konto-ID");
+    expect(submit(["konto"])).toBe("Wiederherstellungsschlüssel (Recovery Key)");
+    expect(submit(["konto", "R1-falsch"])).toBeUndefined();
+    expect(root.querySelector('[role="alert"]')?.textContent).toBe(
+      "Konto-ID oder Wiederherstellungsschlüssel stimmt nicht.",
+    );
+  });
+});

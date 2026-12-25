@@ -10,7 +10,7 @@ import type { OidcApi } from "@kennwort/client/session/oidc-api.ts";
 import type { OidcTicket } from "@kennwort/core";
 import { Button, m } from "@kennwort/ui";
 import { createSignal, Match, onSettled, Show, Switch } from "solid-js";
-import { Card, errorText, passphraseProblem } from "../account/form.tsx";
+import { Card, createFormError, type FormErrors, passphraseProblem } from "../account/form.tsx";
 import { Kit } from "../account/kit.tsx";
 import { PassphraseFields } from "../account/setup-page.tsx";
 import { createCheckedCompany } from "../companies/company-name.ts";
@@ -54,28 +54,30 @@ const errorOf = (code: string) => ({
 /** The form of a new account: a passphrase only, the Secret Key is made on this device */
 const EnrolForm = (props: {
   person: string | null;
-  error: string | undefined;
+  errors: FormErrors;
   onSubmit: (passphrase: string) => Promise<void>;
 }) => {
   const [passphrase, setPassphrase] = createSignal({ value: "", repeated: "" });
-  const [problem, setProblem] = createSignal<string>();
   const [busy, setBusy] = createSignal(false);
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
     const wrong = passphraseProblem(passphrase().value, passphrase().repeated);
-    if (wrong) return setProblem(errorText(wrong));
+    if (wrong) return props.errors.fail(wrong);
     setBusy(true);
     await props.onSubmit(passphrase().value);
     setBusy(false);
   };
   return (
-    <Card title={m.oidc_title()} error={problem() ?? props.error}>
+    <Card title={m.oidc_title()} error={props.errors.card()}>
       <Show when={props.person}>
         {(person) => <p class="text-[13px]">{m.oidc_enrol_as({ person: person() })}</p>}
       </Show>
       <p class="text-[13px] text-muted-foreground">{m.oidc_enrol_text()}</p>
       <form class="grid gap-4" onSubmit={submit}>
-        <PassphraseFields onInput={(value, repeated) => setPassphrase({ value, repeated })} />
+        <PassphraseFields
+          errors={props.errors}
+          onInput={(value, repeated) => setPassphrase({ value, repeated })}
+        />
         <Button type="submit" variant="primary" disabled={busy()}>
           {busy() ? m.working() : m.invite_submit()}
         </Button>
@@ -118,7 +120,7 @@ export const OidcPage = (props: {
   const [shown, setShown] = createSignal<Shown>(
     fragment.ticket ? { kind: "checking" } : errorOf(fragment.error ?? "state"),
   );
-  const [error, setError] = createSignal<string>();
+  const errors = createFormError();
   /** The shown step if it is of this kind, for a Match to narrow */
   const step = <K extends Shown["kind"]>(kind: K) => {
     const current = shown();
@@ -138,7 +140,8 @@ export const OidcPage = (props: {
   const enrol = async (ticket: string, root: Uint8Array, passphrase: string) => {
     const made = await props.session.enrolOidc(ticket, root, passphrase);
     if (!made.ok) {
-      setError(made.error === "invalid-invitation" ? m.oidc_error_ticket() : errorText(made.error));
+      if (made.error === "invalid-invitation") errors.say(m.oidc_error_ticket());
+      else errors.fail(made.error);
       return;
     }
     setShown({ kind: "kit", keys: made.value });
@@ -165,7 +168,7 @@ export const OidcPage = (props: {
         {(form) => (
           <EnrolForm
             person={form().person}
-            error={error()}
+            errors={errors}
             onSubmit={(passphrase) => enrol(form().ticket, form().root, passphrase)}
           />
         )}

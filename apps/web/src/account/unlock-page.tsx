@@ -3,13 +3,13 @@
  * the account ID and the Secret Key, then remembers both. The welcome page is for a new device.
  */
 import { parseSecretKey } from "@kennwort/crypto";
-import { Button, createStartFocus, Input, m, verbatim } from "@kennwort/ui";
+import { Button, createStartFocus, Input, m, PassphraseInput, verbatim } from "@kennwort/ui";
 import { createSignal, Show } from "solid-js";
 import type { BiometricViews } from "../mobile/biometric-views.tsx";
 import type { Navigation } from "../navigation.ts";
 import { OidcSignIn } from "../oidc/sign-in-button.tsx";
 import type { Session, SessionError } from "../session/session.ts";
-import { Card, errorText } from "./form.tsx";
+import { Card, createFormError, type FormErrors } from "./form.tsx";
 import { passkeyErrorText } from "./passkey-section.tsx";
 
 /** Account ID and Secret Key from the fragment of the recovery kit's QR code (P-12) */
@@ -36,6 +36,7 @@ const UnlockForm = (props: {
   /** Also asks for what the recovery kit holds: account ID and Secret Key */
   kit?: boolean;
   typed: () => Typed;
+  errors: FormErrors;
   onInput: (part: Partial<Typed>) => void;
   busy: () => boolean;
   onSubmit: (event: SubmitEvent) => void;
@@ -48,6 +49,7 @@ const UnlockForm = (props: {
     <Show when={props.kit}>
       <Input
         label={m.unlock_account()}
+        error={props.errors.at("account")}
         value={props.typed().accountId}
         autocomplete="username"
         {...verbatim}
@@ -55,15 +57,16 @@ const UnlockForm = (props: {
       />
       <Input
         label={m.unlock_secret_key()}
+        error={props.errors.at("secret-key")}
         value={props.typed().secretKey}
         autocomplete="off"
         {...verbatim}
         onInput={(event) => props.onInput({ secretKey: event.currentTarget.value })}
       />
     </Show>
-    <Input
+    <PassphraseInput
       label={m.passphrase()}
-      type="password"
+      error={props.errors.at("passphrase")}
       value={props.typed().passphrase}
       autocomplete="current-password"
       onInput={(event) => props.onInput({ passphrase: event.currentTarget.value })}
@@ -90,28 +93,28 @@ export const UnlockPage = (props: {
     passphrase: "",
   });
   const onInput = (part: Partial<Typed>) => setTyped((before) => ({ ...before, ...part }));
-  const [error, setError] = createSignal<string>();
+  const errors = createFormError();
   const [busy, setBusy] = createSignal(false);
   // A link from the kit names an account, which may not be the one this device knows
   // Or the person says it is another one, as after someone else unlocked here (P-12)
   const [other, setOther] = createSignal(false);
   const choose = (another: boolean) => {
-    setError(undefined);
+    errors.clear();
     onInput({ passphrase: "" });
     setOther(another);
   };
   const known = () => !props.link && !other() && props.session.device() !== undefined;
   // Names only the fields on the screen (#192). Behind the passphrase alone the Secret Key this
   // device remembers can also be the reason, once another device renewed the keys
-  const failure = (reason: SessionError) =>
-    errorText(reason !== "wrong-passphrase" ? reason : known() ? "unlock-known" : "unlock-new");
+  const failed = (reason: SessionError) =>
+    errors.fail(reason !== "wrong-passphrase" ? reason : known() ? "unlock-known" : "unlock-new");
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
     if (busy()) return;
     const empty = missing(typed(), known());
-    if (empty) return setError(errorText(empty));
+    if (empty) return errors.fail(empty);
     const key = known() ? undefined : parseSecretKey(typed().secretKey);
-    if (key && !key.ok) return setError(failure("wrong-passphrase"));
+    if (key && !key.ok) return failed("wrong-passphrase");
     setBusy(true);
     const result = await props.session.unlock(
       typed().passphrase,
@@ -119,21 +122,21 @@ export const UnlockPage = (props: {
       known() ? undefined : typed().accountId.trim(),
     );
     setBusy(false);
-    if (!result.ok) setError(failure(result.error));
+    if (!result.ok) failed(result.error);
     else props.onUnlocked?.();
   };
-  const form = { typed, onInput, busy, onSubmit: submit };
+  const form = { typed, errors, onInput, busy, onSubmit: submit };
   /** The passkey this device set up (K-707); passphrase and Secret Key stay below */
   const withPasskey = async () => {
-    setError(undefined);
+    errors.clear();
     setBusy(true);
     const result = await props.session.passkey.unlock();
     setBusy(false);
-    if (!result.ok) setError(passkeyErrorText(result.error));
+    if (!result.ok) errors.say(passkeyErrorText(result.error));
     else props.onUnlocked?.();
   };
   return (
-    <Card title={known() ? m.unlock_title() : m.unlock_with_kit()} error={error()}>
+    <Card title={known() ? m.unlock_title() : m.unlock_with_kit()} error={errors.card()}>
       <Show when={known() && props.session.biometric} keyed>
         {(biometric) => props.biometric?.lock(biometric, () => props.onUnlocked?.())}
       </Show>

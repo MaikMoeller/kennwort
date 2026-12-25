@@ -46,7 +46,9 @@ test.describe("members", { tag: "@phone" }, () => {
     await page.getByLabel("Name", { exact: true }).fill("Anna");
     await page.getByRole("button", { name: "Einladen" }).click();
     const link = await page.getByLabel("Einladungslink").inputValue();
-    expect(link).toMatch(/\/invite\/[\w-]{22}#token=.+&s=[\w-]{43}&root=[\w-]{43}$/);
+    expect(link).toMatch(
+      /\/invite\/[\w-]{22}#token=.+&by=Jonas%20Kr%C3%BCger&company=Fliesen%20Kr%C3%BCger&s=[\w-]{43}&root=[\w-]{43}$/,
+    );
     await axe(page);
 
     const anna = await newDevice(browser);

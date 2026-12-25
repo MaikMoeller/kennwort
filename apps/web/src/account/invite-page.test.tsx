@@ -50,7 +50,8 @@ const savedPdf = async (page: ParentNode) => {
   return (await saved[0]?.text()) ?? "";
 };
 
-const accepted = async () => {
+/** The page of an invitation; `names` are what its link says about who invites (#326) */
+const opened = (names: Record<string, string> = {}) => {
   setLocale("de", { reload: false });
   const held = Promise.withResolvers<Company>();
   const session = createSession({ api: fakeApi(), storage: memory(), derive });
@@ -64,6 +65,7 @@ const accepted = async () => {
     token: "einladung",
     s: encodeBytes(new Uint8Array(32).fill(8)),
     root: encodeBytes(rootFingerprint(root.publicKey)),
+    ...names,
   })}`;
   const element = document.createElement("div");
   document.body.append(element);
@@ -80,6 +82,11 @@ const accepted = async () => {
     element,
   );
   flush();
+  return { element, held };
+};
+
+const accepted = async (names: Record<string, string> = {}) => {
+  const { element, held } = opened(names);
   for (const field of element.querySelectorAll<HTMLInputElement>("input[type=password]")) {
     field.value = PASSPHRASE;
     field.dispatchEvent(new Event("input", { bubbles: true }));
@@ -122,5 +129,59 @@ describe("the kit after an invitation", () => {
     const { element, reply } = await accepted();
     await reply(answer());
     expect(kitCompany(element)).toBe("Eigene Firma");
+  });
+});
+
+// #326: who invites and to which company stands in the link's fragment, as nobody else could say it
+describe("who invites, as the link says", () => {
+  const claimed = (page: ParentNode) =>
+    page.querySelector("[data-testid=invite-names]")?.textContent ?? undefined;
+
+  it("shows both names and that Kennwort could not check them", () => {
+    const { element } = opened({ by: "Jonas Weber", company: "Weber Haustechnik" });
+    expect(claimed(element)).toContain("Jonas Weber");
+    expect(claimed(element)).toContain("Weber Haustechnik");
+    expect(claimed(element)).toContain("geprüft ist es nicht");
+  });
+
+  it("asks for the passphrase without names for a link from before", () => {
+    const { element } = opened();
+    expect(claimed(element)).toBeUndefined();
+    expect(element.querySelectorAll("input[type=password]")).toHaveLength(2);
+  });
+
+  it("leaves out a name that is too long, hides characters or turns the direction", () => {
+    for (const by of ["x".repeat(65), "Jonas\u202eWeber", "Jonas\u0007", "Jonas\u200bWeber", " "]) {
+      const { element } = opened({ by, company: "Weber Haustechnik" });
+      expect(claimed(element)).toContain("Weber Haustechnik");
+      expect(claimed(element)).not.toContain("Eingeladen von");
+      expect(element.querySelectorAll("input[type=password]")).toHaveLength(2);
+      dispose();
+    }
+  });
+
+  it("shows a name as text, never as markup", () => {
+    const { element } = opened({ by: "<img src=x>" });
+    expect(claimed(element)).toContain("<img src=x>");
+    expect(element.querySelector("img")).toBeNull();
+  });
+
+  it("says so when the company signed another name than the link's", async () => {
+    const { element, reply } = await accepted({ company: "Weber Haustechnik" });
+    expect(element.querySelector("[role=alert]")).toBeNull();
+    await reply(answer("Fremde Firma"));
+    const alert = element.querySelector("[role=alert]")?.textContent;
+    expect(alert).toContain("„Weber Haustechnik“");
+    expect(alert).toContain("„Fremde Firma“");
+  });
+
+  it("stays quiet when the names agree or the link names no company", async () => {
+    for (const names of [{ company: "weber haustechnik" }, { company: "Weber Haustechnik" }, {}]) {
+      const { element, reply } = await accepted(names);
+      await reply(answer("Weber Haustechnik"));
+      expect(kitCompany(element)).toBe("Weber Haustechnik");
+      expect(element.querySelector("[role=alert]")).toBeNull();
+      dispose();
+    }
   });
 });

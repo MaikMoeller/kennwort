@@ -223,24 +223,40 @@ export const setRole = async (
   return afterOwnerLeft(api, session);
 };
 
-/** The link's fragment never reaches the server: the secret and the pinned root fingerprint */
+/** Who invites and to which company, as the link says it (#326): each only when it is signed */
+export type LinkNames = { by?: string | undefined; company?: string | undefined };
+
+/**
+ * The link's fragment never reaches the server: the secret, the pinned root fingerprint and the
+ * names of who invites and the company. These stand before the last part: programs that make a link
+ * of a text leave out a dot at its end, and "e. K." ends with one
+ */
 export const invitationLink = (
   origin: string,
   id: Uint8Array,
   token: string,
   secret: Uint8Array,
   rootFingerprint: Uint8Array,
+  names: LinkNames = {},
 ) =>
   `${origin}/invite/${encodeBytes(id)}#token=${encodeURIComponent(token)}` +
+  (names.by ? `&by=${encodeURIComponent(names.by)}` : "") +
+  (names.company ? `&company=${encodeURIComponent(names.company)}` : "") +
   `&s=${encodeBytes(secret)}&root=${encodeBytes(rootFingerprint)}`;
 
 /**
  * The name typed for the person is remembered in the account state before the invitation exists
  * on the server (#190): the certificate of whoever accepts signs this name, not the server's label.
  * Returns the invitation's ID with its link, so the page can offer the link again beside the open
- * invitation
+ * invitation. `by`: the signed name of who invites, for the link alone
  */
-export const invite = async (api: MembersDeps, session: Session, label: string, origin: string) => {
+export const invite = async (
+  api: MembersDeps,
+  session: Session,
+  label: string,
+  origin: string,
+  by?: string,
+) => {
   const opened = session.opened();
   const name = cleanMemberName(label);
   if (!opened || name === undefined) return undefined;
@@ -259,6 +275,7 @@ export const invite = async (api: MembersDeps, session: Session, label: string, 
           made.token,
           invitation.secret,
           opened.state.rootFingerprint,
+          { by, company: opened.state.companyName },
         ),
       }
     : undefined;

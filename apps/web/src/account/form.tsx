@@ -2,26 +2,26 @@
 import { Icon, m } from "@kennwort/ui";
 import { Lock } from "@kennwort/ui/icons";
 import type { JSX } from "@solidjs/web";
-import { Show } from "solid-js";
+import { createSignal, flush, Show } from "solid-js";
 import type { SessionError } from "../session/session.ts";
 import type { NamesProblem } from "./names-problem.ts";
 import { type PassphraseWeakness, passphraseWeakness } from "./passphrase-rule.ts";
 
-export const errorText = (
-  error:
-    | SessionError
-    | "unlock-known"
-    | "unlock-new"
-    | "passphrase-mismatch"
-    | PassphraseWeakness
-    | "passphrase-missing"
-    | "code-missing"
-    | "account-missing"
-    | "secret-key-missing"
-    | "own-passphrase-missing"
-    | "recovery-key-missing"
-    | NamesProblem,
-): string =>
+type FormError =
+  | SessionError
+  | "unlock-known"
+  | "unlock-new"
+  | "passphrase-mismatch"
+  | PassphraseWeakness
+  | "passphrase-missing"
+  | "code-missing"
+  | "account-missing"
+  | "secret-key-missing"
+  | "own-passphrase-missing"
+  | "recovery-key-missing"
+  | NamesProblem;
+
+export const errorText = (error: FormError): string =>
   ({
     "wrong-code": m.error_wrong_code(),
     "invalid-invitation": m.error_invalid_invitation(),
@@ -47,6 +47,61 @@ export const errorText = (
     "company-invalid": m.error_company_invalid(),
     "name-invalid": m.error_name_invalid(),
   })[error];
+
+/** The fields of the account screens an error can be about */
+export type FormField =
+  | "code"
+  | "company"
+  | "name"
+  | "account"
+  | "secret-key"
+  | "recovery-key"
+  | "current"
+  | "passphrase"
+  | "repeated";
+
+/** The field an error is certainly about; one that may be about several stands above the form (#326) */
+const FIELD_OF: Partial<Record<FormError, FormField>> = {
+  "code-missing": "code",
+  "wrong-code": "code",
+  "company-missing": "company",
+  "company-invalid": "company",
+  "name-missing": "name",
+  "name-invalid": "name",
+  "account-missing": "account",
+  "secret-key-missing": "secret-key",
+  "recovery-key-missing": "recovery-key",
+  "own-passphrase-missing": "passphrase",
+  "unlock-known": "passphrase",
+  "passphrase-missing": "passphrase",
+  "passphrase-short": "passphrase",
+  "passphrase-common": "passphrase",
+  "passphrase-mismatch": "repeated",
+};
+
+/** The one error of a form: at the field it is about, or on the card when it is about none */
+export const createFormError = () => {
+  const [shown, setShown] = createSignal<{ text: string; field?: FormField | undefined }>();
+  const clear = () => {
+    setShown(undefined);
+    flush();
+  };
+  /** Gone first, so the same error again is read again and takes the cursor to its field again */
+  const say = (text: string, field?: FormField) => {
+    clear();
+    setShown({ text, field });
+  };
+  return {
+    say,
+    fail: (error: FormError) => say(errorText(error), FIELD_OF[error]),
+    clear,
+    /** The error that belongs to no field */
+    card: () => (shown()?.field ? undefined : shown()?.text),
+    at: (field: FormField) => (shown()?.field === field ? shown()?.text : undefined),
+  };
+};
+
+export type FormErrors = ReturnType<typeof createFormError>;
 
 /**
  * What is wrong with a new passphrase typed twice: that it is missing, then its weakness

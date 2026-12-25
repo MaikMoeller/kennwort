@@ -153,6 +153,10 @@ export const personJoins = async (
       .getByRole("list", { name: "Mitglieder" })
       .getByRole("listitem")
       .filter({ hasText: name });
+    // With a vault to share, the page then asks which ones the person may open (#326): not here
+    await page.addLocatorHandler(page.getByRole("button", { name: "Überspringen" }), (skip) =>
+      skip.click(),
+    );
     await row.getByRole("button", { name: "Bestätigen" }).click();
     await expect(row).toContainText("Bestätigt");
   }

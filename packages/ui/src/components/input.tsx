@@ -1,9 +1,10 @@
 /** Text fields with a visible label (DESIGN.md), and the search with magnifier and shortcut */
 
 import type { JSX } from "@solidjs/web";
-import { Search } from "lucide";
-import { createUniqueId, omit, onSettled, Show } from "solid-js";
+import { Eye, EyeOff, Search } from "lucide";
+import { createEffect, createSignal, createUniqueId, flush, omit, onSettled, Show } from "solid-js";
 import { m } from "../paraglide/messages.js";
+import { Button } from "./button.tsx";
 import { Icon } from "./icon.tsx";
 
 const fieldClass =
@@ -19,27 +20,97 @@ export const verbatim = { spellcheck: "false", autocapitalize: "off", autocorrec
 export type InputProps = JSX.InputHTMLAttributes<HTMLInputElement> & {
   label: string;
   hint?: string | undefined;
+  /**
+   * What is wrong with this field, under it (#326). Set it when the form is sent, not while someone
+   * types: the cursor goes to the field each time an error comes
+   */
+  error?: string | undefined;
+  /** A button beside the field, such as the one that reveals it */
+  side?: JSX.Element;
 };
 
 export const Input = (props: InputProps) => {
   const id = createUniqueId();
+  const describedBy = () =>
+    [props.hint && `${id}-hint`, props.error && `${id}-error`].filter(Boolean).join(" ");
+  createEffect(
+    () => props.error,
+    (error) => {
+      if (error) document.getElementById(id)?.focus();
+    },
+  );
   return (
     <div class="grid gap-1.5">
       <label for={id} class="text-xs font-medium">
         {props.label}
       </label>
-      <input
-        id={id}
-        {...omit(props, "label", "hint", "class")}
-        aria-describedby={props.hint ? `${id}-hint` : undefined}
-        class={[fieldClass, props.class]}
-      />
+      <div class="flex items-center gap-1">
+        <input
+          id={id}
+          {...omit(props, "label", "hint", "error", "side", "class")}
+          aria-invalid={props.error ? "true" : undefined}
+          aria-describedby={describedBy() || undefined}
+          class={[fieldClass, props.error && "border-danger", props.class]}
+        />
+        {props.side}
+      </div>
       <Show when={props.hint}>
         <p id={`${id}-hint`} class="text-xs text-muted-foreground">
           {props.hint}
         </p>
       </Show>
+      <Show when={props.error}>
+        <p id={`${id}-error`} role="alert" class="text-[13px] text-danger">
+          {props.error}
+        </p>
+      </Show>
     </div>
+  );
+};
+
+/**
+ * A passphrase to type (#326): hidden until someone reveals it, and hidden again as soon as the
+ * form is sent, before anything else sees the form. It stays the same field with the same
+ * `autocomplete`, so password managers fill and save it either way; `verbatim` keeps a revealed
+ * passphrase from the browser's spell check, which may ask a service on the net
+ */
+export const PassphraseInput = (props: Omit<InputProps, "type" | "side">) => {
+  const [revealed, setRevealed] = createSignal(false);
+  const here: { button?: HTMLButtonElement } = {};
+  const hide = () => {
+    setRevealed(false);
+    flush();
+  };
+  onSettled(() => {
+    const form = here.button?.form;
+    form?.addEventListener("submit", hide, { capture: true });
+    return () => form?.removeEventListener("submit", hide, { capture: true });
+  });
+  return (
+    <Input
+      {...verbatim}
+      {...props}
+      type={revealed() ? "text" : "password"}
+      side={
+        <Button
+          ref={(element) => {
+            here.button = element;
+          }}
+          variant="ghost"
+          size="icon"
+          class="size-11 shrink-0 md:size-8"
+          aria-pressed={revealed() ? "true" : "false"}
+          onClick={() => setRevealed(!revealed())}
+        >
+          <Icon icon={revealed() ? EyeOff : Eye} />
+          <span class="sr-only">
+            {revealed()
+              ? m.field_hide({ field: props.label })
+              : m.field_reveal({ field: props.label })}
+          </span>
+        </Button>
+      }
+    />
   );
 };
 

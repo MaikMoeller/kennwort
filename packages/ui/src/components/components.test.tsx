@@ -5,7 +5,7 @@ import { setLocale } from "../paraglide/runtime.js";
 import { Badge } from "./badge.tsx";
 import { Button, IconButton } from "./button.tsx";
 import { Combobox, matching } from "./combobox.tsx";
-import { Input, SearchInput } from "./input.tsx";
+import { Input, PassphraseInput, SearchInput } from "./input.tsx";
 import { List } from "./list.tsx";
 import { Tabs } from "./tabs.tsx";
 import { createToasts, TOAST_ACTION_MS, TOAST_MS, Toaster } from "./toast.tsx";
@@ -89,6 +89,78 @@ describe("Input and SearchInput", () => {
     expect(document.activeElement).toBe(search);
     expect(search?.getAttribute("aria-keyshortcuts")).toBe("/");
     key(document.body, "x");
+  });
+});
+
+describe("a field with an error (#326)", () => {
+  it("is marked, points to hint and error, and takes the focus when the error comes", () => {
+    const [error, setError] = createSignal<string>();
+    const root = mount(() => (
+      <>
+        <button type="submit">Weiter</button>
+        <Input label="Benutzername" hint="So wie auf der Website" error={error()} />
+      </>
+    ));
+    const input = root.querySelector("input") as HTMLInputElement;
+    expect(input.hasAttribute("aria-invalid")).toBe(false);
+    expect(root.querySelector('[role="alert"]')).toBeNull();
+    root.querySelector("button")?.focus();
+    setError("Gib den Benutzernamen ein.");
+    flush();
+    expect(input.getAttribute("aria-invalid")).toBe("true");
+    const described = (input.getAttribute("aria-describedby") ?? "").split(" ");
+    expect(described.map((id) => document.getElementById(id)?.textContent)).toEqual([
+      "So wie auf der Website",
+      "Gib den Benutzernamen ein.",
+    ]);
+    expect(root.querySelector('[role="alert"]')?.textContent).toBe("Gib den Benutzernamen ein.");
+    expect(document.activeElement).toBe(input);
+    setError(undefined);
+    flush();
+    expect(input.hasAttribute("aria-invalid")).toBe(false);
+  });
+});
+
+describe("PassphraseInput", () => {
+  const field = () => {
+    const root = mount(() => (
+      <form onSubmit={(event) => event.preventDefault()}>
+        <PassphraseInput label="Passphrase" autocomplete="current-password" />
+      </form>
+    ));
+    const input = root.querySelector("input") as HTMLInputElement;
+    const button = root.querySelector("button") as HTMLButtonElement;
+    const reveal = () => {
+      button.click();
+      flush();
+    };
+    return { root, input, button, reveal };
+  };
+
+  it("is hidden first, and shows what was typed only while asked to", () => {
+    const { input, button, reveal } = field();
+    input.value = "Pumpe Kessel";
+    expect(input.type).toBe("password");
+    expect(button.textContent).toBe("Passphrase aufdecken");
+    expect(button.getAttribute("aria-pressed")).toBe("false");
+    reveal();
+    expect(input.type).toBe("text");
+    expect(input.value).toBe("Pumpe Kessel");
+    expect(button.textContent).toBe("Passphrase verdecken");
+    expect(button.getAttribute("aria-pressed")).toBe("true");
+    // For password managers it stays the same field; no spell check sees it while it is text
+    expect(input.getAttribute("autocomplete")).toBe("current-password");
+    expect(input.getAttribute("spellcheck")).toBe("false");
+    reveal();
+    expect(input.type).toBe("password");
+  });
+
+  it("is hidden again as soon as the form is sent", () => {
+    const { root, input, reveal } = field();
+    reveal();
+    expect(input.type).toBe("text");
+    root.querySelector("form")?.dispatchEvent(new Event("submit", { cancelable: true }));
+    expect(input.type).toBe("password");
   });
 });
 

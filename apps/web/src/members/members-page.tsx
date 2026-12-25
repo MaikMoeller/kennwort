@@ -38,6 +38,7 @@ import { createNaming, Naming } from "./name-dialog.tsx";
 import { mayName } from "./naming.ts";
 import { OpenInvitations } from "./open-invitations.tsx";
 import { createRenewedCheck, RenewedCheck } from "./renewed-dialog.tsx";
+import { createVaultOffer, type OfferedVaults, VaultOffer } from "./vault-offer.tsx";
 
 const confirmText = (error: ConfirmError) =>
   error === "mac-mismatch"
@@ -60,8 +61,14 @@ const inviting =
     links: InvitationLinks,
     made: () => Promise<unknown>,
   ) =>
-  async (label: string) => {
-    const invited = await invite(props.api, props.session, label, props.origin);
+  async (label: string, me: MemberView | undefined) => {
+    const invited = await invite(
+      props.api,
+      props.session,
+      label,
+      props.origin,
+      me?.name ?? undefined,
+    );
     if (!invited) return undefined;
     links.keep(encodeBytes(invited.id), invited.link);
     await made();
@@ -134,6 +141,7 @@ const Dialogs = (props: {
   renewal: ReturnType<typeof createRenewedCheck>;
   naming: ReturnType<typeof createNaming>;
   promotion: ReturnType<typeof createPromotion>;
+  offering: ReturnType<typeof createVaultOffer>;
   list: Loaded;
   session: Session;
 }) => (
@@ -147,10 +155,14 @@ const Dialogs = (props: {
     />
     <Naming naming={props.naming} views={props.list.views} session={props.session} />
     {props.promotion.dialog()}
+    <VaultOffer offering={props.offering} />
   </>
 );
 
-/** A change to the list: busy while it runs, its problem shown, then the list anew */
+/**
+ * A change to the list: busy while it runs, its problem shown, then the list anew; gives whether it
+ * worked
+ */
 const createActing = (refresh: () => Promise<unknown>) => {
   const [busy, setBusy] = createSignal(false);
   const [problem, setProblem] = createSignal<string>();
@@ -161,6 +173,7 @@ const createActing = (refresh: () => Promise<unknown>) => {
     setBusy(false);
     if (failed) setProblem(failed);
     await refresh();
+    return failed === undefined;
   };
   return { busy, setBusy, problem, setProblem, act };
 };
@@ -173,6 +186,8 @@ export const MembersPage = (props: {
   exits?: MemberExits;
   /** The invitation links this device made since it unlocked; the page's own while none are given */
   links?: InvitationLinks | undefined;
+  /** The vaults to offer someone just confirmed (#326); without, nothing is asked */
+  vaults?: OfferedVaults | undefined;
 }) => {
   const client = useQueryClient();
   const links = linksOr(() => props.links);
@@ -202,12 +217,16 @@ export const MembersPage = (props: {
   onSettled(() => void adoptAfter(firstLoad, props, setProblem));
   const ready = () => listOf(members.data);
   const afterRoot = refreshAfterRoot(client);
-  const doConfirm = (view: MemberView, me: MemberView | undefined) =>
-    act(async () => {
+  const offering = createVaultOffer(props);
+  const doConfirm = async (view: MemberView, me: MemberView | undefined) => {
+    const done = await act(async () => {
       const done = await confirm(props.api, props.session, view, me, ready()?.views);
       return done.ok ? undefined : confirmText(done.error);
     });
-  const renewal = createRenewedCheck(props, act);
+    if (done) await offering.ask(view.accountId);
+  };
+  const doInvite = inviting(props, links, refresh);
+  const renewal = createRenewedCheck(props, act, offering.ask);
   const naming = createNaming(props, refresh);
   const doRole = (view: MemberView, role: MemberView["role"]) =>
     act(async () => roleProblem(await setRole(props.api, props.session, view, role)));
@@ -228,7 +247,7 @@ export const MembersPage = (props: {
               <div class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start">
                 <div class="grid content-start gap-6">
                   <Show when={mayInvite(list().me)}>
-                    <InviteForm onInvite={inviting(props, links, refresh)} />
+                    <InviteForm onInvite={(label) => doInvite(label, list().me)} />
                     <OpenInvitations session={props.session} api={props.api} links={links} />
                   </Show>
                   <Show when={problem()}>
@@ -269,6 +288,7 @@ export const MembersPage = (props: {
                   renewal={renewal}
                   naming={naming}
                   promotion={promotion}
+                  offering={offering}
                   list={list()}
                   session={props.session}
                 />

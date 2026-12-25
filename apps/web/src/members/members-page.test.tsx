@@ -4,6 +4,7 @@ import { setLocale } from "@kennwort/ui";
 import { render } from "@solidjs/web";
 import { flush } from "solid-js";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { readInvitation } from "../account/invite-page.tsx";
 import { withQueries } from "../queries.test-kit.tsx";
 import { createQueryClient, refreshPeople } from "../queries.ts";
 import { annaRow, jonasCompany, ownerRow, server } from "./members.test-kit.ts";
@@ -271,5 +272,36 @@ describe("MembersPage roles", () => {
     expect(page.querySelector('[role="alert"]')?.textContent).toBe(
       "Die Rolle konnte nicht geändert werden.",
     );
+  });
+});
+
+describe("the invitation link of the members page", () => {
+  // #326: only the name the company root signed, not what the server's list says
+  it("puts the signed name of who invites into the link, never one only the server states", async () => {
+    const c = await jonasCompany();
+    const root = c.opened.state.rootSecretKey;
+    if (!root) throw new Error("no root key");
+    const signed = certify(root, {
+      ...c.certificate,
+      issuedAt: c.certificate.issuedAt + 1,
+      name: "Jonas Weber",
+    });
+    const cases = [
+      [{ ...ownerRow(c), certificate: signed }, "Jonas Weber"],
+      [{ ...ownerRow(c), name: "Eve" }, undefined],
+    ] as const;
+    for (const [row, by] of cases) {
+      const page = await show(c, server(c, [row]).api);
+      const name = page.querySelector<HTMLInputElement>("form input") as HTMLInputElement;
+      name.value = "Sandra";
+      name.dispatchEvent(new Event("input", { bubbles: true }));
+      flush();
+      page.querySelector("form")?.dispatchEvent(new Event("submit", { cancelable: true }));
+      await settle();
+      await settle();
+      const link = page.querySelector<HTMLInputElement>('[data-testid="invitation-link"]');
+      expect(readInvitation(new URL(link?.value ?? "").hash)?.by).toBe(by);
+      dispose();
+    }
   });
 });

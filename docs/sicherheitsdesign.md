@@ -1795,9 +1795,21 @@ root key themselves.
 Accepting does not ask for the name: it is signed by whoever sent the invitation, namely the one they
 typed in themselves ([P-07](#p-07-firmen-wurzelschlussel-und-zertifikate)). Anything the invited person stated
 would arrive only as the server's word and change nothing about it; the page therefore says who gives the
-name. After accepting, the client checks the company policy under the root key from the
+name. Before that it shows who invites and to which company, as the link says it
+(`by` and `company`). **These two names prove nothing:** whoever makes or alters a link can
+write any name into it, just as they can choose any root key. The page therefore shows them as
+what the link says and as not checked, and advises going on only with an invitation one expects.
+It takes a name only in the form of a signed one (1 to 64 characters, no control, direction or
+invisible characters), shows it as text and otherwise leaves it out; the rest of the link then
+works as without a name. Nothing depends on the names: token, `s`, root fingerprint and MAC are used
+exactly as before. A link from an older app has no names; an older app ignores them in a
+new link. After accepting, the client checks the company policy under the root key from the
 link, and the recovery kit names the signed company name. It shows the keys at once; as long as the
 check is running, or if it fails, the line with the company is missing on the page and in the PDF.
+If the company signed another name than the one in the link, the page says so above the kit: the
+company may have been renamed, or someone altered the link. The name is signed by the company the
+link leads to, so a foreign company that also calls itself by the expected name goes unnoticed here; only
+the way the link came protects against that. The name of who invites is not compared.
 
 A bundle that the server substitutes has no valid MAC; a root key that it
 substitutes does not match the link. The invitation is thus checked in both directions.
@@ -1806,7 +1818,9 @@ This is how it is built: the manager's client chooses the invitation ID (16 rand
 itself and stores `s` on the server sealed under its own AK (F-01, purpose
 `invite-secret`, context the manager's account ID and the invitation ID). This way it can check the answer
 later too, and on another of its devices; the server cannot open `s`. The link
-is `/invite/<id>#token=…&s=…&root=…`. The invited person's app reads the fragment once, before
+is `/invite/<id>#token=…&s=…&root=…`, with `&by=…&company=…` after the token when they are signed: the name of
+whoever invites, from their certificate, and the company's, from its policy
+([P-07](#p-07-firmen-wurzelschlussel-und-zertifikate)); never a name that only the server states. The invited person's app reads the fragment once, before
 it displays or requests anything, and removes it at once from the address, the history and the router's
 state, like the links of [P-04](#p-04-neues-gerat) and [P-12](#p-12-recovery-kit); so the
 secret is neither in the address bar nor in the history while the page is open or after the
@@ -1846,6 +1860,9 @@ hash), so the link cannot be formed again later, even though `s` is sealed on th
 server. There is no comparison code for the way via the link: the MAC under `s` is the
 check (step 4). An invitation always makes an employee: the client certifies the role `member`,
 no matter what the server claims. Only an owner gives a higher role, in a separate step.
+Right after confirming, the manager's app can offer the shared vaults they manage: it gives access with the
+same signed log entry as **Team → Vaults** ([P-06](#p-06-mitgliedschafts-log)) and only to the certificate
+that the freshly loaded and checked list holds. Nothing is chosen beforehand.
 Only someone who has the root key can certify. An invitation certifies exactly one account:
 before the client uploads the certificate, it remembers invitation and account in the account state (and
 the bundle's fingerprint among the known bundles). In doing so it checks against the account state

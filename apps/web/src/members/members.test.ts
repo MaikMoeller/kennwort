@@ -148,6 +148,30 @@ describe("invite", () => {
     ).toBeUndefined();
   });
 
+  // #326: the names stand behind the # only; the server gets what it got before
+  it("names who invites and the company in the link's fragment, never to the server", async () => {
+    const c = await jonasCompany();
+    const named = await c.session.updateState(server(c, []).api, (state) => ({
+      ...state,
+      companyName: "Weber & Söhne",
+    }));
+    expect(named.ok).toBe(true);
+    const told: unknown[] = [];
+    const api = {
+      ...server(c, [ownerRow(c)]).api,
+      invite: async (...args: unknown[]) => {
+        told.push(args);
+        return { token: "einmal", expiresAt: 1 };
+      },
+    };
+    const invited = await invite(api, c.session, "Anna", "https://k.test", "Jonas Weber");
+    const url = new URL(invited?.link ?? "");
+    expect(readInvitation(url.hash)).toMatchObject({ by: "Jonas Weber", company: "Weber & Söhne" });
+    expect(decodeURIComponent(url.pathname + url.search)).not.toMatch(/Jonas|Weber/);
+    expect(told).toHaveLength(1);
+    expect(JSON.stringify(told)).not.toMatch(/Jonas|Weber/);
+  });
+
   it("writes the link in the documented form", () => {
     expect(
       invitationLink(
@@ -159,6 +183,29 @@ describe("invite", () => {
       ),
     ).toBe(
       "https://k.test/invite/AQEBAQEBAQEBAQEBAQEBAQ#token=t%26k&s=AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI&root=AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM",
+    );
+    expect(
+      invitationLink(
+        "https://k.test",
+        new Uint8Array(16).fill(1),
+        "t",
+        new Uint8Array(32).fill(2),
+        new Uint8Array(32).fill(3),
+        { by: "Jonas Weber", company: "Weber & Söhne" },
+      ),
+    ).toMatch(
+      /#token=t&by=Jonas%20Weber&company=Weber%20%26%20S%C3%B6hne&s=[\w-]{43}&root=[\w-]{43}$/,
+    );
+  });
+
+  // Mail and chat programs leave punctuation at the end out of a link: it belongs to the sentence
+  it("ends with letters and digits, also for a company with a dot at the end", () => {
+    const fingerprint = new Uint8Array(32).fill(255);
+    const company = "Sanitär Weber e. K.";
+    const id = new Uint8Array(16);
+    const secret = new Uint8Array(32);
+    expect(invitationLink("https://k.test", id, "t", secret, fingerprint, { company })).toMatch(
+      /[A-Za-z0-9]$/,
     );
   });
 });

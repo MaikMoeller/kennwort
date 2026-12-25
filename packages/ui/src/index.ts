@@ -13,6 +13,7 @@ export { Icon, type IconProps } from "./components/icon.tsx";
 export {
   Input,
   type InputProps,
+  PassphraseInput,
   SearchInput,
   TextArea,
   type TextAreaProps,

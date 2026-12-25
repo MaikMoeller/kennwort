@@ -59,6 +59,15 @@ export const candidates = (vault: Vault, people: MemberView[]) =>
       !vault.log.members.has(idKey(person.accountId)),
   );
 
+/** The certificate someone has now, or why they cannot be added: the list may be newer than the choice */
+export const certificateNow = (people: readonly MemberView[], accountId: Uint8Array) => {
+  const person = people.find((p) => idKey(p.accountId) === idKey(accountId));
+  if (!person || person.leftAt != null) return { ok: false, error: "left" } as const;
+  if (person.status !== "certified" || !person.certificate)
+    return { ok: false, error: "refused" } as const;
+  return { ok: true, value: person.certificate } as const;
+};
+
 export const mayManage = (vault: Vault) => vault.role === "manage";
 
 /** Signed times never go back (P-06): at least the newest entry's time */

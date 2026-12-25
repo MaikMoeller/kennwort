@@ -163,9 +163,24 @@ verwerfen?“ mit „Weiter bearbeiten“ (Fokus) und „Verwerfen“ in `--dang
 oben. Das Notfall-Blatt danach (Seite, Druck und PDF) nennt zuerst die Firma; nach einer Einladung oder über den
 Anmeldedienst erst, wenn ihre Richtlinie geprüft ist, bis dahin fehlt die Zeile.
 
+**Einladung annehmen**: Über der Passphrase stehen in `--muted` „Eingeladen von“ und „Firma“ aus dem Link, darunter
+„So steht es im Link, geprüft ist es nicht.“ Kein Häkchen, kein Schild, keine Farbe, die Vertrauen verspricht. Fehlt
+ein Name, fehlt seine Zeile; fehlen beide, fehlt die Fläche. Heißt die Firma laut Unterschrift anders als im Link, steht
+das als Fehler über dem Notfall-Blatt.
+
 **Entsperren**: Mit Maus steht der Cursor gleich im ersten leeren Feld (`createStartFocus`), am Handy nicht, sonst
 ginge die Tastatur auf. Ein Gerät ohne gemerktes Konto bietet „Mit Notfall-Blatt anmelden“ an, so heißt dann auch die
 Seite; „Anderes Konto“ steht nur dort, wo schon eins gemerkt ist. Ein leeres Feld nennt der Fehler beim Namen.
+
+**Passphrase eintippen** (`PassphraseInput`: Entsperren, Firma anlegen, Einladung annehmen, Passphrase zurücksetzen und
+ändern): Das Feld ist verdeckt, rechts daneben „{Feld} aufdecken“ mit `Eye`/`EyeOff` und `aria-pressed`; jedes Feld hat seinen
+eigenen Knopf. Beim Abschicken ist es wieder verdeckt. Aufgedeckt bleibt es dasselbe Feld für Passwortmanager, ohne
+Rechtschreibprüfung und Autokorrektur.
+
+**Fehler in den Konto-Formularen**: Geht es sicher um ein Feld, steht der Fehler unter diesem Feld (`error` an `Input`: Rand und
+Text in `--danger`, `aria-invalid`, `aria-describedby`) und der Cursor springt dorthin, erst beim Abschicken, nie beim
+Tippen. Kommen mehrere Felder in Frage („Konto-ID, Geräteschlüssel oder Passphrase stimmt nicht“) oder keins, steht er
+wie bisher oben auf der Karte. Es gibt immer nur einen Fehler.
 
 **Notfall-Blatt**: Konto-ID, Geräteschlüssel und Wiederherstellungsschlüssel, jeder mit einem Satz in
 `--muted-foreground` dazu, wofür man ihn braucht, zwischen Name und Wert. Darunter nebeneinander
@@ -211,7 +226,9 @@ weiter). Rail und Tab-Leiste markieren „Team“ auf beiden.
 gibt): je Zeile Name, „Eingeladen am … · gültig bis …“, „Link kopieren“ nur auf dem Gerät, das den
 Link noch hat, und „Zurücknehmen“. „Inhaber“ in der Rollen-Auswahl fragt mit einem Dialog nach
 (`sm`, nicht destruktiv: Hauptknopf „Zum Inhaber machen“); bis zur Antwort zeigt die Auswahl die
-bisherige Rolle. „Firmenschlüssel“ (Vergleichscode, „Neuen Firmenschlüssel anlegen“) ist das letzte Panel
+bisherige Rolle. Nach „Bestätigen“ (auch nach dem Code-Vergleich beim Anmeldedienst) fragt der Dialog „Tresore für {Name}“,
+wenn es gemeinsame Tresore gibt, die man verwaltet: je Tresor eine Auswahl, zuerst „Kein Zugriff“, dazu „Überspringen“
+und „Freigeben“ (gesperrt, bis etwas gewählt ist). Was scheitert, bleibt mit Namen und Rolle im Dialog stehen. „Firmenschlüssel“ (Vergleichscode, „Neuen Firmenschlüssel anlegen“) ist das letzte Panel
 der rechten Spalte und eingeklappt (`Disclosure`): Man braucht es selten, und nie beim Einladen.
 
 **Team → Tresore**: zweispaltig ohne Dialog für Mitglieder (links 264 px Liste der geteilten Tresore

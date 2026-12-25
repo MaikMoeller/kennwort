@@ -85,11 +85,19 @@ test.describe("an account", { tag: "@phone" }, () => {
     if (isMobile) await expect(field).not.toBeFocused();
     else await expect(field).toBeFocused();
     await field.fill("Pumpe Kessel Rohr Falsch");
+    // #326: shown while asked to, hidden again once sent; the error marks the field
+    await page.getByRole("button", { name: "Passphrase aufdecken" }).click();
+    await expect(field).toHaveAttribute("type", "text");
+    await expect(field).toHaveValue("Pumpe Kessel Rohr Falsch");
     await page.getByRole("button", { name: "Entsperren" }).click();
+    await expect(field).toHaveAttribute("type", "password");
     await expect(page.getByRole("alert")).toHaveText(
       "Die Passphrase stimmt nicht, oder deine Schlüssel wurden auf einem anderen Gerät erneuert.",
       { timeout: 20_000 },
     );
+    await expect(field).toHaveAttribute("aria-invalid", "true");
+    await expect(field).toBeFocused();
+    await axe(page);
     await page.getByLabel("Passphrase").fill(PASSPHRASE);
     await page.getByRole("button", { name: "Entsperren" }).click();
     await expect(heading(page, where)).toBeVisible({ timeout: 20_000 });

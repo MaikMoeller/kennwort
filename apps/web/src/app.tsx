@@ -124,7 +124,7 @@ const OpenedFrame = (props: {
         onLock={() => props.session.lock()}
         onLocale={props.onLocale}
         onAddDevice={() => props.nav.go("/link")}
-        members={membersPage(props, memberExits, invitationLinks)}
+        members={membersPage(props, memberExits, invitationLinks, store)}
         vaults={shownVaults}
         entries={allEntries}
         vaultName={vaultName}

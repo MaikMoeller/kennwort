@@ -35,7 +35,18 @@ const page = () => {
     flush();
     return root.querySelector('[role="alert"]')?.textContent;
   };
-  return { type, submit, setUp };
+  /** The label of the field that is marked as wrong, points to the error and has the focus */
+  const wrong = () => {
+    const marked = [...root.querySelectorAll<HTMLInputElement>('[aria-invalid="true"]')];
+    const [field] = marked;
+    const alert = root.querySelector('[role="alert"]');
+    if (marked.length !== 1 || !field || !alert?.id || document.activeElement !== field)
+      return undefined;
+    return field.getAttribute("aria-describedby")?.split(" ").includes(alert.id)
+      ? field.labels?.[0]?.textContent
+      : undefined;
+  };
+  return { type, submit, setUp, wrong };
 };
 
 const LONG = "Pumpe Kessel Rohr Ventil";
@@ -63,6 +74,30 @@ describe("SetupPage", () => {
       company: "Fliesen Krüger",
       owner: "Mia Krüger",
     });
+  });
+
+  // #326: the error stands at the field it is about, and the cursor goes there
+  it("marks the wrong field and puts the cursor there, also for what the server refuses", async () => {
+    const p = page();
+    await p.submit();
+    expect(p.wrong()).toBe("Einrichtungs-Code");
+    p.type(0, "weber-setup");
+    await p.submit();
+    expect(p.wrong()).toBe("Firmenname");
+    p.type(1, "Fliesen Krüger");
+    p.type(2, "Mia Krüger");
+    p.type(3, "Pumpe");
+    await p.submit();
+    expect(p.wrong()).toBe("Passphrase");
+    p.type(3, LONG);
+    await p.submit();
+    expect(p.wrong()).toBe("Passphrase wiederholen");
+    p.type(4, LONG);
+    await p.submit();
+    await Promise.resolve();
+    flush();
+    expect(p.setUp).toHaveBeenCalledOnce();
+    expect(p.wrong()).toBe("Einrichtungs-Code");
   });
 
   it("names the first wrong field from the top, invalid or empty", async () => {

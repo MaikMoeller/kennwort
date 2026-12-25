@@ -125,4 +125,17 @@ describe("PassphrasePage", () => {
     expect(alert()).toBe("Das hat nicht geklappt. Versuch es noch einmal.");
     expect(fields()).toHaveLength(3);
   });
+
+  // #326: the error at the field it is about
+  it("marks the current passphrase when it is wrong, else the new one", async () => {
+    const p = await page();
+    const label = () =>
+      p.root.querySelector<HTMLInputElement>('[aria-invalid="true"]')?.labels?.[0]?.textContent;
+    await p.submit("Falsche Worte hier drin", NEW);
+    expect(label()).toBe("Aktuelle Passphrase");
+    await p.submit(PASSPHRASE, PASSPHRASE);
+    expect(label()).toBe("Neue Passphrase");
+    await p.submit(PASSPHRASE, NEW, "anders");
+    expect(label()).toBe("Neue Passphrase wiederholen");
+  });
 });

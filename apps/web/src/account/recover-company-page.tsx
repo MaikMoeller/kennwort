@@ -16,7 +16,7 @@ import {
   type RecoveryPoll,
 } from "../recovery/recover-device.ts";
 import type { NewKeys, Session } from "../session/session.ts";
-import { Card, errorText, passphraseProblem } from "./form.tsx";
+import { Card, createFormError, passphraseProblem } from "./form.tsx";
 import { MadeKit } from "./kit.tsx";
 import { type PairDeps, POLL_MS } from "./pair-page.tsx";
 import { PassphraseFields } from "./setup-page.tsx";
@@ -62,7 +62,7 @@ export const RecoverCompanyPage = (props: {
   const [confirmed, setConfirmed] = createSignal<Confirmed>();
   const [passphrase, setPassphrase] = createSignal({ value: "", repeated: "" });
   const [keys, setKeys] = createSignal<NewKeys>();
-  const [error, setError] = createSignal<string>();
+  const errors = createFormError();
   const [busy, setBusy] = createSignal(false);
   // Plain variables beside the signals: a signal read right after its write gives the old value
   let finished = false;
@@ -78,13 +78,13 @@ export const RecoverCompanyPage = (props: {
     const current = pairing();
     // After the confirmation the server forgets the pairing: no more polling then
     const confirmedAlready = () => state().state === "confirmed";
-    if (!current || finished || error() || confirmedAlready()) return;
+    if (!current || finished || errors.card() || confirmedAlready()) return;
     const now = await pollRecovery(props.api, current);
     if (finished || confirmedAlready()) return;
-    if (now.state === "failed") return setError(m.recovery_device_failed());
+    if (now.state === "failed") return errors.say(m.recovery_device_failed());
     const shown = code();
     if (shown && now.state !== "waiting" && now.code !== shown)
-      return setError(m.recovery_device_failed());
+      return errors.say(m.recovery_device_failed());
     setState(now);
     take(now);
   };
@@ -92,7 +92,7 @@ export const RecoverCompanyPage = (props: {
     void announce(props.api).then((made) => {
       announced = made;
       if (made) setPairing(made);
-      else setError(m.error_unexpected());
+      else errors.say(m.error_unexpected());
     });
     const timer = setInterval(check, props.pollMs ?? POLL_MS);
     return () => {
@@ -107,16 +107,16 @@ export const RecoverCompanyPage = (props: {
   const submit = async (event: SubmitEvent, now: Confirmed) => {
     event.preventDefault();
     const problem = passphraseProblem(passphrase().value, passphrase().repeated);
-    if (problem) return setError(errorText(problem));
+    if (problem) return errors.fail(problem);
     setBusy(true);
     const deps = { api: props.api, ...(props.derive ? { derive: props.derive } : {}) };
     const result = await finishRecovery(deps, now.content, now.token, passphrase().value);
     setBusy(false);
     if (!result.ok)
-      return setError(
+      return errors.say(
         result.error === "uncertified" ? m.recovery_device_untrusted() : m.recovery_device_failed(),
       );
-    setError(undefined);
+    errors.clear();
     props.session.adopt(result.value.opened, result.value.keys.secretKey);
     setKeys(result.value.keys);
   };
@@ -125,7 +125,7 @@ export const RecoverCompanyPage = (props: {
     <Show
       when={keys()}
       fallback={
-        <Card title={m.recovery_device_title()} error={error()}>
+        <Card title={m.recovery_device_title()} error={errors.card()}>
           <Switch>
             <Match when={confirmed()}>
               {(now) => (
@@ -134,6 +134,7 @@ export const RecoverCompanyPage = (props: {
                   <form class="grid gap-4" onSubmit={(event) => submit(event, now())}>
                     <PassphraseFields
                       fresh
+                      errors={errors}
                       onInput={(value, repeated) => setPassphrase({ value, repeated })}
                     />
                     <Button type="submit" variant="primary" disabled={busy()}>

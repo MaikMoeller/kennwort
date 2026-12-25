@@ -51,20 +51,22 @@ export const RenewedDialog = (props: {
  */
 export const createRenewedCheck = (
   deps: { api: MembersDeps; session: Session; exits?: MemberExits | undefined },
-  act: (work: () => Promise<string | undefined>) => Promise<void>,
+  act: (work: () => Promise<string | undefined>) => Promise<boolean>,
+  /** After someone new was confirmed (K-604), not after renewed keys: what they may open (#326) */
+  onEnrolled: (accountId: Uint8Array) => Promise<void>,
 ) => {
   const [checking, ask] = createSignal<MemberView>();
   const [busy, setBusy] = createSignal(false);
-  const confirm = (
+  const confirm = async (
     view: MemberView,
     me: MemberView | undefined,
     name?: string,
     views: readonly MemberView[] = [],
-  ) =>
-    act(async () => {
+  ) => {
+    const enrolled = view.status === "enrolled";
+    const confirmed = await act(async () => {
       setBusy(true);
       const company = me?.certificate?.companyId;
-      const enrolled = view.status === "enrolled";
       const done = enrolled
         ? await confirmEnrolled(deps.api, deps.session, view, company, name, views)
         : await confirmRenewed(deps.api, deps.session, view, company);
@@ -74,6 +76,8 @@ export const createRenewedCheck = (
       await deps.exits?.onLeft();
       return undefined;
     });
+    if (confirmed && enrolled) await onEnrolled(view.accountId);
+  };
   return { checking, ask, busy, confirm };
 };
 

@@ -8,7 +8,7 @@ import {
   renameVaultTo,
 } from "@kennwort/client/vaults/vault-life.ts";
 import type { Loaded, Vault } from "@kennwort/client/vaults/vaults.ts";
-import { type Certificate, idKey, type MemberView, type VaultRole } from "@kennwort/core";
+import { type Certificate, idKey, type VaultRole } from "@kennwort/core";
 import { m } from "@kennwort/ui";
 import { dateText } from "./day.ts";
 import type { DialogApi, Outcome } from "./dialog-state.ts";
@@ -16,6 +16,7 @@ import type { ExitError, Exits } from "./exit.ts";
 import { type AddCandidate, firstNameOf } from "./vault-access.ts";
 import {
   addToVault,
+  certificateNow,
   changeVaultUntil,
   declineRequest,
   grantRequest,
@@ -61,15 +62,6 @@ const lifeActions = (deps: VaultActionsDeps) => ({
     return undefined;
   },
 });
-
-/** The certificate someone has now, or why they cannot be added: the list may be newer than the choice */
-const certificateNow = (people: readonly MemberView[], accountId: Uint8Array) => {
-  const person = people.find((p) => idKey(p.accountId) === idKey(accountId));
-  if (!person || person.leftAt != null) return { ok: false, error: "left" } as const;
-  if (person.status !== "certified" || !person.certificate)
-    return { ok: false, error: "refused" } as const;
-  return { ok: true, value: person.certificate } as const;
-};
 
 /** Adding people and changing a member's role, time limit or membership */
 const memberActions = (deps: VaultActionsDeps) => ({

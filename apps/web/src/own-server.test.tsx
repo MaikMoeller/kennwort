@@ -89,7 +89,7 @@ it("a one-time link leads to the server", () => {
 it("an invitation leads to the server", async () => {
   setOwnServer(SERVER);
   type Args = Parameters<typeof membersPage>;
-  const page = membersPage({} as Args[0], {} as Args[1], {} as Args[2]);
+  const page = membersPage({} as Args[0], {} as Args[1], {} as Args[2], {} as Args[3]);
   const root = mount(page);
   await vi.waitFor(() => expect(root.textContent).toBe(SERVER));
 });

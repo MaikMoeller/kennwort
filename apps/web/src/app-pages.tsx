@@ -119,9 +119,17 @@ export const exportPage = (deps: ExportPageDeps, files: ExportPageDeps["files"])
   <ExportPage deps={{ ...deps, files }} />
 );
 
-/** The members of the company, with the links of the invitations made since unlocking (P-08) */
+/**
+ * The members of the company, with the links of the invitations made since unlocking (P-08) and the
+ * vaults to offer someone just confirmed (#326)
+ */
 export const membersPage =
-  (props: { api: MembersApi; session: Session }, exits: MemberExits, links: InvitationLinks) =>
+  (
+    props: { api: MembersApi & VaultDeps; session: Session },
+    exits: MemberExits,
+    links: InvitationLinks,
+    store: VaultStore,
+  ) =>
   () => (
     <MembersPage
       session={props.session}
@@ -129,6 +137,7 @@ export const membersPage =
       origin={ownServer()}
       exits={exits}
       links={links}
+      vaults={{ api: props.api, store }}
     />
   );
 

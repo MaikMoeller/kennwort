@@ -3,11 +3,11 @@
  * rule of every new passphrase (passphrase-rule.ts), then what stays and what the other devices do.
  */
 import type { Derive } from "@kennwort/core";
-import { Button, Input, m, pageClass } from "@kennwort/ui";
+import { Button, m, PassphraseInput, pageClass } from "@kennwort/ui";
 import { createSignal, Show } from "solid-js";
 import type { Navigation } from "../navigation.ts";
 import type { Session } from "../session/session.ts";
-import { errorText, passphraseProblem } from "./form.tsx";
+import { createFormError, errorText, passphraseProblem } from "./form.tsx";
 import { type ChangeError, changeOwnPassphrase, type PassphraseApi } from "./passphrase-change.ts";
 import { PassphraseFields } from "./setup-page.tsx";
 
@@ -33,20 +33,25 @@ export const PassphrasePage = (props: {
 }) => {
   const [current, setCurrent] = createSignal("");
   const [next, setNext] = createSignal({ value: "", repeated: "" });
-  const [error, setError] = createSignal<string>();
+  const errors = createFormError();
   const [busy, setBusy] = createSignal(false);
   const [done, setDone] = createSignal(false);
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
     const passphrases = { current: current(), next: next().value };
     const problem = passphraseProblem(passphrases.next, next().repeated);
-    if (problem) return setError(errorText(problem));
-    if (passphrases.next === passphrases.current) return setError(m.passphrase_change_same());
+    if (problem) return errors.fail(problem);
+    if (passphrases.next === passphrases.current)
+      return errors.say(m.passphrase_change_same(), "passphrase");
     setBusy(true);
-    setError(undefined);
+    errors.clear();
     const changed = await changeOwnPassphrase(props.api, props.session, passphrases, props.derive);
     setBusy(false);
-    if (!changed.ok) return setError(changeErrorText(changed.error));
+    if (!changed.ok)
+      return errors.say(
+        changeErrorText(changed.error),
+        changed.error === "wrong-passphrase" ? "current" : undefined,
+      );
     setCurrent("");
     setNext({ value: "", repeated: "" });
     setDone(true);
@@ -62,24 +67,25 @@ export const PassphrasePage = (props: {
           fallback={
             <>
               <p class="text-muted-foreground">{m.passphrase_change_intro()}</p>
-              <Show when={error()}>
+              <Show when={errors.card()}>
                 <p
                   role="alert"
                   class="rounded-lg border border-danger px-3 py-2 text-[13px] text-danger"
                 >
-                  {error()}
+                  {errors.card()}
                 </p>
               </Show>
               <form class="grid gap-4" onSubmit={submit}>
-                <Input
+                <PassphraseInput
                   label={m.passphrase_current()}
-                  type="password"
+                  error={errors.at("current")}
                   autocomplete="current-password"
                   value={current()}
                   onInput={(event) => setCurrent(event.currentTarget.value)}
                 />
                 <PassphraseFields
                   fresh
+                  errors={errors}
                   onInput={(value, repeated) => setNext({ value, repeated })}
                 />
                 <Button type="submit" variant="primary" class="h-11 w-fit md:h-8" disabled={busy()}>
