@@ -1,4 +1,4 @@
-import type { EntryContent } from "@kennwort/core";
+import { attachFile, type EntryContent } from "@kennwort/core";
 import { setLocale } from "@kennwort/ui";
 import { beforeEach, describe, expect, it } from "vitest";
 import { contentOf, inputOf, newInput, withType } from "./entry-input.ts";
@@ -21,6 +21,25 @@ describe("review: entry input", () => {
     };
     const saved = contentOf(inputOf(stored), stored);
     expect(saved.fields.map((f) => [f.id, f.value])).toContainEqual(["x-1", "Seriennummer 4711"]);
+  });
+
+  it("keeps an attachment it knows nothing of when an entry is changed (#195, P-29)", () => {
+    const place = { vaultId: new Uint8Array(16), entryId: new Uint8Array(16) };
+    const file = { name: "Zertifikat.p12", type: "", bytes: new Uint8Array(3) };
+    const attached = attachFile(file, place);
+    if (!attached.ok) throw new Error(attached.error);
+    const { field } = attached.value;
+    const stored: EntryContent = {
+      type: "login",
+      title: "Router",
+      fields: [field],
+      tags: [],
+      favorite: false,
+      history: [],
+    };
+    const saved = contentOf({ ...inputOf(stored), title: "Router Lager" }, stored);
+    expect(saved.title).toBe("Router Lager");
+    expect(saved.fields).toContainEqual(field);
   });
 
   it("does not duplicate a field when a new entry's type changes there and back", () => {

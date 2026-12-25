@@ -1,4 +1,4 @@
-import type { EntryContent } from "@kennwort/core";
+import { attachFile, type EntryContent } from "@kennwort/core";
 import { setLocale } from "@kennwort/ui";
 import { afterEach, describe, expect, it } from "vitest";
 import { newLogin, withPassword } from "./contents.ts";
@@ -49,6 +49,16 @@ describe("the content the save prompt writes", () => {
     favorite: true,
     history: [],
   };
+
+  it("keeps an attachment it knows nothing of (#195, P-29)", () => {
+    const place = { vaultId: new Uint8Array(16), entryId: new Uint8Array(16) };
+    const file = { name: "Zertifikat.p12", type: "", bytes: new Uint8Array(3) };
+    const attached = attachFile(file, place);
+    if (!attached.ok) throw new Error(attached.error);
+    const { field } = attached.value;
+    const content = { ...stored, fields: [...stored.fields, field] };
+    expect(withPassword(content, "Kupfer-Rohr-18!", 0).fields).toContainEqual(field);
+  });
 
   it("replaces the password and puts the old one into the history", () => {
     expect(withPassword(stored, "Kupfer-Rohr-18!", 1_700_000_000_500)).toEqual({

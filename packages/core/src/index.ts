@@ -257,6 +257,13 @@ export { isRangePrefix, parseRange } from "./leaks/range.ts";
 export * from "./links/index.ts";
 export * from "./membership/index.ts";
 export * from "./notifications/index.ts";
+export {
+  type Attachment,
+  attachFile,
+  isAttachment,
+  MAX_ATTACHMENT_SIZE,
+  readAttachment,
+} from "./sync/attachment.ts";
 export { bytes, bytesUpTo, encodeBytes, MAX_FIELD_BYTES } from "./sync/bytes.ts";
 export {
   ChangeMark,

@@ -169,3 +169,41 @@ describe("Zum Ändern: expiring entries", () => {
     expect(shownEntry?.subtitle).toBe("");
   });
 });
+
+describe("an attached file (#195, P-29)", () => {
+  // Someone changed the field's kind in a client from before attachments
+  const file = (kind: "secret" | "text") => ({
+    id: "attachment:Zm9v",
+    name: "Vertrag.pdf",
+    value: '{"version":1,"key":"geheim"}',
+    kind,
+  });
+  const entryWith = (kind: "secret" | "text") =>
+    shown({
+      idText: "a",
+      vaultIdText: "b",
+      role: "edit",
+      version: 1,
+      content: {
+        type: "note",
+        title: "Vertrag",
+        fields: [file(kind)],
+        tags: [],
+        favorite: false,
+        history: [],
+      },
+    });
+
+  it("is no password to check, and never the line under the title", () => {
+    expect(checkedPasswords(entryWith("secret"))).toEqual([]);
+    for (const kind of ["secret", "text"] as const) {
+      const entry = entryWith(kind);
+      expect([entry.subtitle, entry.username, entry.password, entry.website]).toEqual([
+        "",
+        "",
+        "",
+        "",
+      ]);
+    }
+  });
+});

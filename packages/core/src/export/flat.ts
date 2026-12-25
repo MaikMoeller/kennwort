@@ -3,9 +3,11 @@
  * and notes in their own columns, every other field as a named extra one. CSV and KDBX know no
  * entry types, so a card's number or a key's passphrase becomes such an extra field. The template
  * fields are found by their fixed IDs (import/entry.ts, apps/web's entry-types.ts); a second link
- * is `website-2` and so on, as the import writes it.
+ * is `website-2` and so on, as the import writes it. An attached file stays out, as its field holds
+ * its key and not the file (P-29).
  */
 import { EXPIRES_FIELD, isDay } from "../expiry.ts";
+import { isAttachment } from "../sync/attachment.ts";
 import type { ExportedEntry } from "./payload.ts";
 
 export type FlatField = { name: string; value: string; secret: boolean };
@@ -42,7 +44,7 @@ const flatField = (field: ExportedEntry["fields"][number]): FlatField => ({
 });
 
 export const flatEntry = (entry: ExportedEntry): FlatEntry => {
-  const filled = entry.fields.filter((field) => field.value !== "");
+  const filled = entry.fields.filter((field) => field.value !== "" && !isAttachment(field));
   const first = (id: string) => filled.find((field) => field.id === id);
   // Only the first field with a main ID goes into its column; a second one stays an extra field
   const mains = new Set([...MAIN].map((id) => first(id)));

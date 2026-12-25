@@ -6,6 +6,7 @@
  */
 import { z } from "zod";
 import { err, ok, type Result } from "../result.ts";
+import { isAttachment } from "../sync/attachment.ts";
 import type { FieldKind } from "../sync/content.ts";
 
 export const LINK_TITLE_MAX = 200;
@@ -31,19 +32,21 @@ export type LinkContent = z.infer<typeof LinkContent>;
 export type LinkSource = {
   type?: string;
   title: string;
-  fields: readonly { label: string; value: string; kind: z.infer<typeof FieldKind> }[];
+  fields: readonly { id: string; label: string; value: string; kind: z.infer<typeof FieldKind> }[];
 };
 
 /**
  * The fields of an entry that go into a link: every one with a value, except a TOTP seed, which
  * would give an outsider the second factor for good. Of a passkey nothing goes: its private key
- * would let them sign in as the account for good (only the encrypted export carries passkeys)
+ * would let them sign in as the account for good (only the encrypted export carries passkeys).
+ * Nor an attached file, whose field holds its key (P-29)
  */
 export const linkContentOfEntry = (entry: LinkSource): LinkContent => ({
   version: 1,
   title: entry.title,
   fields: entry.fields
     .filter(() => entry.type !== "passkey")
+    .filter((field) => !isAttachment(field))
     .filter((field) => field.value !== "" && field.kind !== "totp")
     .map((field) => ({ label: field.label, value: field.value, secret: field.kind === "secret" })),
 });

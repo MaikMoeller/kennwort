@@ -3,6 +3,7 @@
  * is not secret, without regard to case or accents, so "buro" finds "Büro". Secret values and TOTP
  * keys are never searched: typing a password must not show which entry holds it.
  */
+import { isAttachment } from "@kennwort/core";
 import type { ShownEntry } from "./entries/entries.ts";
 import { typeLabel } from "./entries/entry-types.ts";
 
@@ -19,7 +20,7 @@ export const searchedTexts = (entry: ShownEntry): string[] => [
   entry.title,
   typeLabel(entry.type),
   ...entry.tags,
-  ...entry.fields.filter((f) => SEARCHED.has(f.kind)).map((f) => f.value),
+  ...entry.fields.filter((f) => SEARCHED.has(f.kind) && !isAttachment(f)).map((f) => f.value),
 ];
 
 export const matchesSearch = (entry: ShownEntry, search: string) => {

@@ -51,6 +51,18 @@ describe("search over everything", () => {
       expect(matchesSearch(entry, text), text).toBe(true);
   });
 
+  it("never finds an entry by an attached file's key, whatever kind the field claims (P-29)", () => {
+    const { fields } = entry;
+    const key = {
+      id: "attachment:x",
+      label: "Vertrag.pdf",
+      name: "Vertrag.pdf",
+      value: "Dateikey",
+      kind: "text" as const,
+    };
+    expect(matchesSearch({ ...entry, fields: [...fields, key] }, "Dateikey")).toBe(false);
+  });
+
   it("never finds an entry by a secret, a TOTP key, an earlier password or an unknown kind", () => {
     for (const text of ["Heizung", "JBSWY3DP", "alt-Passwort", "geheimnis", "Kunden"])
       expect(matchesSearch(entry, text), text).toBe(false);
