@@ -60,6 +60,18 @@ describe("linkContentOfEntry", () => {
     expect(linkContentOfEntry(passkey).fields).toEqual([]);
   });
 
+  it("takes no attached file, whose field holds the file's key (P-29)", () => {
+    const { fields } = linkContentOfEntry({
+      type: "login",
+      title: "Fernwartung",
+      fields: [
+        { id: "username", label: "Benutzername", value: "jonas", kind: "text" },
+        { id: "attachment:1", label: "zugang.pem", value: "the file's key", kind: "secret" },
+      ],
+    });
+    expect(fields).toEqual([{ label: "Benutzername", value: "jonas", secret: false }]);
+  });
+
   it("carries nothing of the vault: no tags, favorite, history or IDs", () => {
     const text = new TextDecoder().decode(encodeLinkContent(linkContentOfEntry(wlan)));
     for (const absent of ['Baustelle"]', "favorite", "history", "alt", "ssid", "JBSWY3DP"])

@@ -152,8 +152,8 @@ export type AuditCheck = {
 export type AuditPartCheck = Omit<AuditCheck, "remembered"> & {
   /**
    * The key an actor signs with now and since when (ms), by its confirmed certificates. A signature
-   * that fits no known key is then reported as unchecked, not as forged: evidence.ts tells which of
-   * them are forged. Left out, every such signature counts as forged
+   * that fits no known key is then no problem of the chain: stretch.ts lists such lines as
+   * unchecked, and evidence.ts tells which are forged. Left out, every one counts as forged
    */
   currentOf?: (actor: string) => AuditKey | undefined;
   /**
@@ -191,14 +191,15 @@ const checkEvent = (
   index: number,
   prevHash: Uint8Array,
   check: AuditPartCheck,
-): AuditProblem | "unchecked" | undefined => {
+): AuditProblem | undefined => {
   if (![event.companyId, event.actor, event.subject].every(isCanonical)) return "malformed";
   if (event.companyId !== check.companyId) return "wrong-company";
   if (event.seq !== index) return "gap";
   if (!constantTimeEqual(event.prevHash, prevHash)) return "broken-chain";
   if (!constantTimeEqual(event.hash, auditHash(prevHash, event))) return "changed";
   if (!isClientAction(event.action) || signerOf(event, check)) return undefined;
-  return check.currentOf ? "unchecked" : "bad-signature";
+  // With `currentOf`, stretch.ts names this line as one nobody can check
+  return check.currentOf ? undefined : "bad-signature";
 };
 
 export type AuditFailure = { problem: AuditProblem; seq: number };
@@ -207,22 +208,18 @@ const failed = (problem: AuditProblem, seq: number) => ({
   error: { problem, seq },
 });
 
-/** What a check of some lines found: the first problem, and the signed lines nobody can check */
-export type AuditPartResult = { unchecked: number[]; problem?: AuditFailure };
-
+/** The first problem of these lines, if any */
 const checkLines = (
   events: readonly AuditEvent[],
   check: AuditPartCheck,
   start: { seq: number; prevHash: Uint8Array },
-): AuditPartResult => {
-  const unchecked: number[] = [];
+): AuditFailure | undefined => {
   for (const [index, event] of events.entries()) {
     const seq = start.seq + index;
     const problem = checkEvent(event, seq, events[index - 1]?.hash ?? start.prevHash, check);
-    if (problem === "unchecked") unchecked.push(seq);
-    else if (problem) return { unchecked, problem: { problem, seq } };
+    if (problem) return { problem, seq };
   }
-  return { unchecked };
+  return undefined;
 };
 
 /**
@@ -232,9 +229,9 @@ const checkLines = (
 export const verifyAuditPart = (
   events: readonly AuditEvent[],
   check: AuditPartCheck,
-): AuditPartResult => {
+): AuditFailure | undefined => {
   const [first] = events;
-  if (!first) return { unchecked: [] };
+  if (!first) return undefined;
   const prevHash = first.seq === 0 ? AUDIT_GENESIS : first.prevHash;
   return checkLines(events, check, { seq: first.seq, prevHash });
 };
@@ -256,7 +253,7 @@ export const verifyAudit = (
   events: readonly AuditEvent[],
   check: AuditCheck,
 ): { ok: true; value: AuditHead } | { ok: false; error: AuditFailure } => {
-  const { problem } = checkLines(events, check, { seq: 0, prevHash: AUDIT_GENESIS });
+  const problem = checkLines(events, check, { seq: 0, prevHash: AUDIT_GENESIS });
   const replay = firstReplay(problem ? events.slice(0, problem.seq) : events);
   if (replay !== undefined) return failed("replayed", replay);
   if (problem) return { ok: false, error: problem };

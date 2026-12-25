@@ -218,7 +218,7 @@ describe("signatures nobody can check", () => {
   });
 
   it("checks no lines as fine", () => {
-    expect(verifyAuditPart([], check)).toEqual({ unchecked: [] });
+    expect(verifyAuditPart([], check)).toBeUndefined();
   });
 });
 
