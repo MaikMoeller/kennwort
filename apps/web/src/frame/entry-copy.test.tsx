@@ -88,15 +88,9 @@ const listed = (first: ShownEntry[], device: "touch" | "mouse" | "narrow" = "tou
   flush();
   const buttons = () => [...root.querySelectorAll<HTMLButtonElement>('[role="toolbar"] button')];
   const names = () => buttons().map((b) => b.getAttribute("aria-label"));
-  /** The mouse on a row; there is no layout here, so the test says where the rows lie */
+  /** The mouse on a row */
   const point = (at: number) => {
     const option = root.querySelectorAll<HTMLElement>('[role="option"]')[at] as HTMLElement;
-    const box = option.closest(".relative") as HTMLElement;
-    Object.defineProperty(option, "offsetTop", { value: 4 + at * 54 });
-    Object.defineProperty(box, "offsetHeight", {
-      value: 54 * first.length + 6,
-      configurable: true,
-    });
     option.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, pointerType: "mouse" }));
     flush();
   };

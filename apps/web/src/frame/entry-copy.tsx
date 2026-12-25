@@ -26,6 +26,7 @@ import { Copy, KeyRound, User } from "@kennwort/ui/icons";
 import { createEffect, createMemo, createSignal, For, flush, onSettled, Show } from "solid-js";
 
 type CopyField = "username" | "password";
+type CopyRow = { entry: ShownEntry; at: number };
 type Place = { id: string | undefined; field: CopyField };
 
 const fields = {
@@ -43,6 +44,12 @@ const rowClass = "absolute inset-x-1 top-[calc(0.25rem+var(--at)*(var(--row)+0.1
 const MOUSE = "(width >= 48rem) and (hover: hover)";
 /** From xl the list has room for both buttons beside a title */
 const ROOM_FOR_BOTH = "(width >= 80rem) and (hover: hover)";
+
+/** An option says its place in the list, a row of buttons the number of the one it lies on */
+const rowNumber = (row: HTMLElement) =>
+  row.getAttribute("role") === "option"
+    ? Number(row.getAttribute("aria-posinset")) - 1
+    : Number(row.style.getPropertyValue("--at"));
 
 const createMedia = (media: string) => {
   const query = matchMedia(media);
@@ -109,12 +116,14 @@ const CopyBar = (props: {
   // Where Tab arrives: where the focus was last, and after another entry opened, there
   const [last, setLast] = createSignal((): Place => ({ id: props.selected, field: "password" }));
   const stop = createMemo(() => stopAt(props.entries, props.offered, last()));
-  // The stop comes first and so keeps its place, and with it the focus, whatever scrolls by
-  const rows = createMemo(() => {
+  // The stop comes first and so keeps its place, and with it the focus, whatever scrolls by. A row
+  // that stays is the same object, so its buttons are not set again with every step
+  const rows = createMemo((before: CopyRow[] = []) => {
     const at = props.entries.findIndex((e) => e.id === stop().id);
     return [at, ...props.shown.filter((i) => i !== at)].flatMap((i) => {
       const entry = props.entries[i];
-      return entry ? [{ entry, at: i }] : [];
+      if (!entry) return [];
+      return [before.find((row) => row.at === i && row.entry === entry) ?? { entry, at: i }];
     });
   });
   const onKeyDown = (
@@ -282,8 +291,7 @@ export const CopyList = (props: {
         if (event.pointerType === "touch") return;
         const target = event.target as Element;
         const row = target.closest<HTMLElement>('[role="option"], [role="toolbar"] > div');
-        const height = event.currentTarget.offsetHeight / props.entries.length;
-        setActive(row ? Math.round(row.offsetTop / height) : undefined);
+        setActive(row ? rowNumber(row) : undefined);
         setOnButton(target.closest('[role="toolbar"]') !== null);
       }}
       onPointerLeave={() => setActive(undefined)}
@@ -301,6 +309,7 @@ export const CopyList = (props: {
         selected={props.selected}
         onSelect={props.onOpen}
         items={props.items}
+        near={{ from: view.from(), to: view.to() }}
         // The room for the buttons is always free, so nothing moves when they show
         optionClass={cn("h-(--row)", mouse() ? (roomForBoth() ? "pr-17.5" : "pr-10.5") : "pr-13.5")}
       />
