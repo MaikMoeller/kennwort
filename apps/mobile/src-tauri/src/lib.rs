@@ -15,6 +15,7 @@ mod bridge;
 mod clipboard;
 #[cfg(feature = "shell")]
 mod commands;
+mod links;
 mod live;
 mod server;
 
@@ -27,6 +28,7 @@ pub fn run() {
     .plugin(clipboard::init())
     .plugin(autofill::init())
     .plugin(biometric::init())
+    .plugin(links::shell::init())
     .invoke_handler(tauri::generate_handler![
       autofill::autofill_pending,
       autofill::autofill_respond,
@@ -40,7 +42,8 @@ pub fn run() {
       commands::server_set,
       commands::server_fetch,
       commands::server_stream,
-      commands::server_stream_close
+      commands::server_stream_close,
+      links::shell::open_link
     ])
     .run(tauri::generate_context!())
     .expect("error while running Kennwort");

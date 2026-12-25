@@ -85,6 +85,9 @@ to and from the addresses for files. You attach them with the phone's own picker
 look at images and text. **Saving a file on the phone** the app does not offer: its interface has no way to
 hand a file to the phone, and building one is a step of its own. Use the web app in the browser for that.
 
+**Websites** of your entries open in the phone's browser (Android; not yet tried on a real phone). The app itself
+shows only its own pages.
+
 Not in the app yet: sign-in through your company's identity provider (OIDC). On the
 iPhone the connection is still missing entirely; it comes with the build on the Mac.
 

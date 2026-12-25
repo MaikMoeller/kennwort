@@ -16,6 +16,7 @@ import { nativeBiometric } from "./biometric-native.ts";
 import { type BiometricViews, biometricViews } from "./biometric-views.tsx";
 import { appServer, type Invoke, nativeSend, tauriInvoke } from "./native-send.ts";
 import { type Channels, nativeStream, tauriChannels } from "./native-stream.ts";
+import { openLinksOutside } from "./open-links.ts";
 import { ServerSetup } from "./server-setup.tsx";
 
 /** The app's fetch for one origin: the webview's checks first, then Rust's; live streams too */
@@ -50,6 +51,7 @@ export const startInApp = async (
 ) => {
   // Outside the Tauri shell nothing can reach a server: no IPC, and connect-src is 'self'
   if (!invoke) return;
+  openLinksOutside(invoke);
   const app = inApp(invoke);
   const server = appServer(invoke);
   const stored = await server.stored();
