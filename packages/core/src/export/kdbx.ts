@@ -8,6 +8,11 @@
  *
  *   file = signatures ‖ version 4.0 ‖ header fields ‖ SHA-256(header) ‖ HMAC(header)
  *          ‖ HMAC blocks of ChaCha20(inner header ‖ XML)
+ *
+ * Attached files (#195) lie in the inner header one after the other, each behind a byte of flags
+ * (writeAttachments: 0x01, protected in memory), and the entries name them by their place there. So
+ * the whole database is in memory at once, several times over: KDBX_EXPORT_LIMITS is much less than
+ * Kennwort's own export takes.
  */
 import {
   KDBX_HEADER_INDEX,
@@ -35,7 +40,20 @@ export const KDBX_EXPORT_ARGON2: KdbxArgon2Cost = Object.freeze({
   parallelism: 1,
 });
 
-export type KdbxWriteOptions = { argon2: KdbxArgon2Cost; random: Random };
+/** A file and the entry it belongs to, by its place in the vaults; one name for each in an entry */
+export type KdbxFile = { vault: number; entry: number; name: string; bytes: Uint8Array };
+export type KdbxWriteOptions = {
+  argon2: KdbxArgon2Cost;
+  random: Random;
+  files?: readonly KdbxFile[];
+};
+
+/** Leaves room for the entries in what the import unpacks (KDBX_LIMITS, 64 MiB) */
+export const KDBX_EXPORT_LIMITS = Object.freeze({ bytes: 48 * 1024 * 1024, files: 10_000 });
+/** Whether files of these sizes fit into one database */
+export const fitsKdbx = (sizes: readonly number[]) =>
+  sizes.length <= KDBX_EXPORT_LIMITS.files &&
+  sizes.reduce((sum, size) => sum + size, 0) <= KDBX_EXPORT_LIMITS.bytes;
 
 const u32 = (value: number) => {
   const bytes = new Uint8Array(4);
@@ -98,9 +116,9 @@ export const hmacBlocks = (data: Uint8Array, hmacKey: Uint8Array): Uint8Array =>
   const blocks: Uint8Array[] = [];
   for (let at = 0, index = 0; ; at += BLOCK_SIZE, index++) {
     const chunk = data.subarray(at, at + BLOCK_SIZE);
-    const sizeAndData = joinBytes([u32(chunk.length), chunk]);
-    const mac = kdbxBlockMac(hmacKey, BigInt(index), joinBytes([u64(index), sizeAndData]));
-    blocks.push(mac, sizeAndData);
+    const size = u32(chunk.length);
+    const mac = kdbxBlockMac(hmacKey, BigInt(index), joinBytes([u64(index), size, chunk]));
+    blocks.push(mac, size, chunk);
     if (chunk.length === 0) return joinBytes(blocks);
   }
 };
@@ -108,9 +126,35 @@ export const hmacBlocks = (data: Uint8Array, hmacKey: Uint8Array): Uint8Array =>
 /** KeePass2::ProtectedStreamAlgo ChaCha20, the inner stream the reader knows by the same ID */
 const CHACHA20_STREAM = 3;
 
-/** The inner header: ChaCha20 as the stream for protected values, its key, the end field */
-const innerHeader = (streamKey: Uint8Array) =>
-  joinBytes([field(1, u32(CHACHA20_STREAM)), field(2, streamKey), field(0, new Uint8Array())]);
+/**
+ * The inner header in parts: ChaCha20 as the stream for protected values, its key, the attached
+ * files (each a copy less than as fields of their own), the end field
+ */
+const innerHeader = (streamKey: Uint8Array, files: readonly KdbxFile[]) => [
+  field(1, u32(CHACHA20_STREAM)),
+  field(2, streamKey),
+  ...files.flatMap(({ bytes }) => [
+    Uint8Array.of(3),
+    u32(1 + bytes.length),
+    Uint8Array.of(1),
+    bytes,
+  ]),
+  field(0, new Uint8Array()),
+];
+
+/** The vaults as groups, each entry with the files that belong to it */
+const groupsOf = (vaults: readonly ExportVault[], files: readonly KdbxFile[]) => {
+  const byEntry = Map.groupBy(
+    files.map(({ vault, entry, name }, ref) => ({ at: `${vault}/${entry}`, name, ref })),
+    (file) => file.at,
+  );
+  return vaults.map((vault, v) => ({
+    name: vault.name,
+    entries: vault.entries.flatMap((entry, e) =>
+      flatCarries(entry) ? [{ ...flatEntry(entry), files: byEntry.get(`${v}/${e}`) }] : [],
+    ),
+  }));
+};
 
 /**
  * The vaults as a KDBX 4 database under the password, one group per vault. `now` in Unix seconds
@@ -120,7 +164,7 @@ export const writeKdbx = async (
   vaults: readonly ExportVault[],
   password: string,
   now: number,
-  { argon2, random }: KdbxWriteOptions,
+  { argon2, random, files = [] }: KdbxWriteOptions,
 ): Promise<Uint8Array> => {
   if (password === "") throw new RangeError("export password must not be empty");
   const kdf: KdbxArgon2 = { kind: "argon2id", salt: random(32), version: 0x13, ...argon2 };
@@ -128,23 +172,16 @@ export const writeKdbx = async (
   const iv = random(12);
   const streamKey = random(64);
   const head = header(masterSeed, iv, kdf);
-  const groups = vaults.map((v) => ({
-    name: v.name,
-    entries: v.entries.filter(flatCarries).map(flatEntry),
-  }));
-  const xml = protectXml(kdbxXml(groups, random, now), (length) =>
+  const xml = protectXml(kdbxXml(groupsOf(vaults, files), random, now), (length) =>
     kdbxInnerKeystream(INNER_STREAMS[CHACHA20_STREAM] as KdbxInnerStream, streamKey, length),
   );
   const transformed = await kdbxTransformKey(kdbxCompositeKey([kdbxPasswordPart(password)]), kdf);
   // Only parameters noble refuses fail, and these are the export's own
   if (!transformed.ok) throw new RangeError("Argon2 parameters out of range");
   const keys = kdbxKeys(masterSeed, transformed.value);
-  const payload = kdbxEncrypt(
-    "chacha20",
-    keys.cipherKey,
-    iv,
-    joinBytes([innerHeader(streamKey), xml]),
-  );
+  const plain = joinBytes([...innerHeader(streamKey, files), xml]);
+  const payload = kdbxEncrypt("chacha20", keys.cipherKey, iv, plain);
+  plain.fill(0);
   return joinBytes([
     head,
     sha256(head),

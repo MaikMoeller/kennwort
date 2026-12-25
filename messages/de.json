@@ -495,20 +495,21 @@
   "import_vendor_cxf": "FIDO Credential Exchange",
   "import_vendor_table": "Andere Tabelle (CSV)",
   "import_howto_title": "So kommst du an die Exportdatei",
-  "import_howto_bitwarden_json": "Im Web-Tresor von Bitwarden „Werkzeuge“ → „Tresor exportieren“ öffnen, als Format „.json“ wählen oder „.json (Verschlüsselt)“ mit dem Exporttyp „Passwortgeschützt“ und mit dem Master-Passwort bestätigen. Einen passwortgeschützten Export öffnet Kennwort mit seinem Export-Passwort.",
+  "import_howto_bitwarden_json": "Im Web-Tresor von Bitwarden „Werkzeuge“ → „Tresor exportieren“ öffnen, als Format „.json“ wählen oder „.json (Verschlüsselt)“ mit dem Exporttyp „Passwortgeschützt“ und mit dem Master-Passwort bestätigen. Einen passwortgeschützten Export öffnet Kennwort mit seinem Export-Passwort. Angehängte Dateien kommen nur mit dem ZIP-Export mit.",
+  "import_howto_bitwarden_zip": "Im Web-Tresor von Bitwarden „Werkzeuge“ → „Tresor exportieren“ öffnen, als Format „.zip (with attachments)“ wählen und mit dem Master-Passwort bestätigen. Das geladene ZIP so wählen, wie es ist; angehängte Dateien kommen mit.",
   "import_howto_bitwarden_csv": "Im Web-Tresor von Bitwarden „Werkzeuge“ → „Tresor exportieren“ öffnen, als Format „.csv“ wählen und mit dem Master-Passwort bestätigen. Karten und Identitäten kommen nur mit dem JSON-Export mit.",
   "import_howto_lastpass_csv": "Im Web-Tresor von LastPass „Erweiterte Optionen“ → „Exportieren“ wählen und mit dem Master-Passwort bestätigen; LastPass lädt eine CSV-Datei herunter.",
   "import_howto_onepassword_csv": "In der App 1Password 8 am Computer „Datei“ → „Exportieren“ wählen, das Konto aussuchen, als Format „CSV“ nehmen und mit dem Kontopasswort bestätigen.",
-  "import_howto_onepassword_1pux": "In der App 1Password 8 am Computer „Datei“ → „Exportieren“ wählen, das Konto aussuchen, als Format „1PUX“ nehmen und mit dem Kontopasswort bestätigen. Die .1pux-Datei so wählen, wie sie ist; Anhänge bleiben draußen.",
-  "import_howto_keepass_kdbx": "Die Datenbankdatei (.kdbx) wählen, wie KeePass 2, KeePassXC oder Passbolts Export „KDBX“ sie speichert, und mit ihrem Master-Passwort öffnen; hat die Datenbank eine Schlüsseldatei, wähle sie dazu. Kennwort liest KDBX 4 – eine ältere Datenbank speicherst du vorher in KeePassXC oder KeePass als KDBX 4.",
-  "import_howto_keepass_xml": "In KeePass oder KeePassXC die Datenbank öffnen, „Datei“ → „Exportieren“ wählen und „KeePass XML (2.x)“ bzw. „XML-Datei“ nehmen.",
+  "import_howto_onepassword_1pux": "In der App 1Password 8 am Computer „Datei“ → „Exportieren“ wählen, das Konto aussuchen, als Format „1PUX“ nehmen und mit dem Kontopasswort bestätigen. Die .1pux-Datei so wählen, wie sie ist; angehängte Dateien kommen mit.",
+  "import_howto_keepass_kdbx": "Die Datenbankdatei (.kdbx) wählen, wie KeePass 2, KeePassXC oder Passbolts Export „KDBX“ sie speichert, und mit ihrem Master-Passwort öffnen; hat die Datenbank eine Schlüsseldatei, wähle sie dazu. Kennwort liest KDBX 4 – eine ältere Datenbank speicherst du vorher in KeePassXC oder KeePass als KDBX 4. Angehängte Dateien kommen mit.",
+  "import_howto_keepass_xml": "In KeePass oder KeePassXC die Datenbank öffnen, „Datei“ → „Exportieren“ wählen und „KeePass XML (2.x)“ bzw. „XML-Datei“ nehmen. Für angehängte Dateien nimm besser die Datenbank selbst (KDBX): KeePassXC schreibt sie nicht ins XML.",
   "import_howto_keepassxc_csv": "In KeePassXC die Datenbank öffnen und „Datenbank“ → „Exportieren“ → „Als CSV-Datei“ wählen.",
   "import_howto_keepass_csv": "In KeePass 2 die Datenbank öffnen, „Datei“ → „Exportieren“ wählen und „KeePass CSV (1.x)“ nehmen.",
   "import_howto_passbolt_csv": "In Passbolt die Passwörter markieren, „Exportieren“ wählen und als Format „CSV (KeePass)“ nehmen.",
   "import_howto_dashlane_csv": "In der Web-App von Dashlane unter „Einstellungen“ → „Daten exportieren“ den CSV-Export laden und das ZIP entpacken; jede CSV-Datei darin einzeln importieren.",
   "import_howto_dashlane_zip": "In der Web-App von Dashlane unter „Einstellungen“ → „Daten exportieren“ den CSV-Export laden und das ZIP so wählen, wie es ist – ohne es zu entpacken.",
-  "import_howto_protonpass_json": "In Proton Pass unter „Einstellungen“ → „Exportieren“ das Format „JSON“ ohne PGP-Verschlüsselung wählen, das ZIP entpacken und die Datei „data.json“ nehmen.",
-  "import_howto_protonpass_zip": "In Proton Pass unter „Einstellungen“ → „Exportieren“ das Format „JSON“ ohne PGP-Verschlüsselung wählen und das geladene ZIP so wählen, wie es ist.",
+  "import_howto_protonpass_json": "In Proton Pass unter „Einstellungen“ → „Exportieren“ das Format „JSON“ ohne PGP-Verschlüsselung wählen, das ZIP entpacken und die Datei „data.json“ nehmen. Angehängte Dateien kommen nur mit dem ZIP mit.",
+  "import_howto_protonpass_zip": "In Proton Pass unter „Einstellungen“ → „Exportieren“ das Format „ZIP“ (früher „JSON“) ohne PGP-Verschlüsselung wählen und das geladene ZIP so wählen, wie es ist. Angehängte Dateien kommen mit, wenn du sie beim Export mitnimmst.",
   "import_howto_keeper_csv": "Im Web-Tresor von Keeper „Einstellungen“ → „Exportieren“ wählen, „CSV“ nehmen und mit dem Master-Passwort bestätigen.",
   "import_howto_nordpass_csv": "In der App von NordPass „Einstellungen“ → „Elemente exportieren“ wählen und mit dem Master-Passwort bestätigen; NordPass speichert eine CSV-Datei.",
   "import_howto_enpass_json": "In Enpass am Computer „Datei“ → „Exportieren“ wählen, den Tresor aussuchen, „.json“ als Format nehmen und mit dem Master-Passwort bestätigen.",
@@ -1878,6 +1879,8 @@
     }
   ],
   "export_with_files_hint": "Kennwort lädt sie dafür vom Server; bei vielen Dateien dauert das. Der Export heißt dann .kennwort statt .json.",
+  "export_with_files_hint_kdbx": "Kennwort lädt sie dafür vom Server; bei vielen Dateien dauert das.",
+  "export_files_too_many_kdbx": "Das ist zu viel für eine KeePass-Datenbank: Mehr als 48 MiB oder 10.000 Dateien gehen nicht hinein. Exportiere die Tresore einzeln, ohne Dateien oder als Kennwort-Export.",
   "export_files_too_many": "Das ist zu viel für einen Export: Mehr als 1 GiB oder 10.000 Dateien gehen nicht auf einmal. Exportiere die Tresore einzeln oder ohne Dateien.",
   "export_files_progress": "Datei {number} von {of}: {name}",
   "export_files_stay": "Lass diese Seite offen, bis der Export fertig ist.",
@@ -1911,11 +1914,22 @@
       "declarations": ["input count", "local n = count: plural"],
       "selectors": ["n"],
       "match": {
-        "n=one": "{count} angehängte Datei fehlt in diesem Export. Ihr Eintrag kommt ohne sie an.",
-        "n=*": "{count} angehängte Dateien fehlen in diesem Export. Ihre Einträge kommen ohne sie an."
+        "n=one": "{count} angehängte Datei kommt nicht mit. Ihr Eintrag kommt ohne sie an; nach dem Import steht hier, welche fehlt und warum.",
+        "n=*": "{count} angehängte Dateien kommen nicht mit. Ihre Einträge kommen ohne sie an; nach dem Import steht hier, welche fehlen und warum."
       }
     }
   ],
+  "import_files_unplaced": [
+    {
+      "declarations": ["input count", "local n = count: plural"],
+      "selectors": ["n"],
+      "match": {
+        "n=one": "Eine Datei gehört zu keinem Eintrag eindeutig:",
+        "n=*": "{count} Dateien gehören zu keinem Eintrag eindeutig:"
+      }
+    }
+  ],
+  "import_files_unplaced_hint": "Kennwort importiert sie nicht. Häng sie danach selbst an den richtigen Eintrag an.",
   "import_files_progress": "„{name}“ wird verschlüsselt und hochgeladen. Lass diese Seite offen.",
   "import_files_missing": [
     {
@@ -1931,6 +1945,8 @@
   "import_file_not_saved": "Hochgeladen, aber nicht im Eintrag gespeichert.",
   "import_stopped": "Du hast den Import abgebrochen. Wenn du die Datei noch einmal importierst, sind schon gespeicherte Einträge als doppelt markiert.",
   "import_file_stopped": "Abgebrochen, bevor diese Datei an der Reihe war.",
+  "import_file_broken": "Diese Datei ist im Export beschädigt oder lässt sich nicht auspacken.",
+  "import_file_too_many": "Zu viele Dateien auf einmal: Ein Import nimmt bis zu 10.000 Dateien und 1 GiB mit. Häng diese Datei selbst an.",
   "import_file_unreadable": "Die Exportdatei ließ sich an dieser Stelle nicht mehr lesen.",
   "import_vendor_kennwort": "Kennwort-Export",
   "export_lock_hint": [

@@ -35,6 +35,16 @@ describe("building imported entries (K-502)", () => {
     ]);
   });
 
+  it("counts on past a suffix another field has already", () => {
+    const own = (id: string) => ({ id, name: id, value: "x", kind: "text" }) as const;
+    const { content } = imported({
+      type: "login",
+      title: "T",
+      fields: ["a-2", "a", "a", "a"].map(own),
+    });
+    expect(content.fields.map(({ id }) => id)).toEqual(["a-2", "a", "a-3", "a-4"]);
+  });
+
   it("writes every line break as LF and puts notes last", () => {
     const entry = imported({
       type: "note",

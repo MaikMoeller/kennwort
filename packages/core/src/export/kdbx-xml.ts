@@ -2,7 +2,7 @@
  * The XML inside a KDBX 4 export (K-504), as KeePassXC writes it: `KeePassFile` with `Meta` and
  * `Root`, a root group "Kennwort" with one group per vault, entries with `String` pairs (Title,
  * UserName, Password, URL, Notes, `otp` for the one-time code, `KP2A_URL_n` for more links, one
- * pair per extra field), the expiry day in `Times` and the earlier passwords under `History`. Sources: keepassxreboot/
+ * pair per extra field), attached files as `Binary`, the expiry day in `Times` and the earlier passwords under `History`. Sources: keepassxreboot/
  * keepassxc, src/format/KdbxXmlWriter.cpp (writeEntry, writeString, writeDateTime,
  * stripInvalidXml10Chars) and src/core/EntryAttributes.cpp; the import's keepass-xml.ts reads it.
  *
@@ -15,7 +15,11 @@ import type { FlatEntry, FlatField } from "./flat.ts";
 
 /** Text as it is, or a value the inner stream still has to hide */
 export type XmlPart = string | { protect: Uint8Array };
-export type KdbxGroup = { name: string; entries: FlatEntry[] };
+/** `ref`: the place of the file among the binaries of the inner header (kdbx.ts) */
+export type KdbxEntry = FlatEntry & {
+  files?: readonly { name: string; ref: number }[] | undefined;
+};
+export type KdbxGroup = { name: string; entries: KdbxEntry[] };
 /** 16 random bytes per UUID; the caller's source of randomness */
 export type Random = (length: number) => Uint8Array;
 
@@ -121,6 +125,29 @@ const strings = (entry: FlatEntry): XmlPart[] => {
   ];
 };
 
+/** Where a file's name ends and its ending starts */
+const ENDING = /(?=\.[^.]*$)|$/;
+
+/**
+ * The entry's files (KdbxXmlWriter::writeEntry), each under a name of its own as written: of two
+ * with one name KeePassXC keeps the last (EntryAttachments::set)
+ */
+const filesOf = (files: NonNullable<KdbxEntry["files"]>): string => {
+  const used = new Set<string>();
+  const counted = new Map<string, number>();
+  return files
+    .map(({ name, ref }) => {
+      const written = xml10(name);
+      const numbered = (n: number) => (n === 1 ? written : written.replace(ENDING, ` (${n})`));
+      const free = (n: number): number => (used.has(numbered(n)) ? free(n + 1) : n);
+      const n = free(counted.get(written) ?? 1);
+      counted.set(written, n + 1);
+      used.add(numbered(n));
+      return `<Binary>${element("Key", numbered(n))}<Value Ref="${ref}"/></Binary>`;
+    })
+    .join("");
+};
+
 /** An earlier state with the old password, as KeePass keeps one per change */
 const historyOf = (entry: FlatEntry, uuid: string): XmlPart[] =>
   entry.passwords.length === 0
@@ -136,11 +163,12 @@ const historyOf = (entry: FlatEntry, uuid: string): XmlPart[] =>
         "</History>",
       ];
 
-const entryOf = (entry: FlatEntry, random: Random, now: number): XmlPart[] => {
+const entryOf = (entry: KdbxEntry, random: Random, now: number): XmlPart[] => {
   const uuid = toBase64(random(16));
   return [
     `<Entry>${element("UUID", uuid)}${times(now, entry.expires?.value)}${element("Tags", entry.tags.join(";"))}`,
     ...strings(entry),
+    filesOf(entry.files ?? []),
     ...historyOf(entry, uuid),
     "</Entry>",
   ];

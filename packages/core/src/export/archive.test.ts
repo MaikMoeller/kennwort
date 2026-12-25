@@ -13,13 +13,13 @@ import {
 import vector from "@kennwort/crypto/vectors/export-archive-v1.json" with { type: "json" };
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import type { ByteSource } from "../import/source.ts";
 import { attachFile, readAttachment } from "../sync/attachment.ts";
 import { encodeBytes } from "../sync/bytes.ts";
 import type { EntryContent, Field } from "../sync/content.ts";
 import {
   ARCHIVE_LIMITS,
   type Archive,
-  type ArchiveSource,
   fitsArchive,
   missingFile,
   openArchive,
@@ -38,7 +38,7 @@ const joined = (parts: readonly Uint8Array[]) => new Uint8Array(Buffer.concat(pa
 /** A source that says what was read of it */
 const sourceOf = (file: Uint8Array) => {
   const reads: [number, number][] = [];
-  const source: ArchiveSource = {
+  const source: ByteSource = {
     size: file.length,
     read: async (start, end) => {
       reads.push([start, end]);

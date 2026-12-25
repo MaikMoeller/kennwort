@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseOnePassword1pux, parseOnePasswordData } from "./onepassword-1pux.ts";
-import { compact, fixture } from "./test/helpers.ts";
+import { compact, filesOf, fixture } from "./test/helpers.ts";
 import { buildZip } from "./test/zip.ts";
 
 // K-502 Teil 2: 1Password's 1PUX, after 1Password's format description and the test data of
@@ -188,8 +188,12 @@ describe("1Password 1PUX (K-502)", () => {
     expect(compact(parseOnePasswordData(fixture("onepassword-1pux.json")))).toEqual(EXPECTED);
   });
 
-  it("reads the 1PUX itself, stored and deflated files, without the attachments", async () => {
-    expect(compact(await parseOnePassword1pux(fixture("onepassword.1pux")))).toEqual(EXPECTED);
+  it("reads the 1PUX itself, stored and deflated files, and names a file no item has", async () => {
+    const result = await parseOnePassword1pux(fixture("onepassword.1pux"));
+    expect(compact(result)).toEqual(EXPECTED);
+    expect(result.ok && result.files?.unplaced).toEqual([
+      { name: "Wartungsvertrag.pdf", entry: undefined },
+    ]);
   });
 
   it("reads values in their own forms and leaves out what it cannot read", () => {
@@ -210,6 +214,53 @@ describe("1Password 1PUX (K-502)", () => {
     );
     expect(value({ totp: "otpauth://totp/x?secret=A" })).toEqual([
       ["field-1", "Wert", "otpauth://totp/x?secret=A", "totp"],
+    ]);
+  });
+
+  // #195: a file as a section field, a document's own, and what the ZIP has beside them
+  it("brings the attached files, by their document ID", async () => {
+    const field = (fileName: string, documentId?: string) => ({
+      title: "Anlage",
+      id: "x",
+      value: { file: { fileName, documentId, decryptedSize: 3 } },
+    });
+    const item = (title: string, fields: object[], more = {}) => ({
+      categoryUuid: "001",
+      overview: { title },
+      details: { sections: [{ title: "", fields }], ...more },
+    });
+    const items = [
+      item("Heizung", [field("Vertrag__v2.pdf", "aa"), field("Foto.png", "bb"), field("leer")]),
+      item("Ausweis", [field("Rückseite.png", "bb")], {
+        documentAttributes: { fileName: "Vorderseite.png", documentId: "cc" },
+      }),
+      item("Fehlt", [field("fehlt.pdf", "dd")]),
+    ];
+    const built = buildZip([
+      {
+        name: "export.data",
+        data: JSON.stringify({ accounts: [{ vaults: [{ attrs: { name: "Büro" }, items }] }] }),
+      },
+      { name: "files/", data: "", method: "stored" },
+      { name: "files/aa__Vertrag__v2.pdf", data: "Vertrag" },
+      { name: "files/bb__Foto.png", data: "Foto", method: "stored" },
+      { name: "files/cc__Vorderseite.png", data: "vorn" },
+      { name: "files/ee__zu__viel.txt", data: "?" },
+      { name: "files/aa__zweimal.txt", data: "?" },
+      { name: "files/5vktclycebcjfjw72eqy5kky2y.png", data: "picture of the vault" },
+    ]);
+    const result = await parseOnePassword1pux(built.bytes);
+    expect(await filesOf(result)).toEqual([
+      ["Vertrag__v2.pdf", "(not-in-export)"],
+      ["Foto.png", "Foto"],
+      ["Vorderseite.png", "vorn"],
+      ["Rückseite.png", "Foto"],
+      ["fehlt.pdf", "(not-in-export)"],
+    ]);
+    expect(result.ok && result.files?.unplaced).toEqual([
+      { name: "Vertrag__v2.pdf", entry: undefined },
+      { name: "zweimal.txt", entry: undefined },
+      { name: "zu__viel.txt", entry: undefined },
     ]);
   });
 

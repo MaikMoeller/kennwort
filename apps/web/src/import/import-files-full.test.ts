@@ -7,6 +7,7 @@ import { archiveKey, archivePlace } from "@kennwort/crypto/export-archive";
 import { describe, expect, it } from "vitest";
 import { importInto, inThread, KEY } from "../export/export-files.test-kit.ts";
 import { office, router } from "../files/files.test-kit.ts";
+import { fromArchive } from "./file-source.ts";
 import { filesToImport } from "./import-files.ts";
 import { openWithFiles } from "./open-export.ts";
 import { contentsToImport, previewRows } from "./preview.ts";
@@ -121,7 +122,7 @@ describe("what an import holds and tells", () => {
     ]);
     const opened = await openWithFiles(file, KEY);
     if (!opened?.ok) throw new Error("not opened");
-    const { entries, ...source } = opened.value;
+    const { entries, ...files } = opened.value;
     const login = {
       id: "A".repeat(22),
       type: "login",
@@ -132,6 +133,9 @@ describe("what an import holds and tells", () => {
     const choices = { take: new Set([0]), foldersAsTags: false, targets: new Map() };
     const [write] = contentsToImport(entries, rows, choices);
     if (write?.kind !== "new") throw new Error("the file is lost");
-    expect(filesToImport([write.content], source)).toMatchObject({ count: 1, absent: 0 });
+    expect(filesToImport([write.content], fromArchive(files))).toMatchObject({
+      count: 1,
+      absent: 0,
+    });
   }, 30_000);
 });

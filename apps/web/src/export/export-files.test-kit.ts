@@ -1,11 +1,12 @@
 // The export with files in the web tests (#195): Büro with files at its entries, taken out through
 // the whole export and read back in through the whole import, against a server in memory
 import type { ImportWrite } from "@kennwort/client/entries/entry-import.ts";
-import type { EntryContent } from "@kennwort/core";
+import type { EntryContent, ExportFormat, ImportedEntry } from "@kennwort/core";
 import { flush } from "solid-js";
 import { work } from "../files/file-work.ts";
 import type { Office } from "../files/files.test-kit.ts";
 import type { FileWork } from "../files/in-worker.ts";
+import { type FileSource, fromArchive } from "../import/file-source.ts";
 import { importWithFiles } from "../import/import-files.ts";
 import { openWithFiles } from "../import/open-export.ts";
 import type { SaveBatch } from "../import/run.ts";
@@ -58,10 +59,11 @@ export const exportOffice = async (
   o: Office,
   more: Partial<ExportDeps> = {},
   run: Partial<ExportRun> = {},
+  format: ExportFormat = "kennwort-json",
 ) => {
   const { deps, saved, order } = exportDeps(o, more);
   const outcome = await runExport(deps, {
-    format: "kennwort-json",
+    format,
     scope: { kind: "all" },
     passphrase: KEY,
     withFiles: { signal: new AbortController().signal, onProgress: () => {}, ...run },
@@ -79,11 +81,13 @@ export type ImportMore = {
   onWritten?: (written: number) => void;
   work?: FileWork;
 };
-/** Imports the file into Buchhaltung as the page does, every entry of it */
-export const importInto = async (o: Office, file: Blob, more: ImportMore = {}) => {
-  const opened = await openWithFiles(file, KEY);
-  if (!opened?.ok) throw new Error(opened?.error ?? "no export with files");
-  const { entries, ...source } = opened.value;
+/** Imports the entries into Buchhaltung as the page does, every one of them, with their files */
+export const importFrom = async (
+  o: Office,
+  entries: readonly ImportedEntry[],
+  source: FileSource,
+  more: ImportMore = {},
+) => {
   const writes = entries.map(({ content }): ImportWrite => ({ kind: "new", content }));
   return importWithFiles(
     more.save ?? ((batch) => o.store.saveImport(o.books, batch)),
@@ -106,6 +110,13 @@ export const importInto = async (o: Office, file: Blob, more: ImportMore = {}) =
       },
     },
   );
+};
+/** The same with Kennwort's own export */
+export const importInto = async (o: Office, file: Blob, more: ImportMore = {}) => {
+  const opened = await openWithFiles(file, KEY);
+  if (!opened?.ok) throw new Error(opened?.error ?? "no export with files");
+  const { entries, ...files } = opened.value;
+  return importFrom(o, entries, fromArchive(files), more);
 };
 
 /** What lies in Buchhaltung for someone who opens the app anew */

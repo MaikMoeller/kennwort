@@ -1,12 +1,12 @@
 /**
- * The attached files of Kennwort's own export back into a vault (#195, docs/sicherheitsdesign.md
- * F-18, P-29). Entries without files go first, in batches (run.ts); then each entry with files: they
+ * The attached files of an export into a vault (#195, docs/sicherheitsdesign.md F-18, P-19, P-29),
+ * Kennwort's own or another manager's (file-source.ts). Entries without files go first, in batches (run.ts); then each entry with files: they
  * are checked, sealed anew for it under new IDs and keys and uploaded one after the other, and only
  * then the entry is written, naming them. So an import that stops leaves no entry without files it
  * should have, and the same export imported again goes on where it ended. A file that cannot come
  * along is no reason to lose its entry: the entry arrives without it, and the person is told.
  */
-import { fileLabel, referenceOf } from "@kennwort/client/entries/entry-files.ts";
+import { fileLabel } from "@kennwort/client/entries/entry-files.ts";
 import type { ImportWrite, NewWithFiles } from "@kennwort/client/entries/entry-import.ts";
 import {
   bytes,
@@ -15,19 +15,18 @@ import {
   type EntryContent,
   encodeBytes,
   type Field,
+  type FileProblem,
   isAttachment,
   type UploadRefusal,
 } from "@kennwort/core";
-import type { Archive } from "@kennwort/core/export-archive";
 import { type AttachmentPlace, randomBytes } from "@kennwort/crypto";
 import { type FileWork, inWorker } from "../files/in-worker.ts";
 import type { LockTold } from "../files/lock-told.ts";
-import { type ResealError, type Resealed, reseal, uploadSealed } from "../files/reseal.ts";
+import { type ResealError, type Resealed, uploadSealed } from "../files/reseal.ts";
 import { retried } from "../files/retried.ts";
+import type { FileSource } from "./file-source.ts";
 import { BATCH_SIZE, type ImportOutcome, runImport, type SaveBatch } from "./run.ts";
 
-/** Where the files of the export are */
-export type FileSource = Pick<Archive, "place" | "has" | "chunks">;
 export type ImportFilesDeps = {
   connection: () => Connection | undefined;
   /** Names an uploaded file in an entry that is there already */
@@ -39,13 +38,15 @@ export type ImportFilesDeps = {
   wait?: (ms: number) => Promise<void>;
 };
 /**
- * not-in-export: never written into it. unreadable: the export on the disk is gone. unreachable and
- * stopped: the entry was written already with its first files when the import ended
+ * not-in-export: never written into it. broken: it does not come out of it whole. unreadable: the
+ * export on the disk is gone. unreachable and stopped: the entry was written already with its first
+ * files when the import ended
  */
 type Why =
   | ResealError
   | UploadRefusal
-  | "not-in-export"
+  | FileProblem
+  | "broken"
   | "unreadable"
   | "not-saved"
   | "unreachable"
@@ -72,15 +73,15 @@ type NewWrite = Extract<ImportWrite, { kind: "new" }>;
 const attachedTo = (write: ImportWrite) =>
   write.kind === "new" ? write.content.fields.filter(isAttachment) : [];
 
-/** How many files of these entries the export holds, how large they are, and how many it does not */
+/** How many files of these entries the export holds, how large they are, and how many stay out */
 export const filesToImport = (
   contents: readonly EntryContent[],
   source: FileSource | undefined,
 ) => {
   const fields = contents.flatMap((content) => content.fields.filter(isAttachment));
   const sizes = fields.flatMap((field) => {
-    const read = referenceOf(field);
-    return read.ok && source?.has(field) ? [read.value.size] : [];
+    const found = source?.find(field);
+    return found?.ok ? [found.value] : [];
   });
   return {
     count: sizes.length,
@@ -111,14 +112,14 @@ type Brought =
 /** Opens one file of the export, seals it for the entry and uploads it */
 const bring = async (whole: Whole, field: Field, to: AttachmentPlace): Promise<Brought> => {
   const { deps, source, signal, full } = whole;
-  if (!source.has(field)) return { ok: false, why: "not-in-export" };
+  const found = source.find(field);
+  if (!found.ok) return { ok: false, why: found.error };
   if (signal.aborted) return { ok: false, ended: "stopped" };
   if (full.why) return { ok: false, why: full.why };
   whole.onFile(fileLabel(field));
-  const load = async () => source.chunks(field);
-  const sealed = await reseal(whole.work, field, source.place, to, load, signal).catch(
-    () => ({ ok: false, error: "unreadable" }) as const,
-  );
+  const sealed = await source
+    .seal(whole.work, field, to, signal)
+    .catch(() => ({ ok: false, error: "unreadable" }) as const);
   if (signal.aborted) return { ok: false, ended: "stopped" };
   if (!sealed.ok)
     return sealed.error === "no-worker"
@@ -197,10 +198,16 @@ const importEntry = async (
   return { ...saved, ...(after.ended && { error: after.ended }), missing };
 };
 
-/** Entries without files, or whose files are not in the export: written as ever, and told of */
+const whyNot = (source: FileSource | undefined, field: Field) => {
+  const found = source?.find(field);
+  return found && !found.ok ? found.error : "not-in-export";
+};
+
+/** Entries without files, or whose files all stay out: written as ever, and told of */
 const importPlain = async (
   save: SaveBatch,
   writes: readonly ImportWrite[],
+  source: FileSource | undefined,
   { onProgress, signal }: ImportRun,
 ): Promise<FilesOutcome> => {
   const outcome = await runImport(save, writes, onProgress, BATCH_SIZE, signal);
@@ -209,7 +216,7 @@ const importPlain = async (
     attachedTo(write).map((field) => ({
       entry: write.kind === "new" ? write.content.title : "",
       name: fileLabel(field),
-      why: "not-in-export" as const,
+      why: whyNot(source, field),
     })),
   );
   return { ...outcome, missing };
@@ -224,11 +231,12 @@ export const importWithFiles = async (
 ): Promise<FilesOutcome> => {
   const { source } = from;
   const comes = (write: ImportWrite): write is NewWrite =>
-    source !== undefined && attachedTo(write).some(source.has);
+    source !== undefined && attachedTo(write).some((field) => source.find(field).ok);
   const withFiles = writes.filter(comes);
   const total = await importPlain(
     save,
     writes.filter((write) => !comes(write)),
+    source,
     { signal, onProgress },
   );
   if (!source || total.error) return { ...total, unsaved: total.unsaved + withFiles.length };

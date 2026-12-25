@@ -6,6 +6,7 @@
  * the way to „Zum Ändern“.
  */
 
+import { fileLabel } from "@kennwort/client/entries/entry-files.ts";
 import type { ImportWrite } from "@kennwort/client/entries/entry-import.ts";
 import { typeLabel } from "@kennwort/client/entries/entry-types.ts";
 import type { ImportedEntry } from "@kennwort/core";
@@ -24,9 +25,9 @@ import { resealError, sizeText, uploadError } from "../files/file-texts.ts";
 import { MissingFiles } from "../files/missing-files.tsx";
 import { Link } from "../frame/link.tsx";
 import type { Navigation } from "../navigation.ts";
+import type { FileSource } from "./file-source.ts";
 import {
   endedInEntry,
-  type FileSource,
   type FilesOutcome,
   filesToImport,
   type MissingFile,
@@ -41,13 +42,25 @@ import {
   targetOf,
 } from "./preview.ts";
 
+/** Files whose entry the export does not tell for certain: the person attaches them, not a guess */
+const Unplaced = (props: { files: FileSource["unplaced"] }) => (
+  <MissingFiles
+    title={m.import_files_unplaced({ count: props.files.length })}
+    files={props.files.map((file) => ({
+      entry: file.entry === undefined ? undefined : fileLabel({ name: file.entry }),
+      name: fileLabel(file),
+      reason: m.import_files_unplaced_hint(),
+    }))}
+  />
+);
+
 export const PreviewStep = (props: {
   entries: ImportedEntry[];
   /** Codes of an authenticator's export Kennwort leaves out (HOTP, Steam; K-503) */
   unsupported: number;
   /** Passkeys of a CXF file whose keys Kennwort cannot keep (not ES256; K-502 Teil 5) */
   passkeysLeftOut: number;
-  /** The files of Kennwort's own export (#195) */
+  /** The files the export brings along (#195) */
   source?: FileSource | undefined;
   lockMinutes?: number | undefined;
   vaults: TargetVault[];
@@ -129,6 +142,7 @@ export const PreviewStep = (props: {
           {m.import_files_not_in_file({ count: files().absent })}
         </p>
       </Show>
+      <Unplaced files={props.source?.unplaced ?? []} />
       <Show when={skipped() > 0}>
         <p class="text-[13px]">{m.import_duplicates({ count: skipped() })}</p>
       </Show>
@@ -210,6 +224,8 @@ const missingText = (why: MissingFile["why"]): string => {
   if (why === "not-saved") return m.import_file_not_saved();
   if (why === "stopped") return m.import_file_stopped();
   if (why === "unreadable") return m.import_file_unreadable();
+  if (why === "broken") return m.import_file_broken();
+  if (why === "too-many") return m.import_file_too_many();
   if (why === "newer" || why === "damaged" || why === "tampered" || why === "no-worker")
     return resealError(why);
   return uploadError(why);
@@ -219,6 +235,7 @@ export const DoneStep = (props: {
   nav: Navigation;
   outcome: FilesOutcome;
   weak: number;
+  unplaced: FileSource["unplaced"];
   onAgain: () => void;
 }) => (
   <div class={`${panelClass} gap-4`}>
@@ -239,6 +256,7 @@ export const DoneStep = (props: {
         reason: missingText(why),
       }))}
     />
+    <Unplaced files={props.unplaced} />
     <p
       role="note"
       class="rounded-lg border border-warning bg-warning-surface px-3 py-2 text-[13px] text-warning"

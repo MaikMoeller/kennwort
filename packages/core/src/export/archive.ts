@@ -27,6 +27,8 @@ import {
   sealArchiveIndex,
 } from "@kennwort/crypto/export-archive";
 import { z } from "zod";
+import { ARCHIVE_LIMITS, missingFile } from "../import/files.ts";
+import type { ByteSource } from "../import/source.ts";
 import { readJson } from "../import/text.ts";
 import type { ImportError, ImportedEntry } from "../import/types.ts";
 import { err, ok, type Result } from "../result.ts";
@@ -36,11 +38,8 @@ import { bytes, encodeBytes } from "../sync/bytes.ts";
 import type { Field } from "../sync/content.ts";
 import { ExportPayload, importedEntries } from "./payload.ts";
 
-/**
- * What an export takes of files, counted as they are padded: as much as a company may store unless
- * its operator allows more, and as a browser can hold until the download is written
- */
-export const ARCHIVE_LIMITS = Object.freeze({ bytes: 1024 * 1024 * 1024, files: 10_000 });
+export { ARCHIVE_LIMITS, missingFile };
+
 /** As much as the export without files may have */
 const MAX_INDEX_BYTES = 64 * 1024 * 1024;
 
@@ -50,9 +49,6 @@ export const fitsArchive = (sizes: readonly number[]) =>
   sizes.reduce((sum, size) => sum + attachmentLength(size), 0) <= ARCHIVE_LIMITS.bytes;
 
 const Index = ExportPayload.extend({ files: z.array(bytes(ATTACHMENT_ID_LENGTH)) });
-
-/** The field of a file that is not in the export: its name, and nothing that opens anything */
-export const missingFile = (field: Field): Field => ({ ...field, value: "{}" });
 
 /** Head and index: the start of the export, before the chunks of these files in this order */
 export const writeArchiveIndex = (
@@ -71,11 +67,6 @@ export const writeArchiveIndex = (
   return start;
 };
 
-/** A file of any size, of which the bytes from `start` up to `end` can be read into fresh memory */
-export type ArchiveSource = {
-  size: number;
-  read: (start: number, end: number) => Promise<Uint8Array>;
-};
 type Chunks = { start: number; length: number };
 export type Archive = {
   entries: ImportedEntry[];
@@ -131,7 +122,7 @@ const lengthsOf = (length: number) =>
   Array.from({ length: chunkTotal(length) }, (_, index) => chunkLength(length, index) ?? 0);
 const sealedLength = (length: number) => lengthsOf(length).reduce((sum, one) => sum + one, 0);
 
-const readChunks = async (source: ArchiveSource, { start, length }: Chunks) => {
+const readChunks = async (source: ByteSource, { start, length }: Chunks) => {
   const chunks: Uint8Array[] = [];
   const at = { now: start };
   for (const one of lengthsOf(length)) {
@@ -149,7 +140,7 @@ const HEAD_ERRORS = {
 
 /** The entries, and the way to their files. With given Argon2id parameters only for tests */
 export const openArchive = async (
-  source: ArchiveSource,
+  source: ByteSource,
   passphrase: string,
   params: ArgonParams = EXPORT_ARGON2_V1,
 ): Promise<Result<Archive, ImportError>> => {

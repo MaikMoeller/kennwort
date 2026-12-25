@@ -184,7 +184,7 @@ describe("filesIn", () => {
   it("counts files and their size, apart from those nobody can open", () => {
     expect(filesIn([vault([5, undefined]), vault([7])])).toEqual({
       count: 2,
-      unreadable: 1,
+      left: 1,
       size: 12,
       fits: true,
     });

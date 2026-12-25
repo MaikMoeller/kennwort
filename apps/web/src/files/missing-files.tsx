@@ -3,7 +3,8 @@ import { m } from "@kennwort/ui";
 import { For, Show } from "solid-js";
 import { alertClass } from "../blocks/blocks.tsx";
 
-export type Missing = { entry: string; name: string; reason: string };
+/** Without an entry: nobody knows which one it belongs to */
+export type Missing = { entry?: string | undefined; name: string; reason: string };
 
 export const MissingFiles = (props: { title: string; files: readonly Missing[] }) => {
   const reasons = () => [...new Set(props.files.map((file) => file.reason))];
@@ -19,10 +20,12 @@ export const MissingFiles = (props: { title: string; files: readonly Missing[] }
                 <For each={props.files.filter((file) => file.reason === reason)}>
                   {(file) => (
                     <li>
-                      {m.files_missing_item({
-                        name: file.name,
-                        entry: file.entry || m.import_untitled(),
-                      })}
+                      {file.entry === undefined
+                        ? file.name
+                        : m.files_missing_item({
+                            name: file.name,
+                            entry: file.entry || m.import_untitled(),
+                          })}
                     </li>
                   )}
                 </For>

@@ -6,6 +6,7 @@ import { checkKennwortExport, unlockKennwortExport } from "../export/kennwort-js
 import { parseAegisJson } from "./aegis-json.ts";
 import { parseBitwardenCsv } from "./bitwarden-csv.ts";
 import { checkBitwardenJson, unlockBitwardenJson } from "./bitwarden-protected.ts";
+import { openBitwardenZip, parseBitwardenZip } from "./bitwarden-zip.ts";
 import { parseChromeCsv } from "./chrome-csv.ts";
 import { parseCxfJson } from "./cxf-json.ts";
 import { parseDashlaneCsv } from "./dashlane-csv.ts";
@@ -19,15 +20,15 @@ import { parseKeePassXml } from "./keepass-xml.ts";
 import { parseKeeperCsv } from "./keeper-csv.ts";
 import { parseLastPassCsv } from "./lastpass-csv.ts";
 import { parseNordPassCsv } from "./nordpass-csv.ts";
-import { parseOnePassword1pux } from "./onepassword-1pux.ts";
+import { openOnePassword1pux, parseOnePassword1pux } from "./onepassword-1pux.ts";
 import { parseOnePasswordCsv } from "./onepassword-csv.ts";
 import { parsePassboltCsv } from "./passbolt-csv.ts";
 import { parseProtonPassJson } from "./protonpass-json.ts";
-import { parseProtonPassZip } from "./protonpass-zip.ts";
+import { openProtonPassZip, parseProtonPassZip } from "./protonpass-zip.ts";
 import { parseSafariCsv } from "./safari-csv.ts";
 import { parseTpmCsv } from "./tpm-csv.ts";
 import { parseTwoFasJson } from "./twofas-json.ts";
-import type { FileParser, LockedParser } from "./types.ts";
+import type { FileParser, LockedParser, SourceParser } from "./types.ts";
 
 /**
  * `vendor` is the product name only; the import flow says the rest in its own texts (Paraglide).
@@ -42,6 +43,11 @@ export type ImportFormat = {
   file: string;
   parse: FileParser;
   unlock?: LockedParser;
+  /**
+   * Reads the file from the disk piece by piece instead of `parse`: a ZIP with attached files may be
+   * a gigabyte (#195)
+   */
+  open?: SourceParser;
   /**
    * The file may come plain or password-protected (Bitwarden's JSON): `parse` reads a plain one
    * itself and answers `encrypted` for a protected one, and only then does the import flow ask for
@@ -68,9 +74,23 @@ export const IMPORT_FORMATS: readonly ImportFormat[] = [
     unlock: unlockBitwardenJson,
     sometimesEncrypted: true,
   },
+  // With the attached files (#195)
+  {
+    id: "bitwarden-zip",
+    vendor: "Bitwarden",
+    file: "ZIP",
+    parse: parseBitwardenZip,
+    open: openBitwardenZip,
+  },
   { id: "bitwarden-csv", vendor: "Bitwarden", file: "CSV", parse: parseBitwardenCsv },
   { id: "lastpass-csv", vendor: "LastPass", file: "CSV", parse: parseLastPassCsv },
-  { id: "1password-1pux", vendor: "1Password", file: "1PUX", parse: parseOnePassword1pux },
+  {
+    id: "1password-1pux",
+    vendor: "1Password",
+    file: "1PUX",
+    parse: parseOnePassword1pux,
+    open: openOnePassword1pux,
+  },
   { id: "1password-csv", vendor: "1Password", file: "CSV", parse: parseOnePasswordCsv },
   {
     id: "keepass-kdbx",
@@ -85,7 +105,13 @@ export const IMPORT_FORMATS: readonly ImportFormat[] = [
   { id: "passbolt-csv", vendor: "Passbolt", file: "CSV", parse: parsePassboltCsv },
   { id: "dashlane-zip", vendor: "Dashlane", file: "ZIP", parse: parseDashlaneZip },
   { id: "dashlane-csv", vendor: "Dashlane", file: "CSV", parse: parseDashlaneCsv },
-  { id: "protonpass-zip", vendor: "Proton Pass", file: "ZIP", parse: parseProtonPassZip },
+  {
+    id: "protonpass-zip",
+    vendor: "Proton Pass",
+    file: "ZIP",
+    parse: parseProtonPassZip,
+    open: openProtonPassZip,
+  },
   { id: "protonpass-json", vendor: "Proton Pass", file: "JSON", parse: parseProtonPassJson },
   { id: "keeper-csv", vendor: "Keeper", file: "CSV", parse: parseKeeperCsv },
   { id: "nordpass-csv", vendor: "NordPass", file: "CSV", parse: parseNordPassCsv },

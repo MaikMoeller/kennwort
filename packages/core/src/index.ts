@@ -234,6 +234,7 @@ export {
   strengthOf,
   UPPER,
 } from "./generator/generator.ts";
+export type { FileProblem, ImportedFiles } from "./import/files.ts";
 export { IMPORT_FORMATS, type ImportFormat } from "./import/formats.ts";
 export { migrationBatch } from "./import/google-migration.ts";
 export {
@@ -245,6 +246,7 @@ export {
   type ImportedCode,
   type VaultLogin,
 } from "./import/match-codes.ts";
+export type { ByteSource } from "./import/source.ts";
 export { type Columns, csvColumns, parseTableCsv } from "./import/table.ts";
 export type {
   FileParser,

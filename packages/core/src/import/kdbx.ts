@@ -11,7 +11,8 @@
  * The file and its parameters come from outside: the KDF's cost and the unpacked size have
  * limits, so no database makes the device work for minutes or fill its memory. Keys and plain
  * text live in memory only, until the garbage collector takes them, like every decrypted entry;
- * JavaScript gives no way to wipe the strings they end up in.
+ * JavaScript gives no way to wipe the strings they end up in. The attached files lie in the unpacked
+ * payload until the import is through and overwrites it (`files.wipe`).
  */
 import {
   constantTimeEqual,
@@ -27,9 +28,10 @@ import {
   sha256,
 } from "@kennwort/crypto";
 import { err, ok } from "../result.ts";
+import { gunzip } from "./gunzip.ts";
 import { type KdbxHeader, readKdbxHeader } from "./kdbx-header.ts";
 import { compositeCandidates } from "./kdbx-key.ts";
-import { joinBytes, readHmacBlocks, readInnerHeader } from "./kdbx-payload.ts";
+import { readHmacBlocks, readInnerHeader } from "./kdbx-payload.ts";
 import { unprotect } from "./kdbx-xml.ts";
 import { keePassEntries } from "./keepass-xml.ts";
 import { decodeText } from "./text.ts";
@@ -77,28 +79,6 @@ const affordable = (kdf: KdbxKdf, limits: KdbxLimits) =>
       kdf.parallelism <= limits.parallelism &&
       kdf.memoryKiB * kdf.iterations <= limits.work;
 
-/** gzip unpacked with the platform, stopped as soon as it gives more than `max` bytes */
-export const gunzip = async (
-  packed: Uint8Array,
-  max: number,
-): Promise<Result<Uint8Array, "bad-kdbx" | "too-large">> => {
-  const stream = new Blob([packed as Uint8Array<ArrayBuffer>]).stream();
-  const reader = stream.pipeThrough(new DecompressionStream("gzip")).getReader();
-  const chunks: Uint8Array[] = [];
-  let length = 0;
-  for (;;) {
-    const chunk = await reader.read().catch(() => undefined);
-    if (!chunk) return err("bad-kdbx");
-    if (chunk.done) break;
-    length += chunk.value.length;
-    chunks.push(chunk.value);
-    // Stopped by no longer reading: backpressure halts the inflater. A cancel would reject on
-    // Node 24 when junk follows the stream's end (ERR_TRAILING_JUNK_AFTER_STREAM_END), unhandled
-    if (length > max) return err("too-large");
-  }
-  return ok(joinBytes(chunks));
-};
-
 type Keys = { cipherKey: Uint8Array; hmacKey: Uint8Array };
 
 /** The first composite key whose keys give the header's HMAC, or `wrong-key` */
@@ -134,16 +114,29 @@ const payloadOf = async (
   return gunzip(plain.value, limits.bytes);
 };
 
-/** The entries of the unpacked payload: inner header, XML, protected values, entries */
+/**
+ * The attached files as they lie in the payload, by their place in the inner header: KeePassXC's
+ * binary pool has the same keys (Kdbx4Reader.cpp, m_binaryPool)
+ */
+const attachedIn = (binaries: readonly Uint8Array[]) =>
+  new Map(
+    binaries.map((bytes, index) => [
+      String(index),
+      { size: bytes.length, read: async () => bytes.slice() },
+    ]),
+  );
+
+/** The entries of the unpacked payload: inner header, XML, protected values, entries, their files */
 const entriesOf = (payload: Uint8Array): ImportResult => {
   const inner = readInnerHeader(payload);
   if (!inner.ok) return inner;
   const text = decodeText(inner.value.xml);
   const xml = text.ok ? parseXml(text.value) : text;
   if (!xml.ok) return err("bad-kdbx");
-  const { stream, key } = inner.value;
+  const { stream, key, binaries } = inner.value;
   const plain = unprotect(xml.value, (length) => kdbxInnerKeystream(stream, key, length));
-  return plain.ok ? keePassEntries(plain.value) : plain;
+  if (!plain.ok) return plain;
+  return keePassEntries(plain.value, attachedIn(binaries), () => payload.fill(0));
 };
 
 /** The header, then its SHA-256: both need no key, so a broken file fails before the KDF */

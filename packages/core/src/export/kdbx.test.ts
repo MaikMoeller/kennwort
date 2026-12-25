@@ -3,10 +3,11 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { openKdbx } from "../import/kdbx.ts";
+import { KDBX_LIMITS, openKdbx } from "../import/kdbx.ts";
 import { readKdbxHeader } from "../import/kdbx-header.ts";
 import { readHmacBlocks } from "../import/kdbx-payload.ts";
-import { hmacBlocks, KDBX_EXPORT_ARGON2, writeKdbx } from "./kdbx.ts";
+import { filesOf } from "../import/test/helpers.ts";
+import { fitsKdbx, hmacBlocks, KDBX_EXPORT_ARGON2, KDBX_EXPORT_LIMITS, writeKdbx } from "./kdbx.ts";
 import { BUERO, PASSKEY_ENTRY, TECHNIK, WEBER } from "./test/weber.ts";
 
 const cheap = { memoryKiB: 8, iterations: 1, parallelism: 1 };
@@ -139,6 +140,63 @@ describe("KDBX and passkeys", () => {
     });
     if (!result.ok) throw new Error(result.error);
     expect(result.value.map((e) => e.content.title)).toEqual(BUERO.entries.map((e) => e.title));
+  });
+});
+
+// #195: attached files, as KeePassXC's Kdbx4Writer::writeAttachments and KdbxXmlWriter write them
+describe("KDBX with attached files", () => {
+  const text = (value: string) => new TextEncoder().encode(value);
+  const files = [
+    { vault: 1, entry: 1, name: "Vertrag <2026>.pdf", bytes: text("Vertrag") },
+    { vault: 0, entry: 1, name: "a.b.txt", bytes: text("eins") },
+    { vault: 0, entry: 1, name: "a.b.txt", bytes: text("zwei") },
+    { vault: 0, entry: 1, name: "a.b (2).txt", bytes: text("drei") },
+    { vault: 0, entry: 1, name: "a.b.txt", bytes: text("vier") },
+    { vault: 0, entry: 1, name: "a.\u0000b.txt", bytes: text("fünf") },
+    { vault: 0, entry: 1, name: "LIESMICH", bytes: new Uint8Array() },
+    { vault: 0, entry: 1, name: "LIESMICH", bytes: text("sechs") },
+    { vault: 0, entry: 0, name: "Passkey.txt", bytes: text("bleibt") },
+  ];
+  const vaults = [
+    { name: "Büro", entries: [PASSKEY_ENTRY, ...BUERO.entries] },
+    { name: "Technik", entries: TECHNIK.entries },
+  ];
+
+  it("gives every entry its own files back, no name twice", async () => {
+    const file = await writeKdbx(vaults, "Kessel Rohr", NOW, { ...options, files });
+    const result = await openKdbx(file, { password: "Kessel Rohr" });
+    if (!result.ok) throw new Error(result.error);
+    const own = await Promise.all(
+      result.value.map(async (entry) => [
+        entry.content.title,
+        ...(await filesOf({ ...result, value: [entry] })),
+      ]),
+    );
+    expect(own).toEqual([
+      [
+        "Online-Banking Sparkasse",
+        ["a.b.txt", "eins"],
+        ["a.b (2).txt", "zwei"],
+        ["a.b (2) (2).txt", "drei"],
+        ["a.b (3).txt", "vier"],
+        ["a.b (4).txt", "fünf"],
+        ["LIESMICH", ""],
+        ["LIESMICH (2)", "sechs"],
+      ],
+      ["Alarmanlage Lager"],
+      ["Werkstatt-WLAN"],
+      ["Fernwartung Wärmepumpe", ["Vertrag <2026>.pdf", "Vertrag"]],
+    ]);
+  });
+
+  it("takes 48 MiB and 10,000 files, so that the import can read it back", () => {
+    const mib = 1024 * 1024;
+    expect(fitsKdbx([24 * mib, 24 * mib])).toBe(true);
+    expect(fitsKdbx([24 * mib, 24 * mib, 1])).toBe(false);
+    expect(fitsKdbx(Array(10_000).fill(0))).toBe(true);
+    expect(fitsKdbx(Array(10_001).fill(0))).toBe(false);
+    expect(Object.isFrozen(KDBX_EXPORT_LIMITS)).toBe(true);
+    expect(KDBX_EXPORT_LIMITS.bytes).toBeLessThan(KDBX_LIMITS.bytes);
   });
 });
 

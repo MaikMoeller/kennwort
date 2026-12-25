@@ -1,4 +1,5 @@
 /** What the export page (K-504, #195) shows around its form: hints, the way through the files, the end */
+import type { ExportFormat } from "@kennwort/core";
 import { Button, Checkbox, m, Progress, panelClass, panelTitleClass } from "@kennwort/ui";
 import { createUniqueId, Show } from "solid-js";
 import { resealError, sizeText } from "../files/file-texts.ts";
@@ -24,9 +25,14 @@ export const FilesLeft = (props: { count: number }) => (
   </Show>
 );
 
+/** KeePass's database is made in one piece in memory, so it takes far less than Kennwort's own */
+export const tooManyText = (format: ExportFormat): string =>
+  format === "kdbx" ? m.export_files_too_many_kdbx() : m.export_files_too_many();
+
 /** Whether the attached files come along, with what that means in size */
 export const FilesChoice = (props: {
   files: ReturnType<typeof filesIn>;
+  format: ExportFormat;
   checked: boolean;
   /** The automatic lock would end it: said before and during the export */
   lockMinutes: number | undefined;
@@ -45,12 +51,12 @@ export const FilesChoice = (props: {
         {m.export_with_files({ count: props.files.count, size: sizeText(props.files.size) })}
       </label>
       <p id={`${id}-hint`} class="text-xs text-muted-foreground">
-        {m.export_with_files_hint()}{" "}
+        {props.format === "kdbx" ? m.export_with_files_hint_kdbx() : m.export_with_files_hint()}{" "}
         {props.checked && props.lockMinutes ? m.export_lock_hint({ count: props.lockMinutes }) : ""}
       </p>
       <Show when={props.checked && !props.files.fits}>
         <p role="note" class={warningClass}>
-          {m.export_files_too_many()}
+          {tooManyText(props.format)}
         </p>
       </Show>
     </div>

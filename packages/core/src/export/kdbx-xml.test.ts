@@ -46,6 +46,21 @@ describe("toBase64 and kdbxTime", () => {
   });
 });
 
+describe("kdbxXml with attached files (#195)", () => {
+  it("names each after the strings, by the place of its content", () => {
+    const [first] = BUERO.entries;
+    const files = [
+      { name: "a&b.pdf", ref: 0 },
+      { name: "c.txt", ref: 12 },
+    ];
+    const entry = { ...flatEntry(first as (typeof BUERO.entries)[0]), files };
+    expect(textOf(kdbxXml([{ name: "Büro", entries: [entry] }], counter(), 0))).toContain(
+      '</String><Binary><Key>a&amp;b.pdf</Key><Value Ref="0"/></Binary>' +
+        '<Binary><Key>c.txt</Key><Value Ref="12"/></Binary><History>',
+    );
+  });
+});
+
 describe("kdbxXml", () => {
   const banking = flatEntry(BUERO.entries[0] as (typeof BUERO.entries)[0]);
   const parts = kdbxXml([{ name: "Büro", entries: [banking] }], counter(), 1_800_000_000);

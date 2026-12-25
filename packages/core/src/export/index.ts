@@ -9,6 +9,12 @@ export {
 } from "../audit/export-subject.ts";
 export { BITWARDEN_COLUMNS, writeBitwardenCsv } from "./csv.ts";
 export { flatCarries } from "./flat.ts";
-export { KDBX_EXPORT_ARGON2, type KdbxArgon2Cost, writeKdbx } from "./kdbx.ts";
+export {
+  fitsKdbx,
+  KDBX_EXPORT_ARGON2,
+  type KdbxArgon2Cost,
+  type KdbxFile,
+  writeKdbx,
+} from "./kdbx.ts";
 export { writeKennwortExport } from "./kennwort-json.ts";
 export { ExportPayload, type ExportVault, exportVaults } from "./payload.ts";

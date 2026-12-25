@@ -3,6 +3,7 @@
  * shows every ID, name, value and kind, and every tag, favorite, folder and earlier password.
  */
 import { readFileSync } from "node:fs";
+import { isAttachment } from "../../sync/attachment.ts";
 import type { ImportResult } from "../types.ts";
 
 /** A fixture as the bytes a person would load */
@@ -36,4 +37,19 @@ export const compact = (result: ImportResult): Compact[] | string => {
       history: content.history.map((h) => [h.fieldId, h.value, h.replacedAt]),
     }),
   }));
+};
+
+/** Every file the entries name, with its text, or why it cannot come along */
+export const filesOf = async (result: ImportResult): Promise<[string, string | undefined][]> => {
+  if (!result.ok) return [[result.error, undefined]];
+  const all: [string, string | undefined][] = [];
+  for (const field of result.value.flatMap(({ content }) => content.fields.filter(isAttachment))) {
+    const found = result.files?.find(field);
+    const bytes = found?.ok ? await result.files?.read(field) : undefined;
+    all.push([
+      field.name,
+      found?.ok ? bytes && new TextDecoder().decode(bytes) : `(${found?.error})`,
+    ]);
+  }
+  return all;
 };

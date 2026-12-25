@@ -4,6 +4,8 @@
  * offer them as vaults. A parser is a pure function: file in, entries out, errors as values.
  */
 import type { EntryContent } from "../sync/content.ts";
+import type { ImportedFiles } from "./files.ts";
+import type { ByteSource } from "./source.ts";
 
 export type ImportedEntry = {
   content: EntryContent;
@@ -51,13 +53,22 @@ export type ImportError =
  * The entries, or why not. An authenticator's export can hold codes Kennwort cannot work out
  * (HOTP, Steam and the like); its parser leaves them out and says how many in `skipped`. A CXF
  * file can hold passkeys whose keys Kennwort cannot keep (not ES256); `skippedPasskeys` counts them.
+ * `files` has what is attached to the entries, for the formats that bring it (files.ts).
  */
 export type ImportResult =
-  | { ok: true; value: ImportedEntry[]; skipped?: number; skippedPasskeys?: number }
+  | {
+      ok: true;
+      value: ImportedEntry[];
+      skipped?: number;
+      skippedPasskeys?: number;
+      files?: ImportedFiles;
+    }
   | { ok: false; error: ImportError };
 export type Parser = (input: string | Uint8Array) => ImportResult;
 /** A parser of a ZIP container: unpacking is asynchronous (`DecompressionStream`) */
 export type ZipParser = (bytes: Uint8Array) => Promise<ImportResult>;
+/** A parser that reads the file on the disk piece by piece: one with attached files may be large */
+export type SourceParser = (source: ByteSource) => Promise<ImportResult>;
 /** What the import flow calls with the file's bytes, either kind */
 export type FileParser = (bytes: Uint8Array) => ImportResult | Promise<ImportResult>;
 /** What opens an encrypted file such as a KeePass database: its password and key file */

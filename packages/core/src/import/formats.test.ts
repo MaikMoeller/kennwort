@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { IMPORT_FORMATS } from "./formats.ts";
-import { fixture } from "./test/helpers.ts";
+import { sourceOf } from "./source.ts";
+import { compact, fixture } from "./test/helpers.ts";
+import { buildZip } from "./test/zip.ts";
 
 /** One fixture per format, the vendor's real export structure */
 const FIXTURES: Record<string, string> = {
@@ -37,6 +39,7 @@ describe("import formats (K-502, K-503, K-504)", () => {
     expect(IMPORT_FORMATS.map((f) => [f.id, f.vendor, f.file])).toEqual([
       ["kennwort-json", "Kennwort", "JSON"],
       ["bitwarden-json", "Bitwarden", "JSON"],
+      ["bitwarden-zip", "Bitwarden", "ZIP"],
       ["bitwarden-csv", "Bitwarden", "CSV"],
       ["lastpass-csv", "LastPass", "CSV"],
       ["1password-1pux", "1Password", "1PUX"],
@@ -66,12 +69,25 @@ describe("import formats (K-502, K-503, K-504)", () => {
 
   it("reads each vendor's fixture with its own parser, an encrypted one with its password", async () => {
     for (const format of IMPORT_FORMATS) {
-      const bytes = fixture(FIXTURES[format.id] ?? "");
+      const bytes =
+        format.id === "bitwarden-zip"
+          ? buildZip([{ name: "data.json", data: fixture("bitwarden.json") }]).bytes
+          : fixture(FIXTURES[format.id] ?? "");
       const result = format.unlock
         ? await format.unlock(bytes, { password: "Weber-Haustechnik-2026" })
         : await format.parse(bytes);
       expect([format.id, result.ok && result.value.length > 0]).toEqual([format.id, true]);
+      const fromDisk = await format.open?.(sourceOf(bytes));
+      if (fromDisk) expect(compact(fromDisk)).toEqual(compact(result));
     }
+  });
+
+  it("reads the ZIPs that may bring attached files from the disk, piece by piece (#195)", () => {
+    expect(IMPORT_FORMATS.filter((format) => format.open).map(({ id }) => id)).toEqual([
+      "bitwarden-zip",
+      "1password-1pux",
+      "protonpass-zip",
+    ]);
   });
 
   it("asks for the password for Kennwort's own export, KeePass's database and Bitwarden's protected JSON", async () => {

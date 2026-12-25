@@ -181,7 +181,7 @@ describe("import parsers under fuzzing (K-502, K-503)", () => {
     const deep = 500_000;
     const groups = `${"<Group><Name>g</Name>".repeat(deep)}${"</Group>".repeat(deep)}`;
     const xml = `<KeePassFile><Root>${groups}</Root></KeePassFile>`;
-    expect(parseKeePassXml(xml)).toEqual({ ok: true, value: [] });
+    expect(parseKeePassXml(xml)).toMatchObject({ ok: true, value: [] });
   }, 60_000);
 });
 

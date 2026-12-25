@@ -24,7 +24,7 @@ import { bytes, encodeBytes } from "./bytes.ts";
 import type { EntryContent, Field } from "./content.ts";
 import { parseJson } from "./record.ts";
 
-const FIELD_ID = "attachment:";
+export const ATTACHMENT_FIELD = "attachment:";
 /** The largest file a client attaches unless told otherwise; the format itself has no such limit */
 export const MAX_ATTACHMENT_SIZE = 25 * 1024 * 1024;
 
@@ -44,7 +44,7 @@ const Reference = z.object({
  * Whether a field stands for a file, by its ID alone, so also one this client cannot read. Its value
  * holds the file's key: whatever takes fields out of the vault as text leaves such a field out.
  */
-export const isAttachment = (field: Pick<Field, "id">) => field.id.startsWith(FIELD_ID);
+export const isAttachment = (field: Pick<Field, "id">) => field.id.startsWith(ATTACHMENT_FIELD);
 
 /** Seals the file for this entry: the field to add to its content, and the chunks to upload */
 export const attachFile = (
@@ -71,7 +71,7 @@ export const attachmentField = (
     type: file.type,
     size: secret.size,
   });
-  return { id: `${FIELD_ID}${id}`, name: file.name, value, kind: "secret" };
+  return { id: `${ATTACHMENT_FIELD}${id}`, name: file.name, value, kind: "secret" };
 };
 
 /**
@@ -94,7 +94,9 @@ export const readAttachment = (
 
 /** The ID in the field's own ID, before what a merge may have added to it (`id~time`, content.ts) */
 const idInFieldId = (field: Field) => {
-  const id = bytes(ATTACHMENT_ID_LENGTH).safeParse(field.id.slice(FIELD_ID.length).split("~")[0]);
+  const id = bytes(ATTACHMENT_ID_LENGTH).safeParse(
+    field.id.slice(ATTACHMENT_FIELD.length).split("~")[0],
+  );
   return id.success ? id.data : undefined;
 };
 

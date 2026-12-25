@@ -6,9 +6,12 @@
  * with `designation` for username and password), sections of fields whose value is an object with
  * one key that says its kind (`concealed`, `totp`, `address`, `sshKey`, …), the notes and earlier
  * passwords. The vault becomes the folder, `favIndex` the favorite; archived items come along,
- * attachments and the form's checkboxes stay out. Source: 1Password's description of the format
+ * the form's checkboxes stay out. An attached file (#195) is a section field of the kind `file` or,
+ * for a document, `documentAttributes`; the ZIP has it as `files/{documentId}__{fileName}`. Source: 1Password's description of the format
  * (support.1password.com/1pux-format) and the types and test data of Bitwarden's 1PUX importer
- * (bitwarden/clients, libs/importer/src/importers/onepassword).
+ * (bitwarden/clients, libs/importer/src/importers/onepassword); for the files Proton Pass's importer
+ * and its sample export (ProtonMail/WebClients, packages/pass/lib/import/providers/1password,
+ * 1p.utils.ts and mocks/1password.1pux).
  */
 import { z } from "zod";
 import { ok } from "../result.ts";
@@ -23,10 +26,12 @@ import {
   login,
   type TemplateId,
 } from "./entry.ts";
+import { type FoundFile, fileField, withFiles } from "./files.ts";
 import { list, section, text } from "./schema.ts";
+import { inMemory } from "./source.ts";
 import { readJson } from "./text.ts";
 import type { ImportedEntry, Parser, ZipParser } from "./types.ts";
-import { parseZipped } from "./zip.ts";
+import { openZipped, type Zip, zippedFiles } from "./zip.ts";
 
 type EntryType = EntryContent["type"];
 type Kind = DraftField["kind"];
@@ -45,7 +50,9 @@ const monthYear = z
   .transform((n) => `${String(n % 100).padStart(2, "0")}/${Math.trunc(n / 100)}`)
   .catch("");
 const Address = section({ street: text, city: text, zip: text, state: text, country: text });
+const AttachedFile = section({ fileName: text, documentId: text });
 const Value = section({
+  file: AttachedFile,
   concealed: text,
   creditCardNumber: text,
   totp: text,
@@ -70,6 +77,7 @@ const Item = z.object({
     loginFields: list(LoginField),
     notesPlain: text,
     password: text,
+    documentAttributes: AttachedFile,
     sections: list(z.object({ title: text, fields: list(SectionField) })),
     passwordHistory: list(z.object({ value: text, time: z.number().int().nonnegative().catch(0) })),
   }),
@@ -215,6 +223,15 @@ const loginField = (field: LoginField): DraftField[] =>
     ? []
     : [custom(field.name, field.value, field.fieldType === PASSWORD ? "secret" : "text")];
 
+/** The files of the item, by their document ID: a document's own first, then those attached to it */
+const attached = ({ details }: Item): DraftField[] =>
+  [
+    details.documentAttributes,
+    ...details.sections.flatMap((s) => s.fields.map((field) => field.value.file)),
+  ]
+    .filter((file) => file.documentId !== "")
+    .map((file) => fileField(file.documentId, file.fileName));
+
 const entryOf =
   (vault: string) =>
   (item: Item): ImportedEntry => {
@@ -233,7 +250,7 @@ const entryOf =
         replacedAt: old.time * 1000,
       })),
     };
-    const fields = sectionFields(type, item);
+    const fields = [...sectionFields(type, item), ...attached(item)];
     if (type !== "login")
       return imported({
         ...common,
@@ -263,7 +280,30 @@ export const parseOnePasswordData: Parser = (input) => {
   );
 };
 
-export const parseOnePassword1pux: ZipParser = parseZipped(
+const FILES = "files/";
+/** Between the document's ID and the file's name; the pictures of accounts and vaults have none */
+const AFTER_ID = "__";
+
+const attachedIn = (zip: Zip) => {
+  const named = zippedFiles(zip, FILES)
+    .filter(({ path }) => path.includes(AFTER_ID))
+    .map(({ path, file }) => {
+      const [id, ...name] = path.split(AFTER_ID) as [string, ...string[]];
+      return { path, id, file: { ...file, name: name.join(AFTER_ID) } };
+    });
+  // Two files under one ID: nobody can tell which one an item means, so neither is any item's
+  return new Map(
+    [...Map.groupBy(named, ({ id }) => id)].flatMap(([id, same]): [string, FoundFile][] =>
+      same.map(({ path, file }) => [same.length === 1 ? id : path, file]),
+    ),
+  );
+};
+
+export const openOnePassword1pux = openZipped(
   "export.data", // i18n-ignore: file name in the vendor's ZIP
-  parseOnePasswordData,
+  (data, zip) => {
+    const parsed = parseOnePasswordData(data);
+    return parsed.ok ? withFiles(parsed.value, attachedIn(zip)) : parsed;
+  },
 );
+export const parseOnePassword1pux: ZipParser = inMemory(openOnePassword1pux);

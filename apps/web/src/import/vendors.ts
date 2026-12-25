@@ -23,6 +23,7 @@ export type VendorChoice = {
 const HOW_TO: Record<string, () => string> = {
   "kennwort-json": () => m.import_howto_kennwort_json(),
   "bitwarden-json": () => m.import_howto_bitwarden_json(),
+  "bitwarden-zip": () => m.import_howto_bitwarden_zip(),
   "bitwarden-csv": () => m.import_howto_bitwarden_csv(),
   "lastpass-csv": () => m.import_howto_lastpass_csv(),
   "1password-1pux": () => m.import_howto_onepassword_1pux(),

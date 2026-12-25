@@ -22,15 +22,20 @@ export type Resealed = { field: Field; id: Uint8Array; chunks: Uint8Array[] };
 /** What a media type may look like: the reference comes from whoever attached the file */
 const TYPE = /^[\w.+-]{1,60}\/[\w.+-]{1,60}$/;
 
-/** The file as its field names it, sealed for `to`; `load` gives the chunks sealed for `from` */
-export const reseal = async (
+type Load = (id: Uint8Array, size: number) => Promise<Uint8Array[] | undefined>;
+type Took<T> = { ok: true; value: T } | { ok: false; error: ResealError };
+
+/**
+ * The file as its field names it, checked whole and in plain text: whoever takes it overwrites it.
+ * `load` gives the chunks sealed for `from`
+ */
+export const openAttached = async (
   work: FileWork,
   field: Field,
   from: AttachmentPlace,
-  to: AttachmentPlace,
-  load: (id: Uint8Array, size: number) => Promise<Uint8Array[] | undefined>,
+  load: Load,
   signal: AbortSignal,
-): Promise<{ ok: true; value: Resealed } | { ok: false; error: ResealError }> => {
+): Promise<Took<{ bytes: Uint8Array; type: string }>> => {
   const reference = referenceOf(field);
   if (!reference.ok) return reference;
   const { id, key, digest, size, type } = reference.value;
@@ -43,8 +48,23 @@ export const reseal = async (
   key.fill(0);
   if (!opened.ok)
     return { ok: false, error: opened.error === "no-worker" ? "no-worker" : "tampered" };
-  const file = new Blob([opened.bytes as BlobPart]);
-  opened.bytes.fill(0);
+  return { ok: true, value: { bytes: opened.bytes, type } };
+};
+
+/** The same file, sealed for `to` */
+export const reseal = async (
+  work: FileWork,
+  field: Field,
+  from: AttachmentPlace,
+  to: AttachmentPlace,
+  load: Load,
+  signal: AbortSignal,
+): Promise<Took<Resealed>> => {
+  const opened = await openAttached(work, field, from, load, signal);
+  if (!opened.ok) return opened;
+  const { bytes, type } = opened.value;
+  const file = new Blob([bytes as BlobPart]);
+  bytes.fill(0);
   const sealed = await work({ kind: "seal", file, place: to }, signal);
   if (!sealed.ok) return { ok: false, error: "no-worker" };
   const named = { name: fileLabel(field), type: TYPE.test(type) ? type : "" };

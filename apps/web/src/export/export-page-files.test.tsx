@@ -72,6 +72,10 @@ const input = (root: ParentNode, name: string) => {
   if (!found) throw new Error(`no ${name}`);
   return found;
 };
+const choose = (root: ParentNode, format: string) => {
+  root.querySelector<HTMLInputElement>(`input[value="${format}"]`)?.click();
+  flush();
+};
 const start = (root: ParentNode) => {
   input(root, "passphrase").value = "Pumpe Kessel Rohr";
   input(root, "passphrase-repeat").value = "Pumpe Kessel Rohr";
@@ -122,13 +126,10 @@ describe("ExportPage with attached files", () => {
     input(root, "with-files").click();
     flush();
     expect(root.textContent).toContain("2 angehängte Dateien kommen nicht mit.");
-    // CSV and KDBX take none, and offer none
-    for (const format of ["csv", "kdbx"]) {
-      root.querySelector<HTMLInputElement>(`input[value="${format}"]`)?.click();
-      flush();
-      expect(root.querySelector('input[name="with-files"]')).toBeNull();
-      expect(root.textContent).toContain("2 angehängte Dateien kommen nicht mit.");
-    }
+    // CSV takes none, and offers none
+    choose(root, "csv");
+    expect(root.querySelector('input[name="with-files"]')).toBeNull();
+    expect(root.textContent).toContain("2 angehängte Dateien kommen nicht mit.");
   });
 
   it("names the files that are missing from the export, and why", async () => {
@@ -176,7 +177,9 @@ describe("ExportPage with attached files", () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(saved).toEqual([]);
   }, 30_000);
+});
 
+describe("ExportPage with more files than fit", () => {
   it("refuses more than an export takes before anything is logged or loaded", async () => {
     const many = Array.from({ length: 41 }, (_, n) => file(`Film ${n}`, 25 * MIB));
     const { root, saved } = show(many, gone);
@@ -184,5 +187,26 @@ describe("ExportPage with attached files", () => {
     start(root);
     expect(root.querySelector('[role="alert"]')?.textContent).toContain("Mehr als 1 GiB");
     expect(saved).toEqual([]);
+  });
+
+  it("offers them for KeePass too, up to 48 MiB, and says what to do about more", () => {
+    const { root, saved } = show([file("Plan.pdf", 24 * MIB), file("Bild.png", 24 * MIB)], gone);
+    choose(root, "kdbx");
+    expect(input(root, "with-files").checked).toBe(true);
+    expect(root.textContent).toContain("2 angehängte Dateien mitnehmen (48 MiB)");
+    expect(root.textContent).not.toContain(".kennwort statt .json");
+    expect(root.querySelector('[role="note"]')).toBeNull();
+    page.dispose();
+    const more = show(
+      [24, 24, 1].map((size, n) => file(`Film ${n}`, size * MIB)),
+      gone,
+    ).root;
+    choose(more, "kdbx");
+    expect(more.querySelector('[role="note"]')?.textContent).toContain("Mehr als 48 MiB");
+    start(more);
+    expect(more.querySelector('[role="alert"]')?.textContent).toContain("Mehr als 48 MiB");
+    expect(saved).toEqual([]);
+    choose(more, "kennwort-json");
+    expect(more.querySelector('[role="note"]')).toBeNull();
   });
 });

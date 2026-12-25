@@ -66,7 +66,13 @@ export const readHmacBlocks = (
   return ok(joinBytes(blocks));
 };
 
-export type InnerHeader = { stream: KdbxInnerStream; key: Uint8Array; xml: Uint8Array };
+export type InnerHeader = {
+  stream: KdbxInnerStream;
+  key: Uint8Array;
+  /** The attached files; an entry names one by its place here (`Ref`) */
+  binaries: Uint8Array[];
+  xml: Uint8Array;
+};
 
 /** KeePass2::InnerHeaderFieldID */
 const END = 0;
@@ -77,9 +83,9 @@ const BINARY = 3;
 export const INNER_STREAMS: Record<number, KdbxInnerStream> = { 2: "salsa20", 3: "chacha20" };
 
 /**
- * The inner header's stream and its key, and the XML after it. Attachments (field 3) stay out of
- * the import; their bytes take nothing from the stream in KDBX 4. Unknown fields are skipped, as
- * KeePassXC does.
+ * The inner header's stream and its key, the attached files and the XML after it. A file (field 3)
+ * starts with a byte of flags (KeePassXC drops it: Kdbx4Reader.cpp, `fieldData.mid(1)`); its bytes
+ * take nothing from the stream in KDBX 4. Unknown fields are skipped, as KeePassXC does.
  */
 export const readInnerHeader = (
   payload: Uint8Array,
@@ -87,6 +93,7 @@ export const readInnerHeader = (
   const view = new DataView(payload.buffer, payload.byteOffset, payload.byteLength);
   let stream: KdbxInnerStream | undefined;
   let key: Uint8Array | undefined;
+  const binaries: Uint8Array[] = [];
   for (let at = 0; ; ) {
     if (payload.length - at < 5) return err("bad-kdbx");
     const id = view.getUint8(at);
@@ -95,13 +102,18 @@ export const readInnerHeader = (
     const value = payload.subarray(at + 5, at + 5 + length);
     at += 5 + length;
     if (id === END)
-      return stream && key ? ok({ stream, key, xml: payload.subarray(at) }) : err("bad-kdbx");
+      return stream && key
+        ? ok({ stream, key, binaries, xml: payload.subarray(at) })
+        : err("bad-kdbx");
     if (id === STREAM_ID) {
       if (length !== 4) return err("bad-kdbx");
       stream = INNER_STREAMS[view.getUint32(at - 4, true)];
       if (!stream) return err("unsupported");
     }
     if (id === STREAM_KEY) key = value;
-    if (id === BINARY && length < 1) return err("bad-kdbx");
+    if (id === BINARY) {
+      if (length < 1) return err("bad-kdbx");
+      binaries.push(value.subarray(1));
+    }
   }
 };

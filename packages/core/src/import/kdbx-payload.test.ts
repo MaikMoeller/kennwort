@@ -72,7 +72,12 @@ describe("inner header", () => {
       );
       expect(readInnerHeader(payload)).toEqual({
         ok: true,
-        value: { stream, key: new Uint8Array(32).fill(7), xml: text("<x/>") },
+        value: {
+          stream,
+          key: new Uint8Array(32).fill(7),
+          binaries: [Uint8Array.of(9)],
+          xml: text("<x/>"),
+        },
       });
     }
   });

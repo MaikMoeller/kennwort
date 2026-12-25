@@ -1,8 +1,18 @@
 import { constants, deflateRawSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
+import { inMemory, sourceOf } from "./source.ts";
 import { buildZip, patched, type ZipSpec } from "./test/zip.ts";
 import type { ImportResult } from "./types.ts";
-import { crc32, parseZipped, readZip, ZIP_LIMITS, type ZipLimits } from "./zip.ts";
+import {
+  crc32,
+  openZip,
+  openZipped,
+  parseEachZipped,
+  readZip,
+  ZIP_LIMITS,
+  type ZipLimits,
+  zippedFiles,
+} from "./zip.ts";
 
 // K-502 Teil 2: the ZIP reader of the export containers, after PKWARE's APPNOTE.TXT. Offsets in
 // the headers: central 8 flags, 10 method, 16 CRC, 20 packed, 24 size, 28 name length, 30 extra,
@@ -180,6 +190,11 @@ describe("what is not a ZIP it reads", () => {
     const storedAt = stored.central[0] ?? 0;
     expect(await read(patched(stored.bytes, storedAt + 20, bytesOf(CSV) + 1, 4))).toBe("bad-zip");
     expect(await read(patched(stored.bytes, 28, 1, 2))).toBe("bad-zip");
+    // Four bytes of the directory taken along, with the right checksum for them
+    const [taken, longer] = [stored.bytes.slice(storedAt - bytesOf(CSV), storedAt + 4), 4];
+    const size = bytesOf(CSV) + longer;
+    const sized = patched(patched(stored.bytes, storedAt + 20, size, 4), storedAt + 24, size, 4);
+    expect(await read(patched(sized, storedAt + 16, crc32(taken), 4))).toBe("bad-zip");
   });
 
   it("refuses lengths that do not match what comes out", async () => {
@@ -281,13 +296,130 @@ describe("zip bombs", () => {
   });
 });
 
+describe("each of several files in a ZIP", () => {
+  it("is handed over and overwritten right after", async () => {
+    const seen: [string, Uint8Array][] = [];
+    const parse = (bytes: Uint8Array): ImportResult => {
+      seen.push([text.decode(bytes), bytes]);
+      return { ok: true, value: [] };
+    };
+    const parsed = await parseEachZipped(buildZip(files).bytes, (n) => n.endsWith(".csv"), parse);
+    expect(parsed).toEqual({
+      ok: true,
+      value: [
+        { ok: true, value: [] },
+        { ok: true, value: [] },
+      ],
+    });
+    expect(seen.map(([content]) => content)).toEqual([CSV, NOTE]);
+    expect(seen.every(([, bytes]) => bytes.every((byte) => byte === 0))).toBe(true);
+  });
+});
+
+// #195: an export with files is read from the disk, and may be larger than the memory
+describe("a ZIP on the disk", () => {
+  const spied = (bytes: Uint8Array) => {
+    const reads: [number, number][] = [];
+    const source = sourceOf(bytes);
+    const read = (start: number, end: number) => {
+      reads.push([start, end]);
+      return source.read(start, end);
+    };
+    return { reads, source: { size: bytes.length, read } };
+  };
+
+  it("lists its files, and reads nothing but the end, the directory and the file asked for", async () => {
+    const large = { name: "large.bin", data: new Uint8Array(200_000), method: "stored" as const };
+    const built = buildZip([large, ...files]);
+    const { reads, source } = spied(built.bytes);
+    const opened = await openZip(source);
+    if (!opened.ok) throw new Error(opened.error);
+    expect(opened.value.files).toEqual([
+      { name: "large.bin", size: 200_000 },
+      { name: "credentials.csv", size: bytesOf(CSV) },
+      { name: "securenotes.csv", size: bytesOf(NOTE) },
+      { name: "Proton Pass/", size: 0 },
+    ]);
+    const tail = 20 + 22 + 65_535;
+    expect(reads).toEqual([
+      [built.bytes.length - tail, built.bytes.length],
+      [built.central[0], built.end],
+    ]);
+    const note = await opened.value.read("securenotes.csv");
+    expect(note?.ok && text.decode(note.value)).toBe(NOTE);
+    const at = built.local[2] ?? 0;
+    const data = at + 30 + "securenotes.csv".length;
+    expect(reads.slice(2)).toEqual([
+      [at, at + 30],
+      [data, data + bytesOf(NOTE)],
+    ]);
+    expect(await opened.value.read("Notizen.csv")).toBeUndefined();
+  });
+
+  it("finds the end record before the longest comment, and a ZIP64 locator before that", async () => {
+    const comment = "x".repeat(65_535);
+    const built = buildZip(files, comment);
+    expect(await read(built.bytes)).toHaveLength(3);
+    const locator = patched(new Uint8Array(20), 0, 0x07064b50, 4);
+    const [head, end] = [built.bytes.subarray(0, built.end), built.bytes.subarray(built.end)];
+    expect(await read(new Uint8Array([...head, ...locator, ...end]))).toBe("unsupported-zip");
+  });
+
+  it("takes no memory for a directory or a file beyond the limits", async () => {
+    const mib = 1024 * 1024;
+    const end = new Uint8Array(22);
+    const view = new DataView(end.buffer);
+    view.setUint32(0, 0x06054b50, true);
+    const sized = async (length: number) => {
+      view.setUint32(12, length, true);
+      const read = async (start: number, stop: number) => {
+        const bytes = new Uint8Array(stop - start);
+        if (start > 0) bytes.set(end, bytes.length - 22);
+        return bytes;
+      };
+      return openZip({ size: 100 * mib, read });
+    };
+    expect((await sized(16 * mib)).ok).toBe(true);
+    expect(await sized(16 * mib + 1)).toEqual({ ok: false, error: "too-large" });
+
+    const stored = one({ method: "stored" });
+    const size = bytesOf(CSV);
+    const limited = async (bytes: Uint8Array, limit: number) => {
+      const opened = await openZip(sourceOf(bytes), { ...ZIP_LIMITS, bytes: limit });
+      const file = opened.ok ? await opened.value.read("a.txt") : undefined;
+      return file?.ok ? "read" : file?.error;
+    };
+    expect(await limited(stored.bytes, size)).toBe("read");
+    expect(await limited(stored.bytes, size - 1)).toBe("too-large");
+    // Deflated: little comes out, but as much would have to be read
+    const lying = patched(one().bytes, (one().central[0] ?? 0) + 24, 1, 4);
+    expect(await limited(lying, 1)).toBe("too-large");
+  });
+
+  it("gives the attached files of a folder, by their path in it, and nothing for a broken one", async () => {
+    const built = buildZip([
+      { name: "files/", data: "", method: "stored" },
+      { name: "files/a.txt", data: "Anna" },
+      { name: "files/b/c.txt", data: "Max", flags: 1 },
+      { name: "data.json", data: "{}" },
+    ]);
+    const opened = await openZip(sourceOf(built.bytes));
+    if (!opened.ok) throw new Error(opened.error);
+    const [a, c, ...more] = zippedFiles(opened.value, "files/");
+    expect([a?.path, a?.file.size, c?.path, c?.file.size]).toEqual(["a.txt", 4, "b/c.txt", 3]);
+    expect(more).toEqual([]);
+    expect(await a?.file.read()).toEqual(new TextEncoder().encode("Anna"));
+    expect(await c?.file.read()).toBeUndefined();
+  });
+});
+
 describe("one file in a ZIP", () => {
   const seen: Uint8Array[] = [];
   const parse = (bytes: Uint8Array): ImportResult => {
     seen.push(bytes);
     return text.decode(bytes) === "{}" ? { ok: true, value: [] } : { ok: false, error: "bad-json" };
   };
-  const parser = parseZipped("Proton Pass/data.json", parse);
+  const parser = inMemory(openZipped("Proton Pass/data.json", parse));
 
   it("goes to its parser and is overwritten afterwards", async () => {
     const built = buildZip([
@@ -300,6 +432,11 @@ describe("one file in a ZIP", () => {
       ok: false,
       error: "bad-json",
     });
+  });
+
+  it("says why it cannot be unpacked", async () => {
+    const locked = buildZip([{ name: "Proton Pass/data.json", data: "{}", flags: 1 }]);
+    expect(await parser(locked.bytes)).toEqual({ ok: false, error: "encrypted" });
   });
 
   it("is missing from another vendor's archive", async () => {

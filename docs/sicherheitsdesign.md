@@ -3345,6 +3345,22 @@ says when it comes, and after unlocking what it ended, for which only two number
 file anew for its new entry and uploads it as in [P-29](#p-29-anhange), with that path's checks of name, type and size; the
 entry is written only after its files are up (the first ten, the rest right after), and when it is not written they are taken back.
 
+KDBX holds its files in plaintext inside the encrypted database, which is made in one piece. All files are therefore in
+memory at once, at most 48 MiB (`KDBX_EXPORT_LIMITS`), and are overwritten when the export ends, however it ends.
+
+Files of other managers' exports (#195, `packages/core/src/import/files.ts`) take the same path. Everything about them is
+untrusted: name, size, number, and which entry they belong to.
+
+- A parser gives an entry only a name for each file, never an attachment reference, so no export can plant an ID or a key.
+- Limits count per entry that names a file, so one file named a thousand times counts a thousand times: 25 MiB per file,
+  10,000 files and 1 GiB per import. A ZIP is read from the disk in pieces; each file is unpacked alone, against its stated
+  length, the ratio limit and its CRC-32, and its plaintext is overwritten once it is sealed.
+- Names from a ZIP are only looked up, never used as a path, and are shown without control characters.
+- A file is attached only where the export names the entry for certain. Otherwise it is listed and left out: guessing could
+  put a file in front of people who may not see it.
+- KDBX (at most 64 MiB unpacked) and KeePass XML are in memory as a whole; the unpacked KDBX payload is overwritten when the import ends or
+  the page is left. Strings and the Base64 of an XML file cannot be overwritten in JavaScript.
+
 Residual risk: What a device can decrypt, a modified client can also write down without an
 event; the server's check holds the honest client to the log, not one that
 bypasses it. Against a server that accepts an event and later conceals it, the hash chain

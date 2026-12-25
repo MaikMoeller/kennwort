@@ -1,7 +1,8 @@
 /**
  * A small ZIP reader for the export containers (K-502 Teil 2): 1Password's 1PUX and the ZIPs of
  * Dashlane and Proton Pass. It reads the central directory and unpacks only the files asked for,
- * stored or deflated, with the platform's `DecompressionStream`; no library. Source: PKWARE's
+ * stored or deflated, with the platform's `DecompressionStream`; no library. It reads piece by piece
+ * from the disk: an export with attached files (#195) may be far larger than its entries. Source: PKWARE's
  * APPNOTE.TXT (6.3.10), the section of each record named where it is read.
  *
  * The file comes from outside, so none of its numbers is trusted: ZIP64, archives across disks and
@@ -13,7 +14,9 @@
  */
 import type { Result } from "@kennwort/crypto";
 import { err, ok } from "../result.ts";
-import type { ImportError, ImportResult } from "./types.ts";
+import type { FoundFile } from "./files.ts";
+import { type ByteSource, sourceOf } from "./source.ts";
+import type { ImportError, ImportResult, SourceParser } from "./types.ts";
 
 export type ZipError = Extract<
   ImportError,
@@ -56,8 +59,6 @@ type Entry = {
   offset: number;
 };
 
-type Archive = { bytes: Uint8Array; data: DataView; limits: ZipLimits };
-
 const u16 = (data: DataView, at: number) => data.getUint16(at, true);
 const u32 = (data: DataView, at: number) => data.getUint32(at, true);
 
@@ -94,16 +95,20 @@ const climbsOut = (name: string) =>
 // Names are UTF-8 (APPNOTE 4.4.4 bit 11) or CP437; the names looked up are ASCII, the same in both
 const names = new TextDecoder();
 
+const viewOf = (bytes: Uint8Array) =>
+  new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+
 /** One central directory header (APPNOTE 4.3.12) and where the next one starts */
 const central = (
-  { bytes, data }: Archive,
+  bytes: Uint8Array,
   at: number,
-  limit: number,
 ): Result<{ entry: Entry; next: number }, ZipError> => {
-  if (at + CENTRAL_SIZE > limit || u32(data, at) !== CENTRAL_SIGNATURE) return err("bad-zip");
+  const data = viewOf(bytes);
+  if (at + CENTRAL_SIZE > bytes.length || u32(data, at) !== CENTRAL_SIGNATURE)
+    return err("bad-zip");
   const nameEnd = at + CENTRAL_SIZE + u16(data, at + 28);
   const next = nameEnd + u16(data, at + 30) + u16(data, at + 32);
-  if (next > limit) return err("bad-zip");
+  if (next > bytes.length) return err("bad-zip");
   return ok({
     entry: {
       name: names.decode(bytes.subarray(at + CENTRAL_SIZE, nameEnd)),
@@ -118,33 +123,49 @@ const central = (
   });
 };
 
-type Directory = { entries: Entry[]; start: number };
+/** Where the central directory lies and how many files it has */
+type Directory = { start: number; end: number; count: number };
 
-/** The central directory the end record at `end` points to (APPNOTE 4.3.16) */
-const directory = (archive: Archive, end: number): Result<Directory, ZipError> => {
-  const { data, limits } = archive;
+/** The end record can only be here: with the longest comment, and a ZIP64 locator before it */
+const TAIL_SIZE = ZIP64_LOCATOR_SIZE + END_SIZE + 0xffff;
+
+/** 10,000 files with paths of a thousand letters; it is read whole */
+const MAX_DIRECTORY = 16 * 1024 * 1024;
+
+/** What the end record says of the central directory (APPNOTE 4.3.16) */
+const directoryOf = async (
+  source: ByteSource,
+  limits: ZipLimits,
+): Promise<Result<Directory, ZipError>> => {
+  const from = Math.max(0, source.size - TAIL_SIZE);
+  const data = viewOf(await source.read(from, source.size));
+  const end = findEnd(data);
+  if (end < 0) return err("bad-zip");
   const locator = end - ZIP64_LOCATOR_SIZE;
   if (locator >= 0 && u32(data, locator) === ZIP64_LOCATOR_SIGNATURE) return err("unsupported-zip");
   const count = u16(data, end + 10);
   const onThisDisk = u16(data, end + 8) === count;
   if (u16(data, end + 4) !== 0 || u16(data, end + 6) !== 0 || !onThisDisk)
     return err("unsupported-zip");
-  if (count > limits.entries) return err("too-large");
   const start = u32(data, end + 16);
-  const limit = start + u32(data, end + 12);
-  if (limit > end) return err("bad-zip");
-  const entries: Entry[] = [];
-  const seen = new Set<string>();
-  for (let i = 0, at = start; i < count; i++) {
-    const header = central(archive, at, limit);
+  const length = u32(data, end + 12);
+  if (count > limits.entries || length > MAX_DIRECTORY) return err("too-large");
+  if (start + length > from + end) return err("bad-zip");
+  return ok({ start, end: start + length, count });
+};
+
+/** The files the directory lists, by name */
+const entriesOf = (bytes: Uint8Array, count: number): Result<Map<string, Entry>, ZipError> => {
+  const entries = new Map<string, Entry>();
+  for (let i = 0, at = 0; i < count; i++) {
+    const header = central(bytes, at);
     if (!header.ok) return header;
     const { name } = header.value.entry;
-    if (climbsOut(name) || seen.has(name)) return err("bad-zip");
-    seen.add(name);
-    entries.push(header.value.entry);
+    if (climbsOut(name) || entries.has(name)) return err("bad-zip");
+    entries.set(name, header.value.entry);
     at = header.value.next;
   }
-  return ok({ entries, start });
+  return ok(entries);
 };
 
 /** The next piece the stream gives, `undefined` at its end, or an error for broken data */
@@ -175,24 +196,51 @@ const inflate = async (packed: Uint8Array, size: number): Promise<Result<Uint8Ar
 
 /** The file's bytes, from its local header (APPNOTE 4.3.7) up to the central directory */
 const contents = async (
-  archive: Archive,
+  source: ByteSource,
+  limits: ZipLimits,
   entry: Entry,
   directoryStart: number,
 ): Promise<Result<Uint8Array, ZipError>> => {
+  const { method, packed, size, offset } = entry;
   if (entry.flags & ENCRYPTED) return err("encrypted");
-  if (entry.method !== STORED && entry.method !== DEFLATED) return err("unsupported-zip");
-  if (entry.size > entry.packed * archive.limits.ratio) return err("too-large");
-  // Everything from the local header up to the directory; an offset past it leaves nothing
-  const local = archive.bytes.subarray(entry.offset, directoryStart);
-  const header = new DataView(local.buffer, local.byteOffset, local.byteLength);
-  if (local.length < LOCAL_SIZE || u32(header, 0) !== LOCAL_SIGNATURE) return err("bad-zip");
-  const start = LOCAL_SIZE + u16(header, 26) + u16(header, 28);
-  if (start + entry.packed > local.length) return err("bad-zip");
-  const packed = local.subarray(start, start + entry.packed);
-  const unpacked = entry.method === STORED ? ok(packed.slice()) : await inflate(packed, entry.size);
+  if (method !== STORED && method !== DEFLATED) return err("unsupported-zip");
+  if (size > packed * limits.ratio || Math.max(size, packed) > limits.bytes)
+    return err("too-large");
+  if (method === STORED && packed !== size) return err("bad-zip");
+  const header = viewOf(await source.read(offset, offset + LOCAL_SIZE));
+  if (header.byteLength < LOCAL_SIZE || u32(header, 0) !== LOCAL_SIGNATURE) return err("bad-zip");
+  const start = offset + LOCAL_SIZE + u16(header, 26) + u16(header, 28);
+  if (start + packed > directoryStart) return err("bad-zip");
+  const bytes = await source.read(start, start + packed);
+  const unpacked = method === STORED ? ok(bytes) : await inflate(bytes, size);
   if (!unpacked.ok) return unpacked;
-  const intact = unpacked.value.length === entry.size && crc32(unpacked.value) === entry.crc;
-  return intact ? unpacked : err("bad-zip");
+  return crc32(unpacked.value) === entry.crc ? unpacked : err("bad-zip");
+};
+
+/** An archive whose directory is read and sound; its files are read one by one, each a copy */
+export type Zip = {
+  /** The files with the sizes they say they have, in the order of the central directory */
+  files: { name: string; size: number }[];
+  /** Undefined for a name that is not in it */
+  read: (name: string) => Promise<Result<Uint8Array, ZipError> | undefined>;
+};
+
+export const openZip = async (
+  source: ByteSource,
+  limits: ZipLimits = ZIP_LIMITS,
+): Promise<Result<Zip, ZipError>> => {
+  const directory = await directoryOf(source, limits);
+  if (!directory.ok) return directory;
+  const { start, end, count } = directory.value;
+  const entries = entriesOf(await source.read(start, end), count);
+  if (!entries.ok) return entries;
+  return ok({
+    files: [...entries.value.values()].map(({ name, size }) => ({ name, size })),
+    read: async (name) => {
+      const entry = entries.value.get(name);
+      return entry && contents(source, limits, entry, start);
+    },
+  });
 };
 
 /**
@@ -204,23 +252,15 @@ export const readZip = async (
   wanted: (name: string) => boolean,
   limits: ZipLimits = ZIP_LIMITS,
 ): Promise<Result<ZipFile[], ZipError>> => {
-  const archive = {
-    bytes,
-    data: new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength),
-    limits,
-  };
-  const end = findEnd(archive.data);
-  if (end < 0) return err("bad-zip");
-  const listed = directory(archive, end);
-  if (!listed.ok) return listed;
-  const picked = listed.value.entries.filter((entry) => wanted(entry.name));
-  const total = picked.reduce((sum, entry) => sum + entry.size, 0);
-  if (total > limits.bytes) return err("too-large");
+  const zip = await openZip(sourceOf(bytes), limits);
+  if (!zip.ok) return zip;
+  const picked = zip.value.files.filter((file) => wanted(file.name));
+  if (picked.reduce((sum, file) => sum + file.size, 0) > limits.bytes) return err("too-large");
   const files: ZipFile[] = [];
-  for (const entry of picked) {
-    const read = await contents(archive, entry, listed.value.start);
+  for (const { name } of picked) {
+    const read = (await zip.value.read(name)) as Result<Uint8Array, ZipError>;
     if (!read.ok) return read;
-    files.push({ name: entry.name, bytes: read.value });
+    files.push({ name, bytes: read.value });
   }
   return ok(files);
 };
@@ -245,11 +285,33 @@ export const parseEachZipped = async (
   );
 };
 
-/** A parser for an export that is one file in a ZIP; an archive without it is another's */
-export const parseZipped =
-  (name: string, parse: (file: Uint8Array) => ImportResult) =>
-  async (bytes: Uint8Array): Promise<ImportResult> => {
-    const parsed = await parseEachZipped(bytes, (entry) => entry === name, parse);
-    if (!parsed.ok) return parsed;
-    return parsed.value[0] ?? err("wrong-format");
+/**
+ * An export that is one file in a ZIP, with what lies beside it: its bytes go to `parse` and are
+ * overwritten right after; an archive without it is another's
+ */
+export const openZipped =
+  (name: string, parse: (file: Uint8Array, zip: Zip) => ImportResult): SourceParser =>
+  async (source) => {
+    const zip = await openZip(source);
+    if (!zip.ok) return zip;
+    const file = await zip.value.read(name);
+    if (!file?.ok) return file ?? err("wrong-format");
+    const parsed = parse(file.value, zip.value);
+    file.value.fill(0);
+    return parsed;
   };
+
+/** The attached files under this folder of the archive (#195), each by its path in there */
+export const zippedFiles = (zip: Zip, folder: string): { path: string; file: FoundFile }[] =>
+  zip.files
+    .filter(({ name }) => name.startsWith(folder) && !name.endsWith("/"))
+    .map(({ name, size }) => ({
+      path: name.slice(folder.length),
+      file: {
+        size,
+        read: async () => {
+          const read = (await zip.read(name)) as Result<Uint8Array, ZipError>;
+          return read.ok ? read.value : undefined;
+        },
+      },
+    }));

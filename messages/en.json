@@ -495,20 +495,21 @@
   "import_vendor_cxf": "FIDO Credential Exchange",
   "import_vendor_table": "Other spreadsheet (CSV)",
   "import_howto_title": "How to get the export file",
-  "import_howto_bitwarden_json": "In Bitwarden's web vault open “Tools” → “Export vault”, choose the format “.json”, or “.json (Encrypted)” with the export type “Password protected”, and confirm with your master password. Kennwort opens a password-protected export with its export password.",
+  "import_howto_bitwarden_json": "In Bitwarden's web vault open “Tools” → “Export vault”, choose the format “.json”, or “.json (Encrypted)” with the export type “Password protected”, and confirm with your master password. Kennwort opens a password-protected export with its export password. Attached files only come along with the ZIP export.",
+  "import_howto_bitwarden_zip": "In Bitwarden's web vault open “Tools” → “Export vault”, choose the format “.zip (with attachments)” and confirm with your master password. Choose the downloaded ZIP as it is; attached files come along.",
   "import_howto_bitwarden_csv": "In Bitwarden's web vault open “Tools” → “Export vault”, choose the format “.csv” and confirm with your master password. Cards and identities only come along with the JSON export.",
   "import_howto_lastpass_csv": "In LastPass's web vault choose “Advanced options” → “Export” and confirm with your master password; LastPass downloads a CSV file.",
   "import_howto_onepassword_csv": "In the 1Password 8 desktop app choose “File” → “Export”, pick the account, take “CSV” as the format and confirm with your account password.",
-  "import_howto_onepassword_1pux": "In the 1Password 8 desktop app choose “File” → “Export”, pick the account, take “1PUX” as the format and confirm with your account password. Choose the .1pux file as it is; attachments stay out.",
-  "import_howto_keepass_kdbx": "Choose the database file (.kdbx) as KeePass 2, KeePassXC or Passbolt’s “KDBX” export saves it, and open it with its master password; if the database has a key file, choose it as well. Kennwort reads KDBX 4 – save an older database as KDBX 4 in KeePassXC or KeePass first.",
-  "import_howto_keepass_xml": "Open the database in KeePass or KeePassXC, choose “File” → “Export” and take “KeePass XML (2.x)” or “XML file”.",
+  "import_howto_onepassword_1pux": "In the 1Password 8 desktop app choose “File” → “Export”, pick the account, take “1PUX” as the format and confirm with your account password. Choose the .1pux file as it is; attached files come along.",
+  "import_howto_keepass_kdbx": "Choose the database file (.kdbx) as KeePass 2, KeePassXC or Passbolt’s “KDBX” export saves it, and open it with its master password; if the database has a key file, choose it as well. Kennwort reads KDBX 4 – save an older database as KDBX 4 in KeePassXC or KeePass first. Attached files come along.",
+  "import_howto_keepass_xml": "Open the database in KeePass or KeePassXC, choose “File” → “Export” and take “KeePass XML (2.x)” or “XML file”. For attached files take the database itself (KDBX) instead: KeePassXC does not write them into the XML.",
   "import_howto_keepassxc_csv": "Open the database in KeePassXC and choose “Database” → “Export” → “To CSV file”.",
   "import_howto_keepass_csv": "Open the database in KeePass 2, choose “File” → “Export” and take “KeePass CSV (1.x)”.",
   "import_howto_passbolt_csv": "In Passbolt select the passwords, choose “Export” and take “CSV (KeePass)” as the format.",
   "import_howto_dashlane_csv": "In Dashlane's web app download the CSV export under “Settings” → “Export data” and unzip it; import each CSV file in it on its own.",
   "import_howto_dashlane_zip": "In Dashlane's web app download the CSV export under “Settings” → “Export data” and choose the ZIP as it is, without unzipping it.",
-  "import_howto_protonpass_json": "In Proton Pass under “Settings” → “Export” choose “JSON” without PGP encryption, unzip the file and take “data.json”.",
-  "import_howto_protonpass_zip": "In Proton Pass under “Settings” → “Export” choose “JSON” without PGP encryption and choose the downloaded ZIP as it is.",
+  "import_howto_protonpass_json": "In Proton Pass under “Settings” → “Export” choose “JSON” without PGP encryption, unzip the file and take “data.json”. Attached files only come along with the ZIP.",
+  "import_howto_protonpass_zip": "In Proton Pass under “Settings” → “Export” choose “ZIP” (formerly “JSON”) without PGP encryption and choose the downloaded ZIP as it is. Attached files come along if you include them in the export.",
   "import_howto_keeper_csv": "In Keeper's web vault choose “Settings” → “Export”, take “CSV” and confirm with your master password.",
   "import_howto_nordpass_csv": "In the NordPass app choose “Settings” → “Export items” and confirm with your master password; NordPass saves a CSV file.",
   "import_howto_enpass_json": "In the Enpass desktop app choose “File” → “Export”, pick the vault, take “.json” as the format and confirm with your master password.",
@@ -1878,6 +1879,8 @@
     }
   ],
   "export_with_files_hint": "Kennwort loads them from the server for this; with many files that takes a while. The export then ends in .kennwort instead of .json.",
+  "export_with_files_hint_kdbx": "Kennwort loads them from the server for this; with many files that takes a while.",
+  "export_files_too_many_kdbx": "This is too much for a KeePass database: more than 48 MiB or 10,000 files do not fit. Export the vaults one by one, without files or as a Kennwort export.",
   "export_files_too_many": "This is too much for one export: more than 1 GiB or 10,000 files do not fit at once. Export the vaults one by one or without files.",
   "export_files_progress": "File {number} of {of}: {name}",
   "export_files_stay": "Keep this page open until the export is done.",
@@ -1911,11 +1914,22 @@
       "declarations": ["input count", "local n = count: plural"],
       "selectors": ["n"],
       "match": {
-        "n=one": "{count} attached file is missing from this export. Its entry arrives without it.",
-        "n=*": "{count} attached files are missing from this export. Their entries arrive without them."
+        "n=one": "{count} attached file does not come along. Its entry arrives without it; after the import this page says which one is missing and why.",
+        "n=*": "{count} attached files do not come along. Their entries arrive without them; after the import this page says which ones are missing and why."
       }
     }
   ],
+  "import_files_unplaced": [
+    {
+      "declarations": ["input count", "local n = count: plural"],
+      "selectors": ["n"],
+      "match": {
+        "n=one": "One file does not clearly belong to any entry:",
+        "n=*": "{count} files do not clearly belong to any entry:"
+      }
+    }
+  ],
+  "import_files_unplaced_hint": "Kennwort does not import them. Attach them to the right entry yourself afterwards.",
   "import_files_progress": "“{name}” is being encrypted and uploaded. Keep this page open.",
   "import_files_missing": [
     {
@@ -1931,6 +1945,8 @@
   "import_file_not_saved": "Uploaded, but not saved in the entry.",
   "import_stopped": "You canceled the import. If you import the file again, entries already saved are marked as duplicates.",
   "import_file_stopped": "Canceled before it was this file's turn.",
+  "import_file_broken": "This file is damaged in the export or cannot be unpacked.",
+  "import_file_too_many": "Too many files at once: one import takes up to 10,000 files and 1 GiB. Attach this file yourself.",
   "import_file_unreadable": "The export file could no longer be read at this point.",
   "import_vendor_kennwort": "Kennwort export",
   "export_lock_hint": [
