@@ -196,7 +196,9 @@ A member whose name, role or keys were signed anew after the backup appears as *
 every device that has already seen that
 ([P-07](sicherheitsdesign.md#p-07-firmen-wurzelschlussel-und-zertifikate)), and a vault whose log names
 them does not open there. An owner or admin whose account has not seen it yet can confirm the member again
-for everyone by signing their name anew; if all of them have seen it, the app offers no way back yet. This
+for everyone by signing their name anew. If all of them have seen it, one of them first signs in with a
+browser that does not know their account yet: it starts with the account state from the backup. This works
+only as long as no other device of that account has written its newer state to the server. Signing the name
 confirms the role and the keys from the backup:
 
 - Set the role again afterwards.
