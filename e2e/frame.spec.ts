@@ -131,7 +131,8 @@ test("a tablet opens a single vault and the favorites", async ({ page, open }) =
   }
   // The security overview has no sidebar here, so it links back to the entries
   await filters.getByRole("link", { name: "Sicherheit" }).click();
-  await page.getByRole("main").getByRole("link", { name: "Einträge" }).click();
+  // Exact: findings of the worker's other tests may say „Steht in 2 Einträgen“
+  await page.getByRole("main").getByRole("link", { name: "Einträge", exact: true }).click();
   await expect(choice).toBeVisible();
 
   // From lg the sidebar has these ways, not the list

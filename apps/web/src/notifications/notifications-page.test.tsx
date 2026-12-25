@@ -110,7 +110,7 @@ describe("NotificationsPage", () => {
     button(root, "Gelesen")?.click();
     await settle();
     expect(server.calls).toEqual(["read tok n1"]);
-    expect(bell()?.textContent).toBe("Mitteilungen");
+    expect(bell()?.querySelector(".sr-only")?.textContent).toBe("Mitteilungen");
     expect(button(root, "Gelesen")).toBeUndefined();
     expect(button(root, "Alle gelesen")).toBeUndefined();
 

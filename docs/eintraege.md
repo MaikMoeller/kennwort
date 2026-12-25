@@ -19,8 +19,9 @@ its vault or, for an entry shared with you, who shared it.
 
 You can **copy from the list** without opening the entry. With a mouse, point at a row: buttons for the
 username and the password appear on its right. With the keyboard, Tab leads from the list to these
-buttons: the up and down arrows change the row, left and right switch between username and password, and Enter copies. On a
-phone or tablet every row has one button, which copies the password. An entry without a username or
+buttons: the up and down arrows change the row, left and right switch between username and password, and Enter copies. In a
+window narrower than about 1280 px there is only the button for the password, so that the titles keep their room; the
+username is copied in the open entry. On a phone or tablet every row has one button, which copies the password. An entry without a username or
 password, such as a note, has no button for it. The password itself does not appear, and Kennwort
 [clears the clipboard](handy.md#zwischenablage-und-bildschirmschutz) as after copying in the open entry.
 

@@ -309,7 +309,7 @@ export const EntryList = (props: {
     <section
       aria-labelledby="list-title"
       class={cn(
-        "min-h-0 w-full flex-col border-border md:w-85 md:shrink-0 md:border-r",
+        "min-h-0 w-full flex-col border-border md:w-78 md:border-r xl:w-85",
         // One display class only: with flex and hidden both set, the CSS order decides
         props.selected || props.covered ? "hidden md:flex" : "flex",
       )}

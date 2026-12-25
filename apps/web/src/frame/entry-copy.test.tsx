@@ -44,10 +44,25 @@ const long = () =>
     entry(`Nr ${String(i).padStart(3, "0")}`, { username: "jonas", password: SECRET }),
   );
 
-/** On a touch screen by default; there every row in view has its button */
-const listed = (first: ShownEntry[], device: "touch" | "mouse" = "touch") => {
-  const query = Object.assign(new EventTarget(), { matches: device === "mouse" });
-  vi.spyOn(window, "matchMedia").mockReturnValue(query as MediaQueryList);
+/** On a touch screen by default; there every row in view has its button. `narrow`: a mouse under xl */
+const listed = (first: ShownEntry[], device: "touch" | "mouse" | "narrow" = "touch") => {
+  const queries = new Map<string, EventTarget & { matches: boolean }>();
+  const isWide = (query: string) => query.includes("80rem");
+  vi.spyOn(window, "matchMedia").mockImplementation((query) => {
+    const matches = device === "mouse" || (device === "narrow" && !isWide(query));
+    const made = Object.assign(new EventTarget(), { matches });
+    queries.set(query, made);
+    return made as unknown as MediaQueryList;
+  });
+  /** The window gets narrower than xl */
+  const narrow = () => {
+    for (const [query, made] of queries)
+      if (isWide(query)) {
+        made.matches = false;
+        made.dispatchEvent(new Event("change"));
+      }
+    flush();
+  };
   setLocale("de", { reload: false });
   const writeText = vi.fn(async () => {});
   Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
@@ -89,7 +104,19 @@ const listed = (first: ShownEntry[], device: "touch" | "mouse" = "touch") => {
     buttons().find((b) => b.getAttribute("aria-label") === name) as HTMLButtonElement;
   const stops = () =>
     buttons().flatMap((b) => (b.tabIndex === 0 ? [b.getAttribute("aria-label")] : []));
-  return { root, go, writeText, toasts, setEntries, setSelected, names, button, stops, point };
+  return {
+    root,
+    go,
+    writeText,
+    toasts,
+    setEntries,
+    setSelected,
+    names,
+    button,
+    stops,
+    point,
+    narrow,
+  };
 };
 const press = (key: string) => {
   document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
@@ -137,6 +164,16 @@ describe("EntryList: copying from a row", () => {
     expect(names()).toEqual([...stop, "Benutzername von Nur Name kopieren"]);
     point(3);
     expect(names()).toEqual([...stop, "Passwort von WLAN kopieren"]);
+  });
+
+  // #272: the narrower list keeps the room for the titles
+  it("shows only the password's button with a mouse under xl", () => {
+    const { names, point } = listed([user(), bank(), wifi()], "narrow");
+    expect(names()).toEqual(["Passwort von Bank kopieren"]);
+    point(1);
+    expect(names()).toEqual(["Passwort von Bank kopieren"]);
+    point(2);
+    expect(names()).toEqual(["Passwort von Bank kopieren", "Passwort von WLAN kopieren"]);
   });
 
   // 2,000 entries with buttons each made scrolling twice as slow; a number, as times vary in CI
@@ -217,6 +254,18 @@ describe("EntryList: the copy buttons with the keyboard", () => {
     flush();
     await Promise.resolve();
     expect(document.activeElement?.getAttribute("aria-label")).toBe(name);
+  });
+
+  it("move the focus to the entry's password when the window gets too narrow for both", async () => {
+    const portal = entry("Portal", { username: "weber", password: SECRET });
+    const { button, narrow, setSelected, stops } = listed([bank(), portal], "mouse");
+    setSelected("Portal");
+    flush();
+    button("Benutzername von Portal kopieren").focus();
+    narrow();
+    await Promise.resolve();
+    expect(stops()).toEqual(["Passwort von Portal kopieren"]);
+    expect(document.activeElement).toBe(button("Passwort von Portal kopieren"));
   });
 
   it("take no focus from the search, nor when it was nowhere", async () => {

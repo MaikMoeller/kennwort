@@ -64,15 +64,18 @@ einziges Merkmal: dazu immer Text oder Icon.
 
 ## Aufbau
 
-**Desktop (ab `md`, 768 px)**: Rail (56 px) ohne Logo mit Einträgen, Generator, Einmal-Links, Team, Einstellungen und der Glocke der
-Mitteilungen (Zähler als Badge), jeder Punkt mit seinem Namen als Tooltip; unten abgesetzt „Sperren“
-(umrandet, Tooltip „Sperren (Strg+L)“, Strg/Cmd+L sperrt überall) und der Avatar · Seitenleiste (232 px,
+**Desktop (ab `md`, 768 px)**: Rail ohne Logo mit Einträgen, Generator, Einmal-Links, Team, Einstellungen und der Glocke der
+Mitteilungen (Zähler als Badge rechts neben dem Symbol), jeder Punkt mit seinem kurzen Namen unter dem Symbol
+wie in der Tab-Leiste am Handy; die Rail ist so breit, wie der längste Name braucht. Unten abgesetzt „Sperren“
+(Tooltip „Strg+L“, Strg/Cmd+L sperrt überall) und „Konto“ (Tooltip: wessen); in einem niedrigen Fenster (unter 512 px)
+rücken die Punkte zusammen; reicht auch das nicht, scrollen die oberen, „Sperren“ und „Konto“ bleiben stehen, und
+ein Schatten am Rand zeigt, solange dahinter noch etwas ist (`scroll-hint`). Tooltips zeigen nur, was nicht schon dasteht · Seitenleiste (232 px,
 ab `lg`) mit Firma (ihr signierter Name, umbrechend; ohne einen „Eigene Firma“, nie Demodaten), „Alle Einträge“, „Favoriten“, „Zum Ändern“, „Mit mir geteilt“ (sobald jemand
 etwas geteilt hat), Tresoren (der persönliche zuerst, geteilte mit Users-Icon und Zahl der Personen), unten der
-Hinweis zur Verschlüsselung · Liste (340 px) mit Titel (bei einem geteilten Tresor daneben „Zugriff · N“, das zu ihm im Team
+Hinweis zur Verschlüsselung · Liste (340 px, unter `xl` 312 px, damit dem Eintrag neben der Rail genug Platz bleibt) mit Titel (bei einem geteilten Tresor daneben „Zugriff · N“, das zu ihm im Team
 führt), Suche (`/`), unter `lg`, wo die Seitenleiste fehlt, die Filter-Chips und die Tresorauswahl
 des Handys (auch hier 44 px hoch), und Einträgen (rechts in der Zeile Icon-Knöpfe, 28 px, die Benutzername und
-Passwort kopieren, sichtbar bei Hover und Tastaturfokus; ihr Platz ist immer frei, damit nichts springt und
+Passwort kopieren, unter `xl` nur einer für das Passwort, sichtbar bei Hover und Tastaturfokus; ihr Platz ist immer frei, damit nichts springt und
 „ändern“ stehen bleibt) · Detail mit
 Kopfzeile in einer Reihe (Zeichen, Titel, darunter Art, Tresor und letzte Änderung; rechts Stern,
 „Bearbeiten“ als einzige Hauptaktion und „⋯“ mit Teilen, Einmal-Link, Etikett und, nur für wer

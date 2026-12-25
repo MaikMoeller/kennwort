@@ -148,6 +148,32 @@ test("Jonas copies both with the mouse and with the keyboard, and nothing opens 
   });
 });
 
+// #272: under xl the list is narrower, so the title gets the room of the second button
+test("on a narrow window the mouse copies the password, and the entry has the user name", async ({
+  page,
+  context,
+}) => {
+  await list(page);
+  for (const width of [768, 1024]) {
+    await page.setViewportSize({ width, height: 768 });
+    await option(page, "Sparkasse").hover();
+    expect(await opacity(page, "Sparkasse")).toBe("1");
+    await expect(button(page, "Benutzername")).toHaveCount(0);
+    const mark = await badge(page).boundingBox();
+    const copy = await button(page, "Passwort").boundingBox();
+    if (!mark || !copy) throw new Error("not shown");
+    expect(copy.x).toBeGreaterThanOrEqual(mark.x + mark.width);
+    // No room kept for a second button
+    expect(copy.x - (mark.x + mark.width)).toBeLessThan(copy.width);
+  }
+  await button(page, "Passwort").click();
+  await expect(page.getByText(/^Passwort kopiert\./)).toBeVisible();
+  expect(await copied(page, context)).toBe(PASSWORD);
+  await option(page, "Sparkasse").click();
+  await page.getByRole("button", { name: "Benutzername kopieren", exact: true }).click();
+  await expect.poll(() => copied(page, context)).toBe("weber");
+});
+
 test("the clipboard is cleared as after a copy in the open entry", async ({ page, browser }) => {
   await list(page);
   await page.clock.install();

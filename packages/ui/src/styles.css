@@ -160,3 +160,15 @@
     right 0.5625rem top 50%;
   background-repeat: no-repeat;
 }
+
+/* A shade at the edge of a scrolling area on --muted, only while there is more behind that edge:
+   the shades stay in place, and plain covers that scroll with the content (local) hide them at its
+   ends (Lea Verou, "Pure CSS scrolling shadows with background-attachment: local") */
+@utility scroll-hint {
+  --shade: color-mix(in srgb, var(--foreground) 22%, transparent);
+  background:
+    linear-gradient(var(--muted) 50%, transparent) top / 100% 3rem no-repeat local,
+    linear-gradient(transparent, var(--muted) 50%) bottom / 100% 3rem no-repeat local,
+    linear-gradient(var(--shade), transparent) top / 100% 1.25rem no-repeat scroll,
+    linear-gradient(transparent, var(--shade)) bottom / 100% 1.25rem no-repeat scroll;
+}

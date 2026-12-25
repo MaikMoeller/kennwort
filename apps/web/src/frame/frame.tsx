@@ -175,7 +175,7 @@ export const Frame = (props: FrameProps) => {
               fallback={
                 <>
                   {sidebar()}
-                  <main id="main-content" tabindex={-1} class="flex min-h-0 flex-1">
+                  <main id="main-content" tabindex={-1} class="flex min-h-0 min-w-0 flex-1">
                     <EntryList
                       entries={props.entries?.()}
                       toasts={toasts}

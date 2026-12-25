@@ -43,7 +43,7 @@ export const createNotifications = (
   // News of a vault loads the vaults anew, and this device checks their logs itself (P-24)
   const vaultNews = createVaultNews(deps, () => void store.reload());
   return {
-    bell: (variant: "rail" | "header" | "tab") => (
+    bell: (variant: "rail" | "header") => (
       <NotificationBell nav={props.nav} deps={deps} variant={variant} />
     ),
     page: () => (
