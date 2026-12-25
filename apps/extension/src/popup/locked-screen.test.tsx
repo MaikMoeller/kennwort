@@ -117,6 +117,24 @@ it.each(["de", "en"] as const)(
   },
 );
 
+// #278: what goes to the server stands before the button that sends it, with the privacy page
+it.each([
+  ["de", "Dein Server bekommt", "Datenschutz"],
+  ["en", "Your server receives", "Privacy"],
+] as const)("says before connecting what the server receives in %s", (locale, start, link) => {
+  const root = mount(locale, () => <ConnectScreen onConnect={async () => ({ ok: true })} />);
+  const privacy = root.querySelector("form a");
+  expect(privacy?.textContent).toBe(link);
+  expect(privacy?.getAttribute("href")).toBe(
+    "https://kennwort.app/datenschutz.html#browser-erweiterung",
+  );
+  expect(privacy?.parentElement?.textContent).toContain(start);
+  const submit = root.querySelector("button[type=submit]") as Element;
+  expect(
+    (privacy as Element).compareDocumentPosition(submit) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+});
+
 // #192: every field is on the screen here, so the message names them all
 it.each(["de", "en"] as const)(
   "names the fields that may be wrong when connecting in %s",

@@ -33,9 +33,10 @@ const Details = (props: {
   server: string | undefined;
   onDismiss: (event: Event) => void;
 }) => (
-  <div class="grid gap-2">
+  // Hosts break anywhere: the page chooses the length of its own, and all of it must be readable
+  <div class="grid grid-cols-1 gap-2 wrap-anywhere">
     <p class="flex items-center gap-1.5 text-[13px] font-semibold text-danger">
-      <Icon icon={ShieldExclamationPoint} size={16} />
+      <Icon icon={ShieldExclamationPoint} size={16} class="shrink-0" />
       {m.alert_title({ site: props.shown.site })}
     </p>
     <p class="text-xs">
@@ -66,7 +67,7 @@ const Details = (props: {
     <Button
       variant="ghost"
       size="sm"
-      class="h-auto justify-start py-1 text-left whitespace-normal"
+      class="h-auto justify-start py-1 text-left whitespace-normal!"
       onClick={(event) => props.onDismiss(event)}
     >
       {m.alert_continue({ site: props.shown.site })}

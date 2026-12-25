@@ -2501,7 +2501,7 @@ Residual risks:
 
 | The server sees | It does not see |
 | --- | --- |
-| Accounts, companies, devices, sessions, sign-in times, IP addresses | Passphrase, Secret Key, PRF output, AK, private keys |
+| Accounts, companies, devices (random ID and a name: browser and system; in Firefox the extension says them only with the person's consent), sessions, sign-in times, IP addresses | Passphrase, Secret Key, PRF output, AK, private keys |
 | Vault IDs, members, roles (in the signed log) | Vault names and descriptions (encrypted with VKₑ) |
 | Entry IDs, versions, sizes, times, author; that an entry was deleted for good (tombstone, [P-09](#p-09-eintrage-speichern-und-lesen)) | Titles, URLs, usernames, passwords, TOTP, notes, tags, favorites; whether an entry is in the trash |
 | Public keys, certificates with the names of the members, company policy with the name of the company, fingerprints | Recovery Key, invitation secret, keys of one-time links |

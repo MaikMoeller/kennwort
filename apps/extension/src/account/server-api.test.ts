@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { extensionDeviceName, serverApiFor } from "./server-api.ts";
+import { serverApiFor } from "./server-api.ts";
 
 const SERVER = "https://kennwort.weber-haustechnik.test";
 const ok = () => vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => Response.json({}));
@@ -9,7 +9,7 @@ describe("the server's API in the extension", () => {
     const send = ok();
     const api = serverApiFor(
       send,
-      "Mozilla/5.0 (X11; Linux x86_64) Chrome/153.0 Safari/537.36",
+      "Chrome · Linux · Extension",
     )({
       server: SERVER,
       accountId: new Uint8Array(16),
@@ -25,9 +25,5 @@ describe("the server's API in the extension", () => {
     expect(decodeURIComponent(headers.get("x-kennwort-device-name") ?? "")).toBe(
       "Chrome · Linux · Extension",
     );
-  });
-
-  it("calls itself an extension in the device list", () => {
-    expect(extensionDeviceName("Firefox/140.0 (X11; Linux)")).toBe("Firefox · Linux · Extension");
   });
 });

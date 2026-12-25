@@ -4,7 +4,7 @@
     "description": "Name der Extension im Browser und in den Stores"
   },
   "extension_description": {
-    "message": "Der Passwort-Manager für kleine Firmen: selbst gehostet und Ende-zu-Ende-verschlüsselt.",
+    "message": "Passwort-Manager für kleine Firmen, Ende-zu-Ende-verschlüsselt. Braucht einen eigenen Kennwort-Server.",
     "description": "Beschreibung in der Liste der Extensions und in den Stores"
   },
   "extension_action": {

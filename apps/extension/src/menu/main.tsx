@@ -2,6 +2,7 @@ import "@kennwort/ui/styles.css";
 import { getLocale } from "@kennwort/ui";
 import { render } from "@solidjs/web";
 import { browserAlarms } from "../account/auto-lock.ts";
+import { browserDeviceName } from "../account/device-name.ts";
 import { createPopupAccount } from "../account/popup-account.ts";
 import { serverApiFor } from "../account/server-api.ts";
 import { browserDeviceDisk } from "../device-disk.ts";
@@ -17,20 +18,20 @@ import { tracksVisibility } from "./visibility.ts";
 // Language and light or dark follow the browser, as in the popup (popup/main.tsx).
 type Runtime = { sendMessage(message: MenuRequest): Promise<MenuAnswer | undefined> };
 const runtime = (globalThis as { chrome?: { runtime?: Runtime } }).chrome?.runtime;
-const root = document.getElementById("root");
 
-if (root && runtime) {
+const start = async (root: HTMLElement, worker: Runtime) => {
   document.documentElement.lang = getLocale();
+  const name = await browserDeviceName();
   const area = browserSessionArea();
   const account = createPopupAccount({
     area,
     disk: browserDiskState(),
     deviceDisk: browserDeviceDisk(),
     alarms: browserAlarms(),
-    apiFor: serverApiFor((input, init) => fetch(input, init), navigator.userAgent),
+    apiFor: serverApiFor((input, init) => fetch(input, init), name),
     movesLock: false,
   });
-  const request = (message: MenuRequest) => runtime.sendMessage(message).catch(() => undefined);
+  const request = (message: MenuRequest) => worker.sendMessage(message).catch(() => undefined);
   render(
     () => (
       <InlineMenu
@@ -51,4 +52,7 @@ if (root && runtime) {
   area?.onChanged?.addListener((changes) => {
     if (KEYS_ITEM in changes) location.reload();
   });
-}
+};
+
+const root = document.getElementById("root");
+if (root && runtime) void start(root, runtime);

@@ -1,0 +1,21 @@
+Kennwort is a password manager for small businesses. This extension finds your logins in the browser, fills them in on a click and offers to save new ones.
+
+YOU NEED A KENNWORT SERVER OF YOUR OWN
+The extension works only with a Kennwort server that your company runs itself, and an account on it. We do not offer a server. How to set one up: https://kennwort.app/installation.html. Kennwort is free and open source (AGPL-3.0).
+
+WHAT THE EXTENSION DOES
+- Shows, searches and copies the logins for the open page, including one-time codes
+- Generates passwords
+- Warns you when you type a saved password on another website
+- Only in Chrome and Edge: fills in logins on a click, saves new and changed logins, creates passkeys and signs you in with them
+
+In Firefox the menu at the login field shows the matching logins, but does not fill them in or save: Firefox cannot confirm that the menu is visible. There you copy from the popup.
+
+HOW YOUR DATA IS PROTECTED
+Entries are encrypted and decrypted on your device. Your company's server stores them only encrypted and never receives your passphrase. The extension talks to no other server and contains no ads and no analytics. What the server sees: https://kennwort.app/datenschutz.html
+
+NO EXTERNAL AUDIT YET
+There has been no independent security audit of Kennwort so far. The source code is open: https://github.com/Speicherstadt/kennwort
+
+WHY THE BROWSER ASKS FOR ALL WEBSITES
+Any website can have a login field. The extension recognizes them in the browser and does not tell the server which pages you visit.

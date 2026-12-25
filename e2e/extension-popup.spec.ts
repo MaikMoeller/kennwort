@@ -83,6 +83,13 @@ const storageAreas = async (context: BrowserContext) =>
     };
   });
 
+/** The first screen with its note on what the server receives needs no scrolling (#278) */
+const expectConnectFits = async (popup: Page, shot: string) => {
+  const main = popup.getByRole("main");
+  if (process.env.SHOT_DIR) await popup.screenshot({ path: `${process.env.SHOT_DIR}/${shot}.png` });
+  expect(await main.evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(0);
+};
+
 const testPage = (title: string) =>
   `<!doctype html><html lang="de"><title>${title}</title><h1>${title}</h1>`;
 
@@ -112,6 +119,15 @@ for (const { locale, colorScheme, text } of cases) {
       const popup = await openPopup(context);
       const errors = collectErrors(popup);
       await expect(popup.getByRole("heading", { level: 1 })).toHaveText(text.connectTitle);
+      await expectConnectFits(popup, `connect-${locale}`);
+      // Also with a message above the form: this server is refused without a request
+      await popup.getByLabel(text.server, { exact: true }).fill("http://kennwort.test");
+      await popup.getByLabel(text.accountId, { exact: true }).fill(accountId);
+      await popup.getByLabel(text.secretKey, { exact: true }).fill(secretKey);
+      await popup.getByLabel(text.passphrase, { exact: true }).fill(PASSPHRASE);
+      await popup.getByRole("button", { name: text.connect }).click();
+      await expect(popup.getByRole("alert")).toHaveText(text.insecureServer);
+      await expectConnectFits(popup, `connect-error-${locale}`);
       await popup.getByLabel(text.server, { exact: true }).fill(SERVER);
       await popup.getByLabel(text.accountId, { exact: true }).fill(accountId);
       await popup.getByLabel(text.secretKey, { exact: true }).fill(secretKey);

@@ -6,18 +6,15 @@
  * leave for another host.
  */
 import { type Api, createApi } from "@kennwort/client/session/api.ts";
-import { deviceName } from "@kennwort/client/session/device-identity.ts";
 import { type Send, serverFetch } from "@kennwort/client/session/server-fetch.ts";
 import { encodeBytes } from "@kennwort/core";
 import type { DeviceRecord } from "./records.ts";
 
-/** How the extension names itself in the device list, e.g. "Chrome · Linux · Extension" */
-export const extensionDeviceName = (userAgent: string) => `${deviceName(userAgent)} · Extension`; // i18n-ignore
-
+/** `name` is what the device list shows (device-name.ts) */
 export const serverApiFor =
-  (send: Send, userAgent: string) =>
+  (send: Send, name: string) =>
   (device: DeviceRecord): Api =>
     createApi(serverFetch(device.server, send), {
       id: encodeBytes(device.deviceId),
-      name: extensionDeviceName(userAgent),
+      name,
     });

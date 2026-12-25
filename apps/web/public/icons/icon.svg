@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <title>Kennwort</title>
-  <!-- The logo of the rail (DESIGN.md): lucide's Lock on --primary, rounded like rounded-lg -->
+  <!-- The logo of the rail (DESIGN.md): lucide's Lock on the color primary, rounded like rounded-lg -->
   <rect width="512" height="512" rx="128" fill="#18181b"/>
   <g transform="translate(128 128) scale(10.667)" fill="none" stroke="#fafafa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
     <rect width="18" height="11" x="3" y="11" rx="2" ry="2"/>

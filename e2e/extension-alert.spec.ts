@@ -16,6 +16,8 @@ import {
 const SERVER = "http://localhost:5176";
 const SITE = "portal.weber-haustechnik.test";
 const PASSWORD = "Kupfer-Rohr-18!";
+/** As long as a host may be (253, RFC 1035), without a hyphen to break at; its end is what counts */
+const LONG_HOST = `${SITE}.${"anmeldung.".repeat(21)}boeser.test`;
 const CONTINUE = `Das ist nicht ${SITE} – trotzdem fortfahren`;
 const HIDDEN =
   "Die Warnung war verdeckt oder durchsichtig. Klick noch einmal, sobald du sie ganz siehst.";
@@ -57,6 +59,7 @@ const swappedValue = `${loginForm("Portal")}<script>const f = document.forms[0].
 const PAGES: Record<string, string> = {
   [`https://${SITE}/login`]: loginForm("Portal"),
   "https://portal-weber-haustechnik.test/login": loginForm("Portal"),
+  [`https://${LONG_HOST}/login`]: loginForm("Portal"),
   // Each check below on a host of its own: a warning comes once per page host and password
   "https://hidden-weber-haustechnik.test/login": hiddenField,
   "https://script-weber-haustechnik.test/login": scriptValue,
@@ -81,6 +84,17 @@ const warningIn = async (page: Page) => {
   await expect(frame.locator("main")).toHaveAttribute("data-armed", "true");
   return frame;
 };
+
+/** Nothing reaches past the right edge, where the frame ends (#278) */
+const expectNothingCutOff = async (warning: Frame) =>
+  expect(
+    await warning.evaluate(() => {
+      const right = document.documentElement.clientWidth;
+      return [...document.querySelectorAll("main *:not(header *)")]
+        .filter((element) => element.getBoundingClientRect().right > right)
+        .map((element) => element.tagName);
+    }),
+  ).toEqual([]);
 
 /** Whether the page ever showed the prompt frame (it starts hidden; see the init script below) */
 const everShown = (page: Page) =>
@@ -182,6 +196,7 @@ test.describe
       const warning = await warningIn(tab);
       await expect(warning.locator("header")).toContainText("portal-weber-haustechnik.test");
       await expect(warning.getByText(/„Großhandel Portal“/)).toBeVisible();
+      await expectNothingCutOff(warning);
       await expect(warning.getByRole("link", { name: "Passwort ändern" })).toHaveAttribute(
         "href",
         `https://${SITE}/.well-known/change-password`,
@@ -207,6 +222,23 @@ test.describe
       await expect(warning.locator("main")).toHaveAttribute("data-armed", "true");
       await warning.getByRole("button", { name: CONTINUE }).click();
       await expect.poll(() => tab.frames().some(isPrompt), { timeout: 10_000 }).toBe(false);
+    });
+
+    // The page chooses its host, so its length must hide neither the warning's text nor the end of
+    // the host, which says whose page it is (review of #278)
+    test("shows all of a long host, and its end in the head", async () => {
+      await typePassword(tab, `https://${LONG_HOST}/login`, PASSWORD);
+      const warning = await warningIn(tab);
+      await expectNothingCutOff(warning);
+      await expect(warning.getByText(LONG_HOST).last()).toBeVisible();
+      await expect(warning.getByRole("button", { name: CONTINUE })).toBeInViewport({ ratio: 1 });
+      const head = warning.locator("header [dir=rtl]");
+      const [line, host] = await head.evaluate((element) => [
+        element.getBoundingClientRect().right,
+        element.querySelector("bdi")?.getBoundingClientRect().right,
+      ]);
+      expect(host).toBe(line);
+      if (process.env.SHOT_DIR) await tab.screenshot({ path: `${process.env.SHOT_DIR}/long.png` });
     });
 
     test("does not warn on the portal itself", async () => {

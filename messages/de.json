@@ -408,6 +408,7 @@
   "popup_new_key_text": "Wurden deine Schlüssel erneuert oder dein Konto wiederhergestellt, gilt ein neuer Geräteschlüssel. Er steht auf deinem neuen Notfall-Blatt (Recovery Kit).",
   "mobile_server_placeholder": "https://kennwort.example.com",
   "popup_server": "Server",
+  "popup_connect_privacy": "Dein Server bekommt deine verschlüsselten Einträge, die Konto-ID und einen Gerätenamen. Die Entwickler bekommen nichts.",
   "popup_connect_submit": "Verbinden und entsperren",
   "popup_account_on": "Konto auf {server}",
   "popup_search_results": "Suchergebnisse",

@@ -108,7 +108,7 @@ export const EntrySection = (props: {
     <section aria-labelledby={id} class="grid gap-1 pb-2">
       <h2
         id={id}
-        class="px-2 pt-2 text-[11px] font-medium tracking-[.04em] text-muted-foreground uppercase"
+        class="px-2 pt-2 text-[11px] font-medium tracking-[.04em] wrap-anywhere text-muted-foreground uppercase"
       >
         {props.title}
       </h2>

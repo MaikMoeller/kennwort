@@ -408,6 +408,7 @@
   "popup_new_key_text": "If your keys were renewed or your account was recovered, a new Secret Key applies. It is on your new recovery kit.",
   "mobile_server_placeholder": "https://kennwort.example.com",
   "popup_server": "Server",
+  "popup_connect_privacy": "Your server receives your encrypted entries, the account ID and a device name. The developers receive nothing.",
   "popup_connect_submit": "Connect and unlock",
   "popup_account_on": "Account on {server}",
   "popup_search_results": "Search results",

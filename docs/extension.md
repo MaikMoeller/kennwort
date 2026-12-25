@@ -82,7 +82,12 @@ When you open it for the first time, the popup asks for your company's **Server*
 **Passphrase**. Unlocking works exactly as in the web app: the extension signs in with the
 sign-in key derived from the passphrase and the Secret Key, loads the encrypted data and opens it on the device
 (see [Security design](sicherheitsdesign.md#p-03-entsperren)). The passphrase never leaves the
-device and is not stored anywhere.
+device and is not stored anywhere. Above **Connect and unlock**, the popup says what goes to your server;
+the details are under [Privacy](datenschutz.md#browser-erweiterung).
+
+In the device list the extension appears with browser and system, such as “Chrome · Linux · Extension”.
+In Firefox it is just “Extension” unless you allow technical data when installing or later in
+`about:addons`; a change applies from the next sign-in, and everything works the same without it.
 
 The server must be reachable over HTTPS; only `localhost` also works without it, for development. It
 answers requests from the extension with CORS headers, only for its origin
@@ -480,6 +485,10 @@ unpacked store package can be compared file by file with the rebuild; files that
 store adds itself (for Chrome, `_metadata/`) are not part of the build. How to rebuild a release of the web app
 and compare it with its signed manifest is described in the
 [security design](sicherheitsdesign.md#nachbauen-und-vergleichen-k-408).
+
+The texts, pictures and answers for the Chrome Web Store and addons.mozilla.org, with the steps to
+submit, are in
+[`apps/extension/store`](https://github.com/Speicherstadt/kennwort/blob/main/apps/extension/store/README.md).
 
 The name, the description and the text of the toolbar button are in
 `apps/extension/public/_locales`, because browsers and stores read them themselves. All other texts

@@ -236,7 +236,8 @@ Einstellungen ersetzen die Liste, ihr Knopf ist dann gedrückt; die Einstellunge
 Titel und einer Zeile Erklärung, darunter das Tastenkürzel als `kbd`. Gesperrt: Schloss, „Kennwort ist gesperrt“, der Server darunter in Geist Mono, die
 Passphrase mit dem Hauptknopf „Entsperren“, Link „Anderes Konto“; „Mit Passkey entsperren“ wird der
 Hauptknopf, sobald es Entsperren per Passkey gibt. Noch nicht verbunden: „Mit Kennwort verbinden“
-mit Server, Konto-ID, Geräteschlüssel (Secret Key) und Passphrase.
+mit Server, Konto-ID, Geräteschlüssel (Secret Key) und Passphrase; über dem Hauptknopf klein in Grau,
+was an den Server geht, mit Link „Datenschutz“.
 
 **Inline-Menü**: schwebt unter dem Feld (über ihm, wenn unten kein Platz ist), 320 px breit, Radius
 12 px mit Schatten; Kopf mit Logo und Host in Geist Mono, Treffer mit Titel und Benutzername, mit
@@ -259,7 +260,8 @@ Gesperrt: „Kennwort ist gesperrt“ und der Hauptknopf „Entsperren und speic
 
 **Phishing-Warnung** (Extension, beim Eintippen eines gespeicherten Passworts auf fremder Domain):
 dieselbe Leiste oben rechts, mit Rahmen in `--danger`, sperrt die Seite nicht. Kopf wie dort mit dem
-Host der Seite; darunter ein Schild-Icon und „Ist das wirklich <Host>?“ in `--danger`, ein Satz mit
+Host der Seite (passt ein Host nicht in den Kopf einer Leiste oder des Inline-Menüs, fehlt sein
+Anfang, nie sein Ende); darunter ein Schild-Icon und „Ist das wirklich <Host>?“ in `--danger`, ein Satz mit
 dem Titel des Eintrags, seinem Host und dem der Seite, der Hauptknopf „Passwort ändern“ (gefüllt in
 `--danger`, öffnet `/.well-known/change-password` der echten Website), der Link „Eintrag öffnen“ und
 als Ghost-Knopf „Das ist nicht <Host> – trotzdem fortfahren“. Ein verdeckter Klick nennt den Grund in
