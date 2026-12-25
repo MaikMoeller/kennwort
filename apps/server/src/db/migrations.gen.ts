@@ -193,5 +193,11 @@ export const migrations: EmbeddedMigration[] = [
     "when": 1797237207933,
     "breakpoints": true,
     "sql": "DROP INDEX `login_failures_account`;--> statement-breakpoint\nALTER TABLE `login_failures` ADD `origin` text DEFAULT '' NOT NULL;--> statement-breakpoint\nCREATE INDEX `login_failures_origin` ON `login_failures` (`account_id`,`origin`,`at`);--> statement-breakpoint\nCREATE INDEX `login_failures_at` ON `login_failures` (`at`);"
+  },
+  {
+    "tag": "0032_attachments",
+    "when": 1798167471347,
+    "breakpoints": true,
+    "sql": "CREATE TABLE `attachment_chunks` (\n\t`attachment_id` text NOT NULL,\n\t`idx` integer NOT NULL,\n\t`data` blob NOT NULL,\n\tPRIMARY KEY(`attachment_id`, `idx`),\n\tFOREIGN KEY (`attachment_id`) REFERENCES `attachments`(`id`) ON UPDATE no action ON DELETE cascade\n);\n--> statement-breakpoint\nCREATE TABLE `attachments` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`vault_id` text NOT NULL,\n\t`entry_id` text NOT NULL,\n\t`length` integer NOT NULL,\n\t`created_by` text NOT NULL,\n\t`created_at` integer NOT NULL,\n\t`claimed_at` integer,\n\t`released_at` integer,\n\tFOREIGN KEY (`vault_id`) REFERENCES `vaults`(`id`) ON UPDATE no action ON DELETE no action\n);\n--> statement-breakpoint\nCREATE INDEX `attachments_entry` ON `attachments` (`vault_id`,`entry_id`);"
   }
 ];

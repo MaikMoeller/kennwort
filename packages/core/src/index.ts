@@ -273,6 +273,19 @@ export {
   MAX_ATTACHMENT_SIZE,
   readAttachment,
 } from "./sync/attachment.ts";
+export {
+  cancelAttachment,
+  downloadAttachment,
+  type UploadRefusal,
+  uploadAttachment,
+} from "./sync/attachment-transfer.ts";
+export {
+  AttachmentAnnouncement,
+  chunkIndex,
+  chunkLength,
+  chunkTotal,
+  PushedRecord,
+} from "./sync/attachment-wire.ts";
 export { bytes, bytesUpTo, encodeBytes, MAX_FIELD_BYTES } from "./sync/bytes.ts";
 export {
   ChangeMark,

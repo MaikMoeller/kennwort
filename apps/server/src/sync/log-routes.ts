@@ -23,6 +23,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import type { Db } from "../db/database.ts";
 import {
+  attachments,
   entryRecords,
   entryShares,
   vaultKeys,
@@ -274,10 +275,10 @@ const NEWS: Partial<Record<LogEntry["action"], NotificationKind>> = {
 
 /**
  * What a deletion leaves of a vault (issue #177): its row, so the ID stays taken, and its log, the
- * signed proof for who was a member. Records, shares, keys, requests and the name go.
+ * signed proof for who was a member. Records, files, shares, keys, requests and the name go.
  */
 const dropContents = (tx: Tx, vaultId: string, at: number) => {
-  for (const table of [entryRecords, entryShares, vaultKeys, vaultRequests])
+  for (const table of [entryRecords, attachments, entryShares, vaultKeys, vaultRequests])
     tx.delete(table).where(eq(table.vaultId, vaultId)).run();
   tx.update(vaults)
     .set({ name: null, nameEpoch: null, deletedAt: at })

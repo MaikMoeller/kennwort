@@ -18,14 +18,14 @@ const Change = z.object({ entryId: bytes(16), version: z.number().int().positive
 const ParsedChange = z.object({ ok: z.literal(true), value: Change });
 export type LiveEvent = { type: "ready" } | ({ type: "change" } & z.infer<typeof Change>);
 
-const vaultUrl = (connection: Connection, vaultId: Uint8Array) =>
+export const vaultUrl = (connection: Connection, vaultId: Uint8Array) =>
   `${connection.baseUrl}/api/vaults/${encodeBytes(vaultId)}`;
-const authorization = (connection: Connection) => ({
+export const authorization = (connection: Connection) => ({
   authorization: `Bearer ${connection.token}`,
 });
 
 /** Network failures and unexpected statuses reject: the device's state stays as it was */
-const unexpected = (what: string, status: number) => new Error(`${what}: ${status}`); // i18n-ignore
+export const unexpected = (what: string, status: number) => new Error(`${what}: ${status}`); // i18n-ignore
 
 const parsedRecords = (body: unknown) =>
   Array.isArray(body)
@@ -43,11 +43,14 @@ export const httpServer = (connection: Connection, vaultId: Uint8Array): SyncSer
     if (!response.ok) throw unexpected("pull", response.status);
     return parsedRecords(await response.json().catch(() => undefined));
   },
-  push: async (record) => {
+  push: async (record, attachments) => {
     const response = await connection.fetch(`${vaultUrl(connection, vaultId)}/records`, {
       method: "PUT",
       headers: { ...authorization(connection), "content-type": "application/json" },
-      body: JSON.stringify(recordToWire(record)),
+      body: JSON.stringify({
+        ...recordToWire(record),
+        ...(attachments && { attachments: attachments.map(encodeBytes) }),
+      }),
     });
     if (response.ok) return { ok: true };
     // Too large for the server, or for a proxy in front of it that answers in its own words

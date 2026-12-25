@@ -16,6 +16,8 @@ import { migrate, openDatabase } from "../db/database.ts";
 import {
   accountKeys,
   accounts,
+  attachmentChunks,
+  attachments,
   auditEvents,
   authPasskey,
   authSession,
@@ -216,6 +218,24 @@ app.db
   })
   .run();
 const muellerShares = `/api/vaults/${muellerVault}/entries/e/shares`;
+// #195: a file attached to that entry, claimed
+app.db
+  .insert(attachments)
+  .values({
+    id: "max-file",
+    vaultId: muellerVault,
+    entryId: "e",
+    length: 4096,
+    createdBy: "max",
+    createdAt: 1,
+    claimedAt: 1,
+  })
+  .run();
+app.db
+  .insert(attachmentChunks)
+  .values({ attachmentId: "max-file", idx: 0, data: Buffer.alloc(4137) })
+  .run();
+const muellerFiles = `/api/vaults/${muellerVault}/entries/e/attachments`;
 
 // K-307 part d: a grant by Max (Müller Elektro) naming Jonas, released, and a revocation to him
 app.db
@@ -813,6 +833,27 @@ const cases: Record<string, () => Promise<void>> = {
   },
   "GET /api/shared/:vaultId/:entryId": async () => {
     expect((await asJonas(`/api/shared/${muellerVault}/e`)).status).toBe(404);
+  },
+  // #195: a file attached to an entry of Müller Elektro, uploaded by Max
+  "POST /api/vaults/:vaultId/entries/:entryId/attachments": async () => {
+    const id = encodeBytes(new Uint8Array(16).fill(1));
+    expect((await jonasSends("POST", muellerFiles, { id, length: 4096 })).status).toBe(404);
+    expect(app.db.select().from(attachments).all()).toHaveLength(1);
+  },
+  "DELETE /api/vaults/:vaultId/entries/:entryId/attachments/:id": async () => {
+    expect((await jonasSends("DELETE", `${muellerFiles}/max-file`, undefined)).status).toBe(404);
+    expect(app.db.select().from(attachments).all()).toHaveLength(1);
+  },
+  "PUT /api/vaults/:vaultId/entries/:entryId/attachments/:id/chunks/:index": async () => {
+    expect((await jonasSends("PUT", `${muellerFiles}/max-file/chunks/0`, {})).status).toBe(404);
+    expect(app.db.select().from(attachmentChunks).all()).toHaveLength(1);
+  },
+  "GET /api/vaults/:vaultId/entries/:entryId/attachments/:id/chunks/:index": async () => {
+    expect((await asJonas(`${muellerFiles}/max-file/chunks/0`)).status).toBe(404);
+  },
+  "GET /api/shared/:vaultId/:entryId/attachments/:id/chunks/:index": async () => {
+    const path = `/api/shared/${muellerVault}/e/attachments/max-file/chunks/0`;
+    expect((await asJonas(path)).status).toBe(404);
   },
   // K-307 part d: emergency access between accounts of another company does not exist here
   "GET /api/emergency": async () => {

@@ -64,6 +64,10 @@ const orNull = <T>(read: () => T | undefined) => {
 const count = (db: Db, table: "companies" | "__drizzle_migrations") =>
   (db.$client.query(`SELECT count(*) AS n FROM ${table}`).get() as { n: number }).n;
 
+const attachedBytes = (db: Db) =>
+  (db.$client.query("SELECT coalesce(sum(length), 0) AS n FROM attachments").get() as { n: number })
+    .n;
+
 const iso = (ms: number | undefined) => (ms === undefined ? undefined : new Date(ms).toISOString());
 
 const statusOf = (db: Db, deps: OperatorDeps) => {
@@ -82,6 +86,8 @@ const statusOf = (db: Db, deps: OperatorDeps) => {
     },
     lastBackupAt: orNull(() => iso(lastBackupAt(db))),
     companies: orNull(() => count(db, "companies")),
+    // Of all companies, padded: what the database and every backup hold of files (#195)
+    attachments: { bytes: orNull(() => attachedBytes(db)) },
   };
 };
 

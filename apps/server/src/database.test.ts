@@ -19,6 +19,8 @@ describe("database", () => {
       "__drizzle_migrations",
       "account_keys",
       "accounts",
+      "attachment_chunks",
+      "attachments",
       "audit_events",
       "auth_account",
       "auth_passkey",

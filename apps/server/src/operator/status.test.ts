@@ -50,10 +50,23 @@ describe("GET /operator/status", () => {
       database: { bytes: expect.any(Number), freeBytes: expect.any(Number) },
       lastBackupAt: "2026-12-10T03:00:00.000Z",
       companies: 2,
+      attachments: { bytes: 0 },
     });
     const { bytes, freeBytes } = status.database as { bytes: number; freeBytes: number };
     expect(bytes).toBeGreaterThan(0);
     expect(freeBytes).toBeGreaterThan(0);
+  });
+
+  it("sums up the attached files of all companies (#195)", async () => {
+    const { ask, db } = setup();
+    db.$client.exec(
+      `INSERT INTO vaults (id, company_id, created_at) VALUES ('buero', 'weber', 1), ('lager', 'schmidt', 1);
+       INSERT INTO attachments (id, vault_id, entry_id, length, created_by, created_at) VALUES
+         ('a', 'buero', 'e', 4096, 'jonas', 1), ('b', 'lager', 'e', 1048576, 'sandra', 1)`,
+    );
+    expect(await (await ask(bearer(TOKEN))).json()).toMatchObject({
+      attachments: { bytes: 4096 + 1048576 },
+    });
   });
 
   it("says so when no backup was ever made", async () => {

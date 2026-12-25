@@ -8,12 +8,14 @@ import { and, asc, eq } from "drizzle-orm";
 import { auditCount, auditHas, auditPage, auditPageBefore, recordAudit } from "../audit/store.ts";
 import type { Db } from "../db/database.ts";
 import { accounts, companies, rootChanges } from "../db/schema.ts";
+import { attachmentScope } from "../sync/attachment-scope.ts";
 import { syncScope } from "../sync/scope.ts";
 import { shareScope } from "../sync/share-scope.ts";
 
 export const companyScope = (db: Db, companyId: string) => ({
   ...syncScope(db, companyId),
   ...shareScope(db, companyId),
+  ...attachmentScope(db, companyId),
   /** Appends to the company's audit chain (P-20) */
   audit: (fields: Omit<AuditFields, "seq" | "companyId">) =>
     recordAudit(db, { ...fields, companyId }),

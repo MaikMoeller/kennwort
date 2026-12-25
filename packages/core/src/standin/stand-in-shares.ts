@@ -26,6 +26,12 @@ const keyOf = (vaultId: string, entryId: string, recipient: string) =>
 const isValid = (share: Share, now: number) =>
   share.validUntil === 0 || share.validUntil * 1000 > now;
 
+const isColleague = (sessions: Deps["sessions"], session: Session, accountId: string) =>
+  accountId !== session.accountId &&
+  Object.values(sessions).some(
+    (other) => other.accountId === accountId && other.companyId === session.companyId,
+  );
+
 export const standInShares = ({ sessions, now, newest }: Deps) => {
   // By vault, entry and recipient (IDs of 16 bytes, so the keys sort as the server's rows do)
   const shares = new Map<string, Share>();
@@ -34,11 +40,6 @@ export const standInShares = ({ sessions, now, newest }: Deps) => {
       .sort()
       .filter((key) => keep(key, shares.get(key) as Share))
       .map((key) => shareToWire(shares.get(key) as Share));
-  const isColleague = (session: Session, accountId: string) =>
-    accountId !== session.accountId &&
-    Object.values(sessions).some(
-      (other) => other.accountId === accountId && other.companyId === session.companyId,
-    );
 
   /** The server's checks of a share for the entry in the path, in its order */
   const put = (session: Session, vaultId: string, entryId: string, body: string) => {
@@ -49,7 +50,7 @@ export const standInShares = ({ sessions, now, newest }: Deps) => {
       return json({ error: "invalid" }, 400);
     if (encodeBytes(share.sharer) !== session.accountId) return json({ error: "forbidden" }, 403);
     const recipient = encodeBytes(share.recipient);
-    if (!isColleague(session, recipient)) return json({ error: "invalid" }, 400);
+    if (!isColleague(sessions, session, recipient)) return json({ error: "invalid" }, 400);
     const record = newest(vaultId, entryId);
     // Nothing to share: no such entry, or one deleted for good
     if (!record || isTombstone(record)) return notFound();
@@ -84,6 +85,12 @@ export const standInShares = ({ sessions, now, newest }: Deps) => {
     return json({ ok: true });
   };
 
+  /** Whether the account holds a share of the entry that has not expired */
+  const isSharedWith = (session: Session, vaultId: string, entryId: string) => {
+    const share = shares.get(keyOf(vaultId, entryId, session.accountId));
+    return share !== undefined && isValid(share, now());
+  };
+
   /** GET /api/shared and GET /api/shared/:vaultId/:entryId; undefined for any other route */
   const shared = (session: Session, method: string, path: string) => {
     if (`${method} ${path}` === "GET /api/shared")
@@ -95,9 +102,8 @@ export const standInShares = ({ sessions, now, newest }: Deps) => {
     const match = path.match(/^\/api\/shared\/([^/]+)\/([^/]+)$/);
     if (!match || method !== "GET") return undefined;
     const [, vaultId, entryId] = match as unknown as [string, string, string];
-    const share = shares.get(keyOf(vaultId, entryId, session.accountId));
     // Without a valid share the entry does not exist for this account, as on the server
-    if (!share || !isValid(share, now())) return notFound();
+    if (!isSharedWith(session, vaultId, entryId)) return notFound();
     return json(recordToWire(newest(vaultId, entryId) as EntryRecord));
   };
 
@@ -109,5 +115,5 @@ export const standInShares = ({ sessions, now, newest }: Deps) => {
   /** Drops every share of a vault a manager deleted (P-06) */
   const dropVault = (vaultId: string) => dropUnder(`${vaultId}/`);
 
-  return { inVault, shared, drop, dropVault };
+  return { inVault, shared, isSharedWith, drop, dropVault };
 };

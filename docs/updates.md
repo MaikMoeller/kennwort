@@ -34,7 +34,8 @@ The server migrates the database when it starts. If the new version brings migra
 owner; the last three are kept. The log gives the name in the line
 `database copied before migrating`. If the copy cannot be written, for example because there is no
 space, the server does not migrate and exits with a message; the database stays as it was. The
-volume therefore needs free space the size of the database, in the long run for up to three copies. The
+volume therefore needs free space the size of the database, attached files included, in the long run for up to three copies; with
+many files the first start after an update takes longer. The
 copy is in the same volume and therefore does not replace the backup from step 2.
 
 The web app then updates itself, but only through the signed release manifest: the

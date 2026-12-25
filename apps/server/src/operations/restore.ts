@@ -12,7 +12,7 @@ import {
   existsSync,
   mkdirSync,
   openSync,
-  readFileSync,
+  readSync,
   renameSync,
   rmSync,
   writeFileSync,
@@ -75,16 +75,32 @@ export const checkBackup = (backup: string, list: readonly EmbeddedMigration[] =
 
 const randomSuffix = () => Buffer.from(crypto.getRandomValues(new Uint8Array(6))).toString("hex");
 
+const PIECE_BYTES = 1024 * 1024;
+
+/** Writes all of the piece; false for an empty one, the end of the file */
+const writePiece = (fd: number, piece: Uint8Array) => {
+  // On a descriptor writeFileSync goes on until everything is written, writeSync may stop short
+  writeFileSync(fd, piece);
+  return piece.length > 0;
+};
+
 /**
  * Creates the file anew, readable by the owner alone from the first byte: "wx" fails on anything
  * already there, a planted link included, so nothing is written through it (review of K-703)
  */
-const writeExclusive = (path: string, data: Uint8Array) => {
-  const fd = openSync(path, "wx", 0o600);
+const copyExclusive = (from: string, to: string) => {
+  const target = openSync(to, "wx", 0o600);
   try {
-    writeFileSync(fd, data);
+    const source = openSync(from, "r");
+    try {
+      // Piece by piece: with attached files (#195) a backup is larger than the memory
+      const piece = new Uint8Array(PIECE_BYTES);
+      while (writePiece(target, piece.subarray(0, readSync(source, piece)))) {}
+    } finally {
+      closeSync(source);
+    }
   } finally {
-    closeSync(fd);
+    closeSync(target);
   }
 };
 
@@ -100,7 +116,7 @@ export const restoreDatabase = (backup: string, database: string, deps: RestoreD
   if (existsSync(database) && !notInUse(database)) return err<RestoreError>("in-use");
   mkdirSync(dirname(database), { recursive: true, mode: 0o700 });
   const incoming = `${database}.restoring-${randomSuffix()}`;
-  writeExclusive(incoming, readFileSync(backup));
+  copyExclusive(backup, incoming);
   const replaced = existsSync(database) ? `${database}.replaced-${deps.now()}` : undefined;
   if (replaced) renameSync(database, replaced);
   // Left over only from a server that did not shut down cleanly; they belong to the old file

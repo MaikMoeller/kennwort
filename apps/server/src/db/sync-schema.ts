@@ -97,6 +97,43 @@ export const vaultRequests = sqliteTable(
 );
 
 /**
+ * A file attached to an entry (#195, P-29), as far as the server knows it: its padded length and
+ * its times. Announced and uploaded first (`claimed_at` empty), claimed by the version of the
+ * entry that names it, released by the one that no longer does. The entry itself never tells the
+ * server which files it names, so its writer says it beside the record
+ */
+export const attachments = sqliteTable(
+  "attachments",
+  {
+    id: text("id").primaryKey(),
+    vaultId: text("vault_id")
+      .notNull()
+      .references(() => vaults.id),
+    entryId: text("entry_id").notNull(),
+    /** The padded length (F-16); number and size of the chunks follow from it */
+    length: integer("length").notNull(),
+    createdBy: text("created_by").notNull(),
+    createdAt: integer("created_at").notNull(),
+    claimedAt: integer("claimed_at"),
+    releasedAt: integer("released_at"),
+  },
+  (table) => [index("attachments_entry").on(table.vaultId, table.entryId)],
+);
+
+/** The sealed chunks of an attached file, one row each, so none is ever read for another */
+export const attachmentChunks = sqliteTable(
+  "attachment_chunks",
+  {
+    attachmentId: text("attachment_id")
+      .notNull()
+      .references(() => attachments.id, { onDelete: "cascade" }),
+    idx: integer("idx").notNull(),
+    data: bytes("data"),
+  },
+  (table) => [primaryKey({ columns: [table.attachmentId, table.idx] })],
+);
+
+/**
  * A single entry shared with a colleague outside its vault (K-305 part 6, P-10): the share as the
  * sharer signed it, with the entry key wrapped to the recipient; one per entry and recipient
  */

@@ -10,10 +10,18 @@ import type { Certificate } from "../membership/certificate.ts";
 import { entryHash, GENESIS_HASH, isLifeAction, type LogEntry } from "../membership/log-entry.ts";
 import { nameCommitment } from "../membership/vault-life.ts";
 import { idKey, type LogError, verifyLog } from "../membership/verify-log.ts";
+import { PushedRecord } from "../sync/attachment-wire.ts";
 import { bytes, encodeBytes } from "../sync/bytes.ts";
-import { EntryRecord, isSignedBy, isTombstone, parseJson, recordToWire } from "../sync/record.ts";
+import {
+  type EntryRecord,
+  isSignedBy,
+  isTombstone,
+  parseJson,
+  recordToWire,
+} from "../sync/record.ts";
 import { LogEntryWire } from "../sync/wire.ts";
 import { json, notFound } from "./answers.ts";
+import { isOverChunk, standInAttachments } from "./stand-in-attachments.ts";
 import { standInShares } from "./stand-in-shares.ts";
 
 export type StandInSession = { accountId: string; companyId: string };
@@ -192,24 +200,33 @@ const signedByAuthor = (company: StandInCompany, record: EntryRecord) =>
       idKey(certificate.accountId) === idKey(record.author) && isSignedBy(certificate, record),
   );
 
+/** What hangs on a vault's entries besides their records */
+type Hanging = {
+  shares: ReturnType<typeof standInShares>;
+  files: ReturnType<typeof standInAttachments>;
+};
+
 const pushRecord = (
   company: StandInCompany,
   session: StandInSession,
   vaultId: string,
   vault: Vault,
   body: string,
-  dropShares: (entryId: string) => void,
+  { shares, files }: Hanging,
 ) => {
   const role = roleOf(vault, session.accountId, company.now());
   if (role !== "edit" && role !== "manage") return json({ error: "forbidden" }, 403);
-  const parsed = parsedBody(EntryRecord, body);
+  const parsed = parsedBody(PushedRecord, body);
   if (!parsed.success || encodeBytes(parsed.data.value.vaultId) !== vaultId)
     return json({ error: "invalid" }, 400);
-  const record = parsed.data.value;
+  const { attachments, ...record } = parsed.data.value;
+  const named = attachments?.map(encodeBytes);
   if (encodeBytes(record.author) !== session.accountId) return json({ error: "forbidden" }, 403);
-  // A tombstone makes the stand-in delete, as the server: only with its author's signature
   const gone = isTombstone(record);
-  if (gone && !signedByAuthor(company, record)) return json({ error: "forbidden" }, 403);
+  if (gone && named?.length) return json({ error: "invalid" }, 400);
+  // A tombstone makes the stand-in delete, as the server, and so may the files a version names:
+  // only with its author's signature
+  if ((gone || named) && !signedByAuthor(company, record)) return json({ error: "forbidden" }, 403);
   const entryId = encodeBytes(record.entryId);
   const versions = vault.entries.get(entryId) ?? [];
   const current = versions.at(-1);
@@ -222,10 +239,31 @@ const pushRecord = (
   // the entry's shares go
   if (current && isTombstone(current) && !gone)
     return json({ error: "deleted", current: recordToWire(current) }, 409);
-  if (gone) dropShares(entryId);
+  const missing = files.settle(vaultId, entryId, named, gone);
+  if (missing)
+    return json(
+      { error: "attachments", missing, current: current ? recordToWire(current) : null },
+      409,
+    );
+  if (gone) shares.drop(vaultId, entryId);
   vault.entries.set(entryId, gone ? [record] : [...versions, record]);
   for (const listener of vault.listeners) listener({ entryId, version: record.version });
   return json({ stored: true });
+};
+
+const createVault = (vaults: Map<string, Vault>, session: StandInSession, body: string) => {
+  const parsed = parsedBody(VaultRequest, body);
+  if (!parsed.success) return json({ error: "invalid" }, 400);
+  const id = encodeBytes(parsed.data.value.id);
+  if (vaults.has(id)) return json({ error: "taken" }, 409);
+  vaults.set(id, {
+    companyId: session.companyId,
+    createdBy: session.accountId,
+    entries: new Map(),
+    listeners: new Set(),
+    log: [],
+  });
+  return json({ id }, 201);
 };
 
 export const standIn = (
@@ -233,63 +271,55 @@ export const standIn = (
   company: StandInCompany,
 ) => {
   const vaults = new Map<string, Vault>();
-  const shares = standInShares({
-    sessions,
-    now: company.now,
-    // Asked only for a vault the session is a member of, or holds a share in
-    newest: (vaultId, entryId) => (vaults.get(vaultId) as Vault).entries.get(entryId)?.at(-1),
+  // Asked only for a vault the session is a member of, or holds a share in
+  const newestOf = (vaultId: string, entryId: string) =>
+    (vaults.get(vaultId) as Vault).entries.get(entryId)?.at(-1);
+  const shares = standInShares({ sessions, now: company.now, newest: newestOf });
+  const files = standInAttachments({
+    isGone: (vaultId, entryId) => {
+      const record = newestOf(vaultId, entryId);
+      return record !== undefined && isTombstone(record);
+    },
+    isSharedWith: shares.isSharedWith,
   });
-
-  const createVault = (session: StandInSession, body: string) => {
-    const parsed = parsedBody(VaultRequest, body);
-    if (!parsed.success) return json({ error: "invalid" }, 400);
-    const id = encodeBytes(parsed.data.value.id);
-    if (vaults.has(id)) return json({ error: "taken" }, 409);
-    vaults.set(id, {
-      companyId: session.companyId,
-      createdBy: session.accountId,
-      entries: new Map(),
-      listeners: new Set(),
-      log: [],
-    });
-    return json({ id }, 201);
+  const dropVault = (vaultId: string) => {
+    shares.dropVault(vaultId);
+    files.dropVault(vaultId);
   };
 
   const inVault = (
     session: StandInSession,
     method: string,
     path: string,
-    body: string,
+    raw: Uint8Array,
     signal: AbortSignal | null | undefined,
   ) => {
     const match = path.match(/^\/api\/vaults\/([^/]+)(\/.+)/);
     if (!match) return notFound();
     const [, vaultId, rest] = match as unknown as [string, string, string];
-    // The server's body limit is middleware: it answers before any vault is looked up
-    const tooLarge =
-      method === "PUT" &&
-      rest === "/records" &&
-      new TextEncoder().encode(body).length > MAX_RECORD_BYTES;
-    if (tooLarge) return json({ error: "too-large" }, 413);
+    // The server's body limits are middleware: they answer before any vault is looked up
+    const tooLarge = method === "PUT" && rest === "/records" && raw.length > MAX_RECORD_BYTES;
+    if (tooLarge || isOverChunk(method, rest, raw)) return json({ error: "too-large" }, 413);
+    const body = new TextDecoder().decode(raw);
     const vault = vaults.get(vaultId);
     if (vault?.companyId !== session.companyId) return notFound();
     if (`${method} ${rest}` === "POST /log")
-      return appendLog(company, session, vaultId, vault, body, () => shares.dropVault(vaultId));
+      return appendLog(company, session, vaultId, vault, body, () => dropVault(vaultId));
     // Records and changes only for the vault's current members (K-305)
     const isMember = () => roleOf(vault, session.accountId, company.now()) !== undefined;
     const role = roleOf(vault, session.accountId, company.now());
     if (role === undefined) return notFound();
-    const share = shares.inVault(session, vaultId, role, method, rest, body);
-    if (share) return share;
+    const hanging =
+      shares.inVault(session, vaultId, role, method, rest, body) ??
+      files.inVault(session, vaultId, role, method, rest, raw);
+    if (hanging) return hanging;
     const versions = rest.match(/^\/entries\/([^/]+)\/versions$/);
     const call = `${method} ${versions ? "/versions" : rest}`;
     if (call === "GET /records") return json(newest(vault));
     if (call === "GET /versions")
       return json((vault.entries.get(versions?.[1] as string) ?? []).map(recordToWire));
     if (call === "PUT /records")
-      return pushRecord(company, session, vaultId, vault, body, (entryId) =>
-        shares.drop(vaultId, entryId),
-      );
+      return pushRecord(company, session, vaultId, vault, body, { shares, files });
     if (call === "GET /events") return events(vault, signal, isMember);
     return notFound();
   };
@@ -297,7 +327,7 @@ export const standIn = (
   /** Called the way the client calls fetch: a URL and the request's options */
   const fetch = (async (input: string | URL, init: RequestInit = {}) => {
     // Like fetch: an aborted signal rejects at once, methods are upper case, any body type reads
-    // as text (review of K-207)
+    // as its bytes (review of K-207)
     init.signal?.throwIfAborted();
     const method = (init.method ?? "GET").toUpperCase();
     if ((method === "GET" || method === "HEAD") && init.body != null)
@@ -307,10 +337,12 @@ export const standIn = (
     // Own sessions only: "constructor" and the like are keys of every object, not tokens
     const session = Object.hasOwn(sessions, token) ? sessions[token] : undefined;
     if (!session) return json({ error: "unauthenticated" }, 401);
-    const body = init.body == null ? "" : await new Response(init.body).text();
-    if (`${method} ${url.pathname}` === "POST /api/vaults") return createVault(session, body);
+    const body = new Uint8Array(await new Response(init.body ?? null).arrayBuffer());
+    if (`${method} ${url.pathname}` === "POST /api/vaults")
+      return createVault(vaults, session, new TextDecoder().decode(body));
     return (
       shares.shared(session, method, url.pathname) ??
+      files.shared(session, method, url.pathname) ??
       inVault(session, method, url.pathname, body, init.signal)
     );
   }) as typeof globalThis.fetch;

@@ -26,6 +26,8 @@ export {
   type AttachmentOpenError,
   type AttachmentPlace,
   type AttachmentSecret,
+  attachmentChunks,
+  attachmentLength,
   openAttachment,
   sealAttachment,
 } from "./attachment.ts";

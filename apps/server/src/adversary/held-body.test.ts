@@ -57,6 +57,8 @@ const ROLES: Record<string, "member" | "admin"> = {
 };
 /** Routes of a vault, for its members */
 const IN_VAULT = [
+  "POST /api/vaults/:vaultId/entries/:entryId/attachments",
+  "PUT /api/vaults/:vaultId/entries/:entryId/attachments/:id/chunks/:index",
   "POST /api/vaults/:vaultId/log",
   "PUT /api/vaults/:vaultId/entries/:entryId/shares",
   "PUT /api/vaults/:vaultId/records",
@@ -86,6 +88,7 @@ const FOR_ANYONE = [
 ];
 /** They read no body: what they check and what they write is one step */
 const WITHOUT_BODY = [
+  "DELETE /api/vaults/:vaultId/entries/:entryId/attachments/:id",
   "DELETE /api/account/unlock-passkeys/:credentialId",
   "DELETE /api/devices/:id",
   "DELETE /api/invitations/:id",

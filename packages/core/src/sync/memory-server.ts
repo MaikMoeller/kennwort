@@ -15,7 +15,14 @@ export type PushResult =
   | { ok: false; refused: PushRefusal };
 /** What a device needs from a server: the memory stand-in answers at once, HTTP later (K-204) */
 export type SyncServer = {
-  push: (record: EntryRecord) => PushResult | Promise<PushResult>;
+  /**
+   * attachments: the IDs of every file this version names (P-29); without them the server leaves
+   * the entry's files as they are, and takes no tombstone for an entry that has some
+   */
+  push: (
+    record: EntryRecord,
+    attachments?: readonly Uint8Array[],
+  ) => PushResult | Promise<PushResult>;
   pull: () => EntryRecord[] | Promise<EntryRecord[]>;
   /** Every version of one entry the server keeps, oldest first: a re-save after a demotion (P-09) */
   versions?: (entryId: Uint8Array) => EntryRecord[] | Promise<EntryRecord[]>;

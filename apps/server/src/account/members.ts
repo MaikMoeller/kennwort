@@ -31,6 +31,7 @@ import {
   rootGrants,
   vaultRequests,
 } from "../db/schema.ts";
+import { dropOpenAttachments } from "../sync/attachment-scope.ts";
 import { afterBody, onlyRoles } from "../tenancy/after-body.ts";
 import type { TenantEnv } from "../tenancy/routes.ts";
 import { nameMember, storedName } from "./member-name.ts";
@@ -184,7 +185,8 @@ const removal = (me: Member | undefined, member: Member | undefined) => {
 /**
  * The account leaves the company (K-307, P-11): marked as left, every session gone, and what only it
  * could use dropped (requests, shares to it, a wrapped root or recovery key, its
- * recovery deposit, emergency access given by or to it, the open invitations it made). Its keys and certificate stay: the vault logs it signed must still verify.
+ * recovery deposit, emergency access given by or to it, uploads no entry claimed, the open
+ * invitations it made). Its keys and certificate stay: the vault logs it signed must still verify.
  * The vaults it was in owe a removal and a key rotation, which the next manager client signs; the
  * server cannot.
  */
@@ -198,6 +200,7 @@ const leave = (db: Db, member: Member, at: number) =>
     tx.delete(recoveryDeposits).where(eq(recoveryDeposits.accountId, id)).run();
     tx.delete(vaultRequests).where(eq(vaultRequests.accountId, id)).run();
     tx.delete(entryShares).where(eq(entryShares.recipient, id)).run();
+    dropOpenAttachments(tx, id);
     // Emergency access given by or to the account ends (P-14)
     for (const table of [emergencyGrants, emergencyRevocations])
       tx.delete(table)

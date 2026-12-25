@@ -15,6 +15,7 @@ import type { Db } from "../db/database.ts";
 import {
   accountKeys,
   accounts,
+  attachments,
   auditEvents,
   authPasskey,
   authSession,
@@ -243,6 +244,24 @@ const relationsOf = (db: Db, companyId: string, id: string) => ({
     .all(),
 });
 
+/** The files the account attached: IDs, sizes and times; what is in them only a device opens */
+const attachmentsOf = (db: Db, companyId: string, id: string) =>
+  db
+    .select({
+      id: attachments.id,
+      vaultId: attachments.vaultId,
+      entryId: attachments.entryId,
+      length: attachments.length,
+      createdAt: attachments.createdAt,
+      claimedAt: attachments.claimedAt,
+      releasedAt: attachments.releasedAt,
+    })
+    .from(attachments)
+    .innerJoin(vaults, eq(vaults.id, attachments.vaultId))
+    .where(and(eq(vaults.companyId, companyId), eq(attachments.createdBy, id)))
+    .orderBy(asc(attachments.createdAt))
+    .all();
+
 /** What the account did or what was done to it, as the company's audit chain names it */
 const auditOf = (db: Db, companyId: string, id: string) =>
   db
@@ -313,6 +332,7 @@ export const privacyExport = (db: Db, companyId: string, id: string, at: number)
     notifications: notificationsOf(db, id),
     vaults: vaultsOf(db, companyId, id),
     ...relationsOf(db, companyId, id),
+    attachments: attachmentsOf(db, companyId, id),
     audit: auditOf(db, companyId, id),
     // The entries themselves: only a device opens them, in the app's export (K-504)
     entries: { export: "/export" },

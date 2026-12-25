@@ -65,11 +65,13 @@ const Config = z.object({
   KENNWORT_UPDATE_CHECK: z.enum(["true", "false"]).default("true"),
   // What a company and an account may store (#181, docs/verwaltung.md, "Limits"): vaults per
   // company and per account that created them, versions per entry, MiB of entry records per
-  // company
+  // company; MiB of one attached file and of all files of a company (#195)
   KENNWORT_LIMIT_VAULTS: limit(1000),
   KENNWORT_LIMIT_VAULTS_PER_ACCOUNT: limit(200),
   KENNWORT_LIMIT_VERSIONS: limit(1000),
   KENNWORT_LIMIT_STORAGE_MB: limit(1024),
+  KENNWORT_LIMIT_ATTACHMENT_MB: limit(25),
+  KENNWORT_LIMIT_ATTACHMENT_STORAGE_MB: limit(1024),
   // Automatic backups (#188): the directory the server writes them into, an absolute path it
   // may write to, best on another volume or disk; without it the server makes none
   KENNWORT_BACKUP_DIR: z
@@ -134,6 +136,15 @@ const backupSettings = (
   };
 };
 
+const limitsOf = (data: z.infer<typeof Config>): Limits => ({
+  companyVaults: data.KENNWORT_LIMIT_VAULTS,
+  accountVaults: data.KENNWORT_LIMIT_VAULTS_PER_ACCOUNT,
+  entryVersions: data.KENNWORT_LIMIT_VERSIONS,
+  companyBytes: data.KENNWORT_LIMIT_STORAGE_MB * MIB,
+  attachmentBytes: data.KENNWORT_LIMIT_ATTACHMENT_MB * MIB,
+  companyAttachmentBytes: data.KENNWORT_LIMIT_ATTACHMENT_STORAGE_MB * MIB,
+});
+
 export const readConfig = (env: Record<string, string | undefined>) => {
   // One secret, one job: the token that only reads a status never doubles as the one that signs sessions
   const parsed = Config.refine(
@@ -190,12 +201,7 @@ export const readConfig = (env: Record<string, string | undefined>) => {
     ),
     operatorToken: data.KENNWORT_OPERATOR_TOKEN,
     oidc: oidc.value,
-    limits: {
-      companyVaults: data.KENNWORT_LIMIT_VAULTS,
-      accountVaults: data.KENNWORT_LIMIT_VAULTS_PER_ACCOUNT,
-      entryVersions: data.KENNWORT_LIMIT_VERSIONS,
-      companyBytes: data.KENNWORT_LIMIT_STORAGE_MB * MIB,
-    },
+    limits: limitsOf(data),
   };
   return { ok: true as const, value };
 };

@@ -33,6 +33,7 @@ import type { Provider } from "./oidc/provider.ts";
 import { oidcPublicRoutes } from "./oidc/routes.ts";
 import { type OperatorDeps, operatorRoutes } from "./operator/status.ts";
 import { type PwnedDeps, pwnedRoutes } from "./pwned/routes.ts";
+import { attachmentRoutes } from "./sync/attachment-routes.ts";
 import { createHub, type Hub } from "./sync/hub.ts";
 import { logRoutes } from "./sync/log-routes.ts";
 import { requestRoutes } from "./sync/request-routes.ts";
@@ -272,30 +273,12 @@ export const createApp = ({
   api.route("/", logRoutes({ db, now, notify }));
   api.route("/", requestRoutes({ db, now, notify }));
   api.route("/", shareRoutes({ db, now, notify }));
+  api.route("/", attachmentRoutes({ db, now, limits }));
   api.route("/", pwnedRoutes(pwned));
   const usage = usageMeter((companyId) => storedBytes(db, companyId), now);
-  api.route(
-    "/",
-    syncRoutes({
-      db,
-      hub,
-      accounts: notificationHub,
-      now,
-      limits,
-      usage,
-      ...(keepAliveMs ? { keepAliveMs } : {}),
-    }),
-  );
-  api.route(
-    "/",
-    notificationRoutes({
-      db,
-      now,
-      hub: notificationHub,
-      push,
-      ...(keepAliveMs ? { keepAliveMs } : {}),
-    }),
-  );
+  const live = { db, now, ...(keepAliveMs ? { keepAliveMs } : {}) };
+  api.route("/", syncRoutes({ ...live, hub, accounts: notificationHub, limits, usage }));
+  api.route("/", notificationRoutes({ ...live, hub: notificationHub, push }));
   if (signIn) {
     const security = createSecurityEvents({ db, log, logAddresses });
     mountSignIn(app, api, { db, log, notify, signIn, authenticate, security });

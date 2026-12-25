@@ -158,10 +158,10 @@ does not exist.
 | E-09 | `packages/core/src/adversary/catalog.test.ts`, `apps/web/src/pairing/pairing.test.ts`, `apps/server/src/auth/pairing.test.ts`, `apps/server/src/adversary/pairing-attacks.test.ts`, `apps/web/src/account/add-device-page.test.tsx`, `apps/web/src/recovery/recovery.test.ts` | a device of the server gets no AK: the fingerprint from the QR code does not match, the package does not open without the pairing secret. A device whose link someone sends does not get one either: wrong device code, wrong passphrase, no package before the confirmation. Kennwort has no device keys that anything would be shared to; sharing goes only to certified account keys (E-05) |
 | E-10 | `packages/core/src/adversary/eth.test.ts`, `apps/server/src/adversary/root-attacks.test.ts`, `packages/core/src/membership/root-change.test.ts`, `packages/core/src/membership/verify-log.root.test.ts`, `apps/server/src/account/root.test.ts` | uncertified signer, fork, replaced root key |
 | E-11 | `packages/core/src/adversary/catalog.test.ts` | wrong signature: all fields are in one ciphertext, there is no field to swap |
-| E-12 | `packages/core/src/adversary/eth.test.ts`, `apps/server/src/adversary/http-attacks.test.ts`, `packages/crypto/src/attachment.test.ts`, `packages/core/src/sync/attachment.test.ts` | wrong signature, different vault |
+| E-12 | `packages/core/src/adversary/eth.test.ts`, `apps/server/src/adversary/http-attacks.test.ts`, `packages/crypto/src/attachment.test.ts`, `apps/server/src/adversary/attachment-attacks.test.ts`, `packages/core/src/sync/attachment.test.ts` | wrong signature, different vault |
 | E-13 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/adversary/tombstone.test.ts`, `apps/server/src/adversary/http-attacks.test.ts`, `apps/web/src/entries/entry-store-offline.test.ts`, `apps/web/src/entries/entry-store-trash.test.ts`, `packages/client/src/entries/device-merge.test.ts`, `packages/core/src/sync/share.test.ts`, `apps/extension/src/account/popup-restart.test.ts`, `packages/crypto/src/attachment.test.ts` | rollback; a deleted entry that the server replays: rollback or `deleted` |
 | E-14 | `packages/core/src/adversary/catalog.test.ts`, `packages/client/src/autofill/matches.test.ts`, `packages/client/src/autofill/choose.test.ts` | on the wire no title, no URL, no name; a changed URL: wrong signature; filling goes only by the URL from the decrypted content |
-| E-15 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/adversary/tombstone.test.ts`, `apps/server/src/adversary/http-attacks.test.ts`, `apps/web/src/entries/entry-store-offline.test.ts`, `apps/web/src/entries/entry-store-trash.test.ts`, `packages/crypto/src/attachment.test.ts` | missing; also a withheld tombstone, an invented one: wrong signature, not an editor |
+| E-15 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/adversary/tombstone.test.ts`, `apps/server/src/adversary/http-attacks.test.ts`, `apps/web/src/entries/entry-store-offline.test.ts`, `apps/web/src/entries/entry-store-trash.test.ts`, `packages/crypto/src/attachment.test.ts`, `apps/server/src/adversary/attachment-attacks.test.ts` | missing; also a withheld tombstone, an invented one: wrong signature, not an editor |
 | E-16 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/adversary/exit.test.ts`, `packages/core/src/adversary/emergency.test.ts`, `packages/core/src/membership/emergency-open.test.ts`, `packages/crypto/src/attachment.test.ts` | wrong signature, commitment does not match, not in the log |
 | E-17 | `packages/core/src/adversary/eth.test.ts`, `packages/core/src/import/bitwarden-protected.test.ts`, `packages/crypto/src/attachment.test.ts`, `packages/core/src/sync/attachment.test.ts` | wrong signature with a different version byte; Bitwarden EncString without HMAC: not supported |
 | E-18 | `packages/core/src/adversary/catalog.test.ts`, `packages/crypto/src/passphrase.test.ts` | – the parameters belong to the format version; the client does not read what the server says about them |
@@ -2641,7 +2641,7 @@ Residual risks:
 | Vault IDs, members, roles (in the signed log) | Vault names and descriptions (encrypted with VKₑ) |
 | Entry IDs, versions, sizes, times, author; that an entry was deleted for good (tombstone, [P-09](#p-09-eintrage-speichern-und-lesen)) | Titles, URLs, usernames, passwords, TOTP, notes, tags, favorites; whether an entry is in the trash |
 | Public keys, certificates with the names of the members, company policy with the name of the company, fingerprints | Recovery Key, invitation secret, keys of one-time links |
-| Attached files ([P-29](#p-29-anhange)), once the server stores them: attachment ID, a class of sizes (padded length), number of chunks, vault and entry, who uploaded and fetched them and when | Their content, name, type, key and exact size |
+| Attached files ([P-29](#p-29-anhange)): attachment ID, a class of sizes (padded length), number of chunks, vault and entry, who uploaded them, when an entry first named them and when it no longer did; who fetches them and when (seen, not stored in the database) | Their content, name, type, key and exact size |
 | Audit events (who, what, when) | Contents of the events that concern entries |
 | With OpenID Connect: issuer, `sub` and the person's name at the identity provider ([P-25](#p-25-anmeldung-uber-openid-connect)) | The identity provider's tokens (not stored); the identity provider never gives a key |
 | Notifications: kind, IDs, time, read; push addresses of the devices ([P-24](#p-24-mitteilungen-und-web-push)) | Names of vaults and entries in notifications; there is no content in pushes |
@@ -3682,6 +3682,11 @@ Over HTTP (all routes need a session and see only vaults of the account's own co
 | `GET /api/vaults/:id/entries/:entry/versions` | all versions of an entry |
 | `PUT /api/vaults/:id/records` | only as the next version; otherwise 409 with the current state; over a tombstone only a tombstone, otherwise 409 `deleted` |
 | `GET /api/vaults/:id/events` | SSE: `ready`, then for each new version `record` with entry and version |
+| `POST /api/vaults/:id/entries/:entry/attachments` | announce a file with ID and padded length ([P-29](#p-29-anhange)); the answer names the chunk that comes `next` |
+| `PUT …/attachments/:file/chunks/:number` | store the next chunk of one's own upload, exactly as long as it must be |
+| `DELETE …/attachments/:file` | cancel one's own upload; `409` once a version has named the file |
+| `GET …/attachments/:file/chunks/:number` | one chunk of a file an entry has named |
+| `GET /api/shared/:id/:entry/attachments/:file/chunks/:number` | the same through a valid share, only for files the newest version names, or all of the entry's after a version by an old client ([P-29](#p-29-anhange)) |
 
 With a tombstone ([P-09](#p-09-eintrage-speichern-und-lesen)) the server deletes all earlier
 versions of the entry and its shares ([P-10](#p-10-einzelnen-eintrag-teilen)); the tombstone
@@ -3702,11 +3707,13 @@ entry (the request as it is transmitted, so the encrypted content about 780 KB; 
 `413`). Every field of bytes is limited, without a length of its own to 1 MiB, and no request to
 any route is larger than 2 MiB. Because it deletes on a tombstone, it also checks the signature
 on it, with the public key that it holds for the author's account (403 otherwise): A
-session alone, such as a stolen token without the account's keys, deletes nothing. The
+session alone, such as a stolen token without the account's keys, deletes nothing. The same holds for a
+version that names the entry's files ([P-29](#p-29-anhange)), because the server later deletes those it leaves out. The
 signature of every other version is still checked only by the clients. What a company and an account may
 store has upper limits ([Limits](verwaltung.md#grenzen)): vaults per company and per account, versions
-per entry and the storage of all the company's entries. Above an upper limit the server answers with
-`403` and `{"error": "limit", "limit": …}` (`vaults`, `account-vaults`, `versions`, `storage`); the
+per entry, the storage of all the company's entries, the size of an attached file and the storage of all of them. Above an upper limit the server answers with
+`403` and `{"error": "limit", "limit": …}` (`vaults`, `account-vaults`, `versions`, `storage`; for files
+`attachment-size`, `attachments`, `open-attachments`); the
 client leaves the change in the queue and tells the person the limit. Security comes before
 quota: The first version of an entry in a newer epoch, that is, the rewriting after
 a key change (P-11), is accepted by the server beyond both limits, once per entry and
@@ -4253,11 +4260,12 @@ deletion goes through the same signed membership changes as someone leaving.
    stored logs with the same functions and deletes in one transaction: sessions,
    devices, passkeys, login keys, push addresses, notifications, the person at the identity provider,
    key block, account state and both copies of AK (emptied), wrapped root and
-   recovery keys, the deposit, emergency accesses, one-time links, the person's own invitation (its
+   recovery keys, the deposit, emergency accesses, one-time links, uploads no entry named yet, the person's own invitation (its
    label names the person) and open invitations made by the person, requests, shares to
    them and vault keys wrapped to them. The account stays as one that has left (`leftAt`), with
    public keys and certificates: Without them, no log and no entry that the person
-   signed would verify any more. The audit log gets `member-left` with the person as actor and
+   signed would verify any more. Files that entries of shared vaults name stay with those entries, like
+   the versions the person wrote; the files of a vault go with the vault. The audit log gets `member-left` with the person as actor and
    as the one concerned.
 5. **Several companies** (P-27): Deletion works only from the home account. The device signs in with the
    stored credentials for every further account, checks all of them, then deletes every further account
@@ -4268,7 +4276,8 @@ deletion goes through the same signed membership changes as someone leaving.
    devices with address and browser (instead of the device ID its SHA-256 checksum `deviceIdSha256`, since
    version 2, [P-04](#p-04-neues-gerat)), passkeys, the person at the identity provider, failed attempts,
    notifications, push addresses, the vaults whose log names the person, with their role,
-   requests, shares, emergency accesses, one-time links, invitations and the audit events in which
+   requests, shares, emergency accesses, one-time links, invitations, the files they attached (IDs, padded
+   length, times; not the chunks) and the audit events in which
    they are the actor or concerned. Not in it are session tokens and other people's data; the
    entries are in the app's encrypted export (P-19).
 
@@ -4300,13 +4309,38 @@ Implemented in `packages/core/src/membership/account-deletion.ts` (mutation test
 
 ### P-29 Attachments { #p-29-anhange }
 
-!!! note "Only the format so far"
-    The format and its checks exist (#195, part 1). No client offers attachments yet and no server stores them;
-    what is marked “to be built” below is what those parts have to keep to.
+!!! note "Format and server so far"
+    The format with its checks and the server's side exist (#195, parts 1 and 2). No client offers attachments yet;
+    what is marked “to be built” below is what the clients have to keep to.
 
 Everything about a file that the server must not see is a **field of the entry** ([F-16](#f-16-anhang-v1)): name, type,
 size, key and digest. So it is encrypted, signed, versioned and merged like every field
 ([P-09](#p-09-eintrage-speichern-und-lesen)). The server gets the chunks, which nobody opens without the entry.
+
+**On the server.** The chunks lie in the database, so every backup holds them and no file can be missing beside it.
+
+1. **Announce**: An editor of the vault names the file's ID and padded length. The server takes only a length that
+   Padmé gives, so it never learns more than the class, and reserves the room at once: uploads at the same time cannot
+   together pass a limit.
+2. **Upload**: Only the account that announced it sends the chunks, one after the other, each exactly as long as the length
+   demands. The same chunk again is accepted, a different one in its place is not. After an interruption the same
+   announcement says which chunk comes next. Until an entry names the file, nobody can read it, and the account can
+   cancel the upload, which deletes it and frees its room at once.
+3. **Claim**: The client pushes the version of the entry with the IDs of all files it names beside it (`attachments`). In
+   the same transaction in which the server stores the version it checks that each of them belongs to this entry and is
+   whole; otherwise it stores nothing (409 `attachments` with the missing IDs). So no version of a client that
+   follows this names a file the server does not have. From then on nothing of the file changes.
+4. **Release**: A file the next version no longer names stays readable for the members for 30 days, because earlier versions
+   name it, and is then deleted; a version that names it again within that time takes it back. An upload no
+   entry names is deleted 24 hours after its announcement.
+
+The server cannot read which files the content names; it believes the list beside it. That is why it accepts the list only with
+the author's signature on the version, as with a tombstone: a stolen session alone takes no file away. The signature
+does not cover the list itself, so an editor's client can name fewer files than the content does. That is no more
+than deleting the entry, which an editor may do as well, and for 30 days any version can take the file back. A version without the list comes from a client that knows nothing of files. It claims and
+releases nothing, but it may be an earlier version brought back, which names a removed file again, and the server cannot tell.
+When in doubt it keeps files: such a version takes back every removed file of the entry that is still there. The price: after it, a file removed
+before stays until 30 days after the next version of a client that knows files and leaves it out, and counts toward the storage.
 
 **Why an ordinary secret field.** Clients of older versions parse the content with a schema that drops keys it
 does not know (`toChange` is lost there in this way, [P-11](#p-11-austritt-und-schlusselwechsel)): with a list
@@ -4327,20 +4361,24 @@ subtitle. Tests hold this for the sync, the web app's editor and the extension's
   malicious server or a stolen database can still give them the chunks later, as it can the entry's old
   versions. They cannot change the file unnoticed (digest).
 - **Shares** ([P-10](#p-10-einzelnen-eintrag-teilen)): Whoever can open the entry can open its files. After a
-  revocation the same holds as after leaving; the server must then stop delivering the chunks (to be built).
+  revocation the same holds as after leaving: the server no longer delivers the chunks. Through a share it delivers only files the newest version names, since a share opens no earlier one. After a version by an old
+  client, which says nothing about files, that is every file the entry still has: without the key from an
+  earlier version, the chunks of a removed one open nothing.
 - **Moving and copying** to another vault: The AAD binds the chunks to vault and entry, so the client has to open the
   file and seal it anew for the target, with a new ID and key: first the chunks, then the entry
   there, then the tombstone here (to be built). The same goes for a handover ([P-27](#p-27-mehrere-firmen-ubergabe-an-den-kunden-und-qr-etiketten))
   and for an export (P-19): today both would carry only the reference. Keeping the old place in the reference would be cheaper, but the
   readers of the target would then need access to the old vault, and the old vault's former members would know the key.
 - **Old clients that move an entry** take the reference along, not the file; the file still opens only under its old
-  vault and entry. So that it is not lost, the server must refuse a tombstone for an entry with files from a client that does not
-  say it has dealt with them (to be built). The old client then reports that the entry is in both
+  vault and entry. So that it is not lost, the server refuses a tombstone for an entry with files from a client that does not
+  say it has dealt with them (an empty list beside the tombstone). The old client then reports that the entry is in both
   vaults (P-09), and nothing is gone.
 - **Earlier versions** of an entry keep their references. A removed file is therefore not deleted at once, but
-  only when its period has expired (to be built); after that an earlier version names a file that is no longer there,
-  and the client says so.
-- **Deleting for good** (tombstone) also deletes the entry's chunks (to be built). As with entries, nothing enforces this
+  only 30 days after the version that dropped it; after that an earlier version names a file that is no longer there,
+  and the client says so (to be built). If a client from before attachments brings back such an earlier version within the
+  30 days, the file stays, and moving the entry with that client does not delete it either.
+- **Deleting for good** (tombstone) also deletes the entry's chunks, those of removed files and open uploads included, and no upload
+  begins for the entry any more. As with entries, nothing enforces this
   against a malicious server.
 - **Leaving Kennwort as text**: The field's value holds the file's key, so nothing that hands out fields as text may
   take it along. One-time links, the CSV and KDBX export, `kennwort get` (with and without `--field`), `kennwort run`, the search and the line under
@@ -4357,11 +4395,21 @@ Residual risks:
 
 - The server can withhold or delete chunks; the client notices (`wrong-size`), but the file is gone.
 - The server sees the class of sizes of each file and who fetches it when ([P-15](#p-15-was-der-server-sieht)).
+- An editor, or whoever stole such a session, can fill the company's storage for files. An announcement reserves room without
+  sending anything, but an account can have only 20 open at a time, which together reserve at most a quarter of the company's
+  storage for files (always one file of the largest size), and they expire after 24 hours. So it takes several accounts
+  to lock out the others with announcements alone; files that entries name count toward the company's limit only.
+- Emergency access ([P-14](#p-14-notfallzugriff)) has no route to the chunks: the person sees the entry, but does not get its files.
 - Someone using a client from before attachments can edit the reference by hand like any secret field, and such a client
   still puts it into one-time links, plaintext exports and the output of `kennwort get`. The key in it opens nothing without the chunks, which the server gives only to those with access.
 - A field counts as a file by its ID alone. Someone who may edit can, with a client of their own, put any secret into a field
   `attachment:…`; it is then missing from plaintext exports, one-time links, `kennwort get` and `kennwort run`. The entry's page and
   the mark “To change” still show it. The interface should name a reference it cannot read (to be built).
+
+Implemented on the server in `apps/server/src/sync/attachment-routes.ts`, `attachment-scope.ts` and
+`attachment-sweep.ts` (tables `attachments` and `attachment_chunks`), for clients in
+`packages/core/src/sync/attachment-wire.ts` and `attachment-transfer.ts`; server and stand-in keep the same
+contract (`sync/test/attachment-contract.ts`). Attacks: `apps/server/src/adversary/attachment-attacks.test.ts`.
 
 **Defends against:** E-12, E-13, E-15, E-16, E-17.
 

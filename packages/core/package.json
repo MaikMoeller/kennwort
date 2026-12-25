@@ -7,6 +7,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./testing": "./src/sync/test/fixtures.ts",
+    "./testing/attachments": "./src/sync/test/attachment-kit.ts",
     "./adversary": "./src/adversary/index.ts",
     "./contract": "./src/sync/test/contract.ts",
     "./words": "./src/generator/eff-large.ts",

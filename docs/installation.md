@@ -132,7 +132,7 @@ The server reads only environment variables; the image sets `KENNWORT_PORT=8100`
 | `KENNWORT_PWNED_URL` | Pwned Passwords | breach check through the server, `off` turns it off ([Entries](eintraege.md)) |
 | `KENNWORT_OIDC_*` | – | identity provider, see [Single sign-on and deep links](anmeldedienst.md) |
 | `KENNWORT_UPDATE_CHECK` | `true` | update notice to owners and admins, `false` turns it off ([Updates](updates.md)) |
-| `KENNWORT_LIMIT_VAULTS`, `KENNWORT_LIMIT_VAULTS_PER_ACCOUNT`, `KENNWORT_LIMIT_VERSIONS`, `KENNWORT_LIMIT_STORAGE_MB` | see [Limits](verwaltung.md#grenzen) | upper limits per company and account: vaults, versions per entry and storage |
+| `KENNWORT_LIMIT_VAULTS`, `KENNWORT_LIMIT_VAULTS_PER_ACCOUNT`, `KENNWORT_LIMIT_VERSIONS`, `KENNWORT_LIMIT_STORAGE_MB`, `KENNWORT_LIMIT_ATTACHMENT_MB`, `KENNWORT_LIMIT_ATTACHMENT_STORAGE_MB` | see [Limits](verwaltung.md#grenzen) | upper limits per company and account: vaults, versions per entry, storage, size and storage of attached files |
 | `KENNWORT_BACKUP_DIR`, `KENNWORT_BACKUP_INTERVAL_HOURS`, `KENNWORT_BACKUP_KEEP`, `KENNWORT_BACKUP_MAX_AGE_HOURS` | off | automatic backups and the notification about an old backup, see [Backups](backup.md#automatische-backups-einrichten) |
 | `KENNWORT_OPERATOR_TOKEN` | – | opens the [operator status](verwaltung.md#betreiber-auskunft), at least 32 characters, never appears in the log; without it there is no status |
 
