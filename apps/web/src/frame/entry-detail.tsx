@@ -58,7 +58,7 @@ const MoreActions = (props: {
   <Menu
     label={m.detail_more()}
     trigger={<Icon icon={Ellipsis} />}
-    triggerClass={cn(buttonClass({ variant: "outline", size: "icon" }), "size-11 md:size-8")}
+    triggerClass={buttonClass({ variant: "outline", size: "icon" })}
     items={[
       {
         label: m.detail_share(),
@@ -114,12 +114,18 @@ const Detail = (props: {
     }
   >
     <div class={paneMainClass}>
-      <div class="flex items-center gap-3">
+      {/* On a phone the title has a line of its own: beside the mark and three buttons it had 110 px */}
+      <div class="flex items-center gap-3 max-md:flex-wrap">
         <span class="grid size-12 shrink-0 place-items-center rounded-xl border border-border md:size-10">
           <Mark mark={entryMark(props.entry)} size={22} class="text-[22px] md:text-lg" />
         </span>
-        <div class="grid min-w-0 flex-1 gap-0.5">
-          <h1 class="truncate text-[22px] font-semibold md:text-lg">{props.entry.title}</h1>
+        <div class="grid min-w-0 flex-1 gap-0.5 max-md:order-last max-md:basis-full">
+          <h1
+            class="line-clamp-2 text-[22px] leading-tight font-semibold wrap-anywhere md:text-lg"
+            title={props.entry.title}
+          >
+            {props.entry.title}
+          </h1>
           <p class="truncate text-xs text-muted-foreground">
             {typeLabel(props.entry.type)} ·{" "}
             {props.entry.sharedBy === undefined
@@ -131,7 +137,7 @@ const Detail = (props: {
             </Show>
           </p>
         </div>
-        <div class="flex shrink-0 items-center gap-1.5">
+        <div class="flex shrink-0 items-center gap-1.5 max-md:ml-auto">
           <FavoriteButton
             favorite={props.entry.favorite}
             toasts={props.toasts}
@@ -139,7 +145,7 @@ const Detail = (props: {
           />
           <Button
             variant="primary"
-            class="size-11 px-0 sm:w-auto sm:px-3 md:h-8"
+            class="w-11 px-0 sm:w-auto sm:px-3"
             aria-label={m.detail_edit()}
             disabled={!props.onEdit}
             onClick={() => props.onEdit?.()}

@@ -33,7 +33,7 @@ export const refreshAfterRoot = (client: QueryClient) => () =>
     ),
   );
 
-/** Why the list is not shown, or a new company root waiting for this person (K-307 part f) */
+/** Why the list is not shown or not up to date, or a new company root waiting for this person (K-307 part f) */
 export const LoadProblem = (props: {
   loaded: Load;
   session: Session;
@@ -42,7 +42,8 @@ export const LoadProblem = (props: {
 }) => {
   const error = (): LoadError | undefined => {
     const loaded = props.loaded;
-    return loaded && !loaded.ok && loaded.error !== "root-change" ? loaded.error : undefined;
+    if (loaded?.ok) return loaded.value.stale ? "unreachable" : undefined;
+    return loaded && loaded.error !== "root-change" ? loaded.error : undefined;
   };
   const pending = () => {
     const loaded = props.loaded;

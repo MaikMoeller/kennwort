@@ -188,3 +188,24 @@ it.each(["de", "en"] as const)(
     expect(onBack).toHaveBeenCalledOnce();
   },
 );
+
+// #325: the first thing to type goes into the field without a click
+it("starts in the passphrase, and with a known account in its new Secret Key", () => {
+  vi.stubGlobal("matchMedia", (query: string) => ({ matches: query === "(hover: hover)" }));
+  try {
+    const ok = async () => ({ ok: true }) as const;
+    const server = "https://kennwort.weber-haustechnik.test";
+    const locked = mount("de", () => (
+      <LockedScreen server={server} onUnlock={ok} onOther={ok} onNewKey={() => {}} />
+    ));
+    flush();
+    expect(document.activeElement).toBe(field(locked, texts.de.passphrase));
+    dispose();
+    const known = { server, accountId: "AAAAAAAAAAAAAAAAAAAAAA" };
+    const connect = mount("de", () => <ConnectScreen known={known} onConnect={ok} />);
+    flush();
+    expect(document.activeElement).toBe(field(connect, texts.de.secretKey));
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

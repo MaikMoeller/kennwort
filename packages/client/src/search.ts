@@ -25,7 +25,40 @@ export const searchedTexts = (entry: ShownEntry): string[] => [
   ...entry.fields.filter((f) => SEARCHED.has(f.kind) && !isAttachment(f)).map((f) => f.value),
 ];
 
+/**
+ * The folded texts of an entry, kept as long as the entry: every key press asks for all of them
+ * again (#293). The line break parts them, and no word that is searched for holds one.
+ */
+const kept = new WeakMap<ShownEntry, { type: string; text: string }>();
+const searchedText = (entry: ShownEntry) => {
+  // The name of the type follows the language, the rest of an entry only the entry
+  const type = typeLabel(entry.type);
+  const known = kept.get(entry);
+  if (known?.type === type) return known.text;
+  const text = folded(searchedTexts(entry).join("\n"));
+  kept.set(entry, { type, text });
+  return text;
+};
+
+/** Every word of the search is in some text of the entry, in whatever order (#325) */
 export const matchesSearch = (entry: ShownEntry, search: string) => {
-  const needle = folded(search.trim());
-  return needle === "" || searchedTexts(entry).some((text) => folded(text).includes(needle));
+  const words = folded(search).split(/\s+/u).filter(Boolean);
+  if (words.length === 0) return true;
+  const text = searchedText(entry);
+  return words.every((word) => text.includes(word));
+};
+
+/** Entries whose title holds the whole search come first, the rest keeps its order: Enter opens the first */
+export const titleFirst = (entries: readonly ShownEntry[], search: string): ShownEntry[] => {
+  const phrase = folded(search).trim();
+  if (phrase === "") return [...entries];
+  const inTitle = (entry: ShownEntry) => {
+    // The title is the first text
+    const text = searchedText(entry);
+    const at = text.indexOf(phrase);
+    return at >= 0 && at < text.indexOf("\n");
+  };
+  const [first, rest]: [ShownEntry[], ShownEntry[]] = [[], []];
+  for (const entry of entries) (inTitle(entry) ? first : rest).push(entry);
+  return [...first, ...rest];
 };

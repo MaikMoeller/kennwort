@@ -41,7 +41,14 @@ import type { Opened, Session } from "../session/session.ts";
 
 export type MembersDeps = MembersApi & PolicyApi & StateDeps & RecoveryApi;
 
-export type Loaded = { views: MemberView[]; me: MemberView | undefined };
+export type Loaded = {
+  views: MemberView[];
+  me: MemberView | undefined;
+  /** The accounts in the company that have handed in no keys yet */
+  keyless: string[];
+  /** The server did not answer since: this is the list from before (members-query.ts) */
+  stale?: boolean;
+};
 export type LoadError = "unreachable" | "root-mismatch" | "root-fork" | "root-retired";
 /** A new company root waits for this person to compare its code with an owner (P-07) */
 export type PendingRoot = { changes: RootChange[]; code: string };
@@ -77,7 +84,12 @@ export const loadMembers = async (
   if (root.kind === "refused") return { ok: false, error: root.error };
   const { certificates, retiredRoots } = opened.state;
   const views = checkMembers(root.root, members, certificates, retiredRoots);
-  return { ok: true, value: { views, me: views.find((v) => same(v.accountId, opened.accountId)) } };
+  const me = views.find((v) => same(v.accountId, opened.accountId));
+  // Accepting makes the account first and hands in its keys right after (#325)
+  const keyless = members
+    .filter((member) => !member.xwingPublicKey && member.leftAt == null)
+    .map((member) => encodeBytes(member.id));
+  return { ok: true, value: { views, me, keyless } };
 };
 
 /** Owners and admins invite, once the root key confirms their own role */

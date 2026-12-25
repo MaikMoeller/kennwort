@@ -9,6 +9,7 @@ import type { ShownEntry } from "@kennwort/client/entries/entries.ts";
 import { entryMark } from "@kennwort/client/entries/entry-icon.ts";
 import { copyText, Icon, IconButton, Mark, m, type Toasts } from "@kennwort/ui";
 import { Clock, type IconNode, KeyRound, Star, User } from "@kennwort/ui/icons";
+import type { JSX } from "@solidjs/web";
 import { createUniqueId, For, Show } from "solid-js";
 import { CodeLine } from "../totp/code-line.tsx";
 import { codeOf, hasCode } from "../totp/entry-code.ts";
@@ -48,8 +49,11 @@ const EntryRow = (props: { entry: ShownEntry; toasts: Toasts; codes: Codes }) =>
       <Mark mark={entryMark(props.entry)} size={15} class="text-sm" />
     </span>
     <span class="grid min-w-0 flex-1">
-      <span class="flex items-center gap-1 truncate text-[13px] font-medium">
-        {props.entry.title}
+      <span class="flex items-center gap-1 text-[13px] font-medium">
+        {/* An element of its own: a text right in a flex row is cut off without the ellipsis */}
+        <span class="truncate" title={props.entry.title}>
+          {props.entry.title}
+        </span>
         <Show when={props.entry.favorite}>
           <Icon icon={Star} size={12} label={m.detail_favorite()} class="shrink-0 text-warning" />
         </Show>
@@ -95,11 +99,18 @@ const EntryRow = (props: { entry: ShownEntry; toasts: Toasts; codes: Codes }) =>
   </li>
 );
 
-/** A titled group of entries, or a line that says why there are none */
+/** The line of a group that has no entries */
+export const NoEntries = (props: { text: string }) => (
+  <p class="mx-2 rounded-lg border border-dashed border-border px-3 py-4 text-center text-xs text-muted-foreground">
+    {props.text}
+  </p>
+);
+
+/** A titled group of entries, or what says why there are none */
 export const EntrySection = (props: {
   title: string;
   entries: readonly ShownEntry[];
-  empty: string;
+  empty: JSX.Element;
   toasts: Toasts;
   codes: Codes;
 }) => {
@@ -112,14 +123,7 @@ export const EntrySection = (props: {
       >
         {props.title}
       </h2>
-      <Show
-        when={props.entries.length > 0}
-        fallback={
-          <p class="mx-2 rounded-lg border border-dashed border-border px-3 py-4 text-center text-xs text-muted-foreground">
-            {props.empty}
-          </p>
-        }
-      >
+      <Show when={props.entries.length > 0} fallback={props.empty}>
         <ul class="grid gap-0.5">
           <For each={props.entries}>
             {(entry) => <EntryRow entry={entry} toasts={props.toasts} codes={props.codes} />}

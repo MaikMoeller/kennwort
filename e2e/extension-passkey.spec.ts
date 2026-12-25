@@ -336,7 +336,10 @@ test.describe
     test("keeps the passkey as an encrypted entry and nothing of it in a storage area", async () => {
       const popup = await openPopup(context);
       await popup.getByRole("searchbox").fill("Weber Portal");
-      await expect(popup.getByRole("listitem")).toHaveText([/Weber Portal/], { timeout: 30_000 });
+      await expect(popup.getByRole("listitem").first()).toHaveText(/Weber Portal/, {
+        timeout: 30_000,
+      });
+      await expect(popup.getByRole("listitem").filter({ hasText: /Weber Portal/ })).toHaveCount(1);
       await popup.close();
       const areas = await (await extensionWorker(context)).evaluate(async () => {
         const chrome = (globalThis as unknown as { chrome: Chrome }).chrome;

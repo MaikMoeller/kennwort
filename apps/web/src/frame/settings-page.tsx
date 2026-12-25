@@ -285,7 +285,7 @@ export const SettingsPage = (props: SettingsProps) => {
             >
               <div class={cardClass}>
                 <Row label={m.settings_add_device()} help={m.settings_add_device_help()}>
-                  <Button class="h-11 md:h-8" onClick={() => props.onAddDevice()}>
+                  <Button onClick={() => props.onAddDevice()}>
                     <Icon icon={Plus} /> {m.settings_add_device()}
                   </Button>
                 </Row>

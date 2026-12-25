@@ -52,7 +52,6 @@ export const TotpField = (props: {
       </div>
       <Show when={current().ok}>
         <TooltipIconButton
-          class="size-11 md:size-8"
           label={m.field_copy({ field: props.label })}
           onClick={() => {
             // The code at the click, not at the last tick

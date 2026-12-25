@@ -6,7 +6,7 @@
  * the first connection it says what will go to the server: the Chrome Web Store wants that in the
  * product itself (#278).
  */
-import { Button, Icon, Input, m, verbatim } from "@kennwort/ui";
+import { Button, createStartFocus, Icon, Input, m, verbatim } from "@kennwort/ui";
 import { Link2 } from "@kennwort/ui/icons";
 import { createSignal, Show } from "solid-js";
 import type { ConnectInput, PopupOutcome } from "../account/popup-account.ts";
@@ -61,7 +61,7 @@ export const ConnectScreen = (props: {
         </Show>
       </div>
       <ErrorNote text={error()} />
-      <form class="grid gap-2" onSubmit={submit}>
+      <form ref={createStartFocus()} class="grid gap-2" onSubmit={submit}>
         <Input
           label={m.popup_server()}
           type="url"

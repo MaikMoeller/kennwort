@@ -71,7 +71,9 @@ const Option = (props: OptionProps) => (
     {/* The text always stays: find in page and screen readers reach it far from the screen too */}
     <Show when={props.drawn}>{props.item.leading?.()}</Show>
     <div class="grid min-w-0 flex-1">
-      <span class="truncate text-[13px] font-medium">{props.item.label}</span>
+      <span class="truncate text-[13px] font-medium" title={props.item.label}>
+        {props.item.label}
+      </span>
       {props.item.description && (
         <span
           class={cn(

@@ -37,3 +37,11 @@ export const createAccountQueries = () => {
   onCleanup(() => client.clear());
   return client;
 };
+
+/** Someone who accepted is a member now and no open invitation any more: both lists load anew */
+export const refreshPeople = (client: QueryClient) => () =>
+  Promise.all(
+    [queryKeys.members, queryKeys.invitations].map((queryKey) =>
+      client.invalidateQueries({ queryKey }),
+    ),
+  );

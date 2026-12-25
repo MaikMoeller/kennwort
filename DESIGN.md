@@ -123,8 +123,10 @@ der Dialog bleibt mit „Wird abgebrochen“, bis er weiß, ob im Ziel etwas lie
 
 **Mehrere Einträge**: „Auswählen“ (Ghost-Knopf neben „Neu“, mit `aria-pressed`, dann „Fertig“)
 macht aus der Liste eine Liste von Checkboxen; was die Person nicht ändern darf, ist ausgegraut.
-Darunter klebt eine umrandete Leiste mit „N ausgewählt“, „Verschieben …“ und „Löschen …“ (`danger`),
-beide erst mit einer Auswahl benutzbar.
+Darüber klebt eine umrandete Leiste mit „N ausgewählt“, „Alle N auswählen“ (Ghost-Knopf, sind alle gewählt
+„Auswahl aufheben“; gilt für das Suchergebnis), „Verschieben …“ und „Löschen …“ (`danger`),
+beide erst mit einer Auswahl benutzbar. Sie steht vor den Zeilen, damit die Tastatur nicht erst durch alle muss.
+Umschalt und Klick oder Leertaste nehmen alle Zeilen seit der zuletzt gewählten mit.
 
 **Eintrag bearbeiten und anlegen**: kein Dialog, sondern ein Formular an Ort und Stelle im Bereich
 des Eintrags, mittig in derselben Spalte wie die Anzeige (nichts springt beim Öffnen; zwei Spalten nur, wenn der Eintrag Zugriff und Verlauf zeigt), mit demselben Kopf
@@ -177,7 +179,10 @@ zwei Spalten: Mitglieder mit der Liste links und den Firmen-Regeln rechts (ab `x
 der Liste links und den Push-Einstellungen rechts (ab `lg`). Kopf jeder Seite: Titel, darunter ein Satz in
 `--muted-foreground` (`introClass`). Ein Abschnitt ist ein Panel (`panelClass`, `panelTitleClass`):
 Rahmen, Radius 12 px, 16–20 px innen, Titel 14 px halbfett. Leere Listen stehen in einem gestrichelten
-Rahmen statt als loser Satz.
+Rahmen statt als loser Satz. Findet eine Suche nichts, steht dort „Nichts gefunden für „…““ und, wenn
+der Filter oder Tresor Treffer verdeckt, der Knopf „N Treffer in allen Einträgen“ (`NothingFound`, auch im
+Popup). Solange beim Öffnen noch Tresore laden, steht dort „Einträge werden geladen …“, bei schon
+gezeigten Zeilen als Leiste am unteren Rand der Liste.
 
 **Sicherheit** (`reading`): oben „Zu ändern“, darunter der Monatsbericht und die Prüfung gegen Datenlecks. Die
 Zahlen sind Filter-Chips als Umschalter („Alle · 7“, dann je Grund), genau einer ist an; „Alle“ oder ein zweiter
@@ -255,7 +260,7 @@ schmale Kopfzeile mit der Mitteilungen-Glocke (bei offenem Konto; 44 px, Zähler
 daneben dem Schloss zum Sperren (44 px), großer Titel, Suchfeld,
 Filter-Chips („Alle“, „Favoriten“, „Zum Ändern · 3“, „Mit mir geteilt“ wie in der Seitenleiste) und
 daneben die Auswahl „Alle Tresore“ für einen einzelnen Tresor,
-Liste mit Zeichen im 40-px-Rahmen, jede Zeile mit dem Namen ihres Tresors (bei einem mit mir geteilten Eintrag „Geteilt von …“) vor dem Benutzernamen und rechts, immer sichtbar, einem Knopf „Kopieren“ für das Passwort (44 px; ebenso auf jedem breiten Bildschirm ohne Hover, etwa einem Tablet); Eintrag mit Zurück-Link, großem Zeichen, Feldkarte; unten Tab-Leiste mit 5 Tabs
+Liste mit Zeichen im 40-px-Rahmen, jede Zeile mit dem Namen ihres Tresors (bei einem mit mir geteilten Eintrag „Geteilt von …“) vor dem Benutzernamen und rechts, immer sichtbar, einem Knopf „Kopieren“ für das Passwort (44 px; ebenso auf jedem breiten Bildschirm ohne Hover, etwa einem Tablet); Eintrag mit Zurück-Link, großem Zeichen und den Knöpfen daneben, darunter der Titel (höchstens zwei Zeilen), Feldkarte; unten Tab-Leiste mit 5 Tabs
 (Einträge, Generator, „Links“ für die Einmal-Links, Team, Einstellungen; gleich breit, außer ein
 Name braucht mehr, abgeschnitten wird keiner) und Safe-Area-Abstand.
 Berührungsziele mindestens 44 px. Der Hinweis „Offline – nur lesen“ schwebt hier nicht: Er ist ein
@@ -267,7 +272,9 @@ einer Listenzeile mit Steuerung (Mitglieder) bekommt die Steuerung eine eigene Z
 „Favoriten“, „Für <Host>“ mit Treffern (Kopieren von Benutzername, Passwort und Einmalcode als
 Icon-Knöpfe; ausgefüllt wird im Inline-Menü), darunter alle Einträge, Fußzeile mit „Generator“,
 Sperrzeit und Link zur Web-App. Ein Treffer mit Einmalcode zeigt
-ihn als dritte Zeile: Geist Mono 13 px in zwei Gruppen, daneben klein „noch 25 s“. Generator und
+ihn als dritte Zeile: Geist Mono 13 px in zwei Gruppen, daneben klein „noch 25 s“.
+Beim Öffnen steht der Cursor in der Suche, gesperrt in der Passphrase, beim Verbinden im ersten leeren Feld
+(`createStartFocus`; nur mit Maus, am Handy ginge sonst die Tastatur auf). Generator und
 Einstellungen ersetzen die Liste, ihr Knopf ist dann gedrückt; die Einstellungen sind Schalter mit
 Titel und einer Zeile Erklärung, darunter das Tastenkürzel als `kbd`. Gesperrt: Schloss, „Kennwort ist gesperrt“, der Server darunter in Geist Mono, die
 Passphrase mit dem Hauptknopf „Entsperren“, Link „Anderes Konto“; „Mit Passkey entsperren“ wird der
@@ -319,7 +326,7 @@ Eigene Komponenten in `packages/ui`, ohne Bibliothek, auf nativen Elementen:
 
 | Komponente | Grundlage | Hinweise |
 | --- | --- | --- |
-| Button | `<button>` | Varianten `primary`, `outline`, `ghost`, `danger`, `icon`; Icon-Knöpfe immer mit `aria-label` |
+| Button | `<button>` | Varianten `primary`, `outline`, `ghost`, `danger`, `icon`; Icon-Knöpfe immer mit `aria-label`. Höhe aus `--control` (`styles.css`): 32 px (`sm` 28 px), am Handy immer 44 px, ohne Klasse am einzelnen Knopf; die Seiten der Extension bleiben mit `data-dense` bei Mausbedienung klein |
 | Eingabe, Suche | `<input>` mit `<label>` | 32 px hoch am Desktop, 44 px (`text-base`) am Handy; Suche mit Lupe und Desktop-Kürzel |
 | Auswahl | natives `<select>` mit `selectClass` | wie die Eingabefelder: 32 px hoch (44 px am Handy, in der Liste unter `lg`), Radius 8 px, Rahmen in `--border`, eigener Chevron rechts in `--muted-foreground`; die Liste bleibt die des Browsers |
 | Checkbox | `<input type="checkbox">`, `appearance-none` | 16 px, Radius 4 px, gefüllt in `--primary` mit Haken; für Auswahl in Formularen, die erst mit dem Absenden gilt. Nie eine native Checkbox |
@@ -328,8 +335,8 @@ Eigene Komponenten in `packages/ui`, ohne Bibliothek, auf nativen Elementen:
 | Menü, Popover, Tooltip | Popover-API, CSS Anchor Positioning | Tastatur selbst: Pfeile, Home/End, Esc; `aria-expanded` am Auslöser |
 | Disclosure | `<details>` mit `<summary>` | selten Gebrauchtes, eingeklappt: Chevron, der sich beim Öffnen dreht, die ganze Zeile klickbar, am Handy 44 px hoch; Tastatur und Zustand vom Browser |
 | Combobox | `<input>` + Popover | Rolle `combobox`, `aria-activedescendant`, Auswahl auf `click` |
-| Toast | eigener Bereich mit `aria-live="polite"` | verschwindet nicht, solange Fokus darin ist; Fehler-Toasts mit `role="alert"` |
-| Badge | `<span>` mit `badgeVariants` | wie shadcn: `rounded-md`, `px-2.5 py-0.5`, 12 px halbfett; `default`, `secondary`, `outline`, `destructive`, dazu `warning` („ändern“: dezent umrandet mit einem Punkt in `--warning`, keine gefüllte Pille; in den letzten 7 Tagen vor dem Ablauf eines Eintrags und danach `destructive`) und `success` („Bestätigt“). Jedes Etikett, jede Rolle, jeder Status und jeder Zähler (in der Seitenleiste `outline`) nutzt sie; der Zähler an „Zum Ändern“ fehlt, solange er 0 wäre |
+| Toast | eigener Bereich mit `aria-live="polite"` | verschwindet nicht, solange Fokus darin ist oder die Maus hineinbewegt wurde; eine neue Meldung zum selben Thema ersetzt die alte (Kopieren: es steht nie mehr als eine da, und sie sagt, was die Zwischenablage verliert); Fehler-Toasts mit `role="alert"` |
+| Badge | `<span>` mit `badgeVariants` | wie shadcn: `rounded-md`, `px-2.5 py-0.5`, 12 px halbfett; `default`, `secondary`, `outline`, `destructive`, dazu `warning` („ändern“: dezent umrandet mit einem Punkt in `--warning`, keine gefüllte Pille; in den letzten 7 Tagen vor dem Ablauf eines Eintrags und danach `destructive`; in der Liste „Zum Ändern“ nur dann, sonst nähme es jedem Titel Platz) und `success` („Bestätigt“). Jedes Etikett, jede Rolle, jeder Status und jeder Zähler (in der Seitenleiste `outline`) nutzt sie; der Zähler an „Zum Ändern“ fehlt, solange er 0 wäre |
 | Filter-Chip | `toggleVariants` (wie shadcn Toggle/ToggleGroup) | `h-8`, `rounded-md`, Rahmen, `px-3`, 14 px; ausgewählt `bg-accent`, gelesen aus `aria-pressed` (Knopf), `aria-current="page"` (Link) oder `data-state="on"`. Unter `lg` im 44-px-Link, im Popup als Knopf mit `aria-pressed` |
 | Zähler an der Glocke | `CountDot` | kleiner runder Punkt in `--primary`, „99+“ ab 100; nur Anzeige, den Namen trägt der Link |
 | Geheimnisfeld | Text + Aufdecken + Kopieren | Punkte in Geist Mono (`translate="no"`), 44-px-Knöpfe am Handy |

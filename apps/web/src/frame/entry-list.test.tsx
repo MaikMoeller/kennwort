@@ -44,13 +44,14 @@ describe("EntryList: the badge of an expiring entry", () => {
       ],
       "2026-12-11",
     );
+    const [filter, setFilter] = createSignal<ListFilter>({ kind: "all" });
     const root = document.createElement("div");
     document.body.append(root);
     dispose = render(
       () => (
         <EntryList
           nav={createNavigation(window)}
-          filter={{ kind: "all" }}
+          filter={filter()}
           selected={undefined}
           toasts={createToasts()}
           entries={entries}
@@ -59,22 +60,35 @@ describe("EntryList: the badge of an expiring entry", () => {
       root,
     );
     flush();
-    const badges = [...root.querySelectorAll('[role="option"]')].map((option) => {
-      const badge = [...option.querySelectorAll("span")].find((s) => s.textContent === "ändern");
-      const tone = badge?.className.includes("bg-danger")
-        ? "danger"
-        : badge?.className.includes("text-warning")
-          ? "warning"
-          : "none";
-      return [option.textContent?.slice(0, 1), tone];
-    });
-    expect(badges).toEqual([
+    const badgesNow = () =>
+      [...root.querySelectorAll('[role="option"]')].map((option) => {
+        const badge = [...option.querySelectorAll("span")].find((s) => s.textContent === "ändern");
+        const tone = badge?.className.includes("bg-danger")
+          ? "danger"
+          : badge?.className.includes("text-warning")
+            ? "warning"
+            : "none";
+        return [option.textContent?.slice(0, 1), tone];
+      });
+    expect(badgesNow()).toEqual([
       ["A", "warning"],
       ["B", "warning"],
       ["C", "danger"],
       ["D", "danger"],
       ["E", "none"],
     ]);
+    // Under „Zum Ändern“ all are to be changed: only what is urgent stands out (#325)
+    setFilter({ kind: "to-change" });
+    flush();
+    expect(badgesNow()).toEqual([
+      ["A", "none"],
+      ["B", "none"],
+      ["C", "danger"],
+      ["D", "danger"],
+    ]);
+    expect(root.querySelector('[role="option"] [title]')?.getAttribute("title")).toBe(
+      "A in 30 Tagen",
+    );
   });
 });
 

@@ -154,6 +154,36 @@ test.describe("the phone", { tag: "@phone" }, () => {
     expect(settings).toBeGreaterThanOrEqual(first);
   });
 
+  // #325: by the button itself, not by a class at each one
+  test("gives every button of an entry and the lock screen 44 px, and a long title two lines", async ({
+    page,
+    open,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 780 });
+    await open("/entries");
+    const title = unique("Großhandel Sanitär und Heizung");
+    await addIn(page, "Persönlich", title);
+    const main = page.getByRole("main");
+    // Again if need be: right after saving, a sync may make the entry's pane anew
+    await expect(async () => {
+      for (const name of ["Favorit", "Bearbeiten", "Weitere Aktionen", "Passwort kopieren"]) {
+        const box = await boxOf(main.getByRole("button", { name, exact: true }));
+        expect(box.width, name).toBeGreaterThanOrEqual(44);
+        expect(box.height, name).toBeGreaterThanOrEqual(44);
+        expectInWidth(box, 360);
+      }
+    }).toPass({ timeout: 10_000 });
+    const heading = page.getByRole("heading", { level: 1, name: title });
+    const whole = await heading.evaluate((el) => el.scrollHeight <= el.clientHeight + 1);
+    expect(whole).toBe(true);
+    expect((await boxOf(heading)).height).toBeGreaterThan(40);
+    await page.getByRole("button", { name: "Sperren", exact: true }).click();
+    for (const name of ["Entsperren", "Passphrase vergessen?"]) {
+      const box = await boxOf(page.getByRole("button", { name, exact: true }));
+      expect(box.height, name).toBeGreaterThanOrEqual(44);
+    }
+  });
+
   test("locks with one tap from every page, the target at least 44 px", async ({ page, open }) => {
     await page.setViewportSize({ width: 360, height: 780 });
     await open("/entries");

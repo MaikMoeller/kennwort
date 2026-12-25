@@ -12,7 +12,12 @@ export const buttonClass = variants(
       ghost: "hover:bg-accent",
       danger: "bg-danger text-danger-foreground hover:bg-danger/90",
     },
-    size: { sm: "h-7 px-2.5 text-xs", md: "h-8 px-3 text-[13px]", icon: "size-8" },
+    // The heights are in styles.css: 44 px on a phone, without a class at each button (#325)
+    size: {
+      sm: "h-(--control-sm) px-2.5 text-xs",
+      md: "h-(--control) px-3 text-[13px]",
+      icon: "size-(--control)",
+    },
   },
   { variant: "outline", size: "md" },
 );

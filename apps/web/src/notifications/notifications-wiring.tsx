@@ -37,11 +37,12 @@ export const namesOf = (store: Pick<VaultStore, "shown" | "nameOf">): Names => {
 export const createNotifications = (
   props: { api: NotificationApi & { syncFetch: typeof fetch }; session: Session; nav: Navigation },
   store: VaultStore,
+  onMembers?: () => unknown,
 ) => {
   const deps = { api: props.api, session: props.session };
   const names = namesOf(store);
   // News of a vault loads the vaults anew, and this device checks their logs itself (P-24)
-  const vaultNews = createVaultNews(deps, () => void store.reload());
+  const vaultNews = createVaultNews(deps, () => void store.reload(), onMembers);
   return {
     bell: (variant: "rail" | "header") => (
       <NotificationBell nav={props.nav} deps={deps} variant={variant} />

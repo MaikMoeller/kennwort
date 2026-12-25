@@ -189,7 +189,8 @@ For [connecting a new device](konto.md#neues-gerat-verbinden) the app has no sca
 
 If you copy a password, a one-time code or another field, Kennwort clears the
 clipboard again: the app on Android after 30 seconds, the web app after 30 seconds or
-with your next click after that. The notice after copying says which applies.
+with your next click after that. The notice after copying says which applies; it is about
+the last copy only, as the clipboard holds no other.
 
 - **App on Android**: The app clears only if the clipboard still holds exactly the copied
   value; if you have copied something else in the meantime, that is left untouched. The copy is marked as

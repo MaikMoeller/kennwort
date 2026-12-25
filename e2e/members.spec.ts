@@ -67,6 +67,10 @@ test.describe("members", { tag: "@phone" }, () => {
     );
     await expect(anna.getByRole("button", { name: "Einladen" })).toHaveCount(0);
 
+    // #325: the page Jonas still has open shows her by itself, without a change of page
+    const joined = members.getByRole("listitem").filter({ hasText: "Anna" });
+    await expect(joined.getByRole("button", { name: "Bestätigen" })).toBeVisible();
+
     members = await openMembers(page);
     const annaRow = members.getByRole("listitem").filter({ hasText: "Anna" });
     await expect(annaRow).toContainText("Mitarbeiter");

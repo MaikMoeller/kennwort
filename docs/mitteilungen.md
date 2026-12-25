@@ -32,7 +32,7 @@ already knew before can mark it as read or delete it
 | “Jonas added you to Office.” | a manager adds you to a vault |
 | “Jonas renamed a vault: Workshop.” / “Jonas deleted the vault Office.” | a manager renames or deletes a vault you are a member of |
 | “Jonas shared an entry with you.” | someone shares a single entry with you |
-| “Anna accepted your invitation.” | someone accepts your invitation – confirm the person under **Team → Members**; your device checks the keys itself in the process |
+| “Anna accepted your invitation.” | someone accepts your invitation – confirm the person under **Team → Members**, where they show up by themselves if the page is open; your device checks the keys itself in the process |
 | “Anna has new keys.” | you are an owner or admin and someone has created new keys |
 | “Jonas changed the company key.” | the owner changes the company key – confirm the change |
 | “Anna asks for emergency access.” | someone to whom you gave emergency access requests it – object within the waiting time if you do not want that |

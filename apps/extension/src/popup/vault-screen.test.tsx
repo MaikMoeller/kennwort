@@ -197,7 +197,7 @@ describe("the open popup", () => {
     expect(writeText).toHaveBeenLastCalledWith("Heizung-Wasser-42");
     // happy-dom grants clipboard-write even without a gesture, so the toast names the 30 s alone
     expect(toasts.toasts().map((t) => t.text)).toContain(
-      "Passwort kopiert. Die Zwischenablage wird nach 30 Sekunden geleert, wenn Kennwort dann im Vordergrund ist.",
+      "Passwort kopiert. Die Zwischenablage leert sich nach 30 Sekunden nur, wenn Kennwort im Vordergrund ist.",
     );
     button(root, texts.de.copyUsername.replace("{title}", "Bank")).click();
     await settle();
@@ -219,6 +219,41 @@ describe("the open popup", () => {
     const { root } = await show("bank.test");
     expect(root.querySelector("[role=alert]")?.textContent).toContain("Firmen-Schlüssel");
     expect(root.querySelectorAll("li")).toHaveLength(0);
+  });
+});
+
+describe("the search of the open popup", () => {
+  // #325: type at once, and the generator's button keeps the focus when the list comes back
+  it("starts in the search where there is a mouse, only once", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query === "(hover: hover)" }));
+    try {
+      const { root } = await show(undefined);
+      expect(document.activeElement).toBe(root.querySelector("input[type=search]"));
+      const generator = button(root, texts.de.generator);
+      generator.focus();
+      generator.click();
+      await settle();
+      generator.click();
+      await settle();
+      expect(root.querySelector("input[type=search]")).not.toBeNull();
+      expect(document.activeElement).toBe(generator);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  // #325
+  it("says what it did not find, and leads from the favorites to the hits in all entries", async () => {
+    const { root } = await show(undefined);
+    search(root, "gibt es nicht");
+    expect(root.textContent).toContain("Nichts gefunden für „gibt es nicht“.");
+    expect(button(root, "1 Treffer in allen Einträgen")).toBeUndefined();
+    button(root, texts.de.favorites).click();
+    search(root, "test BANK");
+    expect(sections(root).map((s) => s.entries)).toEqual([[]]);
+    button(root, "1 Treffer in allen Einträgen").click();
+    flush();
+    expect(sections(root).map((s) => s.entries)).toEqual([["Bank"]]);
   });
 });
 
@@ -267,7 +302,7 @@ describe("one-time codes in the popup", () => {
     }
     // The popup copies a code like any secret (copyText): the toast names the clearing
     expect(toasts.toasts().map((t) => t.text)).toContain(
-      "Einmalcode kopiert. Die Zwischenablage wird nach 30 Sekunden geleert, wenn Kennwort dann im Vordergrund ist.",
+      "Einmalcode kopiert. Die Zwischenablage leert sich nach 30 Sekunden nur, wenn Kennwort im Vordergrund ist.",
     );
     expect(button(root, "Einmalcode von Bank kopieren")).toBeUndefined();
   });

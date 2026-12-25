@@ -198,7 +198,7 @@ export const copyText = async (
   try {
     const clearing = await clipboard.copySecret(text);
     const copied = clearing === "timed" ? m.field_copied_clearing : m.field_copied_clearing_click;
-    toasts.show(copied({ field: label }), "success");
+    toasts.show(copied({ field: label }), "success", "copy");
   } catch {
     // No clipboard (insecure context or denied): the value stays on screen to copy by hand
   }

@@ -65,6 +65,8 @@ type FrameProps = {
   /** The first start (#179): an owner's first steps, and whom a new member waits for */
   firstSteps?: boolean | undefined;
   waiting?: Waiting | undefined;
+  /** The first load still runs: more entries may come (#325) */
+  loading?: boolean | undefined;
   onEditEntry?: ((entry: ShownEntry) => void) | undefined;
   /** The inline editor (entries-wiring.tsx): while it is open it takes the entry pane */
   editing?: (() => boolean) | undefined;
@@ -185,6 +187,7 @@ export const Frame = (props: FrameProps) => {
                       onNew={props.onNewEntry}
                       firstSteps={props.firstSteps}
                       waiting={props.waiting}
+                      loading={props.loading}
                       nav={props.nav}
                       filter={entries().filter}
                       selected={entries().entry}

@@ -119,6 +119,55 @@ test("choosing several entries reaches from the first to the last", async ({ pag
   await expect(row(page, 101)).toHaveAttribute("aria-posinset", "99");
 });
 
+// #325: a click with Shift on a title does not reach the checkbox by itself in every browser
+test("choosing a run of rows, by mouse and keyboard, and all that a search finds", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await longList(page);
+  await page.getByRole("button", { name: "Auswählen", exact: true }).click();
+  const box = (n: number) => page.getByRole("checkbox", { name: titleOf(n) });
+  const status = page.getByRole("status").filter({ hasText: "ausgewählt" });
+  await page.getByText(titleOf(2), { exact: true }).click();
+  await page.getByText(titleOf(6), { exact: true }).click({ modifiers: ["Shift"] });
+  await expect(status).toHaveText("5 ausgewählt");
+  expect(await page.evaluate(() => String(getSelection()))).toBe("");
+  await box(8).click({ modifiers: ["Shift"] });
+  await expect(status).toHaveText("7 ausgewählt");
+  await box(10).focus();
+  await page.keyboard.press("Shift+Space");
+  await expect(status).toHaveText("9 ausgewählt");
+  await expect(box(9)).toBeChecked();
+
+  await page.getByRole("searchbox").fill("jonas18");
+  await expect(box(187)).toBeVisible();
+  await page.getByRole("button", { name: /^Alle \d+ auswählen$/ }).click();
+  await expect(page.getByRole("button", { name: "Auswahl aufheben" })).toBeVisible();
+  const boxes = page.getByRole("checkbox");
+  await expect(status).toHaveText(`${await boxes.count()} ausgewählt`);
+  expect(await boxes.count()).toBeGreaterThan(5);
+});
+
+// #325: the bar stays at the top of the list and must not lie over the row that has the focus
+for (const width of [360, 1280])
+  test(`Shift+Tab never puts the focus under the bar at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 780 });
+    await longList(page);
+    await page.getByRole("button", { name: "Auswählen", exact: true }).click();
+    await page.getByRole("checkbox", { name: titleOf(60) }).focus();
+    for (const n of Array.from({ length: 40 }, (_, i) => 59 - i)) {
+      await page.keyboard.press("Shift+Tab");
+      const box = page.getByRole("checkbox", { name: titleOf(n) });
+      await expect(box).toBeFocused();
+      const covered = await box.evaluate((el) => {
+        const { x, y, width, height } = el.getBoundingClientRect();
+        const top = document.elementFromPoint(x + width / 2, y + height / 2);
+        return !el.closest("li")?.contains(top);
+      });
+      expect(covered, titleOf(n)).toBe(false);
+    }
+  });
+
 test("a new entry above moves nothing away, also after a key", async ({ page, browser }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   const owner = await longList(page);

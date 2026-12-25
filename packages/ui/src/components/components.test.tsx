@@ -52,7 +52,7 @@ describe("Button", () => {
     expect(save?.getAttribute("type")).toBe("button");
     expect(save?.className).toContain("bg-primary");
     expect(copy?.getAttribute("aria-label")).toBe("Kopieren");
-    expect(copy?.className).toContain("size-8");
+    expect(copy?.className).toContain("size-(--control)");
   });
 });
 
@@ -334,6 +334,48 @@ describe("Combobox", () => {
 });
 
 describe("Toasts", () => {
+  // #325: it came up under a resting mouse and covered the button there for good
+  it("stay for a pointer moved onto them, not for one they came up under nor on a phone", () => {
+    const device = { mouse: true };
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: device.mouse && query === "(any-hover: hover)",
+    }));
+    vi.useFakeTimers();
+    try {
+      const toasts = createToasts();
+      const root = mount(() => <Toaster toasts={toasts} />);
+      const region = root.querySelector("section") as HTMLElement;
+      const pointer = (type: string) =>
+        region.dispatchEvent(new PointerEvent(type, { bubbles: true }));
+      toasts.show("Kopiert");
+      pointer("pointerenter");
+      vi.advanceTimersByTime(TOAST_MS);
+      flush();
+      expect(toasts.toasts()).toHaveLength(0);
+
+      toasts.show("Kopiert");
+      pointer("pointerenter");
+      pointer("pointermove");
+      vi.advanceTimersByTime(TOAST_MS);
+      flush();
+      expect(toasts.toasts()).toHaveLength(1);
+      pointer("pointerleave");
+      vi.advanceTimersByTime(TOAST_MS);
+      flush();
+      expect(toasts.toasts()).toHaveLength(0);
+
+      device.mouse = false;
+      toasts.show("Kopiert");
+      pointer("pointermove");
+      vi.advanceTimersByTime(TOAST_MS);
+      flush();
+      expect(toasts.toasts()).toHaveLength(0);
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("expire after a while, but not while held", () => {
     vi.useFakeTimers();
     try {

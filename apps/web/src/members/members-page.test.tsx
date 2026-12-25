@@ -3,11 +3,13 @@ import { ed25519KeyPair } from "@kennwort/crypto";
 import { setLocale } from "@kennwort/ui";
 import { render } from "@solidjs/web";
 import { flush } from "solid-js";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { withQueries } from "../queries.test-kit.tsx";
+import { createQueryClient, refreshPeople } from "../queries.ts";
 import { annaRow, jonasCompany, ownerRow, server } from "./members.test-kit.ts";
 import type { MembersDeps } from "./members.ts";
 import { MembersPage } from "./members-page.tsx";
+import { KEYS_MAX_MS, KEYS_MS } from "./members-query.ts";
 
 // K-304 part 2: the members page in German
 let dispose = () => {};
@@ -21,12 +23,20 @@ const settle = async () => {
   flush();
 };
 
-const show = async (c: Awaited<ReturnType<typeof jonasCompany>>, api: MembersDeps) => {
+const show = async (
+  c: Awaited<ReturnType<typeof jonasCompany>>,
+  api: MembersDeps,
+  client = createQueryClient(),
+) => {
   setLocale("de", { reload: false });
   const root = document.createElement("div");
   document.body.append(root);
   dispose = render(
-    () => withQueries(() => <MembersPage session={c.session} api={api} origin="https://k.test" />),
+    () =>
+      withQueries(
+        () => <MembersPage session={c.session} api={api} origin="https://k.test" />,
+        client,
+      ),
     root,
   );
   flush();
@@ -123,6 +133,103 @@ describe("MembersPage", () => {
     expect(gone.querySelector('[role="alert"]')?.textContent).toBe(
       "Die Mitglieder konnten nicht geladen werden.",
     );
+  });
+});
+
+describe("MembersPage while someone joins", () => {
+  // The account is there a moment before its keys, and no further news comes with them
+  it("asks again until the keys of who accepted are there, then offers „Bestätigen“", async () => {
+    const c = await jonasCompany();
+    const { row } = annaRow(c);
+    const s = server(c, [
+      ownerRow(c),
+      { ...row, xwingPublicKey: null, edPublicKey: null, invitation: null },
+    ]);
+    vi.useFakeTimers();
+    try {
+      const root = await show(c, s.api);
+      expect(rows(root)[1]).toContain("Wartet auf Bestätigung");
+      const members = vi.fn(async () => [ownerRow(c), row]);
+      s.api.members = members;
+      await vi.advanceTimersByTimeAsync(KEYS_MS);
+      await settle();
+      expect(button(root, "Bestätigen")).toBeDefined();
+      await vi.advanceTimersByTimeAsync(10 * KEYS_MS);
+      expect(members).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  /** Anna accepted, her keys are not there yet; the time is the test's */
+  const waitingForKeys = async (
+    work: (page: {
+      root: HTMLElement;
+      members: ReturnType<typeof vi.fn<MembersDeps["members"]>>;
+      pass: (ms: number) => Promise<void>;
+    }) => Promise<void>,
+  ) => {
+    const c = await jonasCompany();
+    const keyless = { xwingPublicKey: null, edPublicKey: null, invitation: null };
+    const s = server(c, [ownerRow(c), { ...annaRow(c).row, ...keyless }]);
+    vi.useFakeTimers();
+    try {
+      const root = await show(c, s.api);
+      const members = vi.fn(s.api.members);
+      s.api.members = members;
+      await work({
+        root,
+        members,
+        pass: async (ms) => {
+          await vi.advanceTimersByTimeAsync(ms);
+          await settle();
+        },
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  };
+
+  it("keeps the list and what is typed when an answer fails, says so, and asks on", () =>
+    waitingForKeys(async ({ root, members, pass }) => {
+      const name = root.querySelector("form input") as HTMLInputElement;
+      name.value = "Sandra";
+      name.dispatchEvent(new Event("input", { bubbles: true }));
+      members.mockResolvedValueOnce(undefined);
+      await pass(KEYS_MS);
+      expect(rows(root)).toHaveLength(2);
+      expect(root.querySelector('[role="alert"]')?.textContent).toContain("nicht geladen");
+      await pass(KEYS_MAX_MS);
+      expect(root.querySelector('[role="alert"]')).toBeNull();
+      expect(root.querySelector("form input")).toBe(name);
+      expect(name.value).toBe("Sandra");
+    }));
+
+  it("asks ever more rarely, at last every 30 s, so a forgotten page is no load", () =>
+    waitingForKeys(async ({ members, pass }) => {
+      await pass(60_000);
+      expect(members.mock.calls.length).toBeLessThanOrEqual(5);
+      members.mockClear();
+      await pass(10 * KEYS_MAX_MS);
+      expect(members).toHaveBeenCalledTimes(10);
+    }));
+
+  // #325: the list loads anew by itself when someone accepts, also while Jonas is in one of its rows
+  it("shows who joined after a refresh, and keeps the other rows and the focus in them", async () => {
+    const c = await jonasCompany();
+    const s = server(c, [ownerRow(c)]);
+    const client = createQueryClient();
+    const root = await show(c, s.api, client);
+    const own = root.querySelector<HTMLElement>('ul[aria-label="Mitglieder"] li button');
+    own?.focus();
+    expect(own).not.toBeNull();
+    expect(document.activeElement).toBe(own);
+    s.api.members = async () => [ownerRow(c), annaRow(c).row];
+    void refreshPeople(client)();
+    await settle();
+    await settle();
+    expect(button(root, "Bestätigen")).toBeDefined();
+    expect(document.activeElement).toBe(own);
   });
 });
 

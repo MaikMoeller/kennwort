@@ -33,7 +33,7 @@ const DeviceRow = (props: { device: DeviceEntry; busy: boolean; onRemove: () => 
         {m.devices_last_seen({ time: formatTime(props.device.lastSeenAt) })}
       </p>
     </div>
-    <Button size="sm" class="h-11 md:h-7" disabled={props.busy} onClick={() => props.onRemove()}>
+    <Button size="sm" disabled={props.busy} onClick={() => props.onRemove()}>
       {props.device.current ? m.devices_sign_out_this() : m.devices_sign_out()}
     </Button>
   </li>

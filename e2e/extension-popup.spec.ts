@@ -205,6 +205,8 @@ for (const { locale, colorScheme, text } of cases) {
       // Locking clears the keys and the alert list from the session area and keeps the device
       await again.getByRole("button", { name: text.lock, exact: true }).click();
       await expect(again.getByRole("heading", { level: 1 })).toHaveText(text.lockedTitle);
+      // Type at once (#325): the cursor is in the passphrase, and in the search once unlocked
+      await expect(again.getByLabel(text.passphrase, { exact: true })).toBeFocused();
       expect(Object.keys((await storageAreas(context)).session)).toEqual(["kennwort-device"]);
       expectOnlySealedStateOnDisk((await storageAreas(context)).local);
       await expectNoAxeViolations(again);
@@ -215,6 +217,10 @@ for (const { locale, colorScheme, text } of cases) {
       await expect(again.getByRole("searchbox", { name: text.search })).toBeVisible({
         timeout: 30_000,
       });
+      await expect(again.getByRole("searchbox", { name: text.search })).toBeFocused();
+      // Compact for the mouse, though the popup is as narrow as a phone
+      const generator = again.getByRole("button", { name: text.generator });
+      expect((await generator.boundingBox())?.height).toBe(28);
       // Loading ends with the company's lock time, which sets the alarm anew: only then ring it
       await expect(forSubdomain).toContainText(text.noMatches, { timeout: 30_000 });
       await (await extensionWorker(context)).evaluate(() =>

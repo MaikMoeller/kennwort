@@ -5,7 +5,7 @@
  * with the way to enter the new one (#269). Unlocking with a passkey (PRF) is not built in any
  * client yet; the button comes with it instead of a button that does nothing.
  */
-import { Button, Icon, Input, m } from "@kennwort/ui";
+import { Button, createStartFocus, Icon, Input, m } from "@kennwort/ui";
 import { Lock } from "@kennwort/ui/icons";
 import { createSignal, Show } from "solid-js";
 import type { PopupError, PopupOutcome } from "../account/popup-account.ts";
@@ -59,7 +59,7 @@ export const LockedScreen = (props: {
           {m.popup_new_key()}
         </Button>
       </Show>
-      <form class="grid w-full gap-3 text-left" onSubmit={submit}>
+      <form ref={createStartFocus()} class="grid w-full gap-3 text-left" onSubmit={submit}>
         <Input
           label={m.passphrase()}
           type="password"

@@ -21,8 +21,10 @@ const world = (first: Notification[]) => {
     notifications: async () => ({ notifications: listed.notifications, unread: 0 }),
   };
   const reload = vi.fn();
-  const news = createVaultNews({ api, session } as unknown as NotificationsDeps, reload);
-  return { listed, reload, news };
+  const reloadMembers = vi.fn();
+  const deps = { api, session } as unknown as NotificationsDeps;
+  const news = createVaultNews(deps, reload, reloadMembers);
+  return { listed, reload, reloadMembers, news };
 };
 
 describe("createVaultNews", () => {
@@ -44,6 +46,23 @@ describe("createVaultNews", () => {
     w.listed.notifications = [note("a", "account-recovered"), note("b", "share-received")];
     await w.news("notification");
     expect(w.reload).not.toHaveBeenCalled();
+  });
+
+  // #325: the open members page shows who accepted, with „Bestätigen“, without a change of page
+  it("loads the members anew when someone accepted, enrolled or renewed the keys, once each", async () => {
+    const w = world([note("old", "invitation-accepted")]);
+    await w.news("ready");
+    expect(w.reloadMembers).not.toHaveBeenCalled();
+    for (const kind of ["invitation-accepted", "member-enrolled", "member-renewed"] as const) {
+      w.listed.notifications = [note(kind, kind), ...w.listed.notifications];
+      await w.news("notification");
+      await w.news("notification");
+    }
+    expect(w.reloadMembers).toHaveBeenCalledTimes(3);
+    w.listed.notifications = [note("v", "vault-added"), ...w.listed.notifications];
+    await w.news("notification");
+    expect(w.reloadMembers).toHaveBeenCalledTimes(3);
+    expect(w.reload).toHaveBeenCalledTimes(1);
   });
 
   it("catches up after the stream was down: what came meanwhile is news at the next ready", async () => {

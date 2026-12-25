@@ -28,11 +28,11 @@ const entries = [
   { ...entry("e4", "Geteilt"), sharedBy: "Anna" },
 ];
 
-const setup = (bulk: Partial<Bulk> = {}) => {
+const setup = (bulk: Partial<Bulk> = {}, all: ShownEntry[] = entries, drawn = all) => {
   setLocale("de", { reload: false });
   const calls: [string, string[]][] = [];
   const done = { count: 0 };
-  const all: Bulk = {
+  const actions: Bulk = {
     onDelete: (chosen) => calls.push(["delete", chosen.map((e) => e.title)]),
     onMove: (chosen) => calls.push(["move", chosen.map((e) => e.title)]),
     ...bulk,
@@ -40,7 +40,15 @@ const setup = (bulk: Partial<Bulk> = {}) => {
   const root = document.createElement("div");
   document.body.append(root);
   dispose = render(
-    () => <SelectList label="Büro" entries={entries} bulk={all} onDone={() => done.count++} />,
+    () => (
+      <SelectList
+        label="Büro"
+        entries={drawn}
+        all={all}
+        bulk={actions}
+        onDone={() => done.count++}
+      />
+    ),
     root,
   );
   flush();
@@ -94,5 +102,74 @@ describe("choosing several entries", () => {
     const s = setup({ onMove: undefined });
     expect(s.button("Verschieben …")).toBeUndefined();
     expect(s.button("Löschen …")).toBeDefined();
+  });
+});
+
+// #325: a whole search result, or a run of rows, without a click on each
+describe("choosing many entries at once", () => {
+  const many = ["A", "B", "C", "D", "E"].map((title) =>
+    entry(title, `Zeile ${title}`, title === "C" ? "read" : "edit"),
+  );
+  const press = (box: HTMLInputElement, init: KeyboardEventInit) => {
+    box.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, ...init }));
+    box.click();
+    flush();
+  };
+  const shiftClick = (target: Element | null | undefined) => {
+    target?.dispatchEvent(
+      new MouseEvent("click", { bubbles: true, cancelable: true, shiftKey: true }),
+    );
+    flush();
+  };
+  const checked = (s: ReturnType<typeof setup>) =>
+    many.filter((e) => s.box(e.title).checked).map((e) => e.id);
+
+  it("chooses every entry of the list that may be chosen, also the ones not drawn yet, and none again", () => {
+    const s = setup({}, many, many.slice(0, 2));
+    s.button("Alle 4 auswählen")?.click();
+    flush();
+    expect(s.root.querySelector('[role="status"]')?.textContent).toBe("4 ausgewählt");
+    s.button("Löschen …")?.click();
+    expect(s.calls).toEqual([["delete", ["Zeile A", "Zeile B", "Zeile D", "Zeile E"]]]);
+    s.button("Auswahl aufheben")?.click();
+    flush();
+    expect(s.root.querySelector('[role="status"]')?.textContent).toBe("0 ausgewählt");
+  });
+
+  it("offers no „Alle“ for a single entry", () => {
+    const s = setup({}, many.slice(0, 1));
+    expect(s.root.textContent).not.toContain("Alle");
+  });
+
+  it("chooses the rows between two with Shift and a click", () => {
+    const s = setup({}, many);
+    s.pick("Zeile A");
+    shiftClick(s.box("Zeile D"));
+    expect(checked(s)).toEqual(["A", "B", "D"]);
+    // The other way round, and back to not chosen, as the row that was clicked. A click beside the
+    // box is in e2e/entry-long-list.spec.ts: happy-dom ticks the box before the click has reached the page
+    shiftClick(s.box("Zeile B"));
+    expect(checked(s)).toEqual(["A"]);
+  });
+
+  it("chooses them with Shift and the space bar too", () => {
+    const s = setup({}, many);
+    press(s.box("Zeile E"), { key: " " });
+    press(s.box("Zeile B"), { key: " ", shiftKey: true });
+    expect(checked(s)).toEqual(["B", "D", "E"]);
+    // Shift with Tab is only the way back through the rows
+    s.box("Zeile B").dispatchEvent(
+      new KeyboardEvent("keydown", { bubbles: true, key: "Tab", shiftKey: true }),
+    );
+    s.pick("Zeile A");
+    expect(checked(s)).toEqual(["A", "B", "D", "E"]);
+    s.pick("Zeile E");
+    expect(checked(s)).toEqual(["A", "B", "D"]);
+  });
+
+  it("chooses only the one row where Shift has no row to start from", () => {
+    const s = setup({}, many);
+    shiftClick(s.box("Zeile D"));
+    expect(checked(s)).toEqual(["D"]);
   });
 });

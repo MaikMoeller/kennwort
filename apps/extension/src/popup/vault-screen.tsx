@@ -8,8 +8,10 @@
 import {
   Button,
   createSecondClock,
+  createStartFocus,
   Icon,
   m,
+  NothingFound,
   SearchInput,
   type Toasts,
   toggleVariants,
@@ -20,7 +22,7 @@ import { createMemo, createSignal, Match, onSettled, Show, Switch } from "solid-
 import { createEntryLoad } from "../account/load-entries.ts";
 import type { PopupAccount } from "../account/popup-account.ts";
 import { refreshAlertList } from "../alert/alert-refresh.ts";
-import { EntrySection } from "./entry-list.tsx";
+import { EntrySection, NoEntries } from "./entry-list.tsx";
 import { type SettingsDeps, SettingsPanel } from "./settings-panel.tsx";
 import { forPage, listed } from "./view.ts";
 
@@ -66,6 +68,8 @@ export const VaultScreen = (props: {
   const matches = createMemo(() => forPage(entries(), props.host()));
   const rest = createMemo(() => listed(entries(), search(), favoritesOnly()));
 
+  // Once: closing the generator leaves the focus on its button
+  const searchFirst = createStartFocus();
   // Once, when the screen is there
   onSettled(() => void start());
 
@@ -97,7 +101,7 @@ export const VaultScreen = (props: {
             </Show>
           }
         >
-          <div class="grid gap-2 border-b border-border p-3">
+          <div ref={searchFirst} class="grid gap-2 border-b border-border p-3">
             <h1 class="sr-only">{m.nav_entries()}</h1>
             <SearchInput
               label={m.list_search()}
@@ -144,7 +148,7 @@ export const VaultScreen = (props: {
                       <EntrySection
                         title={m.popup_for_host({ host: host() })}
                         entries={matches()}
-                        empty={m.popup_no_matches()}
+                        empty={<NoEntries text={m.popup_no_matches()} />}
                         toasts={props.toasts}
                         codes={{ time, now, show: true }}
                       />
@@ -154,7 +158,17 @@ export const VaultScreen = (props: {
                 <EntrySection
                   title={listTitle()}
                   entries={rest()}
-                  empty={m.list_empty()}
+                  empty={
+                    <Show when={search().trim()} fallback={<NoEntries text={m.list_empty()} />}>
+                      {(text) => (
+                        <NothingFound
+                          search={text()}
+                          inAll={favoritesOnly() ? listed(entries(), text(), false).length : 0}
+                          onAll={() => setFavoritesOnly(false)}
+                        />
+                      )}
+                    </Show>
+                  }
                   toasts={props.toasts}
                   codes={{ time, now, show: false }}
                 />

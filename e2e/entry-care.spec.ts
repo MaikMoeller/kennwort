@@ -93,7 +93,7 @@ test.describe("entry care", { tag: "@phone" }, () => {
     await expect(option(page, "Mail info@")).toBeVisible();
     await expect(option(page, "Sparkasse")).toHaveCount(0);
     await search(page, "Geheim-Kessel");
-    await expect(page.getByText("Keine Einträge")).toBeVisible();
+    await expect(page.getByText("Nichts gefunden für „Geheim-Kessel“.")).toBeVisible();
     // The entries' options: a phone's choice of a vault beside the chips has options of its own
     await expect(page.getByRole("listbox").getByRole("option")).toHaveCount(0);
   });

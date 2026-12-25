@@ -397,27 +397,32 @@ describe("copyText", () => {
       t,
       nativeClipboard(async () => undefined),
     );
-    expect(t.show).toHaveBeenCalledWith(m.field_copied_clearing({ field: "Passwort" }), "success");
+    expect(t.show).toHaveBeenCalledWith(
+      m.field_copied_clearing({ field: "Passwort" }),
+      "success",
+      "copy",
+    );
     expect(m.field_copied_clearing({ field: "Passwort" }, { locale: "de" })).toBe(
-      "Passwort kopiert. Die Zwischenablage wird nach 30 Sekunden geleert, wenn Kennwort dann im Vordergrund ist.",
+      "Passwort kopiert. Die Zwischenablage leert sich nach 30 Sekunden nur, wenn Kennwort im Vordergrund ist.",
     );
     expect(m.field_copied_clearing({ field: "Password" }, { locale: "en" })).toBe(
-      "Password copied. The clipboard is cleared after 30 seconds if Kennwort is in the foreground then.",
+      "Password copied. The clipboard is cleared after 30 seconds only if Kennwort is in the foreground.",
     );
   });
 
-  it("says that the next click after 30 s clears, whatever is there then, and that the copy stays if nobody comes back", async () => {
+  it("says that the next click after 30 s clears, and that the copy stays without one", async () => {
     const t = toasts();
     await copyText("geheim", "Passwort", t, { copySecret: async () => "next-click" });
     expect(t.show).toHaveBeenCalledWith(
       m.field_copied_clearing_click({ field: "Passwort" }),
       "success",
+      "copy",
     );
     expect(m.field_copied_clearing_click({ field: "Passwort" }, { locale: "de" })).toBe(
-      "Passwort kopiert. Nach 30 Sekunden leert dein nächster Klick in Kennwort die Zwischenablage, auch wenn dann etwas anderes darin liegt. Kommst du nicht zurück, bleibt die Kopie liegen.",
+      "Passwort kopiert. Nach 30 Sekunden leert dein nächster Klick in Kennwort die ganze Zwischenablage, auch später Kopiertes. Ohne Klick bleibt die Kopie.",
     );
     expect(m.field_copied_clearing_click({ field: "Password" }, { locale: "en" })).toBe(
-      "Password copied. After 30 seconds, your next click in Kennwort clears the clipboard, even if it holds something else by then. If you do not come back, the copy stays.",
+      "Password copied. After 30 seconds, your next click in Kennwort clears the whole clipboard, even what you copied later. Without a click the copy stays.",
     );
   });
 

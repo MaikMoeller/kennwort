@@ -42,7 +42,6 @@ export const Field = (props: FieldProps) => {
       </div>
       <Show when={props.secret}>
         <TooltipIconButton
-          class="size-11 md:size-8"
           label={
             revealed()
               ? m.field_hide({ field: props.label })
@@ -68,7 +67,7 @@ export const Field = (props: FieldProps) => {
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label={m.field_open({ field: props.label })}
-                class={cn(buttonClass({ variant: "ghost", size: "icon" }), "size-11 md:size-8")}
+                class={buttonClass({ variant: "ghost", size: "icon" })}
               >
                 <Icon icon={ExternalLink} />
               </a>
@@ -77,7 +76,6 @@ export const Field = (props: FieldProps) => {
         )}
       </Show>
       <TooltipIconButton
-        class="size-11 md:size-8"
         label={m.field_copy({ field: props.label })}
         onClick={() => copyText(props.value, props.label, props.toasts)}
       >

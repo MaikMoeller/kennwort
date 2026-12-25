@@ -13,7 +13,7 @@ An entry is something the company wants to keep secret, such as the online banki
 Wi-Fi password or the company card. It lives in exactly one vault; whoever is a member there sees
 it.
 
-The list shows the entries of all vaults or of a single one: in wide windows, choose a vault in the
+Right after unlocking, “Loading entries …” in the list means that more may still come. The list shows the entries of all vaults or of a single one: in wide windows, choose a vault in the
 sidebar. In narrower windows, use **All vaults** next to the filters above the list. On a phone, each row also names
 its vault or, for an entry shared with you, who shared it.
 
@@ -251,9 +251,10 @@ do not close the dialog or lock Kennwort before it has arrived.
 
 ### Several entries at once { #mehrere-eintrage-auf-einmal }
 
-**Select** above the list turns each row into a checkbox. Below the list it then says how
+**Select** above the list turns each row into a checkbox. Above the rows it then says how
 many are selected, with **Move …** and **Delete …** for all of them together, for example to clean up after an
-import. You can only select what you may change; **Done** ends the selection.
+import. **Select all** takes every entry the list shows, so search first to select only the matches. To select a run of
+rows, tick the first one, hold Shift and click the last one, or press Shift and the space bar on it. You can only select what you may change; **Done** ends the selection.
 If only some of them get through, the dialog says how many entries are in the trash or which ones were not
 moved; a second attempt sends only the remaining ones.
 
@@ -276,7 +277,10 @@ matter: “Office” and “office” are the same tag.
 The search above the list (key `/`) finds entries by title, kind (such as “Wi-Fi”),
 tags and the content of every field that is not secret: username, website, email, notes,
 custom text fields. Upper and lower case and accents do not matter, “buro” finds “Büro” and
-“strasse” finds “Straße”. Kennwort never searches passwords, other secret fields, earlier passwords and keys of
+“strasse” finds “Straße”. Several words can stand in any order and in different fields: “büro telekom” finds
+“Telekom Büro”, and an entry shows only if it has all of them. Titles that contain
+your whole search come first. If an open vault or filter has no match but other entries
+do, the empty list says how many and leads to them. Kennwort never searches passwords, other secret fields, earlier passwords and keys of
 one-time codes; so someone who types in a password does not learn which
 entry it is in. The search runs on your device, the server does not see it. Enter or the
 down arrow key opens the first match from the search field.
@@ -288,7 +292,7 @@ that you can see, entries whose secret fields could be read by someone who has l
 vault, and entries that [expire](#ablaufdatum) in at most 30 days or have
 expired. The sidebar shows the count. In narrower windows, look for the filter “To change · N”
 (without a number as long as there are none). In
-the list they carry the badge “change”, and the entry says why: “The password is weak
+the other lists they carry the badge “change”, in this one only those that expire within 7 days or have expired, and the entry says why: “The password is weak
 …”, “The same password is used in N entries.” with links to the other entries, “Anna had access until Nov 20, 2026. Change:
 Password.” or “Expires in 12 days, on Dec 31, 2026.” As soon as you change the password or extend the
 expiry date, the entry disappears from the list.

@@ -160,7 +160,7 @@ describe("GeneratorPanel's other kinds and actions", () => {
     expect(writeText).toHaveBeenCalledWith(result(root));
     // happy-dom grants clipboard-write even without a gesture, so the toast names the 30 s alone
     expect(toasts.toasts().map((t) => t.text)).toContain(
-      "Passwort kopiert. Die Zwischenablage wird nach 30 Sekunden geleert, wenn Kennwort dann im Vordergrund ist.",
+      "Passwort kopiert. Die Zwischenablage leert sich nach 30 Sekunden nur, wenn Kennwort im Vordergrund ist.",
     );
   });
 

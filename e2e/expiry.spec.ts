@@ -52,10 +52,14 @@ test.describe("expiry date of an entry", { tag: "@phone" }, () => {
     const { violations } = await new AxeBuilder({ page }).analyze();
     expect(violations).toEqual([]);
     await goInApp(page, "/to-change");
+    // The list itself says it here; the badge is in the other lists (#325)
     await expect(page.getByRole("listbox", { name: "Zum Ändern" }).getByRole("option")).toHaveText([
-      /Domain weber-haustechnik\.de.*ändern/,
+      /Domain weber-haustechnik\.de.*jonas\.weber$/,
     ]);
     await goInApp(page, "/entries");
+    await expect(
+      page.getByRole("listbox", { name: "Alle Einträge" }).getByRole("option"),
+    ).toHaveText([/Domain weber-haustechnik\.de.*ändern$/]);
     await visible(page, "link", "Sicherheit").click();
     await expect(expiringSoon(page)).toHaveText("Läuft bald ab · 1");
     await expect(

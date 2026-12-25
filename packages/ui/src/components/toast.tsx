@@ -1,6 +1,7 @@
 /**
  * Short messages in a polite live region (DESIGN.md): each disappears after a while, but not while
- * the pointer or the focus is inside the region, so nobody loses a message they are reading.
+ * the mouse was moved into the region or the focus is in it, so nobody loses a message they are
+ * reading. Coming up under a resting mouse does not count: it would cover what is there for good.
  */
 import { X } from "lucide";
 import { createSignal, For } from "solid-js";
@@ -9,7 +10,13 @@ import { m } from "../paraglide/messages.js";
 import { IconButton } from "./button.tsx";
 import { Icon } from "./icon.tsx";
 
-export type Toast = { id: number; text: string; tone?: "neutral" | "success" | "danger" };
+export type Toast = {
+  id: number;
+  text: string;
+  tone?: "neutral" | "success" | "danger";
+  /** What it is about, where a newer message makes it out of date, such as "copy" (#325) */
+  topic?: string | undefined;
+};
 
 export const TOAST_MS = 5000;
 
@@ -25,9 +32,13 @@ export const createToasts = (schedule: typeof setTimeout = setTimeout) => {
   return {
     toasts,
     dismiss,
-    show: (text: string, tone: Toast["tone"] = "neutral") => {
+    /** With a topic, the message takes the place of the last one about it */
+    show: (text: string, tone: Toast["tone"] = "neutral", topic?: string) => {
       const id = next++;
-      setToasts((list) => [...list, { id, text, tone }]);
+      setToasts((list) => [
+        ...list.filter((toast) => topic === undefined || toast.topic !== topic),
+        { id, text, tone, topic },
+      ]);
       schedule(() => expire(id), TOAST_MS);
       return id;
     },
@@ -44,7 +55,9 @@ export const Toaster = (props: { toasts: Toasts }) => (
   <section
     aria-label={m.ui_notifications()}
     class="pointer-events-none fixed inset-x-4 bottom-18 z-50 grid gap-2 sm:inset-x-auto sm:right-4 sm:bottom-4 sm:w-80"
-    onPointerEnter={() => props.toasts.hold(true)}
+    onPointerMove={() => {
+      if (matchMedia("(any-hover: hover)").matches) props.toasts.hold(true);
+    }}
     onPointerLeave={() => props.toasts.hold(false)}
     onFocusIn={() => props.toasts.hold(true)}
     onFocusOut={() => props.toasts.hold(false)}

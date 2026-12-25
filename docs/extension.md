@@ -115,7 +115,9 @@ Unlocking with a passkey is so far available only in the web app ([Account and u
   domain. Scheme, port, path and upper and lower case do not matter. The extension reads the host
   with `tldts` against the Public Suffix List, as when filling in: a public
   suffix such as `co.uk` or `github.io` never counts as a website.
-- **Search** across title, kind, tags and all fields that are not secret, as in the web app; it never searches passwords,
+- With a mouse, the cursor is in the search as soon as the popup opens, and in the passphrase while it is
+  locked, so you can type at once.
+- **Search** across title, kind, tags and all fields that are not secret, as in the web app, with several words in any order; it never searches passwords,
   earlier passwords and TOTP keys.
 - **All** or **Favorites**.
 - **Copy**: username and password each with a button of their own. The password never appears in

@@ -84,6 +84,25 @@
   color-scheme: dark;
 }
 
+/* How high buttons are (buttonClass): 44 px to tap on a phone, else 32 px, small ones 28 px. The
+   extension's pages are as narrow as a phone but used with a mouse: they say so with data-dense */
+:root {
+  --control: 2rem;
+  --control-sm: 1.75rem;
+}
+@media (width < 48rem) {
+  :root {
+    --control: 2.75rem;
+    --control-sm: 2.75rem;
+  }
+}
+@media (hover: hover) {
+  :root[data-dense] {
+    --control: 2rem;
+    --control-sm: 1.75rem;
+  }
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-muted: var(--muted);
