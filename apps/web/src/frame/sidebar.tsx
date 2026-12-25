@@ -174,15 +174,16 @@ export const Sidebar = (props: {
         </Link>
       </Show>
       <Heading>{m.nav_vaults()}</Heading>
-      <For each={listedVaults(props.vaults)}>
+      {/* By ID: a link built anew with every sync would lose the focus and a click under way */}
+      <For each={listedVaults(props.vaults)} keyed={(vault) => vault.id}>
         {(vault) => (
           <Item
             nav={props.nav}
-            href={`/vaults/${vault.id}`}
-            filter={{ kind: "vault", id: vault.id }}
-            icon={vault.members > 1 ? Users : Archive}
-            label={vault.name}
-            trailing={vault.members > 1 ? <MemberCount count={vault.members} /> : undefined}
+            href={`/vaults/${vault().id}`}
+            filter={{ kind: "vault", id: vault().id }}
+            icon={vault().members > 1 ? Users : Archive}
+            label={vault().name}
+            trailing={vault().members > 1 ? <MemberCount count={vault().members} /> : undefined}
           />
         )}
       </For>

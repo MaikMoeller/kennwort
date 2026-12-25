@@ -124,19 +124,20 @@ const Filters = (props: {
   vaults?: ShownVault[] | undefined;
 }) => (
   <nav aria-label={m.list_filters()} class="flex flex-wrap gap-2 lg:hidden">
-    <For each={props.chips}>
+    {/* By kind: a chip built anew with every sync would lose the focus and a click under way */}
+    <For each={props.chips} keyed={(chip) => chip.kind}>
       {(chip) => (
         <Link
           nav={props.nav}
-          href={chip.href}
-          current={props.filter.kind === chip.kind}
+          href={chip().href}
+          current={props.filter.kind === chip().kind}
           class="flex min-h-11 items-center"
         >
           <span
             class={toggleVariants()}
-            data-state={props.filter.kind === chip.kind ? "on" : "off"}
+            data-state={props.filter.kind === chip().kind ? "on" : "off"}
           >
-            {chip.label}
+            {chip().label}
           </span>
         </Link>
       )}

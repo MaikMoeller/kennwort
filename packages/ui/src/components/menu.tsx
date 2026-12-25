@@ -5,7 +5,7 @@
 
 import type { JSX } from "@solidjs/web";
 import type { IconNode } from "lucide";
-import { createSignal, createUniqueId, For } from "solid-js";
+import { createSignal, createUniqueId, For, Show } from "solid-js";
 import { ariaBoolean } from "../lib/aria.ts";
 import { cn } from "../lib/cn.ts";
 import { nextIndex } from "../lib/keys.ts";
@@ -88,24 +88,25 @@ export const Menu = (props: MenuProps) => {
         }}
         onKeyDown={onKeyDown}
       >
-        <For each={props.items}>
+        {/* By label: the items are often made anew while the menu is open, and must keep the focus */}
+        <For each={props.items} keyed={(item) => item.label}>
           {(item) => (
             <button
               type="button"
               role="menuitem"
               tabindex="-1"
-              disabled={item.disabled}
+              disabled={item().disabled}
               class={cn(
                 "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] hover:bg-accent focus:bg-accent focus:outline-none disabled:pointer-events-none disabled:opacity-50",
-                item.danger && "text-danger",
+                item().danger && "text-danger",
               )}
               onClick={() => {
                 close();
-                item.onSelect();
+                item().onSelect();
               }}
             >
-              {item.icon && <Icon icon={item.icon} />}
-              {item.label}
+              <Show when={item().icon}>{(icon) => <Icon icon={icon()} />}</Show>
+              {item().label}
             </button>
           )}
         </For>
