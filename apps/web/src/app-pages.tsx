@@ -16,6 +16,7 @@ import { DevicesSection } from "./frame/devices-section.tsx";
 import type { ImportDeps } from "./import/import-page.tsx";
 import type { InvitationLinks } from "./members/invitation-links.ts";
 import type { MemberExits } from "./members/member-exit.tsx";
+import type { BiometricViews } from "./mobile/biometric-views.tsx";
 import type { Navigation } from "./navigation.ts";
 import { OidcSection } from "./oidc/oidc-section.tsx";
 import { AuditSection, EmergencyPage, ImportPage, MembersPage, VaultsPage } from "./parts/parts.ts";
@@ -35,33 +36,45 @@ type DevicesApi = Parameters<typeof DevicesSection>[0]["api"] &
  * K-604, K-707), with the session's token; signing this device out forgets the account here.
  * Passkeys only for the account this device unlocks, not a further company's (K-605)
  */
-export const devicesFor = (props: { api: DevicesApi; session: Session; nav: Navigation }) => () => (
-  <Show when={props.session.opened()?.token}>
-    {(token) => (
-      <>
-        <OidcSection token={token()} api={props.api} />
-        <Show
-          when={(() => {
-            const opened = props.session.opened();
-            return opened && encodeBytes(opened.accountId) === props.session.device()?.accountId
-              ? opened.state.passkeys
-              : undefined;
-          })()}
-        >
-          {(passkeys) => <PasskeySection passkeys={passkeys()} unlock={props.session.passkey} />}
-        </Show>
-        <DevicesSection
-          token={token()}
-          api={props.api}
-          onSignedOut={() => {
-            props.session.forget();
-            props.nav.replace("/entries");
-          }}
-        />
-      </>
-    )}
-  </Show>
-);
+export const devicesFor =
+  (props: {
+    api: DevicesApi;
+    session: Session;
+    nav: Navigation;
+    biometric?: BiometricViews | undefined;
+  }) =>
+  () => (
+    <Show when={props.session.opened()?.token}>
+      {(token) => (
+        <>
+          <OidcSection token={token()} api={props.api} />
+          <Show
+            when={(() => {
+              const opened = props.session.opened();
+              return opened && encodeBytes(opened.accountId) === props.session.device()?.accountId
+                ? opened.state.passkeys
+                : undefined;
+            })()}
+          >
+            {(passkeys) => (
+              <>
+                {props.session.biometric && props.biometric?.section(props.session.biometric)}
+                <PasskeySection passkeys={passkeys()} unlock={props.session.passkey} />
+              </>
+            )}
+          </Show>
+          <DevicesSection
+            token={token()}
+            api={props.api}
+            onSignedOut={() => {
+              props.session.forget();
+              props.nav.replace("/entries");
+            }}
+          />
+        </>
+      )}
+    </Show>
+  );
 
 /** The log (#184) with the open account and who may read it */
 export const auditPage =

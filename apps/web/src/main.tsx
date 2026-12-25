@@ -7,7 +7,8 @@ import { linkCalls } from "@kennwort/client/session/links-api.ts";
 import { getLocale, resumeClearing } from "@kennwort/ui";
 import { render } from "@solidjs/web";
 import { createSignal } from "solid-js";
-import { App, type AutofillHost } from "./app.tsx";
+import { App } from "./app.tsx";
+import type { InApp } from "./mobile/start.tsx";
 import { createNavigation, takeStartFragment } from "./navigation.ts";
 import { indexedDbKeyValue } from "./offline/idb.ts";
 import { createLocalCopy } from "./offline/local-copy.ts";
@@ -29,16 +30,18 @@ if (root) {
   // Before anything renders: a link's secret leaves the address at once (P-04, P-12)
   const hash = takeStartFragment(nav);
   const [updateReady, setUpdateReady] = createSignal(false);
-  const start = (send: typeof fetch, autofill?: AutofillHost) => {
+  const start = (send: typeof fetch, app?: InApp) => {
     // Ciphertext only, to unlock and read without the server (K-308 part b)
     const copy = createLocalCopy(indexedDbKeyValue(globalThis.indexedDB));
     const identity = deviceIdentity(globalThis.localStorage, navigator.userAgent);
     const api = createApi(copy.fetch(send), identity);
+    const call = callerOf(send, identity);
     const session = createSession({
       api,
       storage: globalThis.localStorage,
       copy,
-      passkeys: { call: callerOf(send, identity), webAuthn: browserWebAuthn(), api },
+      passkeys: { call, webAuthn: browserWebAuthn(), api },
+      biometric: app?.biometric.connect({ call, deviceId: identity.id }),
     });
     // A one-time link is fetched without the device naming itself: the recipient has no account
     const { fetchLink } = linkCalls(callerOf(send, undefined));
@@ -52,7 +55,8 @@ if (root) {
             hash={hash}
             copy={copy}
             fetchLink={fetchLink}
-            autofill={autofill}
+            autofill={app?.autofill}
+            biometric={app?.biometric.views}
           />
           <UpdateNotice ready={updateReady()} onReload={() => location.reload()} />
         </>

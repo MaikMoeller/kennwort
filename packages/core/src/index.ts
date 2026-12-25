@@ -8,6 +8,15 @@ export {
   sameAuditSeen,
 } from "./account/audit-seen.ts";
 export {
+  type BiometricContent,
+  type BiometricPlace,
+  biometricAad,
+  biometricBox,
+  biometricPlain,
+  readBiometricPlain,
+  sealedOfBox,
+} from "./account/biometric-box.ts";
+export {
   type ChangeDeps,
   type ChangingAccount,
   changePassphrase,

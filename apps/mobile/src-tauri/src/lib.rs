@@ -9,6 +9,7 @@
 #![cfg_attr(not(feature = "shell"), allow(dead_code))]
 
 mod autofill;
+mod biometric;
 mod bridge;
 #[cfg(feature = "shell")]
 mod clipboard;
@@ -25,10 +26,15 @@ pub fn run() {
     .plugin(commands::native_http())
     .plugin(clipboard::init())
     .plugin(autofill::init())
+    .plugin(biometric::init())
     .invoke_handler(tauri::generate_handler![
       autofill::autofill_pending,
       autofill::autofill_respond,
       autofill::autofill_take_save,
+      biometric::biometric_drop,
+      biometric::biometric_open,
+      biometric::biometric_seal,
+      biometric::biometric_status,
       clipboard::copy_secret,
       commands::server_get,
       commands::server_set,

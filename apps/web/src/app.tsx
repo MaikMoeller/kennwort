@@ -45,6 +45,7 @@ import { SecretPage } from "./links/secret-page.tsx";
 import { createInvitationLinks } from "./members/invitation-links.ts";
 import type { MemberExits } from "./members/member-exit.tsx";
 import { createOwnStatus } from "./members/own-status.ts";
+import type { BiometricViews } from "./mobile/biometric-views.tsx";
 import type { Navigation, TakenFragment } from "./navigation.ts";
 import { createNotifications } from "./notifications/notifications-wiring.tsx";
 import type { LocalCopy } from "./offline/local-copy.ts";
@@ -87,6 +88,7 @@ const OpenedFrame = (props: {
   onLocale: (next: Locale) => void;
   switcher: CompanySwitcher;
   autofill: AutofillHost | undefined;
+  biometric: BiometricViews | undefined;
 }) => {
   const queries = createAccountQueries();
   const { entries, sharing, exits, store, exporting, links, loads } = createStores(props);
@@ -212,6 +214,23 @@ const secretRoute = (
   </Show>
 );
 
+/** The interface's texts and the page's language */
+const applyLocale = (next: Locale) => {
+  setLocale(next, { reload: false });
+  document.documentElement.lang = next;
+};
+
+/** Every key press or click pushes the automatic lock back (P-03), as long as the app is on screen */
+const touchOnInput = (session: Session) => {
+  const touch = () => session.touch();
+  document.addEventListener("pointerdown", touch);
+  document.addEventListener("keydown", touch);
+  return () => {
+    document.removeEventListener("pointerdown", touch);
+    document.removeEventListener("keydown", touch);
+  };
+};
+
 export const App = (props: {
   nav: Navigation;
   session: Session;
@@ -222,14 +241,14 @@ export const App = (props: {
   copy?: LocalCopy;
   /** A one-time link's fetch (K-601), made without the device's name; the API's own by default */
   fetchLink?: LinkApi["fetchLink"];
-  /** The mobile app's autofill picker (K-802), shown only inside the opened account */
+  /** Only in the mobile app: the autofill picker (K-802), and fingerprint and face (#277) */
   autofill?: AutofillHost | undefined;
+  biometric?: BiometricViews | undefined;
 }) => {
   const [otherAccount, setOtherAccount] = createSignal(false);
   const [locale, setShownLocale] = createSignal(getLocale());
   const changeLocale = (next: Locale) => {
-    setLocale(next, { reload: false });
-    document.documentElement.lang = next;
+    applyLocale(next);
     setShownLocale(next);
   };
   const route = () => props.nav.route();
@@ -242,17 +261,7 @@ export const App = (props: {
     hash: untrack(() => props.hash),
   });
   onSettled(() => props.nav.onFragment((taken) => setLink(taken)));
-  // Every key press or click pushes the automatic lock back (P-03); added once the app is on
-  // screen and removed with it
-  onSettled(() => {
-    const touch = () => props.session.touch();
-    document.addEventListener("pointerdown", touch);
-    document.addEventListener("keydown", touch);
-    return () => {
-      document.removeEventListener("pointerdown", touch);
-      document.removeEventListener("keydown", touch);
-    };
-  });
+  onSettled(() => touchOnInput(props.session));
   const invite = () => {
     const r = route();
     return r.page === "invite" ? r : undefined;
@@ -283,6 +292,7 @@ export const App = (props: {
                   session={props.session}
                   link={readDeviceLink(hashFor(shown, "unlock"))}
                   onUnlocked={() => props.nav.replace("/entries")}
+                  biometric={props.biometric}
                 />
               )}
             </Show>
@@ -348,7 +358,12 @@ export const App = (props: {
                 <WelcomePage nav={props.nav} onUnlock={() => setOtherAccount(true)} oidc={oidc()} />
               }
             >
-              <UnlockPage nav={props.nav} session={props.session} oidc={oidc()} />
+              <UnlockPage
+                nav={props.nav}
+                session={props.session}
+                oidc={oidc()}
+                biometric={props.biometric}
+              />
             </Show>
           </Match>
           <Match when={props.session.opened()}>
@@ -371,6 +386,7 @@ export const App = (props: {
                       onLocale={changeLocale}
                       switcher={switcher}
                       autofill={props.autofill}
+                      biometric={props.biometric}
                     />
                   </>
                 );

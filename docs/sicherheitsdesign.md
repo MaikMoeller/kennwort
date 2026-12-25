@@ -43,6 +43,7 @@ things by these names ([Account and unlocking](konto.md#das-recovery-kit)):
 | **Database thief** | read everything the server stores, and guess offline | guess a passphrase without the Secret Key |
 | **Network** | read along where TLS is missing | more than the server (TLS is an addition, not load-bearing) |
 | **Whoever has the locked device or a copy of its browser profile** | read server, account ID and Secret Key there and try passphrases at the server; with the database, or after planting a server of their own and one attempt to unlock, guess offline | get AK or read an entry without the passphrase ([P-03](#p-03-entsperren)) |
+| **Whoever has the locked phone with fingerprint or face turned on** | what the row above says; present a finger or a face to the sensor until Android locks it out | open the box without a strong biometric check that this phone's Keystore accepts ([P-30](#p-30-entsperren-mit-biometrie)) |
 | **Phishing page** | ask for filling, cover menus | get anything filled in without an exact host match and a click |
 | **Someone else's pairing link** (someone registers a pairing themselves and sends its link or QR code) | open and prefill the “Add device” dialog on the real origin, send the device code along | get AK or Secret Key without the person entering the device code and their passphrase themselves ([P-04](#p-04-neues-gerat)) |
 | **Former member** | keep what they have already decrypted | read new entries and new vault keys |
@@ -117,6 +118,7 @@ plan.
 | SSO account taken over | [P-02](#p-02-anmelden), [P-03](#p-03-entsperren), [P-25](#p-25-anmeldung-uber-openid-connect) | E-03, E-27 |
 | Employee leaves the company | [P-11](#p-11-austritt-und-schlusselwechsel) | E-26 |
 | Malware on the device | [P-03](#p-03-entsperren) (locking, keys only in memory) | – |
+| Someone else opens the phone's fingerprint unlocking | [P-30](#p-30-entsperren-mit-biometrie) | E-01, E-07 |
 | Password stays in the clipboard on the phone | [P-17](#p-17-ausfullen) | – |
 | Trying out sign-ins | [P-02](#p-02-anmelden) | E-24 |
 | Breach check reveals passwords | [P-23](#p-23-sicherheits-ubersicht-und-datenleck-prufung) | E-14 |
@@ -621,13 +623,38 @@ Implemented in `packages/crypto/src/attachment.ts`, reference and field in
 are made without the code they check (AEAD from libsodium, SHA-512/256 from `node:crypto`,
 `generate-attachment.ts`).
 
+### F-17 Biometric box v1 { #f-17-biometrie-paket-v1 }
+
+```text
+key    = AES-256 key made in the Android Keystore, one per account, not exportable, usable
+         once per strong biometric check
+typed  = (boot count, time since boot in ms) when the passphrase was last typed
+aad    = enc("kennwort/biometric-box/v1", account ID, device ID, boot count, time since boot)
+plain  = enc(AK, session token, name of the wrapped AK under the passphrase)
+box    = 0x01 ‖ nonce (12 bytes, from the Keystore) ‖ AES-256-GCM(key, nonce, plain, aad) (n + 16 bytes)
+```
+
+What the Android app keeps to unlock with fingerprint or face ([P-30](#p-30-entsperren-mit-biometrie)).
+The cipher is AES-GCM and not XChaCha20-Poly1305 (F-01), because the key never leaves the Keystore
+and the Keystore has no XChaCha20; the Keystore draws the nonce itself and seals exactly once with each
+key, since every sealing makes a new one. The device ID is the one from
+[P-04](#p-04-neues-gerat) as text, the name of the wrapped AK the one from
+[P-03](#p-03-entsperren) (`SHA-512/256(enc("kennwort/retired-unlock/v1", wrapped AK))`, 32 bytes). The
+AAD binds the box to account, device, format version and the moment the passphrase was typed: a box of
+another account or device, and one whose stored time was edited, does not open. An unknown version is
+an error (E-17). Implemented in `packages/core/src/account/biometric-box.ts` (AAD and content) and
+`BiometricBox.kt` in the app (key and cipher); the test vectors in
+`packages/crypto/vectors/biometric-box-v1.json` are made without the code they check (AES-GCM and
+SHA-512/256 from `node:crypto`, `generate-biometric-box.ts`).
+
 ## Key hierarchy { #schlusselhierarchie }
 
 ```text
 Passkey (PRF) ──────────────┐
 Passphrase + Secret Key ────┼─► Account Key AK (256 bits, random)
 Recovery kit ───────────────┤        │  encrypts (F-01)
-Company recovery (F-02) ────┘        ├─► the user's X-Wing key
+Company recovery (F-02) ────┤        ├─► the user's X-Wing key
+Fingerprint or face (F-17) ─┘        │   (F-17: only on the one Android device)
                                      └─► the user's Ed25519 key
 Vault key VKₑ (per epoch e) ◄── wrapped for each member to their X-Wing key (F-02)
       │  encrypts (F-01)
@@ -675,7 +702,7 @@ decrypt anything; so the server cannot omit it, and every device that has AK –
 passkey, passphrase, recovery kit, new device or company recovery – thereby also has the verified
 root key.
 
-Unlocked keys are only in memory (in the extension in `chrome.storage.session`), never in
+Unlocked keys are only in memory (in the extension in `chrome.storage.session`), never in plaintext in
 `localStorage`, IndexedDB, `chrome.storage.local` or on the server. In IndexedDB, the web app keeps
 only its offline copy of ciphertexts ([P-22](#p-22-offline-kopie)). The extension keeps the sealed
 account state in `chrome.storage.local` and, in IndexedDB, server, account ID, Secret Key and device ID,
@@ -830,6 +857,7 @@ log and audit entry) and `packages/core/src/auth/sign-in.ts` (the device's side)
 | Passphrase | `unlock` from F-05 |
 | Recovery kit | the Recovery Key ([P-12](#p-12-recovery-kit)) |
 | Company recovery | F-02 to the company recovery key ([P-13](#p-13-firmen-recovery)) |
+| Fingerprint or face, only in the Android app and only on the device where it was turned on | a key in the Android Keystore (F-17, [P-30](#p-30-entsperren-mit-biometrie)) |
 
 The client loads the matching ciphertext, derives the key and decrypts AK; the AAD
 names account and way, a ciphertext of another account or way fails. Which ways exist
@@ -851,7 +879,9 @@ uploading anything. In addition, all functions that seal with AK, open with it o
 pairing package, deposit, emergency access) reject a key of all zeros.
 
 The device remembers account ID and Secret Key (in the web app in `localStorage`, in the extension in
-the IndexedDB of its own origin), never the passphrase and never AK. If the server
+the IndexedDB of its own origin), never the passphrase and never AK in plaintext; the Android app keeps AK
+sealed under a Keystore key only if the person turns on unlocking with fingerprint or face
+([P-30](#p-30-entsperren-mit-biometrie)). If the server
 does not answer, the web app unlocks from its offline copy ([P-22](#p-22-offline-kopie)); the
 extension has none, it needs the server. The Secret Key is the second factor against a
 server that guesses passphrases: whoever has only the server's data must also guess 128 bits of Secret
@@ -1085,8 +1115,8 @@ retired ciphertext in the account state. A client from before this version does 
 field `retiredUnlock` and leaves it out when it writes the account state back; devices that
 have kept their account state bring it back in.
 
-The mobile app unlocks like the web app; for filling on Android (K-802), too, it stores
-no key behind biometrics in the keystore ([P-17](#p-17-ausfullen)).
+The mobile app unlocks like the web app, on Android if wanted also with fingerprint or face
+([P-30](#p-30-entsperren-mit-biometrie)).
 
 The command line (K-606) unlocks per command and holds no key between two invocations:
 every command signs in, unlocks, checks, signs the session out at the end and overwrites AK.
@@ -3217,10 +3247,10 @@ replaced by something equivalent; where not, the residual risk is stated here.
   Kotlin checks this a second time (`BridgeJson.kt`). The service never fills in one-time codes.
 - Saving: If the person confirms Android's “Save to Kennwort?”, the service holds the data in
   memory and opens the app's editor prefilled; it is saved only there.
-- Keys: The service holds no key and no secret on the device. It does not use biometrics and
-  the Keystore yet: A secret behind biometrics in the Keystore would be a new way to
-  AK that P-03 does not provide for (“never AK” on the device); it will come only with a section of its own
-  here and a review. Until then the app unlocks with passphrase or passkey like the web app.
+- Keys: The service holds no key and no secret on the device and does not use biometrics itself. A tap on
+  the suggestion opens the app, and the app unlocks as always: with the passphrase or, if the person
+  turned it on, with fingerprint or face ([P-30](#p-30-entsperren-mit-biometrie)). Filling gains the
+  shorter unlocking without a way of its own to AK; choosing the entry stays.
 - An app under the package name of a known browser but signed with another certificate
   does not count as a browser: It gets its package as the target, never a web domain.
   Residual risk: If a browser vendor signs with a new certificate, Kennwort fills nothing in in this
@@ -4297,3 +4327,116 @@ Residual risks:
   the mark “To change” still show it. The interface should name a reference it cannot read (to be built).
 
 **Defends against:** E-12, E-13, E-15, E-16, E-17.
+
+### P-30 Unlocking with fingerprint or face in the Android app { #p-30-entsperren-mit-biometrie }
+
+Typing a long passphrase on a phone is tedious (#277). The Android app can therefore keep AK on the device,
+sealed under a key that the Android Keystore uses only after a strong biometric check. It is off
+until the person turns it on, per device and per account. Only the Android app has it: web app and
+extension have no such Keystore, iOS follows later. The server learns nothing of it and
+gets nothing, and nothing of it is in the account state.
+
+**The key.** AES-256-GCM in the Android Keystore, made for exactly one sealing:
+`setUserAuthenticationRequired(true)`, `setUserAuthenticationParameters(0, AUTH_BIOMETRIC_STRONG)` (every use
+needs its own check, and the device PIN is no substitute), `setInvalidatedByBiometricEnrollment(true)`,
+in StrongBox if the phone has one, else in the phone's normal Keystore. `BiometricPrompt` gets the
+cipher as its `CryptoObject`: the app does not ask “was that the right finger?” and believe a yes, but
+the Keystore releases the one operation, and without it there is no plaintext. This needs Android 11 (API 30);
+on older versions the setting does not appear. They would need other calls for prompt and key
+(`FingerprintManager`, the key parameters before API 30) or `androidx.biometric` as a new dependency,
+both only for these versions.
+
+**Turning on** (**Settings → Unlock with fingerprint or face**), only in the open account and only for the
+account this device unlocks, not for a further company's (P-27):
+
+1. The app asks for the passphrase and checks it against the ciphertext on the server, as before renewing
+   keys (P-12). Otherwise whoever gets hold of the unlocked phone for a minute, and whose finger the phone
+   knows, would have lasting access.
+2. It makes a new Keystore key and seals the box (F-17) with it; Android asks for the finger or face for this.
+3. The box, its account ID and the time of the passphrase are in the app's `localStorage` (`kennwort-biometric`), the key
+   only in the Keystore. Both stay out of Android's backup and device transfers like all of the app's data.
+
+**Unlocking.** The lock screen asks at once, as soon as the app is visible; the passphrase field stays below it.
+After the check the app takes AK and session token from the box and loads the ciphertexts with this
+token. No sign-in key is in the box: the biometric check continues the device's session, it cannot make a new
+one, nor change the passphrase. Key block, account state, the merging with the kept account state and
+the check for a replayed wrapped AK are the same as for every unlocking (P-03, E-07). If the server gives no
+answer, the app opens its offline copy with AK ([P-22](#p-22-offline-kopie)). It then counts as offline, as after the
+passphrase, until the server has taken the token: only then is the account state merged and written. If the server refuses the
+token, or the passphrase was changed elsewhere, the app locks, and key and box go.
+
+**When the passphrase is needed again.** The lock screen says which of these it is:
+
+| Event | What the app does | Afterwards |
+| --- | --- | --- |
+| Phone restarted | deletes the box | asks for the finger again after the passphrase |
+| 7 days since the passphrase was last typed | deletes the box | asks for the finger again after the passphrase |
+| Another unlocking with the passphrase | asks for the finger at once and seals a new box, because the server ends the device's earlier session with the new one | the 7 days start anew; if the person cancels, or without the server, asked again after the next passphrase |
+| Finger or face newly enrolled on the phone, all of them removed, or screen lock switched off | the Keystore has already destroyed the key; the app deletes the box | off, turn on again in the settings |
+| Passphrase changed, on this or another device, or set anew with the Recovery Key | deletes key and box | off |
+| Keys renewed | deletes key and box | off |
+| “Sign out this device”, account deleted, another account opened on the device | deletes key and box | off |
+| Signed out from another device, or the session has ended | deletes key and box as soon as the server refuses the token | off |
+| Turned off in the settings | deletes key and box | off |
+| Too many failed attempts | nothing; Android locks the sensor, first for 30 seconds, then until the phone is unlocked with its PIN | the passphrase works at any time |
+
+- **Why 7 days:** So that nobody forgets a passphrase they never type, and so that a finger alone does not
+  carry on without limit. It is also how long a session lives on the server without use
+  ([P-02](#p-02-anmelden)). Less would hardly protect more, because the check stays the same, and would lead to
+  shorter passphrases.
+- **Why a new passphrase ends it, although AK stays:** People change it when someone else may know it. Whoever
+  knew it could also have turned on unlocking on a phone whose sensor knows their finger. The box
+  names the wrapped AK that was in force; if the server or the offline copy has another, the box does not count.
+- **Why a newly enrolled finger turns it off instead of asking again after the passphrase:** Whoever knows the PIN of the phone
+  can add their finger. The person should decide consciously whether everyone enrolled there may
+  open Kennwort. After a restart or the 7 days the Keystore key therefore stays until the passphrase was
+  typed, without a box that it could open: only by it does the app notice a finger that was
+  enrolled in between.
+- **Several accounts:** Every account has its own Keystore key, with the account ID in its name. A device knows one
+  account (P-03); if another is opened on it, the former one's key and box go. A renewal or a new
+  passphrase of a further company (P-27) does not exist on its own and touches nothing here.
+
+**The clock.** The app does not use the time of day, because whoever holds the unlocked phone can set it. It
+counts with Android's boot counter and the time since boot (`Settings.Global.BOOT_COUNT`,
+`SystemClock.elapsedRealtime()`, which also runs while the phone sleeps). A different boot counter, or a time since boot
+before the stored one, is a restart. Both are in the AAD of the box: whoever edits the stored time in the app's
+data gets a box that no longer opens.
+
+**What is cryptography and what is a rule of the app:**
+
+- **Enforced by the Keystore**, even against someone with the app's data or the app's rights: without a strong biometric
+  check nobody opens the box; the key cannot be read out; a newly enrolled finger destroys it; a
+  deleted key makes every copy of the box worthless. How hard this boundary is depends on the phone: on the
+  secure hardware, on the sensor and on Android itself. The app does not check whether the key lies in hardware;
+  Android requires that for the strong class.
+- **Enforced by the AEAD:** box, account, device and time belong together.
+- **Only a rule of the app:** the restart, the 7 days and the reaction to passphrase change and sign-out.
+  The app checks them before it asks for the finger. Whoever runs their own code with the app's rights (a rooted
+  phone, a gap in the app) can skip the check, and whoever controls the system can set
+  the boot counter (`adb shell` with USB debugging can do that too). They still need the finger or the face. Until the app
+  runs again after a restart, box and key are still there.
+
+**Residual risk:**
+
+- **A finger instead of a passphrase:** Whoever can make the person touch the sensor, or whose finger or face the phone
+  already knew when it was turned on (family, colleagues on a shared phone), opens the account within the 7 days.
+  The interface says so before turning on.
+- **Memory:** AK passes once through the bridge between Kotlin, Rust and WebView, as text in base64. The app overwrites every array
+  it holds; texts of the virtual machines cannot be overwritten and disappear with their garbage collection. Whoever
+  reads the memory of the running app reads AK of the open account there anyway (outside the model).
+- **Lost phone:** Signing it out from another device ends the box only once the phone reaches the
+  server; without a connection the finger still opens the offline copy, until restart or the end of the 7 days.
+  Renewing the keys helps against what is on the server afterwards, not against the copy.
+- **Unlocking offline with the passphrase:** Then there is no session yet to put into a box. The app asks for the
+  finger again only after the next unlocking with the server.
+
+**Filling in other apps** ([P-17](#p-17-ausfullen)) uses this without a change: the autofill service opens the
+app, and the app unlocks. The service itself touches neither key nor box.
+
+Implemented in `apps/web/src/mobile/biometric.ts` (all rules), `biometric-native.ts` (the bridge),
+`biometric-record.ts`, `biometric-views.tsx`, `packages/core/src/account/biometric-box.ts`, `apps/mobile/src-tauri/src/biometric.rs` and
+`BiometricPlugin.kt`, `BiometricBox.kt` and `BiometricRules.kt` in `apps/mobile/src-tauri/gen/android`; tested in
+`apps/web/src/mobile/biometric.test.ts`, `packages/core/src/account/biometric-box.test.ts`,
+`BiometricRulesTest.kt` and `e2e/mobile-biometric.spec.ts`. The real check of a finger is tried by a person on a real phone.
+
+**Defends against:** E-01, E-07.
