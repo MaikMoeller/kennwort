@@ -239,8 +239,10 @@ const recoverWith =
     remember(keys.accountId, keys.secretKey);
     // The server's state, like at every unlock, with what this device kept merged in (E-07)
     const value = { ...served, ...(await withKeptState(deps.copy, keys.accountId, served)) };
-    open(value);
+    // Kept before it is open: a lock between the two writes would overwrite AK, and the kept state
+    // without the new name would stay
     await keepAccount(deps.copy, stored, value);
+    open(value);
     return { ok: true, value: keys };
   };
 
