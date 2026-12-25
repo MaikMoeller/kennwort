@@ -78,7 +78,7 @@ describe("confirmEnrolled", () => {
     expect(s.certified).toHaveLength(1);
   });
 
-  it("certifies her as a member after remembering the bundle, then uploads", async () => {
+  it("certifies her as a member after remembering the bundle, and remembers the certificate after the upload", async () => {
     const { c, s, sandra, view } = await sandraEnrolled();
     expect(await confirmEnrolled(s.api, c.session, view, c.certificate.companyId)).toBe(true);
     const [certificate] = s.certified;
@@ -90,7 +90,7 @@ describe("confirmEnrolled", () => {
     expect(state?.bundles[id]).toEqual(
       bundleFingerprint(sandra.upload.xwingPublicKey, sandra.upload.edPublicKey),
     );
-    expect(s.calls).toEqual(["state", "certify"]);
+    expect(s.calls).toEqual(["state", "certify", "state"]);
   });
 
   it("refuses when this account knows other keys for her, and writes nothing", async () => {

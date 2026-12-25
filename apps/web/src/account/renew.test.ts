@@ -150,7 +150,7 @@ describe("confirming a member's renewed keys", () => {
     expect(renewedCode({ ...view, status: "waiting" })).toBeUndefined();
   });
 
-  it("remembers the new certificate and bundle before it uploads the certificate", async () => {
+  it("remembers the new certificate and bundle once the server took the certificate", async () => {
     const { c, s, api, renewedRow, anna } = await renewedAnna();
     const view = {
       accountId: renewedRow.id,
@@ -173,7 +173,7 @@ describe("confirming a member's renewed keys", () => {
     expect(state?.bundles[id]).toEqual(
       bundleFingerprint(anna.upload.xwingPublicKey, anna.upload.edPublicKey),
     );
-    expect(s.calls).toEqual(["state", "certify"]);
+    expect(s.calls).toEqual(["certify", "state"]);
   });
 
   it("certifies nothing without the company, the root key or a renewed bundle", async () => {

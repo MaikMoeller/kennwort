@@ -3,8 +3,10 @@
  * says who signed in; it cannot vouch for keys, and the server could have made the bundle itself.
  * So the owner or admin compares the bundle's code with the person, who in turn compares the
  * company's code (the root this device pinned) with the one the admin reads out (P-07). Only then
- * the root certifies the bundle, always as a member; it is remembered before it is uploaded.
+ * the root certifies the bundle, always as a member. The bundle is remembered before the upload,
+ * the certificate after it.
  */
+import { rememberTaken } from "@kennwort/client/root/certificates.ts";
 import {
   type AccountState,
   type Certificate,
@@ -44,8 +46,8 @@ export const ownCodes = (session: Session) => {
 const seconds = () => Math.floor(Date.now() / 1000);
 
 /**
- * The certificate remembered with its bundle in the merged account state; undefined when this
- * account knows the person with other keys, now or before (as with an invitation, P-08)
+ * The bundle remembered in the merged account state; undefined when this account knows the person
+ * with other keys, now or before (as with an invitation, P-08)
  */
 const remembering = (state: AccountState, view: MemberView, certificate: Certificate) => {
   const id = encodeBytes(view.accountId);
@@ -53,7 +55,6 @@ const remembering = (state: AccountState, view: MemberView, certificate: Certifi
   if (!isFirstBundle(state, id, fingerprint)) return undefined;
   return {
     ...state,
-    certificates: { ...state.certificates, [id]: certificate.issuedAt },
     bundles: { ...state.bundles, [id]: fingerprint },
   };
 };
@@ -80,5 +81,9 @@ export const confirmEnrolled = async (
     refused = next === undefined;
     return next;
   });
-  return !refused && remembered.ok && (await api.certify(opened.token, certificate));
+  if (refused || !remembered.ok) return false;
+  return (
+    (await api.certify(opened.token, certificate)) &&
+    (await rememberTaken(api, opened, session.updateState, certificate)) === "ok"
+  );
 };

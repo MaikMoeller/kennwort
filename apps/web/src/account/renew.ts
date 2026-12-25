@@ -7,16 +7,10 @@
  */
 import { type RenewalApi, type RenewalError, renewKeys } from "@kennwort/client/account/renewal.ts";
 import { keepDeposit } from "@kennwort/client/policy/recovery.ts";
+import { rememberTaken } from "@kennwort/client/root/certificates.ts";
 import { mergedState } from "@kennwort/client/session/kept-state.ts";
 import type { Loaded } from "@kennwort/client/vaults/vaults.ts";
-import {
-  type AccountState,
-  certifyRenewed,
-  type Derive,
-  encodeBytes,
-  knowBundle,
-  type MemberView,
-} from "@kennwort/core";
+import { certifyRenewed, type Derive, encodeBytes, type MemberView } from "@kennwort/core";
 import {
   bundleFingerprint,
   comparisonCode,
@@ -45,20 +39,10 @@ export const renewedCode = (view: MemberView) =>
     ? comparisonCode(bundleFingerprint(view.renewed.xwingPublicKey, view.renewed.edPublicKey))
     : undefined;
 
-/** The new certificate remembered with its bundle, so no earlier one counts on these devices */
-const remembering = (state: AccountState, view: MemberView, issuedAt: number): AccountState => {
-  const id = encodeBytes(view.accountId);
-  const renewed = view.renewed as NonNullable<MemberView["renewed"]>;
-  const fingerprint = bundleFingerprint(renewed.xwingPublicKey, renewed.edPublicKey);
-  return {
-    ...knowBundle(state, id, fingerprint),
-    certificates: { ...state.certificates, [id]: issuedAt },
-  };
-};
-
 /**
  * An owner or admin certifies a member's renewed bundle after comparing its code with the person
- * (P-12); the certificate is remembered before it is uploaded, like an invitation's (P-08)
+ * (P-12); the certificate is remembered with its bundle once the server took it (rememberTaken), so
+ * no earlier one counts on this account's devices
  */
 export const confirmRenewed = async (
   api: MembersDeps,
@@ -72,10 +56,10 @@ export const confirmRenewed = async (
   const seen = opened.state.certificates[encodeBytes(view.accountId)] ?? 0;
   const certificate = certifyRenewed(root, view, company, seconds(), seen);
   if (!certificate) return false;
-  const remembered = await session.updateState(api, (state) =>
-    remembering(state, view, certificate.issuedAt),
+  return (
+    (await api.certify(opened.token, certificate)) &&
+    (await rememberTaken(api, opened, session.updateState, certificate)) === "ok"
   );
-  return remembered.ok && (await api.certify(opened.token, certificate));
 };
 
 /** An owner or admin with the root key certifies its own renewed bundle: it is the same person */

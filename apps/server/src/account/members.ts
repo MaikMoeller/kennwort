@@ -124,6 +124,13 @@ const fitsKeys = (certificate: Certificate, member: Member, companyId: string, k
   same(certificate.xwingPublicKey, keys.xwingPublicKey) &&
   same(certificate.edPublicKey, keys.edPublicKey);
 
+/** Whether the company's root as it is now signed the certificate, not one that was replaced (P-07) */
+const isSignedNow = (db: Pick<Db, "select">, companyId: string, certificate: Certificate) => {
+  const company = db.select().from(companies).where(eq(companies.id, companyId)).get();
+  const root = bytes(32).safeParse(company?.rootPublicKey);
+  return root.success && isCertified(root.data, certificate);
+};
+
 /**
  * Whether another owner was first (#315): the certificate held is as late as this one or later, or
  * the root that signed this one was replaced. Every device that saw the certificate held would take
@@ -132,9 +139,7 @@ const fitsKeys = (certificate: Certificate, member: Member, companyId: string, k
 const isOvertaken = (db: Pick<Db, "select">, member: Member, next: Certificate) => {
   const keys = db.select().from(accountKeys).where(eq(accountKeys.accountId, member.id)).get();
   const held = storedCertificate(keys?.certificate);
-  const company = db.select().from(companies).where(eq(companies.id, member.companyId)).get();
-  const root = bytes(32).safeParse(company?.rootPublicKey);
-  return !held || next.issuedAt <= held.issuedAt || !root.success || !isCertified(root.data, next);
+  return !held || next.issuedAt <= held.issuedAt || !isSignedNow(db, member.companyId, next);
 };
 
 /**
@@ -263,11 +268,13 @@ const certifyMember = (db: Db, now: () => number) =>
       const keys = db.select().from(accountKeys).where(eq(accountKeys.accountId, member.id)).get();
       if (!keys) return refuse(c, "no-keys", 409);
       // Only for this member, this company, its uploaded keys and the role it has, and after a
-      // renewal of its keys (P-12) issued later than every certificate it had
+      // renewal of its keys (P-12) issued later than every certificate it had. By the root of now:
+      // one of a replaced root counts nowhere and would block the next confirmation (#353)
       if (
         !fitsKeys(certificate, member, session.companyId, keys) ||
         certificate.role !== member.role ||
-        !laterThanEarlier(db, member.id, certificate.issuedAt)
+        !laterThanEarlier(db, member.id, certificate.issuedAt) ||
+        !isSignedNow(db, session.companyId, certificate)
       )
         return refuse(c, "invalid", 400);
       const stored = db
