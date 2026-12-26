@@ -16,6 +16,8 @@ describe("the server's API in the extension", () => {
       secretKey: new Uint8Array(16),
       deviceId: new Uint8Array(16).fill(1),
     });
+    // What sign-in signatures name (P-02)
+    expect(api.server).toBe(SERVER);
     await api.keys("token-1");
     const [url, init] = send.mock.calls[0] ?? [];
     expect(String(url)).toBe(`${SERVER}/api/account/keys`);

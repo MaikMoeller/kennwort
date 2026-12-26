@@ -1,10 +1,11 @@
 // Review of #196: whom the fail2ban filter of docs/verwaltung.md bans, and parts of the security
 // log the pull request's own tests did not reach
 import { describe, expect, it } from "bun:test";
-import { AuditExport, encodeBytes, signInWithPassphrase } from "@kennwort/core";
+import { AuditExport, encodeBytes, postTo, signInWithPassphrase } from "@kennwort/core";
 import { createLog } from "../log.ts";
 import { countedInFile, countedInJournal } from "../testing/fail2ban-filter.ts";
 import { ownerWithKeys, quick } from "../testing/owner-with-keys.ts";
+import { SERVER_ORIGIN } from "../testing/sign-in-setup.ts";
 import { LOCKOUT } from "./limits.ts";
 
 const CODE = "setup-code-of-weber-haustechnik";
@@ -21,10 +22,10 @@ const weber = async (more: Parameters<typeof ownerWithKeys>[4] = {}) => {
     lines.map((line) => JSON.parse(line) as Line).filter((line) => line.message === "security");
   const signIn = (ip: string, passphrase: string) =>
     signInWithPassphrase(
-      async (path, body) => {
+      postTo(SERVER_ORIGIN, async (path, body) => {
         const answer = await w.setup.request(path, { body, ip });
         return { status: answer.status, json: await answer.json() };
-      },
+      }),
       w.owner.accountId,
       passphrase,
       w.owner.secretKey,
@@ -98,7 +99,7 @@ describe("whom the fail2ban filter bans when a stranger's page sends the request
     const signature = encodeBytes(new Uint8Array(65).fill(1));
     for (const challengeId of challengeIds) {
       const answer = await w.setup.request("/auth/login-key/verify", {
-        body: { challengeId, signature },
+        body: { challengeId, signature, server: SERVER_ORIGIN },
         ip: JONAS_AT_HOME,
         headers: fromThePage,
       });
@@ -109,7 +110,7 @@ describe("whom the fail2ban filter bans when a stranger's page sends the request
     expect(ofJonas(countedInJournal(w.lines))).toEqual([]);
     // The challenges are still the stranger's to answer, under his own address
     const own = await w.setup.request("/auth/login-key/verify", {
-      body: { challengeId: challengeIds[0], signature },
+      body: { challengeId: challengeIds[0], signature, server: SERVER_ORIGIN },
       ip: STRANGER,
     });
     expect(own.status).toBe(401);
@@ -155,7 +156,7 @@ describe("the security log beside the sign-in (#196)", () => {
         method: "DELETE",
         token: w.token,
         ip: JONAS_AT_HOME,
-        body: { challengeId, signature },
+        body: { challengeId, signature, server: SERVER_ORIGIN },
       });
       return answer.status;
     };

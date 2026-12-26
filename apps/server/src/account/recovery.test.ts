@@ -92,7 +92,7 @@ describe("recovering an account with the Recovery Key", () => {
       (
         await o.post("/auth/login-key/challenge", {
           accountId: encodeBytes(o.owner.accountId),
-          way: "other",
+          way: "other" as "recovery",
         })
       ).status,
     ).toBe(400);

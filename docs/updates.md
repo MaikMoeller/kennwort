@@ -43,6 +43,11 @@ service worker accepts a new version only with a valid signature, matching hashe
 sequence number ([Security design](sicherheitsdesign.md#p-16-ausgelieferter-code)). This way a
 server cannot roll back to an older, signed version with a known vulnerability.
 
+Update the extension, the mobile app and the CLI along with the server. If signing in changed between two versions, as
+it did when signatures began to name the server, a newer client says that the server is
+too old, and an older one only that it did not work, until both are up to date. Nothing is lost, and
+neither counts as a failed attempt.
+
 ## Back to the old version { #zuruck-auf-die-alte-version }
 
 An older version (from 0.2.0 on) does not start on a database that a newer one has migrated: it

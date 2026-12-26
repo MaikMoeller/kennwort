@@ -1,6 +1,6 @@
 /**
  * The owner's side of company recovery (K-307 part c, P-13). The member's new device shows the
- * pairing link (P-04); the owner's client checks the device's key against the link's fingerprint
+ * pairing link (P-04); the owner's client checks that it is connected to the same server, checks the device's key against the link's fingerprint
  * and the person's consent (the entry code and the owner's own passphrase typed, the one of the
  * home account; issue 175) before it opens its own grant of the recovery key (only with the
  * fingerprint of the policy in force), checks the member's deposit (signature, commitment, key
@@ -9,7 +9,7 @@
  * session for the member.
  */
 import { ownRecoveryKey, type RecoveryDeps } from "@kennwort/client/policy/recovery.ts";
-import type { AccountApi } from "@kennwort/client/session/api.ts";
+import type { AccountApi, Api } from "@kennwort/client/session/api.ts";
 import type { PairingApi } from "@kennwort/client/session/pairing-api.ts";
 import {
   approveRecovery,
@@ -25,11 +25,12 @@ import {
   entryCodeMatches,
   passphraseOpens,
 } from "../pairing/consent.ts";
-import type { PairingLink } from "../pairing/link.ts";
+import { type LinkRefusal, linkRefusal, type PairingLink } from "../pairing/link.ts";
 import type { Opened } from "../session/session.ts";
 
 export type ApproveDeps = Pick<PairingApi, "pairingKey" | "confirmPairing"> &
   Pick<AccountApi, "keys"> &
+  Pick<Api, "server"> &
   Pick<
     RecoveryDeps,
     "company" | "recoveryGrant" | "memberRecovery" | "answerRecovery" | "auditAction"
@@ -39,6 +40,7 @@ export type ApproveDeps = Pick<PairingApi, "pairingKey" | "confirmPairing"> &
  * - gone: the pairing ran out or was answered; other-key: the server swapped the device's key
  * - no-key: this owner holds no recovery key the policy names; no-deposit: the member has none
  * - refused: the deposit does not check out (made by the server, for an earlier key, another root)
+ * - other-server, link-outdated: the device is connected elsewhere, or does not say where (link.ts)
  * - wrong-code, wrong-passphrase: the owner's consent does not check out; nothing was opened
  */
 export type ApproveError =
@@ -48,6 +50,7 @@ export type ApproveError =
   | "no-deposit"
   | "refused"
   | "unexpected"
+  | LinkRefusal
   | ConsentError;
 
 /**
@@ -80,12 +83,14 @@ export const approveMember = async (
   link: PairingLink,
   consent: OwnerConsent,
 ): Promise<{ ok: true; code: string } | { ok: false; error: ApproveError }> => {
+  const elsewhere = linkRefusal(api.server, link);
+  if (elsewhere) return { ok: false, error: elsewhere };
   const publicKey = await api.pairingKey(opened.token, link.id);
   if (!publicKey) return { ok: false, error: "gone" };
   if (!constantTimeEqual(deviceFingerprint(publicKey), link.fingerprint))
     return { ok: false, error: "other-key" };
   // Before the recovery key is opened: the member's AK is not even unwrapped without consent
-  if (!entryCodeMatches(publicKey, link.secret, consent.code))
+  if (!entryCodeMatches(publicKey, link, api.server, consent.code))
     return { ok: false, error: "wrong-code" };
   const refused = await passphraseRefusal(api, consent);
   if (refused) return { ok: false, error: refused };

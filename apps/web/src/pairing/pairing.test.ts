@@ -16,7 +16,15 @@ import { flush } from "solid-js";
 import { describe, expect, it } from "vitest";
 import { derive, fakeApi, memory, PASSPHRASE } from "../session/session.test-kit.ts";
 import { createSession } from "../session/session.ts";
-import { announce, answerPairing, joinAccount, type NewDevicePairing, poll } from "./pairing.ts";
+import type { PairingLink } from "./link.ts";
+import {
+  announce,
+  answerPairing,
+  entryCode,
+  joinAccount,
+  type NewDevicePairing,
+  poll,
+} from "./pairing.ts";
 
 // K-303 part 5 (P-04): both sides of adding a device, against a server stand-in in memory
 const unlockedOwner = async () => {
@@ -29,12 +37,14 @@ const unlockedOwner = async () => {
   return { api, owner, opened, secretKey: made.value.secretKey };
 };
 
+const SERVER = "https://kennwort.example";
 /** What the server keeps for one pairing; the honest one hands the package out once confirmed */
 const pairingServer = (stored: () => Promise<Stored | undefined>) => {
   const state: { publicKey?: Uint8Array; pkg?: Uint8Array; confirmed: boolean } = {
     confirmed: false,
   };
   return {
+    server: SERVER,
     state,
     announcePairing: async (publicKey: Uint8Array) => {
       state.publicKey = publicKey;
@@ -57,7 +67,7 @@ const pairingServer = (stored: () => Promise<Stored | undefined>) => {
 
 /** The person read the entry code off the new device and typed it, with the passphrase */
 const typed = (pairing: NewDevicePairing) => ({
-  code: deviceEntryCode(pairing.keys.publicKey, pairing.link.secret),
+  code: deviceEntryCode(pairing.keys.publicKey, pairing.link.secret, SERVER, "p1"),
   passphrase: PASSPHRASE,
 });
 
@@ -116,7 +126,30 @@ describe("adding a device", () => {
     expect(await poll({ pollPairing: async () => undefined }, pairing)).toEqual({
       state: "failed",
     });
-    expect(await announce({ announcePairing: async () => undefined })).toBeUndefined();
+    expect(
+      await announce({ server: SERVER, announcePairing: async () => undefined }),
+    ).toBeUndefined();
+  });
+
+  it("attack: hands nothing to a device that is connected to another server", async () => {
+    const { api, opened, secretKey } = await unlockedOwner();
+    const server = pairingServer(() => api.keys("signed-in-0"));
+    // The foreign server passes everything on; the new device names where it is connected
+    const pairing = await announce({ ...server, server: "https://EVIL.example/" });
+    if (!pairing) throw new Error("announce");
+    expect(pairing.link.server).toBe("https://evil.example");
+    const consent = { code: entryCode(pairing), passphrase: PASSPHRASE };
+    const answer = (link: PairingLink) =>
+      answerPairing(server, opened, secretKey, link, consent, derive);
+    expect(await answer(pairing.link)).toEqual({ ok: false, error: "other-server" });
+    // Changed on the way to name this server: the code on the device's screen still names its own
+    const changed = { ...pairing.link, server: SERVER };
+    expect(await answer(changed)).toEqual({ ok: false, error: "wrong-code" });
+    // A device of before does not say where it is connected
+    const before = { ...pairing.link, server: undefined };
+    expect(await answer(before)).toEqual({ ok: false, error: "link-outdated" });
+    expect(server.state.pkg).toBeUndefined();
+    expect(await announce({ ...server, server: "tauri://localhost" })).toBeUndefined();
   });
 
   it("does not join when the server's ciphertexts are not the account's or are gone", async () => {
@@ -190,7 +223,7 @@ describe("a pairing link someone else sent", () => {
     };
     const eve = await announce(leaking);
     if (!eve) throw new Error("announce");
-    const code = deviceEntryCode(eve.keys.publicKey, eve.link.secret);
+    const code = deviceEntryCode(eve.keys.publicKey, eve.link.secret, SERVER, "p1");
     const answer = (consent: Parameters<typeof answerPairing>[4]) =>
       answerPairing(leaking, opened, secretKey, eve.link, consent, derive);
     return { server, leaking, eve, code, answer };

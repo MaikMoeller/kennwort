@@ -52,7 +52,7 @@ export const cliDeviceName = (platform: string) =>
   ["CLI", SYSTEMS[platform]].filter(Boolean).join(" · "); // i18n-ignore: a device name
 
 export const apiFor = (device: Device, connection: Connection): Api =>
-  createApi(serverFetch(device.server, connection.send), {
+  createApi(serverFetch(device.server, connection.send), device.server, {
     id: encodeBytes(device.deviceId),
     name: cliDeviceName(connection.platform),
   });

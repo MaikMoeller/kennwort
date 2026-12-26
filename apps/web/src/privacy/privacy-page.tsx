@@ -31,6 +31,8 @@ const ERRORS: Record<DeleteError, () => string> = {
   locked: () => m.privacy_error_locked(),
   "last-owner": () => m.privacy_error_last_owner(),
   "sole-manager": () => m.privacy_error_sole_manager(),
+  "other-address": () => m.error_other_address(),
+  "server-outdated": () => m.error_server_outdated(),
   "linked-unreachable": () => m.privacy_error_linked(),
   unreachable: () => m.privacy_error_failed(),
   unexpected: () => m.privacy_error_failed(),

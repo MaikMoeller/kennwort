@@ -8,12 +8,21 @@ import {
   vaultKeyCommitment,
 } from "@kennwort/crypto";
 import { describe, expect, it } from "vitest";
+import { checkAnswer } from "../auth/answer.ts";
 import { loginKeyPair, recoveryLoginKeyPair } from "../auth/sign-in.ts";
 import { encodeBytes } from "../sync/bytes.ts";
 import { createAccount } from "./create.ts";
-import { derivedPersonalVault, isRenewedAccount, rekeyAccount, rekeyToWire } from "./rekey.ts";
+import {
+  derivedPersonalVault,
+  isRenewedAccount,
+  keysProof,
+  rekeyAccount,
+  rekeyToWire,
+} from "./rekey.ts";
 import { emptyState, openState } from "./state.ts";
 import { type Stored, unlockWithPassphrase, unlockWithRecoveryKey } from "./unlock.ts";
+
+const SERVER = "https://kennwort.weber-haustechnik.test";
 
 // Anna's recovery kit got into other hands: her device renews every key of the account (P-12)
 const quick = (p: string, salt: Uint8Array, key: Uint8Array, account: Uint8Array) =>
@@ -164,7 +173,21 @@ describe("rekeyAccount", () => {
   });
 
   it("goes on the wire as base64url, without the account the session names", () => {
-    const wire: Record<string, unknown> = rekeyToWire(upload);
+    const wire: Record<string, unknown> = rekeyToWire(upload, `${SERVER}/`);
+    // The new Ed25519 key signs for the server the device is connected to, with the new sign-in key
+    expect(wire).not.toHaveProperty("keysAt");
+    expect(wire.server).toBe(SERVER);
+    expect(
+      checkAnswer(upload.edPublicKey, SERVER, {
+        way: "keys",
+        signature: upload.keysAt(SERVER),
+        signedFor: SERVER,
+        accountId: encodeBytes(upload.accountId),
+        challenge: upload.loginPublicKey,
+      }),
+    ).toBe("ok");
+    expect(wire.signature).toBe(encodeBytes(upload.keysAt(SERVER)));
+    expect(keysProof(upload, "tauri://localhost")).toEqual({});
     expect(wire).not.toHaveProperty("accountId");
     expect(wire.accountSalt).toBe(encodeBytes(upload.accountSalt));
     expect(wire.stateCounter).toBe(5);

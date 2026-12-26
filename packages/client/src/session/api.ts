@@ -11,9 +11,12 @@ import {
   type Derive,
   encodeBytes,
   type KeysUpload,
+  keysProof,
+  OtherAddressWire,
   type Policy,
   type Post,
   policyToWire,
+  postTo,
   type Renewal,
   type RenewalUpload,
   SessionWire,
@@ -21,6 +24,7 @@ import {
   type SignInBody,
   type Stored,
   StoredWire,
+  serverAddress,
   signInWithLoginKey,
   signInWithPassphrase,
   signInWithRecoveryKey,
@@ -47,17 +51,24 @@ import { recoveryCalls } from "./recovery-api.ts";
 import { renewalCalls } from "./renewal-api.ts";
 import { shareCalls } from "./shares-api.ts";
 import { requestCalls, vaultCalls } from "./vaults-api.ts";
-export type ApiError = "wrong-code" | "invalid-invitation" | "too-many-requests" | "unexpected";
+export type ApiError =
+  | "other-address"
+  | "wrong-code"
+  | "invalid-invitation"
+  | "too-many-requests"
+  | "unexpected";
 type Answer<T> = { ok: true; value: T } | { ok: false; error: ApiError };
 
-const errorOf = (status: number): ApiError =>
+const errorOf = (status: number, json: unknown): ApiError =>
   status === 401
     ? "wrong-code"
-    : status === 410
-      ? "invalid-invitation"
-      : status === 429
-        ? "too-many-requests"
-        : "unexpected";
+    : status === 409 && OtherAddressWire.safeParse(json).success
+      ? "other-address"
+      : status === 410
+        ? "invalid-invitation"
+        : status === 429
+          ? "too-many-requests"
+          : "unexpected";
 
 const enrolment = (upload: AccountUpload) => ({
   accountId: encodeBytes(upload.accountId),
@@ -65,7 +76,13 @@ const enrolment = (upload: AccountUpload) => ({
   accountSalt: encodeBytes(upload.accountSalt),
 });
 
-const keysBody = (upload: AccountUpload, certificate?: Certificate, inviteMac?: Uint8Array) => ({
+const keysBody = (
+  upload: AccountUpload,
+  server: string,
+  certificate?: Certificate,
+  inviteMac?: Uint8Array,
+) => ({
+  ...keysProof(upload, server),
   xwingPublicKey: encodeBytes(upload.xwingPublicKey),
   edPublicKey: encodeBytes(upload.edPublicKey),
   keyBlock: encodeBytes(upload.keyBlock),
@@ -79,6 +96,14 @@ const keysBody = (upload: AccountUpload, certificate?: Certificate, inviteMac?: 
   ...(certificate ? { certificate: toWire(certificate) } : {}),
   ...(inviteMac ? { inviteMac: encodeBytes(inviteMac) } : {}),
 });
+
+/** Signed for the server the device is connected to: no other one takes the new account (P-01) */
+const signedEnrolment = (upload: AccountUpload, address: string) => {
+  const server = serverAddress(address);
+  return server === undefined
+    ? enrolment(upload)
+    : { ...enrolment(upload), server, signature: encodeBytes(upload.enrolAt(server)) };
+};
 
 /**
  * One request. A call with a body names the schema the server reads it with, so a missing field or
@@ -125,12 +150,53 @@ const session = (answer: { status: number; json: unknown }): Answer<string> => {
   const parsed = SessionWire.safeParse(answer.json);
   return answer.status === 201 && parsed.success
     ? { ok: true, value: parsed.data.token }
-    : { ok: false, error: errorOf(answer.status) };
+    : { ok: false, error: errorOf(answer.status, answer.json) };
 };
 
-export const createApi = (send: typeof fetch = fetch, identity?: DeviceIdentity) => {
+/** The account's own keys and ciphertexts: uploaded once, signed for the server (P-01), and read */
+const keysCalls = (call: Call, server: string) => ({
+  /** The owner's keys come with a certificate, an invitee's with the invitation MAC (P-08) */
+  uploadKeys: async (
+    token: string,
+    upload: AccountUpload,
+    certificate?: Certificate,
+    inviteMac?: Uint8Array,
+  ) =>
+    (
+      await call<typeof KeysUpload>(
+        "PUT",
+        "/api/account/keys",
+        keysBody(upload, server, certificate, inviteMac),
+        token,
+      )
+    ).status === 201,
+  keys: async (token: string): Promise<Stored | undefined> => {
+    const parsed = StoredWire.safeParse(
+      (await call("GET", "/api/account/keys", undefined, token)).json,
+    );
+    return parsed.success ? parsed.data : undefined;
+  },
+});
+
+const signInCalls = (post: Post) => ({
+  signIn: (accountId: Uint8Array, passphrase: string, secretKey: Uint8Array, derive?: Derive) =>
+    signInWithPassphrase(post, accountId, passphrase, secretKey, derive),
+  /** Signing in with the sign-in key kept after unlocking offline (K-308 part b) */
+  signInWithLoginKey: (accountId: Uint8Array, loginKey: Uint8Array) =>
+    signInWithLoginKey(post, accountId, loginKey),
+  /** Signing in with the Recovery Key alone (P-12) */
+  signInWithRecovery: (accountId: Uint8Array, recoveryKey: Uint8Array) =>
+    signInWithRecoveryKey(post, accountId, recoveryKey),
+});
+
+/**
+ * `server` is the address `send` really connects to: the page's own origin in the web app, the
+ * connected server elsewhere. Sign-in signatures count there only (P-02), so it never comes from
+ * an answer of the server.
+ */
+export const createApi = (send: typeof fetch, server: string, identity?: DeviceIdentity) => {
   const call = callerOf(send, identity);
-  const post: Post = (path, body) => call<WireSchema<SignInBody>>("POST", path, body);
+  const post = postTo(server, (path, body) => call<WireSchema<SignInBody>>("POST", path, body));
   /** fetch for the sync (K-306): every request names the device, as the API's own calls do */
   const syncFetch: typeof fetch = (input, init = {}) =>
     send(input, {
@@ -139,6 +205,7 @@ export const createApi = (send: typeof fetch = fetch, identity?: DeviceIdentity)
     });
   return {
     syncFetch,
+    server,
     ...pairingCalls(call),
     ...deviceCalls(call),
     ...memberCalls(call),
@@ -149,7 +216,7 @@ export const createApi = (send: typeof fetch = fetch, identity?: DeviceIdentity)
     ...requestCalls(call),
     ...shareCalls(call),
     ...emergencyCalls(call),
-    ...renewalCalls(call),
+    ...renewalCalls(call, server),
     ...passphraseCalls(call),
     ...linkCalls(call),
     ...notificationCalls(call),
@@ -169,7 +236,7 @@ export const createApi = (send: typeof fetch = fetch, identity?: DeviceIdentity)
         await call<typeof SetupRequest>("POST", "/auth/setup", {
           code,
           companyId: encodeBytes(companyId),
-          ...enrolment(upload),
+          ...signedEnrolment(upload, server),
           rootPublicKey: encodeBytes(rootPublicKey),
           ...(policy ? { policy: policyToWire(policy) } : {}),
         }),
@@ -179,41 +246,11 @@ export const createApi = (send: typeof fetch = fetch, identity?: DeviceIdentity)
         await call<typeof AcceptRequest>(
           "POST",
           `/auth/invitations/${encodeURIComponent(invitationId)}/accept`,
-          {
-            token,
-            ...enrolment(upload),
-          },
+          { token, ...signedEnrolment(upload, server) },
         ),
       ),
-    /** The owner's keys come with a certificate, an invitee's with the invitation MAC (P-08) */
-    uploadKeys: async (
-      token: string,
-      upload: AccountUpload,
-      certificate?: Certificate,
-      inviteMac?: Uint8Array,
-    ) =>
-      (
-        await call<typeof KeysUpload>(
-          "PUT",
-          "/api/account/keys",
-          keysBody(upload, certificate, inviteMac),
-          token,
-        )
-      ).status === 201,
-    keys: async (token: string): Promise<Stored | undefined> => {
-      const parsed = StoredWire.safeParse(
-        (await call("GET", "/api/account/keys", undefined, token)).json,
-      );
-      return parsed.success ? parsed.data : undefined;
-    },
-    signIn: (accountId: Uint8Array, passphrase: string, secretKey: Uint8Array, derive?: Derive) =>
-      signInWithPassphrase(post, accountId, passphrase, secretKey, derive),
-    /** Signing in with the sign-in key kept after unlocking offline (K-308 part b) */
-    signInWithLoginKey: (accountId: Uint8Array, loginKey: Uint8Array) =>
-      signInWithLoginKey(post, accountId, loginKey),
-    /** Signing in with the Recovery Key alone (P-12) */
-    signInWithRecovery: (accountId: Uint8Array, recoveryKey: Uint8Array) =>
-      signInWithRecoveryKey(post, accountId, recoveryKey),
+    ...keysCalls(call, server),
+    ...signInCalls(post),
     /**
      * New passphrase and Recovery Key after the old Recovery Key was used (P-12) or after company
      * recovery (P-13); "stale" when another device wrote the account state meanwhile (P-12),
@@ -239,6 +276,7 @@ export type Api = ReturnType<typeof createApi>;
 export type AccountApi = Omit<
   Api,
   | "syncFetch"
+  | "server"
   | "rekey"
   | "changePassphrase"
   | keyof ReturnType<typeof pairingCalls>

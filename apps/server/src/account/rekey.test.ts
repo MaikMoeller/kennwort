@@ -33,6 +33,7 @@ import {
 import { weberWithBuero } from "../testing/emergency-setup.ts";
 import { quick } from "../testing/owner-with-keys.ts";
 import { annaDeposits, makeRecoveryKey } from "../testing/recovery-setup.ts";
+import { SERVER_ORIGIN } from "../testing/sign-in-setup.ts";
 
 const ANNA = "Anna Heizung Bad Fliese";
 
@@ -70,7 +71,11 @@ const renewal = async () => {
       { derive: quick },
     );
   const send = (made: ReturnType<typeof rekeyed>, token = w.annaToken) =>
-    s.request("/api/account/rekey", { method: "PUT", token, body: rekeyToWire(made.upload) });
+    s.request("/api/account/rekey", {
+      method: "PUT",
+      token,
+      body: rekeyToWire(made.upload, SERVER_ORIGIN),
+    });
   const keysOf = () =>
     w.o.setup.db.select().from(accountKeys).where(eq(accountKeys.accountId, w.annaIdText)).get();
   const members = async () =>

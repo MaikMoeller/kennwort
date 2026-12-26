@@ -52,8 +52,8 @@ import { webFiles } from "./web/static-files.ts";
 export type SignIn = {
   auth: Auth;
   secret: string;
-  /** The server's own origin for CSRF checks on cookie-bearing /api requests */
-  origin?: string | undefined;
+  /** The server's own origin: what sign-in signatures name, and for CSRF checks on cookies */
+  origin: string;
   now: () => number;
   random: (length: number) => Uint8Array;
   allow: (key: string) => boolean;
@@ -265,8 +265,11 @@ export const createApp = ({
   api.use(requireSession);
   api.route("/", companyRoutes());
   api.route("/", auditRoutes({ db, now }));
-  api.route("/", accountRoutes({ db, now }));
-  api.route("/", rekeyRoutes({ db, now, notify }));
+  const security = createSecurityEvents({ db, log, logAddresses });
+  // Without sign-in there is no address of its own, and no account gets keys
+  const own = { origin: "", address: () => "unknown", ...signIn, security };
+  api.route("/", accountRoutes({ db, now, own }));
+  api.route("/", rekeyRoutes({ db, now, notify, own }));
   api.route("/", memberRoutes({ db, now }));
   api.route("/", policyRoutes({ db, now }));
   api.route("/", rootRoutes({ db, now, notify }));
@@ -282,10 +285,7 @@ export const createApp = ({
   const live = { db, now, ...(keepAliveMs ? { keepAliveMs } : {}) };
   api.route("/", syncRoutes({ ...live, hub, accounts: notificationHub, limits, usage }));
   api.route("/", notificationRoutes({ ...live, hub: notificationHub, push }));
-  if (signIn) {
-    const security = createSecurityEvents({ db, log, logAddresses });
-    mountSignIn(app, api, { db, log, notify, signIn, authenticate, security });
-  }
+  if (signIn) mountSignIn(app, api, { db, log, notify, signIn, authenticate, security });
   app.route("/api", api);
   if (webRoot) app.on(["GET", "HEAD"], "*", webFiles(webRoot, secure));
 

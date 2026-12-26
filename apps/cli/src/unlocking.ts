@@ -76,6 +76,8 @@ const accountFailure = (error: AccountError): Failure => ({
   code:
     error === "wrong-passphrase" ||
     error === "rolled-back" ||
+    error === "other-address" ||
+    error === "server-outdated" ||
     error === "too-many-requests" ||
     error === "unreachable" ||
     error === "untrusted"

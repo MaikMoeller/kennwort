@@ -4,6 +4,7 @@
  * typed by them, so a body that lacks a field or has a wrong one does not compile.
  */
 import { z } from "zod";
+import { ServerAddressWire } from "../auth/answer.ts";
 import { PolicyWire } from "../membership/policy.ts";
 import { bytes, encodeBytes } from "../sync/bytes.ts";
 import { WRAPPED_VAULT_KEY_LENGTH } from "../sync/log-append-wire.ts";
@@ -16,6 +17,12 @@ export const SEALED_KEY_BLOCK_LENGTH = 1 + 24 + 3 * (4 + 32) + 16;
 
 /** Bytes the server keeps as the text they came in, once it has checked them */
 const checkedText = (length: number) => bytes(length).transform((value) => encodeBytes(value));
+
+/**
+ * The address the device signed for and its signature (answer.ts). Optional only so that the server
+ * can tell a client from before to update; it takes no account and no keys without them
+ */
+const signedFor = { server: ServerAddressWire.optional(), signature: bytes(65).optional() };
 
 /** The device picks its account ID (16 random bytes), so it can derive its sign-in key for it first */
 const enrolment = {
@@ -32,10 +39,15 @@ export const SetupRequest = z.object({
   rootPublicKey: bytes(32),
   /** The first policy, in which the root signed the company's name (#178); absent from older apps */
   policy: PolicyWire.optional(),
+  ...signedFor,
 });
 
 /** POST /auth/invitations/:id/accept */
-export const AcceptRequest = z.object({ token: z.string().min(1).max(128), ...enrolment });
+export const AcceptRequest = z.object({
+  token: z.string().min(1).max(128),
+  ...enrolment,
+  ...signedFor,
+});
 
 /** POST /auth/oidc/ticket: the one-time ticket the callback handed to the app (K-604) */
 export const TicketRequest = z.object({ ticket: z.string().min(1).max(128) });
@@ -70,6 +82,7 @@ export const KeysUpload = z.object({
   certificate: CertificateWire.optional(),
   /** An invited member's MAC over its bundle (P-08), for the inviting admin's client to check */
   inviteMac: bytes(64).optional(),
+  ...signedFor,
 });
 
 const sealedUnlock = z.object({
@@ -124,6 +137,7 @@ export const RekeyBody = z.object({
     }),
   ),
   proof: bytes(65),
+  ...signedFor,
 });
 
 /** PUT /api/account/key-block: the block written anew after a root change (key-block-proof.ts) */
@@ -163,4 +177,6 @@ export const ChallengeRequest = z.object({
 export const ChallengeAnswer = z.object({
   challengeId: z.string().min(1).max(64),
   signature: bytes(65),
+  /** The address the device signed for; a client from before sends none, and is refused */
+  server: ServerAddressWire.optional(),
 });

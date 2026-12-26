@@ -12,7 +12,7 @@ import type { InApp } from "./mobile/start.tsx";
 import { createNavigation, takeStartFragment } from "./navigation.ts";
 import { indexedDbKeyValue } from "./offline/idb.ts";
 import { createLocalCopy } from "./offline/local-copy.ts";
-import { setOwnServer } from "./own-server.ts";
+import { ownServer, setOwnServer } from "./own-server.ts";
 import { preloadWhenIdle } from "./parts/parts.ts";
 import { browserWebAuthn } from "./session/passkey.ts";
 import { createSession } from "./session/session.ts";
@@ -31,12 +31,13 @@ if (root) {
   // Before anything renders: a link's secret leaves the address at once (P-04, P-12)
   const hash = takeStartFragment(nav);
   const [updateReady, setUpdateReady] = createSignal(false);
+  /** `server`: the address `send` connects to, the only source of ownServer() */
   const start = (send: typeof fetch, server: string, app?: InApp) => {
     setOwnServer(server);
     // Ciphertext only, to unlock and read without the server (K-308 part b)
     const copy = createLocalCopy(indexedDbKeyValue(globalThis.indexedDB));
     const identity = deviceIdentity(globalThis.localStorage, navigator.userAgent);
-    const api = createApi(copy.fetch(send), identity);
+    const api = createApi(copy.fetch(send), ownServer(), identity);
     const call = callerOf(send, identity);
     const session = createSession({
       api,

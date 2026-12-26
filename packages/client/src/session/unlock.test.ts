@@ -22,7 +22,8 @@ const setting = () => {
   const account = createAccount(PASSPHRASE, emptyState(new Uint8Array(32).fill(1)), { derive });
   made.length = 0;
   const { accountId, upload } = account;
-  const stored: Stored = { ...upload, accountId };
+  const { enrolAt: _, keysAt: __, ...sent } = upload;
+  const stored: Stored = { ...sent, accountId };
   /** A server that names this salt at the sign-in, and serves these ciphertexts */
   const unlock = (salt = stored.accountSalt, served = stored) =>
     signInAndUnlock(

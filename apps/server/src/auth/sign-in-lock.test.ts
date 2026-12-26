@@ -2,10 +2,11 @@
 // someone who only knows an account ID cannot lock its owner out, while guessing stays braked.
 // Weber Haustechnik: Jonas works in the office (198.51.100.7), a stranger tries from elsewhere.
 import { describe, expect, it } from "bun:test";
-import { encodeBytes, signInWithPassphrase, signInWithRecoveryKey } from "@kennwort/core";
+import { encodeBytes, postTo, signInWithPassphrase, signInWithRecoveryKey } from "@kennwort/core";
 import { count, eq } from "drizzle-orm";
 import { loginFailures, notifications } from "../db/schema.ts";
 import { ownerWithKeys, quick } from "../testing/owner-with-keys.ts";
+import { SERVER_ORIGIN } from "../testing/sign-in-setup.ts";
 import { DEVICE_HEADER, DEVICE_NAME_HEADER } from "./devices.ts";
 import { clearFailures, isLocked, LOCKOUT, recordFailure } from "./limits.ts";
 
@@ -24,10 +25,10 @@ const device = (id: string) => ({
 
 const signIn = (o: Owner, from: From, passphrase = PASSPHRASE) =>
   signInWithPassphrase(
-    async (path, body) => {
+    postTo(SERVER_ORIGIN, async (path, body) => {
       const answer = await o.setup.request(path, { body, ...from });
       return { status: answer.status, json: await answer.json() };
-    },
+    }),
     o.owner.accountId,
     passphrase,
     o.owner.secretKey,
@@ -69,10 +70,10 @@ describe("sign-in lock per account and origin (#180)", () => {
     const o = await weber();
     const recover = async (from: From, key: Uint8Array) => {
       const result = await signInWithRecoveryKey(
-        async (path, body) => {
+        postTo(SERVER_ORIGIN, async (path, body) => {
           const answer = await o.setup.request(path, { body, ...from });
           return { status: answer.status, json: await answer.json() };
-        },
+        }),
         o.owner.accountId,
         key,
       );
@@ -218,7 +219,11 @@ describe("sign-in lock per account and origin (#180)", () => {
         })
       ).json()) as { challengeId: string };
       const answer = await o.setup.request("/auth/login-key/verify", {
-        body: { challengeId: challenge.challengeId, signature: "A".repeat(87) },
+        body: {
+          challengeId: challenge.challengeId,
+          signature: "A".repeat(87),
+          server: SERVER_ORIGIN,
+        },
         ip: STRANGER,
       });
       return answer.status;

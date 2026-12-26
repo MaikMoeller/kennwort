@@ -1,12 +1,13 @@
 /**
  * The pages of the engine tests (playwright.engines.config.ts, K-407), on two ports:
  *
- * - WEB_PORT: the built web app, where a test sets up its company as a person does;
- * - EXTENSION_PORT: the built extension's own pages (the build each request names in
- *   `x-kennwort-build`: chrome, firefox or safari) and the fill harness (apps/extension/harness).
+ * - WEB_PORT: the built web app, where a test sets up its company as a person does; for a request
+ *   that names a build in `x-kennwort-build` (chrome, firefox or safari), that build's own pages;
+ * - EXTENSION_PORT: the fill harness (apps/extension/harness) beside a build's pages.
  *
- * Both pass /api and /auth on to the e2e server, the way Vite does for the web app, so the popup
- * reaches the server from its own origin. Its assets use paths from the root, hence a port each.
+ * Both pass /api and /auth on to the e2e server, the way Vite does for the web app. The popup runs
+ * on WEB_PORT, the server's public address: a sign-in counts at no other one (P-02), and from its
+ * own origin it needs no CORS, which the server gives to a real extension's origin only.
  */
 import { existsSync, statSync } from "node:fs";
 import { join, normalize } from "node:path";
@@ -96,7 +97,9 @@ const serve = (port: number, page: Handler) => {
 };
 
 if (import.meta.main) {
-  serve(WEB_PORT, (_request, url) => webPage(url));
+  serve(WEB_PORT, (request, url) =>
+    request.headers.has("x-kennwort-build") ? extensionPage(request, url) : webPage(url),
+  );
   serve(EXTENSION_PORT, extensionPage);
   console.log(`engine pages on ${WEB_PORT} and ${EXTENSION_PORT}`);
 }

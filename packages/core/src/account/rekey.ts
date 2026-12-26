@@ -27,6 +27,7 @@ import {
   signRekey,
   wrapVaultKey,
 } from "@kennwort/crypto";
+import { serverAddress, signAccountKeys } from "../auth/answer.ts";
 import type { Keyring } from "../membership/vault-ops.ts";
 import { encodeBytes } from "../sync/bytes.ts";
 import { toWire } from "../sync/wire.ts";
@@ -35,6 +36,8 @@ import { type AccountState, sealState } from "./state.ts";
 export type RekeyUpload = RekeyStatement & {
   /** Signature of the previous Ed25519 key over everything above (F-11) */
   proof: Uint8Array;
+  /** Proves the new keys to the server at this address, which the device is connected to (answer.ts) */
+  keysAt: (server: string) => Uint8Array;
 };
 
 /** The account as it is open now; the counter is the one the server holds for its state */
@@ -131,12 +134,30 @@ export const rekeyAccount = (
     vaultKeys: rewrapped(accountId, keyBlock, rings),
   };
   const proof = signRekey(current.keyBlock.ed.secretKey, statement);
-  return { accountKey, secretKey, recoveryKey, keyBlock, state, upload: { ...statement, proof } };
+  const keysAt = (server: string) =>
+    signAccountKeys(
+      keyBlock.ed.secretKey,
+      server,
+      encodeBytes(accountId),
+      statement.loginPublicKey,
+    );
+  const upload = { ...statement, proof, keysAt };
+  return { accountKey, secretKey, recoveryKey, keyBlock, state, upload };
+};
+
+/** An account's keys as signed for this server; nothing for what is no address, which it refuses */
+export const keysProof = (upload: Pick<RekeyUpload, "keysAt">, address: string) => {
+  const server = serverAddress(address);
+  return server === undefined ? {} : { server, signature: encodeBytes(upload.keysAt(server)) };
 };
 
 /** PUT /api/account/rekey's body; the account is the session's, so its ID stays out */
-export const rekeyToWire = ({ accountId: _, unlock, vaultKeys, ...upload }: RekeyUpload) => ({
+export const rekeyToWire = (
+  { accountId: _, unlock, vaultKeys, keysAt, ...upload }: RekeyUpload,
+  address: string,
+) => ({
   ...toWire(upload),
+  ...keysProof({ keysAt }, address),
   unlock: toWire(unlock),
   vaultKeys: vaultKeys.map((key) => toWire(key)),
 });

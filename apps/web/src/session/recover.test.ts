@@ -95,6 +95,15 @@ describe("recovering with the Recovery Key", () => {
       ok: false,
       error: "too-many-requests",
     });
+    // Neither is a wrong Recovery Key (P-02)
+    for (const error of ["other-address", "server-outdated"] as const)
+      expect(
+        await make({ signInWithRecovery: async () => ({ ok: false, error }) }).recover(
+          keys.recoveryKey,
+          NEW,
+          id,
+        ),
+      ).toEqual({ ok: false, error });
     expect(await make({ keys: async () => undefined }).recover(keys.recoveryKey, NEW, id)).toEqual({
       ok: false,
       error: "unexpected",

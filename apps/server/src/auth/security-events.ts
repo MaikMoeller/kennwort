@@ -8,8 +8,8 @@
  *
  * A line carries only what the server chose or checked: a fixed event name, the address from
  * client-address.ts (the connection's, or the one a trusted proxy appended), the ID of an account
- * that exists, and a route's path. Never what a stranger typed as an account name, and never
- * anything of a body or header.
+ * that exists, a route's path, and an address in its canonical spelling that the account's own key
+ * signed. Never what a stranger typed as an account name, and never anything else of a body or header.
  */
 import { and, eq, gt } from "drizzle-orm";
 import { recordAudit } from "../audit/store.ts";
@@ -22,6 +22,7 @@ export type SecurityEvent =
   | "sign-in-failed"
   | "sign-in-locked"
   | "sign-in-while-locked"
+  | "sign-in-other-address"
   | "rate-limited";
 
 type Attempt = { accountId: string; address: string };
@@ -31,6 +32,11 @@ export type SecurityEvents = {
   signInFailed: (attempt: Attempt & { way: string; at: number; locked: boolean }) => void;
   /** A try on an account that is locked */
   signInWhileLocked: (attempt: Attempt) => void;
+  /**
+   * The account's own key signed for another server's address: KENNWORT_PUBLIC_URL is not the
+   * address people open, or a foreign server passed the sign-in on
+   */
+  signedForOther: (attempt: Attempt & { signedFor: string; expected: string }) => void;
   /** A route answered 429 */
   rateLimited: (path: string, address: string) => void;
 };
@@ -49,7 +55,11 @@ export const createSecurityEvents = (deps: {
   const { db, log } = deps;
   // The event and the address come first, in this order: the filter in docs/verwaltung.md
   // anchors on them, before anything a client can influence
-  const line = (event: SecurityEvent, address: string, more: { account?: string; path?: string }) =>
+  const line = (
+    event: SecurityEvent,
+    address: string,
+    more: { account?: string; path?: string; signedFor?: string; expected?: string },
+  ) =>
     log("warn", "security", {
       event,
       address: deps.logAddresses && ADDRESS.test(address) ? address : undefined,
@@ -99,6 +109,8 @@ export const createSecurityEvents = (deps: {
       const account = known(accountId);
       line("sign-in-while-locked", address, account ? { account: account.id } : {});
     },
+    signedForOther: ({ accountId, address, signedFor, expected }) =>
+      line("sign-in-other-address", address, { account: accountId, signedFor, expected }),
     rateLimited: (path, address) => {
       const shown = pathForLog(path);
       line("rate-limited", address, PATH.test(shown) ? { path: shown } : {});
@@ -110,5 +122,6 @@ export const createSecurityEvents = (deps: {
 export const noSecurityEvents: SecurityEvents = {
   signInFailed: () => {},
   signInWhileLocked: () => {},
+  signedForOther: () => {},
   rateLimited: () => {},
 };

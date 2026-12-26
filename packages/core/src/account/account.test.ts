@@ -1,6 +1,8 @@
 import { ed25519KeyPair, passphraseKeysWith, rootFingerprint, seal } from "@kennwort/crypto";
 import { describe, expect, it } from "vitest";
+import { checkAnswer } from "../auth/answer.ts";
 import { isCertified } from "../membership/certificate.ts";
+import { encodeBytes } from "../sync/bytes.ts";
 import { createAccount, createCompany } from "./create.ts";
 import { type AccountState, emptyState, mergeStates, openState, sealState } from "./state.ts";
 import { type Stored, unlockWithPassphrase, unlockWithRecoveryKey } from "./unlock.ts";
@@ -319,6 +321,20 @@ describe("creating and unlocking an account", () => {
       });
   });
 
+  it("opens no account the server knows under other public keys", () => {
+    const { enrolAt: _, keysAt: __, ...sent } = account.upload;
+    const served = { ...sent, accountId: account.accountId };
+    expect(unlockWithRecoveryKey(served, account.recoveryKey).ok).toBe(true);
+    const damaged = { ok: false, error: "damaged" };
+    const xwingPublicKey = new Uint8Array(1216).fill(1);
+    const edPublicKey = new Uint8Array(32).fill(1);
+    for (const other of [{ xwingPublicKey }, { edPublicKey }])
+      expect(unlockWithRecoveryKey({ ...served, ...other }, account.recoveryKey)).toEqual(damaged);
+    // A copy kept on the device from before names none
+    const before = { ...served, xwingPublicKey: undefined, edPublicKey: undefined };
+    expect(unlockWithRecoveryKey(before, account.recoveryKey).ok).toBe(true);
+  });
+
   it("uploads only IDs, salt, public keys and ciphertexts", () => {
     const { upload } = account;
     expect(Object.keys(upload).sort()).toEqual(
@@ -326,7 +342,10 @@ describe("creating and unlocking an account", () => {
         "accountId",
         "accountSalt",
         "edPublicKey",
+        // Not sent itself: makes the proof for the server's address (P-01)
+        "enrolAt",
         "keyBlock",
+        "keysAt",
         "loginPublicKey",
         "recoveryLoginPublicKey",
         "state",
@@ -345,6 +364,26 @@ describe("creating and unlocking an account", () => {
       account.keyBlock.ed.secretKey,
     ])
       expect(sent.includes(Array.from(secret).join(","))).toBe(false);
+    const server = "https://kennwort.weber-haustechnik.test";
+    const accountId = encodeBytes(account.accountId);
+    expect(
+      checkAnswer(upload.loginPublicKey, server, {
+        way: "enrol",
+        signature: upload.enrolAt(server),
+        signedFor: server,
+        accountId,
+        challenge: upload.loginPublicKey,
+      }),
+    ).toBe("ok");
+    expect(
+      checkAnswer(upload.edPublicKey, server, {
+        way: "keys",
+        signature: upload.keysAt(server),
+        signedFor: server,
+        accountId,
+        challenge: upload.loginPublicKey,
+      }),
+    ).toBe("ok");
     expect(upload.stateCounter).toBe(0);
     expect(account.accountId).toHaveLength(16);
     expect(upload.accountSalt).toHaveLength(16);

@@ -47,7 +47,10 @@ it("still fits the account state after this device changed the passphrase", asyn
   }) as typeof fetch;
   const device = () => {
     const copy = createLocalCopy(memoryKeyValue());
-    const { company, members } = createApi(copy.fetch(send));
+    const { company, members } = createApi(
+      copy.fetch(send),
+      "https://kennwort.weber-haustechnik.test",
+    );
     // As the real server: the state only on the next counter
     const writeState = async (
       token: string,

@@ -5,7 +5,7 @@ import { addEntry } from "../entries.ts";
 import { expectOnlyDeviceRemembered, expectOnlySealedStateOnDisk } from "../extension.ts";
 import { type ApiRecord, installBrowserApi } from "./browser-api.ts";
 import { apiOf, buildOf } from "./engine.ts";
-import { EXTENSION_PORT } from "./serve.ts";
+import { WEB_PORT } from "./serve.ts";
 
 // K-407: the popup as built for each browser (dist/firefox in Firefox, dist/safari in WebKit,
 // dist/chrome in Chromium), in that engine, against the e2e server: connect, unlock with the web
@@ -14,7 +14,7 @@ import { EXTENSION_PORT } from "./serve.ts";
 const text = texts.de;
 const PORTAL = "https://portal.weber-haustechnik.test/login";
 const PASSWORD = "Kupfer-Rohr-17!";
-const POPUP = `http://localhost:${EXTENSION_PORT}`;
+const POPUP = `http://localhost:${WEB_PORT}`;
 
 /** Jonas's company with the portal's login, set up in the web app in the same engine */
 const companyWithLogin = async (page: Page) => {

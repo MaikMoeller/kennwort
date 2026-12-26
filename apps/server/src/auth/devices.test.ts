@@ -1,9 +1,10 @@
 // K-303 part 6: one session per device and account; the list shows them, a device signs another out
 import { describe, expect, it } from "bun:test";
-import { encodeBytes, signInWithPassphrase } from "@kennwort/core";
+import { encodeBytes, postTo, signInWithPassphrase } from "@kennwort/core";
 import { eq } from "drizzle-orm";
 import { authSession, deviceSessions } from "../db/schema.ts";
 import { ownerWithKeys, quick } from "../testing/owner-with-keys.ts";
+import { SERVER_ORIGIN } from "../testing/sign-in-setup.ts";
 import { DEVICE_HEADER, DEVICE_NAME_HEADER, deviceOf } from "./devices.ts";
 
 const CODE = "setup-code-of-weber-haustechnik";
@@ -24,10 +25,10 @@ const signInFrom = async (owner: Owner, deviceId?: string, name = "Firefox · Li
   const headers: Record<string, string> = deviceId
     ? { [DEVICE_HEADER]: deviceId, [DEVICE_NAME_HEADER]: encodeURIComponent(name) }
     : {};
-  const post = async (path: string, body: unknown) => {
+  const post = postTo(SERVER_ORIGIN, async (path: string, body: unknown) => {
     const answer = await owner.setup.request(path, { body, headers });
     return { status: answer.status, json: await answer.json() };
-  };
+  });
   const result = await signInWithPassphrase(
     post,
     owner.owner.accountId,

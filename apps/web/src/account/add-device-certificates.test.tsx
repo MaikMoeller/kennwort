@@ -19,14 +19,14 @@ it("remembers the certificates of the members it offers", async () => {
   const c = await jonasCompany();
   flush();
   const anna = certifiedRow(c, annaRow(c).row);
-  const { api } = server(c, [ownerRow(c), anna]);
+  const api = {
+    ...server(c, [ownerRow(c), anna]).api,
+    server: "https://kennwort.weber-haustechnik.test",
+  } as unknown as AddDeviceDeps;
   const root = document.createElement("div");
   document.body.append(root);
   const nav = { go: vi.fn() } as unknown as Navigation;
-  dispose = render(
-    () => <AddDevicePage nav={nav} session={c.session} api={api as unknown as AddDeviceDeps} />,
-    root,
-  );
+  dispose = render(() => <AddDevicePage nav={nav} session={c.session} api={api} />, root);
   flush();
   await vi.waitFor(() => {
     flush();

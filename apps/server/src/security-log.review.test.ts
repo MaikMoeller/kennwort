@@ -5,6 +5,7 @@
 import { describe, expect, it } from "bun:test";
 import { encodeBytes } from "@kennwort/core";
 import { countedInFile, countedInJournal } from "./testing/fail2ban-filter.ts";
+import { SERVER_ORIGIN } from "./testing/sign-in-setup.ts";
 import { startServer } from "./testing/start-server.ts";
 
 const THIRD_PARTY = ["198.51.100.23", "198.51.100.24"];
@@ -36,7 +37,8 @@ const running = async (env: Record<string, string> = {}) => {
     const asked = await post("/auth/login-key/challenge", { accountId: "nobody" });
     const { challengeId } = (await asked.json()) as { challengeId: string };
     const signature = encodeBytes(new Uint8Array(65).fill(1));
-    return (await post("/auth/login-key/verify", { challengeId, signature })).status;
+    return (await post("/auth/login-key/verify", { challengeId, signature, server: SERVER_ORIGIN }))
+      .status;
   };
   const stop = async () => {
     const closed = new Promise((resolve) => child.on("close", resolve));

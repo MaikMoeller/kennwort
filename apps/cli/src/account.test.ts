@@ -60,6 +60,7 @@ describe("the account of one command", () => {
           challengeId: "c-1",
           challenge: encodeBytes(new Uint8Array(32).fill(3)),
           accountSalt: encodeBytes(new Uint8Array(16).fill(4)),
+          version: 2,
         });
       if (path === "/auth/login-key/verify") return Response.json({ token: "token-1" });
       if (path === "/api/devices")
@@ -96,6 +97,7 @@ describe("the account of one command", () => {
           challengeId: "c-1",
           challenge: encodeBytes(new Uint8Array(32).fill(3)),
           accountSalt: encodeBytes(accountSalt),
+          version: 2,
         });
       // The lying server takes the old passphrase again and serves the box and state of before
       if (path === "/auth/login-key/verify") return Response.json({ token: "token-1" });

@@ -267,6 +267,7 @@ For every attempted attack on a sign-in, the server writes a log line of its own
 | `sign-in-failed` | a sign-in with a wrong passphrase or wrong Recovery Key, also the wrong passphrase when deleting the account |
 | `sign-in-locked` | the failed attempt that locks this origin at this account (five in 15 minutes); plus an entry in the audit log, at most one per account in 15 minutes |
 | `sign-in-while-locked` | another attempt from a locked origin |
+| `sign-in-other-address` | the right key, or a new account, but signed for the address in `signedFor` instead of the server's own in `expected`: either `KENNWORT_PUBLIC_URL` is not the address people open, or someone tried to pass on a sign-in from a foreign server at `signedFor` |
 | `rate-limited` | an address has reached the limit of a sign-in route (answer 429), with `path` |
 
 ```json
@@ -294,11 +295,12 @@ failregex = ^(?:\S+ \S+ )?\{"time":"[^"]*","level":"warn","message":"security","
 The beginning `^(?:\S+ \S+ )?` is part of it: the filter matches only a line that starts with the
 security line (in the journal, host and unit come before it), never the same text
 in the middle of another line. It deliberately counts only `sign-in-failed`: `sign-in-locked` always
-comes together with such a line, and the two others are also caused by uninvolved people, who would be
+comes together with such a line, and the others are also caused by uninvolved people, who would be
 locked out as well:
 
 - `sign-in-while-locked` is also written by the person themselves on a new device without a session, if
   someone has locked the same address (for example in the same office network or /64).
+- `sign-in-other-address` is written by everyone who opens the server under another address.
 - `rate-limited` can be triggered by another website: it makes its visitors' browsers send requests
   to your server, and those come from the visitors' addresses. It cannot bring about a failed attempt
   this way; the sign-in accepts only JSON, and a browser does not send that to

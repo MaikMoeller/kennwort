@@ -186,6 +186,7 @@ export {
   formatRecoveryKey,
   formatSecretKey,
   type KeyTextError,
+  normalizeBase32,
   parseRecoveryKey,
   parseSecretKey,
   type SecretKeyError,

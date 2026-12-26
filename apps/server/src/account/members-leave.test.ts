@@ -19,7 +19,7 @@ import {
   rootGrants,
   vaultRequests,
 } from "../db/schema.ts";
-import { invitationBody } from "../testing/sign-in-setup.ts";
+import { invitationBody, madeUpEnrolment } from "../testing/sign-in-setup.ts";
 import { createBuero, NOW, post, stateOf, type Weber, weber } from "../testing/weber-vaults.ts";
 
 const remove = (w: Weber, id: string, token = w.o.token) =>
@@ -195,9 +195,7 @@ describe("leaving the company (K-307, P-11)", () => {
     const accepted = await w.o.setup.request(`/auth/invitations/${id}/accept`, {
       body: {
         token,
-        accountId: encodeBytes(new Uint8Array(16).fill(0x51)),
-        loginPublicKey: encodeBytes(new Uint8Array(32).fill(2)),
-        accountSalt: encodeBytes(new Uint8Array(16)),
+        ...madeUpEnrolment(0x51),
       },
     });
     expect(accepted.status).toBe(410);

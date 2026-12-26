@@ -37,6 +37,7 @@ const pagedServer = async (
   let made: Uint8Array | undefined;
   let answers: (PollAnswer | undefined)[] | undefined;
   const stand = {
+    server: "https://kennwort.example",
     pairingKey: async () => publicKey,
     answerPairing: async (_t: string, _i: string, pkg: Uint8Array) => {
       made = pkg;
@@ -45,6 +46,7 @@ const pagedServer = async (
     keys: () => api.keys("signed-in-0"),
   };
   const server = {
+    server: "https://kennwort.example",
     keys: () => api.keys("signed-in-0"),
     announcePairing: async (key: Uint8Array) => {
       publicKey = key;
@@ -63,7 +65,10 @@ const pagedServer = async (
       const answer = async () => {
         if (!publicKey) throw new Error("not announced");
         // The owner typed the entry code the page shows, and the passphrase
-        const consent = { code: deviceEntryCode(publicKey, link.secret), passphrase: PASSPHRASE };
+        const consent = {
+          code: deviceEntryCode(publicKey, link.secret, link.server, link.id),
+          passphrase: PASSPHRASE,
+        };
         const result = await answerPairing(stand, opened, secretKey, link, consent, derive);
         if (!result.ok || !made) throw new Error("answer");
         return { pkg: made, code: deviceCode(publicKey, made) };
@@ -104,8 +109,8 @@ const shownLink = async (root: ParentNode) => {
   const { readPairingLink } = await import("../pairing/link.ts");
   const params = linkFrom(root);
   const link = readPairingLink(`#${params}`);
-  if (!link) throw new Error("no link");
-  return link;
+  if (!link?.server) throw new Error("no link");
+  return { ...link, server: link.server };
 };
 
 describe("the new device's pairing page", () => {
@@ -118,7 +123,13 @@ describe("the new device's pairing page", () => {
     const { root, nav, session } = mount(paged.server);
     const link = await shownLink(root);
     // Beside the QR code: the entry code over this device's key and the link's secret
-    expect(root.querySelector("[data-testid=entry-code]")?.textContent).toMatch(/^\d{3} \d{3}$/);
+    expect(root.querySelector("[data-testid=entry-code]")?.textContent).toMatch(
+      /^(\w{4} ){2}\w{4}$/,
+    );
+    // This page is not the server's own (in the mobile app it never is): no address to open
+    expect(root.querySelector("[data-testid=pairing-link]")?.textContent).toMatch(
+      /^kennwort:link#/,
+    );
     await paged.ready(link);
     await until(() => !!root.querySelector("[data-testid=pairing-code]"));
     // A few more polls run out (404) while the user compares the codes

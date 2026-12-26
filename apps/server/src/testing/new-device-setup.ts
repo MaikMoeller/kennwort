@@ -1,10 +1,12 @@
 // An owner with a laptop the account has known for long, and devices it does not know: for the
 // tests of who may take a notice of a new device away (issue #196, notifications/held.ts)
+
 import { expect } from "bun:test";
-import { signInWithPassphrase } from "@kennwort/core";
+import { postTo, signInWithPassphrase } from "@kennwort/core";
 import { DEVICE_HEADER, DEVICE_NAME_HEADER } from "../auth/devices.ts";
 import { NEW_DEVICE_HOLD_MS } from "../notifications/held.ts";
 import { ownerWithKeys, quick } from "./owner-with-keys.ts";
+import { SERVER_ORIGIN } from "./sign-in-setup.ts";
 
 const CODE = "setup-code-of-weber-haustechnik";
 const PASSPHRASE = "Heizung-Wasser-Licht-Kupfer";
@@ -23,10 +25,10 @@ export const signInFrom = async (owner: Owner, device?: { id: string; name: stri
     ? { [DEVICE_HEADER]: device.id, [DEVICE_NAME_HEADER]: encodeURIComponent(device.name) }
     : {};
   const result = await signInWithPassphrase(
-    async (path, body) => {
+    postTo(SERVER_ORIGIN, async (path, body) => {
       const answer = await owner.setup.request(path, { body, headers });
       return { status: answer.status, json: await answer.json() };
-    },
+    }),
     owner.owner.accountId,
     PASSPHRASE,
     owner.owner.secretKey,

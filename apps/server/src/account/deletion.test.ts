@@ -5,7 +5,6 @@ import { describe, expect, it } from "bun:test";
 import {
   addMember,
   answerChallenge,
-  answerDeletionChallenge,
   bytes,
   changeAccess,
   createVault,
@@ -38,6 +37,7 @@ import {
   vaults,
 } from "../db/schema.ts";
 import { ownerWithKeys, quick } from "../testing/owner-with-keys.ts";
+import { SERVER_ORIGIN } from "../testing/sign-in-setup.ts";
 import {
   createBuero,
   logOf,
@@ -74,11 +74,17 @@ const challengeFor = async (setup: Setup, token: string) => {
 /** Confirms the deletion with this sign-in secret key, as the device does */
 const deleteWith = async (setup: Setup, token: string, accountId: string, secret: Uint8Array) => {
   const { challengeId, challenge } = await challengeFor(setup, token);
-  const signature = answerDeletionChallenge(secret, accountId, bytes(32).parse(challenge));
+  const signature = answerChallenge(
+    "delete",
+    secret,
+    SERVER_ORIGIN,
+    accountId,
+    bytes(32).parse(challenge),
+  );
   return setup.request("/api/account", {
     method: "DELETE",
     token,
-    body: { challengeId, signature: encodeBytes(signature) },
+    body: { challengeId, signature: encodeBytes(signature), server: SERVER_ORIGIN },
   });
 };
 const annaDeletes = (w: Weber, secret = annaLogin.secretKey) =>
@@ -173,7 +179,7 @@ describe("deleting one's own account (K-607, P-28)", () => {
       });
       const { challengeId } = (await login.json()) as { challengeId: string };
       const answer = await setup.request("/auth/login-key/verify", {
-        body: { challengeId, signature: "A".repeat(87) },
+        body: { challengeId, signature: "A".repeat(87), server: SERVER_ORIGIN },
         ...from,
       });
       statuses.push(answer.status);
@@ -205,15 +211,21 @@ describe("deleting one's own account (K-607, P-28)", () => {
     const setup = w.o.setup;
     // Jonas's challenge in Anna's session
     const jonas = await challengeFor(setup, w.o.token);
-    const signature = answerDeletionChallenge(
+    const signature = answerChallenge(
+      "delete",
       annaLogin.secretKey,
+      SERVER_ORIGIN,
       annaId(w),
       bytes(32).parse(jonas.challenge),
     );
     const foreign = await setup.request("/api/account", {
       method: "DELETE",
       token: w.annaToken,
-      body: { challengeId: jonas.challengeId, signature: encodeBytes(signature) },
+      body: {
+        challengeId: jonas.challengeId,
+        signature: encodeBytes(signature),
+        server: SERVER_ORIGIN,
+      },
     });
     expect(foreign.status).toBe(401);
     // A sign-in challenge of Anna's
@@ -227,12 +239,15 @@ describe("deleting one's own account (K-607, P-28)", () => {
       body: {
         challengeId: signIn.challengeId,
         signature: encodeBytes(
-          answerDeletionChallenge(
+          answerChallenge(
+            "delete",
             annaLogin.secretKey,
+            SERVER_ORIGIN,
             annaId(w),
             bytes(32).parse(signIn.challenge),
           ),
         ),
+        server: SERVER_ORIGIN,
       },
     });
     expect(asLogin.status).toBe(401);
@@ -244,8 +259,15 @@ describe("deleting one's own account (K-607, P-28)", () => {
       body: {
         challengeId: mine.challengeId,
         signature: encodeBytes(
-          answerChallenge(annaLogin.secretKey, annaId(w), bytes(32).parse(mine.challenge)),
+          answerChallenge(
+            "passphrase",
+            annaLogin.secretKey,
+            SERVER_ORIGIN,
+            annaId(w),
+            bytes(32).parse(mine.challenge),
+          ),
         ),
+        server: SERVER_ORIGIN,
       },
     });
     expect(wrongPurpose.status).toBe(401);
@@ -259,8 +281,15 @@ describe("deleting one's own account (K-607, P-28)", () => {
       body: {
         challengeId,
         signature: encodeBytes(
-          answerChallenge(annaLogin.secretKey, annaId(w), bytes(32).parse(challenge)),
+          answerChallenge(
+            "passphrase",
+            annaLogin.secretKey,
+            SERVER_ORIGIN,
+            annaId(w),
+            bytes(32).parse(challenge),
+          ),
         ),
+        server: SERVER_ORIGIN,
       },
     });
     expect(verified.status).toBe(401);

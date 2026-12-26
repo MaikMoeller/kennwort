@@ -16,12 +16,13 @@ import { rememberDevice } from "../session/device.ts";
 import { derive, memory } from "../session/session.test-kit.ts";
 import { createSession } from "../session/session.ts";
 import { demoFetch } from "./demo-fetch.ts";
+import { DEMO_SERVER } from "./demo-routes.ts";
 import { DEMO_PASSPHRASE, seedDemo } from "./seed.ts";
 
 // #195: the demo's Wi-Fi entry has a file, and a file attached there opens again
 it("keeps and gives files like the real server, all in the tab", async () => {
   const seeded = await seedDemo({ derive });
-  const api = createApi(demoFetch(seeded.store));
+  const api = createApi(demoFetch(seeded.store), DEMO_SERVER);
   const storage = memory();
   rememberDevice(storage, seeded.accountId, seeded.secretKey);
   const session = createSession({ api, storage, derive });

@@ -22,6 +22,7 @@ import { createSession, type Session } from "../session/session.ts";
 import { applyTheme, readTheme } from "../theme.ts";
 import { DemoBanner, DemoUnavailable } from "./demo-banner.tsx";
 import { demoFetch } from "./demo-fetch.ts";
+import { DEMO_SERVER } from "./demo-routes.ts";
 import { seedDemo } from "./seed.ts";
 
 /** The device's memory for the tab only: account ID and Secret Key of the seeded Jonas */
@@ -40,7 +41,7 @@ const start = async (onUnavailable: () => void): Promise<Ready> => {
   const seeded = await seedDemo();
   const storage = tabStorage();
   rememberDevice(storage, seeded.accountId, seeded.secretKey);
-  const api = createApi(demoFetch(seeded.store, onUnavailable));
+  const api = createApi(demoFetch(seeded.store, onUnavailable), DEMO_SERVER);
   return { session: createSession({ api, storage }), api };
 };
 

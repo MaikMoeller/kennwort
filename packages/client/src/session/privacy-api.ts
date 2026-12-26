@@ -24,6 +24,8 @@ export type DeletionChallenge = {
   challengeId: string;
   challenge: Uint8Array;
   accountSalt: Uint8Array;
+  /** How the server checks the answer (answer.ts in packages/core); none from a server of before */
+  version?: number | undefined;
 };
 
 const challengeOf = (json: unknown): DeletionChallenge | undefined => {
@@ -37,6 +39,10 @@ export type DeletionRefusal =
   | "locked"
   | "last-owner"
   | "sole-manager"
+  /** The server is configured with another address than the one the device is connected to */
+  | "other-address"
+  /** The server cannot check for which server an answer is, so it gets none */
+  | "server-outdated"
   | "unreachable"
   | "unexpected";
 
@@ -44,8 +50,8 @@ const refusalOf = (status: number, json: unknown): DeletionRefusal => {
   if (status === 0) return "unreachable";
   if (status === 401) return "denied";
   if (status === 423) return "locked";
-  const refused = status === 409 && isRecord(json) ? refusalIn(json.error) : undefined;
-  return refused ?? "unexpected";
+  if (status !== 409 || !isRecord(json)) return "unexpected";
+  return json.error === "other-address" ? json.error : (refusalIn(json.error) ?? "unexpected");
 };
 
 export const privacyCalls = (call: Call) => ({
@@ -62,8 +68,9 @@ export const privacyCalls = (call: Call) => ({
     token: string,
     challengeId: string,
     signature: Uint8Array,
+    server: string,
   ): Promise<{ ok: true; company: boolean } | { ok: false; error: DeletionRefusal }> => {
-    const body = { challengeId, signature: encodeBytes(signature) };
+    const body = { challengeId, signature: encodeBytes(signature), server };
     const answer = await call<typeof ChallengeAnswer>("DELETE", "/api/account", body, token);
     const json = answer.json;
     return answer.status === 200 && isRecord(json) && json.deleted === true

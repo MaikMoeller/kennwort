@@ -103,8 +103,8 @@ This is how you set up a new phone:
 
 1. Install the app and enter the address of your server
    ([Connecting to the server](#mit-dem-server-verbinden)).
-2. Choose **Connect with another device** and scan the QR code with a device on which
-   Kennwort is unlocked ([Connecting a new device](konto.md#neues-gerat-verbinden)). If you no longer
+2. Choose **Connect with another device** and, on a device on which Kennwort is
+   unlocked, scan the QR code under **Settings → Add device** ([Connecting a new device](konto.md#neues-gerat-verbinden)). If you no longer
    have an unlocked device, you enter account ID and Secret Key from the
    [recovery kit](konto.md#das-recovery-kit) and your passphrase.
 

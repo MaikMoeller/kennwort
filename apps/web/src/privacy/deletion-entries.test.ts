@@ -1,4 +1,4 @@
-import { encodeBytes, idKey } from "@kennwort/core";
+import { ANSWER_VERSION, encodeBytes, idKey } from "@kennwort/core";
 import { describe, expect, it } from "vitest";
 import { memoryKeyValue } from "../offline/key-value.ts";
 import { createLocalCopy } from "../offline/local-copy.ts";
@@ -34,7 +34,9 @@ const annaDeletesHerAccount = async (w: World) => {
     }),
     deletionPlan: async () => allowed,
     signIn: async () => ({ ok: false, error: "denied" }),
+    server: "https://kennwort.weber-haustechnik.test",
     deletionChallenge: async () => ({
+      version: ANSWER_VERSION,
       challengeId: "c",
       challenge: new Uint8Array(32),
       accountSalt: account.upload.accountSalt,

@@ -26,6 +26,10 @@ export type SessionError =
   | "wrong-recovery-key"
   /** The server served a box of AK that a new passphrase replaced (issue #185) */
   | "rolled-back"
+  /** The server is configured with another address than the one the device is connected to (P-02) */
+  | "other-address"
+  /** The server is older than this client and cannot check for which server a signature is (P-02) */
+  | "server-outdated"
   | "unreachable"
   | "unexpected";
 export type Outcome<T> = { ok: true; value: T } | { ok: false; error: SessionError };
@@ -35,7 +39,9 @@ export const signInError = (error: string): SessionError =>
     ? "wrong-passphrase"
     : error === "too-many-requests" || error === "locked"
       ? "too-many-requests"
-      : "unexpected";
+      : error === "other-address" || error === "server-outdated"
+        ? error
+        : "unexpected";
 
 /**
  * True when the box of AK an unlock came from is one this state saw replaced by a new passphrase

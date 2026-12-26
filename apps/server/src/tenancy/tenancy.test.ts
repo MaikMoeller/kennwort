@@ -5,6 +5,7 @@ import {
   passphraseChangeFields,
   passphraseToWire,
   rekeyToWire,
+  signAccountKeys,
 } from "@kennwort/core";
 import { ed25519KeyPair, sign, signRekey } from "@kennwort/crypto";
 import { eq } from "drizzle-orm";
@@ -80,6 +81,7 @@ const setup = () => {
   const signIn = {
     auth,
     secret: "test-secret-of-at-least-thirty-two-chars",
+    origin: "http://localhost:28100",
     now: () => 1,
     random,
     allow: () => true,
@@ -90,6 +92,7 @@ const setup = () => {
   });
 };
 
+const SERVER_ORIGIN = "http://localhost:28100";
 const app = setup();
 const maxAnsweredPairing = () =>
   app.db
@@ -444,16 +447,27 @@ const cases: Record<string, () => Promise<void>> = {
     const answer = await jonasSends("DELETE", "/api/account", {
       challengeId: "max-delete",
       signature: encodeBytes(new Uint8Array(65)),
+      server: "http://localhost:28100",
     });
     expect(answer.status).toBe(401);
     expect(app.db.select().from(accounts).where(eq(accounts.id, "max")).get()?.leftAt).toBeNull();
     expect(app.db.select().from(accounts).where(eq(accounts.id, "jonas")).get()?.leftAt).toBeNull();
   },
   "PUT /api/account/keys": async () => {
+    const ed = ed25519KeyPair(new Uint8Array(32).fill(0x10));
+    const loginPublicKey = new Uint8Array(32).fill(3);
+    const login = { publicKey: encodeBytes(loginPublicKey), accountSalt: "salt" };
+    app.db
+      .insert(loginKeys)
+      .values({ accountId: "jonas", ...login, createdAt: 1 })
+      .onConflictDoUpdate({ target: loginKeys.accountId, set: login })
+      .run();
     const keys = {
       xwingPublicKey: encodeBytes(new Uint8Array(1216)),
-      edPublicKey: encodeBytes(new Uint8Array(32)),
+      edPublicKey: encodeBytes(ed.publicKey),
       keyBlock: "AAAA",
+      server: SERVER_ORIGIN,
+      signature: encodeBytes(signAccountKeys(ed.secretKey, SERVER_ORIGIN, "jonas", loginPublicKey)),
       unlock: { passphrase: "AAAA", recovery: "AAAA" },
       recoveryLoginPublicKey: encodeBytes(new Uint8Array(32)),
       state: "AAAA",
@@ -650,12 +664,13 @@ const cases: Record<string, () => Promise<void>> = {
       })
       .onConflictDoNothing()
       .run();
+    const next = ed25519KeyPair(new Uint8Array(32).fill(0x11));
     const statement = {
       accountSalt: new Uint8Array(16),
       loginPublicKey: new Uint8Array(32),
       recoveryLoginPublicKey: new Uint8Array(32),
       xwingPublicKey: new Uint8Array(1216).fill(1),
-      edPublicKey: new Uint8Array(32).fill(1),
+      edPublicKey: next.publicKey,
       keyBlock: new Uint8Array(8).fill(1),
       state: new Uint8Array(8).fill(1),
       stateCounter: 1,
@@ -664,7 +679,13 @@ const cases: Record<string, () => Promise<void>> = {
     };
     const accountId = bytes(16).parse(encodeBytes(new Uint8Array(16)));
     const proof = signRekey(ed.secretKey, { ...statement, accountId });
-    await jonasSends("PUT", "/api/account/rekey", rekeyToWire({ ...statement, accountId, proof }));
+    const keysAt = (server: string) =>
+      signAccountKeys(next.secretKey, server, "jonas", statement.loginPublicKey);
+    await jonasSends(
+      "PUT",
+      "/api/account/rekey",
+      rekeyToWire({ ...statement, accountId, proof, keysAt }, SERVER_ORIGIN),
+    );
     const max = app.db.select().from(accountKeys).where(eq(accountKeys.accountId, "max")).get();
     expect(max?.keyBlock).toEqual(Buffer.alloc(8));
     expect(

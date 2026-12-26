@@ -131,6 +131,7 @@ const jonasAtMueller = async () => {
   const paired: { token: string; pkg: Uint8Array }[] = [];
   const confirmedBy: string[] = [];
   const api = {
+    server: "https://kennwort.example",
     keys,
     pairingKey: async () => device.publicKey,
     company: async () => ({
@@ -209,12 +210,21 @@ const mount = async (made: Awaited<ReturnType<typeof jonasAtMueller>>) => {
 };
 /** What the new device shows: its link, pasted here, and its entry code, typed here */
 const enterLink = (root: ParentNode, publicKey: Uint8Array) => {
-  const link = { id: "p1", fingerprint: deviceFingerprint(publicKey), secret: randomBytes(32) };
-  set(field(root, "Link vom neuen Gerät"), pairingLink("https://kennwort.example", link), "input");
+  const link = {
+    id: "p1",
+    fingerprint: deviceFingerprint(publicKey),
+    secret: randomBytes(32),
+    server: "https://kennwort.example",
+  };
+  set(field(root, "Link vom neuen Gerät"), pairingLink(link), "input");
   return link;
 };
 const enterCode = (root: ParentNode, publicKey: Uint8Array, secret: Uint8Array) =>
-  set(field(root, "Gerätecode vom neuen Gerät"), deviceEntryCode(publicKey, secret), "input");
+  set(
+    field(root, "Gerätecode vom neuen Gerät"),
+    deviceEntryCode(publicKey, secret, "https://kennwort.example", "p1"),
+    "input",
+  );
 const clickConfirm = (root: ParentNode) =>
   [...root.querySelectorAll("button")]
     .find((button) => button.textContent?.startsWith("Code stimmt"))

@@ -8,12 +8,13 @@ import { rememberDevice } from "../session/device.ts";
 import { derive, memory } from "../session/session.test-kit.ts";
 import { createSession } from "../session/session.ts";
 import { demoFetch } from "./demo-fetch.ts";
+import { DEMO_SERVER } from "./demo-routes.ts";
 import { DEMO_PASSPHRASE, PEOPLE, seedDemo } from "./seed.ts";
 
 /** The seeded company, unlocked the way the demo page does it: device remembered, passphrase typed */
 const unlockSeeded = async () => {
   const seeded = await seedDemo({ derive });
-  const api = createApi(demoFetch(seeded.store));
+  const api = createApi(demoFetch(seeded.store), DEMO_SERVER);
   const storage = memory();
   rememberDevice(storage, seeded.accountId, seeded.secretKey);
   const session = createSession({ api, storage, derive });

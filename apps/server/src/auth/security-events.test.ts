@@ -2,10 +2,17 @@
 // with the address, for fail2ban) and to owners and admins (one audit event per series), and none
 // of it carries a secret or lets a stranger write someone else's address into the log.
 import { describe, expect, it } from "bun:test";
-import { AuditExport, encodeBytes, signInWithPassphrase, verifyAudit } from "@kennwort/core";
+import {
+  AuditExport,
+  encodeBytes,
+  postTo,
+  signInWithPassphrase,
+  verifyAudit,
+} from "@kennwort/core";
 import { createLog } from "../log.ts";
 import { failregex } from "../testing/fail2ban-filter.ts";
 import { ownerWithKeys, quick } from "../testing/owner-with-keys.ts";
+import { SERVER_ORIGIN } from "../testing/sign-in-setup.ts";
 import { LOCKOUT } from "./limits.ts";
 
 const CODE = "setup-code-of-weber-haustechnik";
@@ -19,12 +26,11 @@ const weber = async (more: Parameters<typeof ownerWithKeys>[4] = {}) => {
   const w = await ownerWithKeys(CODE, PASSPHRASE, true, false, { ...more, log });
   const security = () =>
     lines.map((line) => JSON.parse(line) as Line).filter((line) => line.message === "security");
-  const from =
-    (ip: string, headers: Record<string, string> = {}) =>
-    async (path: string, body: unknown) => {
+  const from = (ip: string, headers: Record<string, string> = {}) =>
+    postTo(SERVER_ORIGIN, async (path, body) => {
       const answer = await w.setup.request(path, { body, ip, headers });
       return { status: answer.status, json: await answer.json() };
-    };
+    });
   const guess = (ip = ATTACKER, headers: Record<string, string> = {}) =>
     signInWithPassphrase(
       from(ip, headers),
@@ -241,7 +247,11 @@ describe("attack: forged log lines (#196)", () => {
     });
     const { challengeId } = (await asked.json()) as { challengeId: string };
     await w.setup.request("/auth/login-key/verify", {
-      body: { challengeId, signature: encodeBytes(new Uint8Array(65).fill(1)) },
+      body: {
+        challengeId,
+        signature: encodeBytes(new Uint8Array(65).fill(1)),
+        server: SERVER_ORIGIN,
+      },
       ip: ATTACKER,
     });
     expect(w.security()).toMatchObject([{ event: "sign-in-failed", address: ATTACKER }]);
@@ -296,12 +306,12 @@ describe("no secret in a log line (#196)", () => {
   it("a whole sign-in, right and wrong, leaves no token, key, signature, challenge or code in the log", async () => {
     const w = await weber();
     const seen: string[] = [];
-    const recording = async (path: string, body: unknown) => {
+    const recording = postTo(SERVER_ORIGIN, async (path: string, body: unknown) => {
       const answer = await w.setup.request(path, { body, ip: ATTACKER });
       const json = await answer.json();
       seen.push(...Object.values({ ...(body as object), ...(json as object) }).map(String));
       return { status: answer.status, json };
-    };
+    });
     await signInWithPassphrase(recording, w.owner.accountId, "falsch", w.owner.secretKey, quick);
     const good = await signInWithPassphrase(
       recording,

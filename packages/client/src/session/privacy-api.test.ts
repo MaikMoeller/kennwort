@@ -35,12 +35,20 @@ describe("privacyCalls", () => {
   it("reads a challenge with its 32 bytes and the account salt", async () => {
     const challenge = encodeBytes(new Uint8Array(32).fill(1));
     const accountSalt = encodeBytes(new Uint8Array(16).fill(2));
-    const { api, sent } = answering(200, { challengeId: "c", challenge, accountSalt });
+    const { api, sent } = answering(200, {
+      challengeId: "c",
+      challenge,
+      accountSalt,
+      version: 2,
+    });
     expect(await api.deletionChallenge("t")).toEqual({
       challengeId: "c",
       challenge: new Uint8Array(32).fill(1),
       accountSalt: new Uint8Array(16).fill(2),
+      version: 2,
     });
+    const before = answering(200, { challengeId: "c", challenge, accountSalt, version: "2" });
+    expect((await before.api.deletionChallenge("t"))?.version).toBeUndefined();
     expect(sent).toEqual([["POST", "/api/account/deletion/challenge", undefined, "t"]]);
     for (const json of [
       { challengeId: "", challenge, accountSalt },
@@ -58,16 +66,27 @@ describe("privacyCalls", () => {
   it("sends the confirmation and names why a deletion was refused", async () => {
     const signature = new Uint8Array(65).fill(3);
     const { api, sent } = answering(200, { deleted: true, company: true });
-    expect(await api.deleteAccount("t", "c", signature)).toEqual({ ok: true, company: true });
+    expect(await api.deleteAccount("t", "c", signature, "https://a.example")).toEqual({
+      ok: true,
+      company: true,
+    });
     expect(sent).toEqual([
-      ["DELETE", "/api/account", { challengeId: "c", signature: encodeBytes(signature) }, "t"],
+      [
+        "DELETE",
+        "/api/account",
+        { challengeId: "c", signature: encodeBytes(signature), server: "https://a.example" },
+        "t",
+      ],
     ]);
     const outcome = async (status: number, json: unknown) =>
-      answering(status, json).api.deleteAccount("t", "c", signature);
+      answering(status, json).api.deleteAccount("t", "c", signature, "https://a.example");
     expect(await outcome(200, { deleted: true })).toEqual({ ok: true, company: false });
     expect(await outcome(200, { deleted: false })).toEqual({ ok: false, error: "unexpected" });
     expect(await outcome(0, undefined)).toEqual({ ok: false, error: "unreachable" });
     expect(await outcome(401, {})).toEqual({ ok: false, error: "denied" });
+    const other = { error: "other-address" };
+    expect(await outcome(409, other)).toEqual({ ok: false, error: "other-address" });
+    expect(await outcome(400, other)).toEqual({ ok: false, error: "unexpected" });
     expect(await outcome(423, {})).toEqual({ ok: false, error: "locked" });
     expect(await outcome(409, { error: "last-owner" })).toEqual({ ok: false, error: "last-owner" });
     expect(await outcome(409, { error: "sole-manager" })).toEqual({

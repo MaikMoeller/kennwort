@@ -10,6 +10,7 @@ import { createLinks } from "./links/links-wiring.tsx";
 import type { Invoke } from "./mobile/native-send.ts";
 import { startInApp } from "./mobile/start.tsx";
 import { ownServer, setOwnServer } from "./own-server.ts";
+import { LinkStep } from "./pairing/link-step.tsx";
 
 // The mobile app's page comes from https://tauri.localhost. An address that leaves the device must
 // name the server instead: nobody else can open the app's own
@@ -92,4 +93,24 @@ it("an invitation leads to the server", async () => {
   const page = membersPage({} as Args[0], {} as Args[1], {} as Args[2], {} as Args[3]);
   const root = mount(page);
   await vi.waitFor(() => expect(root.textContent).toBe(SERVER));
+});
+
+it("attack: only the pairing code names no address to open, unless the page is the server's own", () => {
+  const shown = (server: string) => {
+    setOwnServer(server);
+    const link = { id: "p1", fingerprint: keys.recoveryKey, secret: keys.recoveryKey, server };
+    const pairing = {
+      id: "p1",
+      pollToken: "t",
+      link,
+      keys: { publicKey: new Uint8Array(1216), secretKey: new Uint8Array(32) },
+    };
+    const root = mount(() => <LinkStep text="" pairing={pairing} />);
+    const text = root.querySelector("[data-testid=pairing-link]")?.textContent;
+    dispose();
+    return text;
+  };
+  // In the app, connected to a server that may be a foreign one
+  expect(shown(SERVER)).toMatch(/^kennwort:link#/);
+  expect(shown(location.origin)?.startsWith(`${location.origin}/link#`)).toBe(true);
 });

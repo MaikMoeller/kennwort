@@ -4,17 +4,20 @@
 // not end the other's.
 import { describe, expect, it } from "bun:test";
 import {
-  answerDeletionChallenge,
+  answerChallenge,
   bytes,
   createCompany,
   encodeBytes,
+  keysProof,
   loginKeyPair,
   newLinkPassphrase,
+  postTo,
   signInWithPassphrase,
   toWire,
 } from "@kennwort/core";
 import { DEVICE_HEADER, DEVICE_NAME_HEADER } from "../auth/devices.ts";
 import { ownerWithKeys, quick } from "../testing/owner-with-keys.ts";
+import { enrolmentBody, SERVER_ORIGIN } from "../testing/sign-in-setup.ts";
 
 const CODE = "setup-code-of-the-operator";
 const PASSPHRASE = "Heizung-Wasser-Licht-Kupfer";
@@ -31,9 +34,7 @@ const jonasInTwoCompanies = async () => {
     body: {
       code: CODE,
       companyId: encodeBytes(mueller.companyId),
-      accountId: encodeBytes(owner.accountId),
-      loginPublicKey: encodeBytes(owner.upload.loginPublicKey),
-      accountSalt: encodeBytes(owner.upload.accountSalt),
+      ...enrolmentBody(owner.upload),
       rootPublicKey: encodeBytes(mueller.rootPublicKey),
     },
   });
@@ -52,6 +53,7 @@ const jonasInTwoCompanies = async () => {
         recovery: encodeBytes(u.unlock.recovery),
       },
       recoveryLoginPublicKey: encodeBytes(u.recoveryLoginPublicKey),
+      ...keysProof(u, SERVER_ORIGIN),
       state: encodeBytes(u.state),
       stateCounter: 0,
       certificate: toWire(mueller.certificate),
@@ -60,10 +62,10 @@ const jonasInTwoCompanies = async () => {
   expect(keys.status).toBe(201);
   /** Signs in from the laptop, as the switch between the companies does */
   const signIn = async (accountId: Uint8Array, passphrase: string, secretKey: Uint8Array) => {
-    const post = async (path: string, body: unknown) => {
+    const post = postTo(SERVER_ORIGIN, async (path: string, body: unknown) => {
       const answer = await weber.setup.request(path, { body, headers: LAPTOP });
       return { status: answer.status, json: await answer.json() };
-    };
+    });
     const result = await signInWithPassphrase(post, accountId, passphrase, secretKey, quick);
     if (!result.ok) throw new Error(result.error);
     return result.token;
@@ -95,12 +97,18 @@ const deleteMueller = async (two: Awaited<ReturnType<typeof jonasInTwoCompanies>
     owner.accountId,
     quick,
   );
-  const signature = answerDeletionChallenge(key.secretKey, id, bytes(32).parse(challenge));
+  const signature = answerChallenge(
+    "delete",
+    key.secretKey,
+    SERVER_ORIGIN,
+    id,
+    bytes(32).parse(challenge),
+  );
   return weber.setup.request("/api/account", {
     method: "DELETE",
     token: muellerToken,
     headers: LAPTOP,
-    body: { challengeId, signature: encodeBytes(signature) },
+    body: { challengeId, signature: encodeBytes(signature), server: SERVER_ORIGIN },
   });
 };
 

@@ -1,11 +1,12 @@
 // Review of #196: the notification of a new device, where a device was turned away before and
 // where an account is new
 import { describe, expect, it } from "bun:test";
-import { encodeBytes, signInWithPassphrase } from "@kennwort/core";
+import { encodeBytes, postTo, signInWithPassphrase } from "@kennwort/core";
 import { eq } from "drizzle-orm";
 import { knownDevices, notifications } from "../db/schema.ts";
 import { oidcWeber } from "../testing/oidc-setup.ts";
 import { ownerWithKeys, quick } from "../testing/owner-with-keys.ts";
+import { SERVER_ORIGIN } from "../testing/sign-in-setup.ts";
 import { softPasskey } from "../testing/soft-passkey.ts";
 import { DEVICE_HEADER, DEVICE_NAME_HEADER } from "./devices.ts";
 
@@ -23,10 +24,10 @@ const headersOf = (deviceId: string, name: string) => ({
 
 const signInFrom = async (owner: Owner, deviceId: string, name: string) => {
   const result = await signInWithPassphrase(
-    async (path, body) => {
+    postTo(SERVER_ORIGIN, async (path, body) => {
       const answer = await owner.setup.request(path, { body, headers: headersOf(deviceId, name) });
       return { status: answer.status, json: await answer.json() };
-    },
+    }),
     owner.owner.accountId,
     PASSPHRASE,
     owner.owner.secretKey,

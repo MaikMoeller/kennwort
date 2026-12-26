@@ -4,19 +4,21 @@
  * salt, sends a one-time challenge and checks the signature. Neither the passphrase nor anything
  * that lets one guess it without the Secret Key ever reaches the server. Who forgot the passphrase
  * signs in the same way with the key the Recovery Key gives (P-12, way "recovery"); its signatures
- * have a purpose of their own, so one never counts for the other.
+ * have a purpose of their own, so one never counts for the other. Every signature names the server
+ * it is for, checked against KENNWORT_PUBLIC_URL and never against a header, so a foreign server
+ * gains nothing by passing one on.
  */
 import { createHmac } from "node:crypto";
 import {
+  ANSWER_VERSION,
   bytes,
   ChallengeAnswer,
   ChallengeRequest,
   ChallengeWire,
+  checkAnswer,
   encodeBytes,
-  type SignInWay,
   TokenWire,
 } from "@kennwort/core";
-import { verify } from "@kennwort/crypto";
 import { and, eq, gt } from "drizzle-orm";
 import { type Context, Hono } from "hono";
 import type { Db } from "../db/database.ts";
@@ -38,11 +40,6 @@ import {
 import { noSecurityEvents, type SecurityEvents } from "./security-events.ts";
 
 const CHALLENGE_MS = 2 * 60 * 1000;
-/** The signature's purpose per way (F-03) */
-export const LOGIN_PURPOSE: Record<SignInWay, string> = {
-  passphrase: "login",
-  recovery: "login-recovery",
-};
 
 /**
  * The body of a request that says it is JSON. A page of another site can make a person's browser
@@ -58,6 +55,8 @@ const jsonBody = (c: Context): Promise<unknown> =>
 
 export type LoginKeyDeps = {
   db: Db;
+  /** The server's own origin (KENNWORT_PUBLIC_URL), which every answer has to name */
+  origin: string;
   /** The server secret, for decoy salts of accounts that do not exist */
   secret: string;
   auth: Auth;
@@ -122,13 +121,21 @@ export const loginKeyRoutes = (deps: LoginKeyDeps) => {
           expiresAt: now() + CHALLENGE_MS,
         })
         .run();
-      return reply(c, ChallengeWire, { challengeId: id, challenge, accountSalt });
+      return reply(c, ChallengeWire, {
+        challengeId: id,
+        challenge,
+        accountSalt,
+        version: ANSWER_VERSION,
+      });
     })
     .post("/verify", async (c) => {
       if (!allow(`verify:${addressKey(address(c.req.raw, c.env as ClientEnv))}`))
         return refuse(c, "too-many-requests", 429);
       const parsed = ChallengeAnswer.safeParse(await jsonBody(c));
       if (!parsed.success) return refuse(c, "invalid", 400);
+      const { signature, server: signedFor } = parsed.data;
+      // The answer of a client of before names no server: it would count here whoever passed it on
+      if (signedFor === undefined) return refuse(c, "client-outdated", 400);
       const at = now();
       const challenge = db
         .delete(loginChallenges)
@@ -148,17 +155,21 @@ export const loginKeyRoutes = (deps: LoginKeyDeps) => {
       }
       const key = db.select().from(loginKeys).where(eq(loginKeys.accountId, accountId)).get();
       const publicKey = challenge.way === "recovery" ? key?.recoveryPublicKey : key?.publicKey;
-      const signed =
-        publicKey !== undefined &&
-        publicKey !== null &&
-        verify(
-          bytes(32).parse(publicKey),
-          parsed.data.signature,
-          LOGIN_PURPOSE[challenge.way],
-          accountId,
-          bytes(32).parse(challenge.challenge),
-        );
-      if (!signed) {
+      const checked = publicKey
+        ? checkAnswer(bytes(32).parse(publicKey), deps.origin, {
+            way: challenge.way,
+            signature,
+            signedFor,
+            accountId,
+            challenge: bytes(32).parse(challenge.challenge),
+          })
+        : "denied";
+      // The right key for another address: no guess, so nothing that counts for the lock
+      if (checked === "other-address") {
+        security.signedForOther({ ...attempt, signedFor, expected: deps.origin });
+        return refuse(c, "other-address", 409);
+      }
+      if (checked === "denied") {
         const locked = failedSignIn(deps, accountId, origin, at);
         security.signInFailed({ ...attempt, way: challenge.way, at, locked });
         return refuse(c, "denied", 401);

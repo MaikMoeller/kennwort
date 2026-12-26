@@ -9,7 +9,7 @@ import {
   verifyAudit,
 } from "@kennwort/core";
 import { sql } from "drizzle-orm";
-import { invitationBody, signInSetup } from "../testing/sign-in-setup.ts";
+import { invitationBody, madeUpEnrolment, signInSetup } from "../testing/sign-in-setup.ts";
 import { giveSigningKey, signedAction } from "../testing/signing.ts";
 
 const vault = encodeBytes(new Uint8Array(16).fill(0xb0));
@@ -35,9 +35,7 @@ const history = async () => {
   const accepted = await setup.request(`/auth/invitations/${invite.id}/accept`, {
     body: {
       token: invite.token,
-      accountId: encodeBytes(new Uint8Array(16).fill(0x20)),
-      loginPublicKey: encodeBytes(new Uint8Array(32).fill(2)),
-      accountSalt: encodeBytes(new Uint8Array(16).fill(3)),
+      ...madeUpEnrolment(0x20),
     },
   });
   const anna = (await accepted.json()) as { accountId: string; token: string };

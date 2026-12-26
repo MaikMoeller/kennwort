@@ -34,6 +34,7 @@ import { m } from "@kennwort/ui";
 import data from "../demo.json";
 import { createSession } from "../session/session.ts";
 import { demoFetch } from "./demo-fetch.ts";
+import { DEMO_SERVER } from "./demo-routes.ts";
 import { type DemoStore, emptyStore } from "./demo-store.ts";
 
 /** Shown on the demo page: weak on purpose, it guards nothing but made-up data */
@@ -165,7 +166,7 @@ const fail = (step: string): never => {
 
 export const seedDemo = async (options: SeedOptions = {}): Promise<Seeded> => {
   const store = emptyStore();
-  const api = createApi(demoFetch(store));
+  const api = createApi(demoFetch(store), DEMO_SERVER);
   const session = createSession({
     api,
     storage: memoryStorage(),

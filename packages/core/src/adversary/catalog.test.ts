@@ -14,7 +14,8 @@ import {
   unlockWithDevicePackage,
 } from "../account/pairing.ts";
 import { emptyState } from "../account/state.ts";
-import { type Derive, type Post, signInWithPassphrase } from "../auth/sign-in.ts";
+import { ANSWER_VERSION } from "../auth/answer.ts";
+import { type Derive, postTo, signInWithPassphrase } from "../auth/sign-in.ts";
 import { exportVaults } from "../export/payload.ts";
 import { encodeBytes } from "../sync/bytes.ts";
 import { edit, emptyDevice, pull, sync } from "../sync/device.ts";
@@ -146,7 +147,7 @@ describe("E-21 the server slips entries into an import or export", () => {
 /** A server that answers the sign-in with whatever it wants to add to the challenge */
 const recordingServer = (extra: Record<string, unknown>) => {
   const bodies: unknown[] = [];
-  const post: Post = async (path, body) => {
+  const post = postTo("https://kennwort.weber-haustechnik.test", async (path, body) => {
     bodies.push(body);
     if (path.endsWith("/challenge"))
       return {
@@ -155,11 +156,12 @@ const recordingServer = (extra: Record<string, unknown>) => {
           challengeId: "c1",
           challenge: encodeBytes(new Uint8Array(32).fill(7)),
           accountSalt: encodeBytes(new Uint8Array(16).fill(3)),
+          version: ANSWER_VERSION,
           ...extra,
         },
       };
     return { status: 200, json: { token: "t" } };
-  };
+  });
   return { post, bodies };
 };
 const quick: Derive = (p, salt, key, account) =>
@@ -189,7 +191,7 @@ describe("E-18 the server lowers the parameters of key derivation", () => {
 });
 
 describe("E-24 the server takes the passphrase at sign-in", () => {
-  it("gets the account ID and one signature, never the passphrase, Secret Key or a key from them", async () => {
+  it("gets the account ID, its own address and one signature, never the passphrase, Secret Key or a key from them", async () => {
     const server = recordingServer({});
     expect(await signInWithPassphrase(server.post, jonas.id, passphrase, secretKey, quick)).toEqual(
       {
@@ -207,7 +209,11 @@ describe("E-24 the server takes the passphrase at sign-in", () => {
     ])
       expect(sent).not.toContain(secret);
     expect(Object.keys(server.bodies[0] as object).sort()).toEqual(["accountId", "way"]);
-    expect(Object.keys(server.bodies[1] as object).sort()).toEqual(["challengeId", "signature"]);
+    expect(Object.keys(server.bodies[1] as object).sort()).toEqual([
+      "challengeId",
+      "server",
+      "signature",
+    ]);
   });
 });
 

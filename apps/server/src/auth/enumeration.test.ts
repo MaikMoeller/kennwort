@@ -2,7 +2,7 @@
 // invitation token, before the token is checked (invitations.ts: `taken` check precedes token check)
 import { encodeBytes } from "@kennwort/core";
 import { describe, expect, it } from "vitest";
-import { invitationBody, signInSetup } from "../testing/sign-in-setup.ts";
+import { invitationBody, madeUpEnrolment, signInSetup } from "../testing/sign-in-setup.ts";
 
 describe("account enumeration", () => {
   it("accepting a made-up invitation answers an existing and an unknown account ID alike", async () => {
@@ -17,9 +17,7 @@ describe("account enumeration", () => {
     const annaId = encodeBytes(new Uint8Array(16).fill(1));
     const enrol = {
       token: invite.token,
-      accountId: annaId,
-      loginPublicKey: encodeBytes(new Uint8Array(32).fill(2)),
-      accountSalt: encodeBytes(new Uint8Array(16).fill(3)),
+      ...madeUpEnrolment(1),
     };
     expect(
       (await setup.request(`/auth/invitations/${invite.id}/accept`, { body: enrol })).status,

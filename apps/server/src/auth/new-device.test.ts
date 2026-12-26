@@ -1,11 +1,11 @@
 // Issue #196: the first sign-in of a device the account has not seen writes exactly one
 // notification "new-device" for the person; a device it knows writes none, however it signs in
 import { describe, expect, it } from "bun:test";
-import { encodeBytes, Notification, signInWithPassphrase } from "@kennwort/core";
+import { encodeBytes, Notification, postTo, signInWithPassphrase } from "@kennwort/core";
 import { eq } from "drizzle-orm";
 import { knownDevices, notifications } from "../db/schema.ts";
 import { ownerWithKeys, quick } from "../testing/owner-with-keys.ts";
-import { invitationBody } from "../testing/sign-in-setup.ts";
+import { invitationBody, madeUpEnrolment, SERVER_ORIGIN } from "../testing/sign-in-setup.ts";
 import { softPasskey } from "../testing/soft-passkey.ts";
 import { DEVICE_HEADER, DEVICE_NAME_HEADER } from "./devices.ts";
 
@@ -20,10 +20,10 @@ const deviceHeaders = (deviceId?: string, name = "Firefox · Linux"): Record<str
 
 /** Signs in the notweg way from a device that names itself (or not), as the clients do */
 const signInFrom = async (owner: Owner, deviceId?: string) => {
-  const post = async (path: string, body: unknown) => {
+  const post = postTo(SERVER_ORIGIN, async (path: string, body: unknown) => {
     const answer = await owner.setup.request(path, { body, headers: deviceHeaders(deviceId) });
     return { status: answer.status, json: await answer.json() };
-  };
+  });
   const result = await signInWithPassphrase(
     post,
     owner.owner.accountId,
@@ -101,9 +101,7 @@ describe("the notification of a new device (#196)", () => {
       headers: deviceHeaders(LAPTOP),
       body: {
         token: invite.token,
-        accountId: anna,
-        loginPublicKey: encodeBytes(new Uint8Array(32).fill(2)),
-        accountSalt: encodeBytes(new Uint8Array(16).fill(3)),
+        ...madeUpEnrolment(0x20),
       },
     });
     expect(accepted.status).toBe(201);

@@ -1,0 +1,49 @@
+{
+  "vectors": [
+    {
+      "way": "passphrase",
+      "server": "https://kennwort.example.de",
+      "seed": "0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20",
+      "publicKey": "79b5562e8fe654f94078b112e8a98ba7901f853ae695bed7e0e3910bad049664",
+      "accountId": "AgMEBQYHCAkKCwwNDg8QEQ",
+      "challenge": "030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122",
+      "signature": "018a6373768bcb42a46b6b03a386bd477916ab2a6d8f66c161299c2e2c87a0b2cb1e5bb122e97aa7a49e412e7594c3cc688d1c3f65020b5f29880e808bcc004007"
+    },
+    {
+      "way": "recovery",
+      "server": "https://xn--broserver-q9a.example:8443",
+      "seed": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f",
+      "publicKey": "2543b92ff1095511476adc8369db6ddc933665a11978dda1404ee1066ca9559d",
+      "accountId": "QUJDREVGR0hJSktMTU5PUA",
+      "challenge": "42434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f6061",
+      "signature": "01064157585988987b83019bc5205f5298600e4b13bda5274758ccca4caaaaaff607afd29e469755095823cae1b732c2b3ff5e9b6e431a4173fba7833708e17f05"
+    },
+    {
+      "way": "delete",
+      "server": "http://localhost:8100",
+      "seed": "808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f",
+      "publicKey": "cd14b37f956e953194ff7fb73b3d81dcc561d61a7538094b7c3e1a643ee5f3aa",
+      "accountId": "gYKDhIWGh4iJiouMjY6PkA",
+      "challenge": "82838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1",
+      "signature": "01d24dbb55c8f9438ab97154cfcc9d468871e152a616540ab5d5d397f0db21fc0c99edf716597b23c75ac94ed316837bee54e8bd4eb0ab30979cd8f6bec33fa80c"
+    },
+    {
+      "way": "enrol",
+      "server": "https://kennwort.example.de",
+      "seed": "b0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecf",
+      "publicKey": "74fca2a3b389fb1a64d9bf52cc0dd4c2964f3804c0cf7c755e8513c6db8198dc",
+      "accountId": "sbKztLW2t7i5uru8vb6_wA",
+      "challenge": "74fca2a3b389fb1a64d9bf52cc0dd4c2964f3804c0cf7c755e8513c6db8198dc",
+      "signature": "0156e4ad14ac4fb53d9578c764c19754c17ac1841a5d2e17f0b0c18c7e8712707ddc5c61ce0d688a9044a57a01d26d36cc69fd33c5e4d7e39b18b78423427a7001"
+    },
+    {
+      "way": "keys",
+      "server": "http://localhost:8100",
+      "seed": "d0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeef",
+      "publicKey": "6f0f0eeb3fbff925c66d03e19dce48d5edc9ffee51cd26ae71dd39e56f7fdda2",
+      "accountId": "0dLT1NXW19jZ2tvc3d7f4A",
+      "challenge": "d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1",
+      "signature": "019cb34495960cd3a2c29df79a4f59da765af1f03375b50bad70cab4b9aeaa40a1394949ddaed2c86940364788dedf22c1c5d5422c9f7b337b98f65eecb14b270a"
+    }
+  ]
+}

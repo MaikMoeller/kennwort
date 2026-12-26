@@ -30,7 +30,7 @@ const fail = (step: string): never => {
 export const seedAccount = async (baseUrl: string, setupCode: string, plans: VaultPlan[]) => {
   const send = ((path: string, init?: RequestInit) =>
     fetch(new URL(path, baseUrl), init)) as typeof fetch;
-  const api = createApi(send);
+  const api = createApi(send, new URL(baseUrl).origin);
   const storage = memoryStorage();
   const session = createSession({ api, storage });
   const names = { company: "Weber Haustechnik", owner: "Jonas Weber" };

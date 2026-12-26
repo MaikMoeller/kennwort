@@ -85,9 +85,11 @@ describe("renewKeys", () => {
       [403, { error: "not-proven" }, "refused"],
       [403, undefined, "refused"],
       [0, undefined, "unclear"],
+      // Not "stale": trying again on a newer state would not help
+      [409, { error: "other-address" }, "refused"],
     ];
     for (const [status, json, error] of answers) {
-      const { rekey } = renewalCalls(async () => ({ status, json }));
+      const { rekey } = renewalCalls(async () => ({ status, json }), "https://kennwort.example");
       const api = { ...server().api, rekey };
       expect(await renewKeys(api, opened, input)).toEqual({ ok: false, error });
     }

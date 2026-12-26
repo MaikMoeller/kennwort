@@ -14,7 +14,11 @@ const PASSPHRASE = "Heizung Wasser Licht Kupfer";
 
 describe("session without a reachable server", () => {
   it("setUp answers with an error value", async () => {
-    const session = createSession({ api: createApi(offline), storage: undefined, derive });
+    const session = createSession({
+      api: createApi(offline, "https://kennwort.weber-haustechnik.test"),
+      storage: undefined,
+      derive,
+    });
     const result = await session
       .setUp("code", PASSPHRASE)
       .catch((error: unknown) => ({ rejected: String(error) }));
@@ -22,7 +26,11 @@ describe("session without a reachable server", () => {
   });
 
   it("unlock answers with an error value", async () => {
-    const session = createSession({ api: createApi(offline), storage: undefined, derive });
+    const session = createSession({
+      api: createApi(offline, "https://kennwort.weber-haustechnik.test"),
+      storage: undefined,
+      derive,
+    });
     const result = await session
       .unlock(PASSPHRASE, new Uint8Array(16), "A".repeat(22))
       .catch((error: unknown) => ({ rejected: String(error) }));

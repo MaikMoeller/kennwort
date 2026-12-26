@@ -36,10 +36,10 @@ export const RenewPage = lazyPart(() =>
 );
 
 /**
- * The ways into an account besides unlocking: each once per person or device. The invitation and
- * the sign-in with the company stay in the start file: the secret their address brings is dropped
- * from it at once, so a page that failed to load would lose it with the reload it offers. They show
- * the recovery kit, so that is always there too: once keys are made, nothing is left to load.
+ * The ways into an account besides unlocking: each once per person or device. The invitation,
+ * the sign-in with the company and adding a device by its link stay in the start file: the secret their address brings is dropped
+ * from it at once, so a page that failed to load would lose it with the reload it offers. The
+ * first two show the recovery kit, so that is always there too: once keys are made, nothing is left to load.
  */
 export const SetupPage = lazyPart(() =>
   import("../account/setup-page.tsx").then((file) => file.SetupPage),
@@ -54,9 +54,6 @@ export const PairPage = lazyPart(() =>
   import("../account/pair-page.tsx").then((file) => file.PairPage),
 );
 
-export const AddDevicePage = lazyPart(() =>
-  import("../account/add-device-page.tsx").then((file) => file.AddDevicePage),
-);
 export const PassphrasePage = lazyPart(() =>
   import("../account/passphrase-page.tsx").then((file) => file.PassphrasePage),
 );
@@ -105,7 +102,6 @@ const parts = [
   RecoverPage,
   RecoverCompanyPage,
   PairPage,
-  AddDevicePage,
   PassphrasePage,
   CompaniesPage,
   LinksPage,

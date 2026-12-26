@@ -26,7 +26,11 @@ const visibleLink = (page: Page, name: string) =>
 const complaints = (page: Page) => {
   const seen: string[] = [];
   page.on("console", (message) => {
-    if (message.type() === "error") seen.push(message.text());
+    // Two changes of the account state at once: the server turns the later one down with a 409 and
+    // the app merges and writes it again (state-sync.ts), which the browser logs all the same
+    const merged =
+      message.location().url.endsWith("/api/account/state") && message.text().includes("409");
+    if (message.type() === "error" && !merged) seen.push(message.text());
   });
   page.on("pageerror", (error) => seen.push(error.message));
   page.on("dialog", (dialog) => {

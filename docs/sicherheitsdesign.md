@@ -221,8 +221,8 @@ the new one at the next write.
   modulo 10⁶⁰, padded with leading zeros to 60 digits (`comparisonCode` in
   `packages/crypto/src/fingerprint.ts`, test vectors in `packages/crypto/vectors/rekey-v1.json`).
   That is a good 199 bits; whoever searches for a bundle that shows the same code needs about 2¹⁹⁹ attempts,
-  unlike with the six digits of a pairing (P-04), which a one-time secret protects
-  in addition. For keys that stand alone:
+  unlike with the six digits of the comparison code of a pairing (P-04), which a one-time secret
+  protects in addition. For keys that stand alone:
   root key `SHA-512/256(enc("kennwort/fp-root/v1", edPk))`, company recovery key
   `SHA-512/256(enc("kennwort/fp-recovery/v1", xwingPk))`.
 
@@ -288,6 +288,22 @@ signature = 0x01 ‖ Ed25519.Sign(sk, enc("kennwort/sig/v1", purpose, field₁, 
 Every signature names its purpose; a signature for a log entry never counts as a certificate or
 vice versa. Verification is strict per RFC 8032 (canonical S, no point of small order).
 
+The answer to a server's challenge (P-02, P-12, P-28) and the proofs with a new account and with new
+account keys (P-01, P-08, P-12) also name the server they are for:
+
+```text
+answer  = F-03(sign-in key, purpose, server address, account ID (Base64url text), challenge (32 bytes))
+purpose = "server-login" | "server-login-recovery" | "server-delete-account"
+proof   = F-03(sign-in key, "server-enrol", server address, account ID, public sign-in key (32 bytes))
+          F-03(new Ed25519 key, "server-account-keys", server address, account ID, public sign-in key)
+```
+
+The server address is an origin as the URL standard serializes it: scheme, host in lower case and as
+punycode, the port only if it is not the default one, no slash at the end. Implemented in
+`packages/core/src/auth/answer.ts`; the test vectors in `packages/crypto/vectors/answer-v2.json` are made
+with libsodium. The purposes before it (`login`, `login-recovery`, `delete-account`) named no server;
+no client signs them and no server accepts them any more.
+
 ### F-05 Derivation from the passphrase v1 { #f-05-ableitung-aus-der-passphrase-v1 }
 
 ```text
@@ -299,7 +315,7 @@ login      = kdf(p₁, secretKey (16 bytes), "kennwort/login/v1", account ID)
 
 The account ID goes in here as its 16 bytes, not as its Base64url text, under which the server
 keeps it. Only the signatures of the sign-in and those with the purposes `passphrase-change`,
-`unlock-renewal`, `unlock-renewal-account`, `key-block` and `delete-account` name the text, just as the
+`unlock-renewal`, `unlock-renewal-account`, `key-block` and `server-delete-account` name the text, just as the
 server checks it.
 
 The parameters belong to the format version and are not in the database; the server cannot
@@ -755,6 +771,31 @@ remains.
 4. Only these go to the server: account ID, account salt, the ciphertexts (key block, account state,
    wrapped AK), the key bundle (F-06) and the public login key
    ([P-02](#p-02-anmelden)).
+5. The server gives the new account a session at once, so the device signs it for the address it is
+   connected to ([F-03](#f-03-signatur-v1), `server-enrol`). A server with another address
+   (`KENNWORT_PUBLIC_URL`) takes neither a new company nor an accepted invitation, answers
+   `other-address` and uses up nothing; without the signature it answers `client-outdated`.
+6. That alone does not stop a foreign server: it can enrol the account with a sign-in key of its own,
+   sign for it itself and then pass the person's keys on. So wherever an account gets an Ed25519 key,
+   with the first keys (`PUT /api/account/keys`) and with a renewal ([P-12](#p-12-recovery-kit)),
+   the new key signs the server's address, the account ID and the sign-in key that goes with it
+   (`server-account-keys`). The server checks this before it stores anything, the first time against the
+   sign-in key it holds.
+7. When unlocking, the device refuses an account that the server knows under other public keys than
+   those in the opened key block. Otherwise a foreign server could put the person's sealed boxes around
+   keys of its own, later give the account their sign-in key and stay signed in.
+
+So a session that a foreign server got when enrolling never belongs to an account with the person's keys.
+A later change of the sign-in key (new passphrase, Recovery Key, company recovery) needs no proof of
+its own: it changes no Ed25519 key, and needs a session at the genuine server, which a device connected to a foreign one
+does not get ([P-02](#p-02-anmelden), [P-04](#p-04-neues-gerat)).
+
+What remains: a foreign server to which someone types the setup code or gives an invitation's token
+knows it and can use it for an account with keys of its own, also in the app, where a further company
+is joined or created at the connected server ([P-27](#p-27-mehrere-firmen-ubergabe-an-den-kunden-und-qr-etiketten)). With the code it gets a company of its own, no
+existing one, until the operator changes the code; with the token a member without a certificate,
+because the MAC needs the secret that never goes to a server (P-08). Joining through an identity
+provider needs no proof when enrolling: the ticket reaches only the page at the genuine server's address (P-25).
 
 The first owner creates the company: with the setup code that the operator sets in the
 server's settings (`KENNWORT_SETUP_CODE`, at least 16 characters, never in the log). The code
@@ -798,8 +839,19 @@ ciphertexts.
   the key from `login` either. That is why the Recovery Key yields its own Ed25519 key:
   `kdf(recoveryKey, salt = empty, "kennwort/login-recovery/v1", account ID)`. The server knows its
   public part (uploaded with the ciphertexts); the challenge names the way
-  (`recovery`), and the signature has its own purpose (`login-recovery`), so that it never counts as a
+  (`recovery`), and the signature has its own purpose (`server-login-recovery`), so that it never counts as a
   sign-in with the passphrase and vice versa. Failed attempts count toward the same lockout.
+- **For one server only**: the answer names the address of the server ([F-03](#f-03-signatur-v1)), so a
+  foreign server to which a device was lured gains nothing by passing on the challenge of the
+  genuine one. The device takes the address it is connected to (the page's origin in the web app, the stored
+  server in the extension, the mobile app and the CLI), never one the server names. The server checks
+  against `KENNWORT_PUBLIC_URL`, never against `Host` or a forwarded header. A signature by the right key
+  for another address gets `other-address` (409): no session, no failed attempt, and a line in the
+  security log with both addresses. A server that is reachable under several addresses
+  therefore signs people in with passphrase or Recovery Key only under the configured one.
+- **Older versions**: the challenge says `version: 2`. Without it a client signs nothing and says that the
+  server is too old; it never falls back to the signature without an address. An answer without an
+  address gets `client-outdated` (400), before anything is checked or counted.
 - Rate limits per address for challenge, response, accepting an invitation and Better Auth's
   endpoints (passkeys). The address is that of the connection; behind a reverse proxy
   (`KENNWORT_BEHIND_PROXY=true`), the last entry in `X-Forwarded-For` counts only if the
@@ -838,7 +890,8 @@ ciphertexts.
   account: it would again be a lockout that third parties trigger. A new device without a session can still
   be locked out by whoever shares its address, for 15 minutes; behind a proxy that
   `KENNWORT_BEHIND_PROXY` does not name, everyone shares one address. Whoever learns a device ID (from the
-  device itself, from the database or from a data export of the account) gets its five
+  device itself, from the database, from a data export of the account or as a foreign server the device
+  connected to) gets its five
   attempts on top and can lock this device out for 15 minutes. And whoever manages more than 50,000 failed attempts in
   15 minutes displaces the oldest counters; the rate limits per address keep that expensive.
 - An unknown account gets a challenge with a constant
@@ -849,13 +902,14 @@ ciphertexts.
   at startup and every hour after that (`auth/cleanup.ts`); the counter in
   memory forgets addresses that have made no request for the length of a window.
 - **Visible** to the operator: every failed attempt (`sign-in-failed`), the lockout
-  (`sign-in-locked`), every attempt from a locked source (`sign-in-while-locked`) and every
+  (`sign-in-locked`), every attempt from a locked source (`sign-in-while-locked`), every signature meant for another
+  address (`sign-in-other-address`) and every
   reached limit of a route under `/auth` (`rate-limited`, including Better Auth's own) is a
   `security` log line with this address, for fail2ban
   ([Administration](verwaltung.md#sicherheits-log)); `KENNWORT_LOG_ADDRESSES=false` leaves the address
   out. The line names only what the server itself has chosen or checked: a fixed
   event name, the address from the rule above (never a foreign `X-Forwarded-For`), the ID of an
-  account that exists, and the path of the route. What someone sends as an account name is never in it:
+  account that exists, the path of the route, and an address that this account's own key has signed. What someone sends as an account name is never in it:
   it could be a mistyped passphrase or a forged line. Every log line is one
   line of JSON, including the error messages of Better Auth that name an `Origin` or a `callbackURL`
   from the request; line breaks in a value, including U+0085, U+2028 and U+2029, are
@@ -1178,17 +1232,19 @@ before that is:
    server (`POST /auth/pairings`) and gets a pairing ID and a polling token, of which
    the server keeps only a hash. It shows a QR code with the pairing ID, the fingerprint
    of the key – `SHA-512/256(enc("kennwort/fp-device/v1", pk))` – and a random
-   pairing secret `r` (32 bytes) that never goes to the server. The key itself (1216 bytes)
+   pairing secret `r` (32 bytes) that never goes to the server, and the address of the server it is
+   connected to (`s`, spelled as in [F-03](#f-03-signatur-v1)). The key itself (1216 bytes)
    does not fit well into a QR code; the fingerprint binds it just as well. Below the QR code is
-   the **device code** from `SHA-512/256(enc("kennwort/device-entry/v1", pk, r))`, the first four
-   bytes as a number modulo 10⁶, six digits.
-2. An unlocked device scans it, loads the key from the server and accepts it only if its
+   the **device code** from `SHA-512/256(enc("kennwort/device-entry/v2", pk, r, s, pairing ID))`, the first
+   60 bits as twelve characters of Crockford Base32.
+2. An unlocked device scans it and goes on only if `s` is the address it is connected to itself (see
+   “Foreign server” below). It loads the key from the server and accepts it only if its
    fingerprint matches the one in the QR code; this way the key gets past the server without the server
    being able to swap it.
 3. Before it wraps anything, it demands the person's consent: the dialog says in one
    sentence that the other device gets the whole account and must be in front of them, and demands the
    device code, which they read off the new device and type in, and their passphrase. The unlocked
-   device recomputes the code from `pk` and `r`. It checks the passphrase itself: together with the
+   device recomputes the code from `pk`, `r`, the pairing ID and its own server address. It checks the passphrase itself: together with the
    device's Secret Key, it must open the sealed AK of the home account, even if a further company
    is open ([P-27](#p-27-mehrere-firmen-ubergabe-an-den-kunden-und-qr-etiketten); checked as when
    deleting the account, [P-28](#p-28-konto-loschen-und-daten-herunterladen)); neither it nor a key
@@ -1214,6 +1270,36 @@ before that is:
    confirmation, only the server had named the code. It loads the account state and accepts it only if its
    hash matches. A pairing is valid for ten minutes; the server deletes expired ones the next time a
    device is registered, and it accepts only a package of exactly the size of a device package.
+
+**Foreign server.** A new device, such as the mobile app, may be connected to a foreign server that
+passes the pairing on to the genuine one, or puts one of its own there. It sees `pk`, the pairing ID and
+everything sent to the new device, and it names the comparison code there, so that code does not
+stop it. Without the following it would have a session after the confirmation, or even AK and
+Secret Key; in a company recovery ([P-13](#p-13-firmen-recovery)) those of the member.
+
+- **The link names the server.** An unlocked device connected to another one sends nothing and says so.
+- **The device code binds everything.** It is the one value the person carries from screen to
+  screen, and it covers key, secret, server and pairing ID. The new device computes it with its own
+  address, the unlocked one with its own, so a relayed pairing or a changed link fails. To replace the
+  link by one with a key of its own, an attacker needs the same code: 2⁶⁰ attempts within the ten
+  minutes, not ahead of time, because the genuine server draws the pairing ID. A thousand graphics
+  cards with 10⁹ attempts per second each get there with a probability of about 1 in 2,000. Without
+  `r` they cannot even tell what they are looking for.
+- **The QR code leads to no foreign page.** It is a web address only if the page that shows it comes from
+  that server itself. Elsewhere, always in the mobile app, it starts with `kennwort:`, which no
+  browser opens: a foreign server's page would otherwise read `r` from the camera app and be the page the person
+  sees. “Add device” scans the code itself.
+
+Six digits in the code were enough only as long as nobody but the two devices knew `r`. A commitment before
+the other side's random value would keep them, but costs further round trips and does not protect
+the consent below, for which the person types the code in anyway.
+
+What remains: a page of the foreign server in a browser is not a new device but that server, and it can show the link and
+device code of a pairing it announced at the genuine one. Whoever types that code and their passphrase into the genuine
+dialog and confirms gives it the account, as below: both codes match, because the pairing is real. The dialog
+therefore names, at the field for the device code, the address that a browser showing it must have. A link without a server comes from an older version
+and is refused with a message to update; an older unlocked device expects six digits and says that
+the device code is wrong.
 
 **Someone else's link (issue #175).** Anyone can register a pairing without a session; whoever does so knows
 the ephemeral key, `r` and the polling token. If they send the link or QR code to a member, “Add
@@ -1242,17 +1328,16 @@ key block. The defenses, in the order in which they take effect:
   and the dialog asks there whether the new device shows the same code. A server that releases the package
   earlier anyway cannot open it (no `r`).
 
-The way in from outside remains: the QR code is a link that the camera app of the unlocked device
-opens. “Add device” does not read it itself; the app's QR scanner (K-306,
-`apps/web/src/qr/`) is used only by the one-time codes and the import. Without `/link#…`, the only option would be to copy the link
-from device to device. Only a way in which the app itself reads the
-QR code of the device in front of the person could do without the passphrase; that does not exist for pairing today.
+The way in from outside remains: `/link#…` opens from a camera app or a message. “Add device” also scans the
+code itself (`apps/web/src/qr/`), but asks for the same there, because it cannot tell a code in front
+of the person from a picture someone sent.
 
 Residual risk: whoever sends a member the link and gets them to enter device code and passphrase
 themselves and then to confirm the comparison code gets the account – like someone to whom
 they dictate passphrase and Secret Key. If the attacker is the server, it already has the package
 as soon as code and passphrase are entered. The attack tests are in
 `apps/server/src/adversary/pairing-attacks.test.ts` (no package before the confirmation, over HTTP),
+`apps/server/src/adversary/pairing-relay.test.ts` (a foreign server passes the pairing on),
 `apps/web/src/pairing/pairing.test.ts` (a server that releases every package immediately gets none without
 code and passphrase), `apps/web/src/account/add-device-page.test.tsx` and
 `e2e/pairing.spec.ts` (the victim opens the link and clicks “Connect”; the victim pastes link and
@@ -1333,9 +1418,9 @@ Implemented in `packages/crypto/src/device.ts` (fingerprint, device code, compar
 `packages/core/src/account/pairing.ts` (package, first unlock),
 `apps/server/src/auth/pairings.ts` and in the web app in `apps/web/src/pairing/` (the consent
 in `consent.ts`). The device package (F-02) and the comparison code are the same as before issue #175;
-new is only the label `kennwort/device-entry/v1` of the device code with its own test vectors
-(`packages/crypto/src/device.test.ts`). The QR code is a
-link to `/link` of the server with ID, fingerprint and `r` in the fragment: the camera app of the
+new is only the device code, `kennwort/device-entry/v2` since it names the server (v1 had six digits), with its own test vectors
+(`packages/crypto/src/device.test.ts`). In the web app
+the QR code is a link to `/link` of the server with ID, fingerprint, `r` and `s` in the fragment: the camera app of the
 unlocked device opens it, the app reads the fragment once before the first render and removes
 it immediately from address, history and the router's state (`takeStartFragment` in
 `apps/web/src/navigation.ts`), and likewise for the link of the recovery kit to `/unlock` and for the
@@ -1800,7 +1885,7 @@ root key themselves.
    and checks the company policy with it before it wraps anything to the company recovery key
    ([P-13](#p-13-firmen-recovery)). A substituted root key together with a policy
    with its own recovery key fails here (E-01, E-10).
-3. The invited person's client creates the account ([P-01](#p-01-konto-anlegen)) and sends its
+3. The invited person's client creates the account, signed for this server ([P-01](#p-01-konto-anlegen)), and sends its
    bundle with `HMAC-SHA-512(kdf(s, empty, "kennwort/invite/v1", invitation ID), bundle)`.
 4. The manager's client checks the MAC and only then certifies the bundle
    ([P-07](#p-07-firmen-wurzelschlussel-und-zertifikate)).
@@ -4411,7 +4496,7 @@ deletion goes through the same signed membership changes as someone leaving.
    (`unlockWithPassphrase`); a typo deletes nothing and does not count as a failed attempt. Then it uses the session to fetch
    a challenge (`POST /api/account/deletion/challenge`, valid for two minutes,
    only for this account, `way = delete`) and answers with the login key from passphrase and
-   Secret Key (F-05) under the purpose `delete-account` (F-03). Such an answer never signs in, a
+   Secret Key (F-05) under the purpose `server-delete-account` and for this server only (F-03). Such an answer never signs in, a
    sign-in answer never deletes, and `POST /auth/login-key/verify` accepts no deletion challenge. So a
    stolen session alone deletes nothing; a wrong answer counts towards the lockout like a wrong
    sign-in.
@@ -4482,7 +4567,7 @@ Residual risks:
   is already gone; the home account stays and can be deleted again.
 
 Implemented in `packages/core/src/membership/account-deletion.ts` (mutation tests with a threshold of 100%),
-`packages/core/src/auth/sign-in.ts` (`answerDeletionChallenge`), `apps/server/src/account/deletion.ts`,
+`packages/core/src/auth/answer.ts` (`answerChallenge`), `apps/server/src/account/deletion.ts`,
 `erase.ts` and `privacy-export.ts`, `packages/client/src/account/deletion.ts` and
 `apps/web/src/privacy/`; tested in `packages/core/src/adversary/account-deletion.test.ts`,
 `apps/server/src/account/deletion.test.ts`, `privacy-export.test.ts`,

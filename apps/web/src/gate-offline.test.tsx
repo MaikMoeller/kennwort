@@ -29,7 +29,7 @@ it("shows an error and frees the button when the server cannot be reached", asyn
     ],
   ]);
   const session = createSession({
-    api: createApi(offline),
+    api: createApi(offline, "https://kennwort.weber-haustechnik.test"),
     storage: {
       getItem: (k) => storage.get(k) ?? null,
       setItem: (k, v) => void storage.set(k, v),
@@ -43,7 +43,14 @@ it("shows an error and frees the button when the server cannot be reached", asyn
   const navigation = createNavigation(window);
   nav = navigation;
   dispose = render(
-    () => <App nav={navigation} session={session} api={createApi(offline)} hash="" />,
+    () => (
+      <App
+        nav={navigation}
+        session={session}
+        api={createApi(offline, "https://kennwort.weber-haustechnik.test")}
+        hash=""
+      />
+    ),
     root,
   );
   flush();

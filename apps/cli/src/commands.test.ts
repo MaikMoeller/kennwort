@@ -179,6 +179,23 @@ describe("kennwort login", () => {
     ]);
   });
 
+  it.each([
+    ["other-address", "Dieser Server ist für eine andere Adresse eingerichtet"],
+    ["server-outdated", "Auf dem Server läuft ein älteres Kennwort"],
+  ] as const)("names the server and not the passphrase on %s (P-02)", async (error, text) => {
+    const h = harness(
+      [
+        typed(SERVER),
+        typed(encodeBytes(device.accountId)),
+        typed(formatSecretKey(device.secretKey)),
+        typed(PASSPHRASE),
+      ],
+      { open: async () => ({ ok: false, error }) },
+    );
+    expect(await run(command("login"), h.deps)).toBe(1);
+    expect(h.err.join()).toContain(text);
+  });
+
   it("refuses plain HTTP to another machine before asking for any secret", async () => {
     const h = harness([typed("http://kennwort.weber-haustechnik.test")]);
     expect(await run(command("login"), h.deps)).toBe(1);

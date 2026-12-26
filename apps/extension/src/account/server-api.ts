@@ -14,7 +14,7 @@ import type { DeviceRecord } from "./records.ts";
 export const serverApiFor =
   (send: Send, name: string) =>
   (device: DeviceRecord): Api =>
-    createApi(serverFetch(device.server, send), {
+    createApi(serverFetch(device.server, send), device.server, {
       id: encodeBytes(device.deviceId),
       name,
     });

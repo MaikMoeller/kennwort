@@ -78,6 +78,8 @@ const ATTEMPTS = 2;
 const storedOf = (accountId: Uint8Array, made: Rekeyed): Stored => ({
   accountId,
   accountSalt: made.upload.accountSalt,
+  xwingPublicKey: made.upload.xwingPublicKey,
+  edPublicKey: made.upload.edPublicKey,
   keyBlock: made.upload.keyBlock,
   state: made.upload.state,
   stateCounter: made.upload.stateCounter,

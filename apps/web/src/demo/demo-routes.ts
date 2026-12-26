@@ -4,8 +4,8 @@
  * (apps/server/src/auth/setup.ts, auth/login-key.ts, account/routes.ts, account/members.ts,
  * sync/log-routes.ts, sync/routes.ts); the client parses every answer with the same schemas.
  */
-import { bytes, encodeBytes } from "@kennwort/core";
-import { randomBytes, verify } from "@kennwort/crypto";
+import { ANSWER_VERSION, bytes, checkAnswer, encodeBytes, ServerAddressWire } from "@kennwort/core";
+import { randomBytes } from "@kennwort/crypto";
 import { auditPage, recordDemo } from "./demo-audit.ts";
 import {
   type DemoAccount,
@@ -33,7 +33,8 @@ const answer = (status: number, json: unknown = {}): Answer => ({ status, json }
 const text = (value: unknown) => (typeof value === "string" ? value : "");
 const newId = (length: number) => encodeBytes(randomBytes(length));
 
-const LOGIN_PURPOSE = { passphrase: "login", recovery: "login-recovery" } as const;
+/** The demo has no server: the address its stand-in signs in at and answers for */
+export const DEMO_SERVER = "https://demo.kennwort.invalid";
 
 const startSession = (store: DemoStore, accountId: string) => {
   const token = newId(32);
@@ -70,7 +71,12 @@ const challenge: Handler = ({ store, body }) => {
   const value = newId(32);
   const way = body.way === "recovery" ? "recovery" : "passphrase";
   store.challenges.set(challengeId, { accountId: account.id, way, challenge: value });
-  return answer(200, { challengeId, challenge: value, accountSalt: account.accountSalt });
+  return answer(200, {
+    challengeId,
+    challenge: value,
+    accountSalt: account.accountSalt,
+    version: ANSWER_VERSION,
+  });
 };
 
 const signedBy = (account: DemoAccount, way: "passphrase" | "recovery", signature: unknown) => {
@@ -86,17 +92,18 @@ const verifyChallenge: Handler = ({ store, body }) => {
   const account = pending && store.accounts.get(pending.accountId);
   if (!pending || !account) return answer(401, { error: "unknown-challenge" });
   const { key, signature } = signedBy(account, pending.way, body.signature);
-  const signed =
-    key !== null &&
-    signature !== undefined &&
-    verify(
-      bytes(32).parse(key),
-      signature,
-      LOGIN_PURPOSE[pending.way],
-      account.id,
-      bytes(32).parse(pending.challenge),
-    );
-  if (!signed) return answer(401, { error: "denied" });
+  const signedFor = ServerAddressWire.safeParse(body.server);
+  const checked =
+    key !== null && signature !== undefined && signedFor.success
+      ? checkAnswer(bytes(32).parse(key), DEMO_SERVER, {
+          way: pending.way,
+          signature,
+          signedFor: signedFor.data,
+          accountId: account.id,
+          challenge: bytes(32).parse(pending.challenge),
+        })
+      : "denied";
+  if (checked !== "ok") return answer(401, { error: "denied" });
   return answer(200, { token: startSession(store, account.id) });
 };
 

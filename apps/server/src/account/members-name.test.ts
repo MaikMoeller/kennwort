@@ -20,7 +20,7 @@ import { ed25519KeyPair } from "@kennwort/crypto";
 import { quick } from "../testing/owner-with-keys.ts";
 import { type WeberWithAnna, weberWithAnna } from "../testing/recovery-setup.ts";
 import { membersOf, rotationOf, sendRotation } from "../testing/root-setup.ts";
-import { invitationBody } from "../testing/sign-in-setup.ts";
+import { enrolmentBody, invitationBody } from "../testing/sign-in-setup.ts";
 
 const putName = (w: WeberWithAnna, id: string, body: unknown, token = w.o.token) =>
   w.o.setup.request(`/api/members/${id}/name`, { method: "PUT", token, body });
@@ -161,9 +161,7 @@ describe("PUT /api/members/:id/name (#190)", () => {
     const accepted = await w.o.setup.request(`/auth/invitations/${id}/accept`, {
       body: {
         token,
-        accountId: encodeBytes(max.accountId),
-        loginPublicKey: encodeBytes(max.upload.loginPublicKey),
-        accountSalt: encodeBytes(max.upload.accountSalt),
+        ...enrolmentBody(max.upload),
       },
     });
     expect(accepted.status).toBe(201);

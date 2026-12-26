@@ -2,12 +2,19 @@ import {
   type Derive,
   encodeBytes,
   loginKeyPair,
-  type Post,
+  postTo,
+  signEnrolment,
   signInWithPassphrase,
 } from "@kennwort/core";
 import { passphraseKeys, passphraseKeysWith } from "@kennwort/crypto";
 import { describe, expect, it } from "vitest";
-import { invitationBody, signInSetup } from "../testing/sign-in-setup.ts";
+import {
+  enrolmentBody,
+  invitationBody,
+  madeUpEnrolment,
+  SERVER_ORIGIN,
+  signInSetup,
+} from "../testing/sign-in-setup.ts";
 import { INVITATION_MS } from "./invitations.ts";
 import { LOCKOUT } from "./limits.ts";
 
@@ -19,13 +26,12 @@ const secretKey = new Uint8Array(16).fill(7);
 const accountSalt = new Uint8Array(16).fill(3);
 const PASSPHRASE = "Weber Haustechnik Büro 2026";
 
-const postFor =
-  (setup: Awaited<ReturnType<typeof signInSetup>>, seen?: string[]): Post =>
-  async (path, body) => {
+const postFor = (setup: Awaited<ReturnType<typeof signInSetup>>, seen?: string[]) =>
+  postTo(SERVER_ORIGIN, async (path, body) => {
     seen?.push(JSON.stringify(body));
     const response = await setup.request(path, { body });
     return { status: response.status, json: await response.json() };
-  };
+  });
 
 /** Jonas invites, Anna's device picks its account ID, derives its sign-in key and accepts */
 const invitedAnna = async (
@@ -44,9 +50,12 @@ const invitedAnna = async (
   const keys = loginKeyPair(PASSPHRASE, accountSalt, secretKey, id, derive);
   const body = {
     token: invite.token,
-    accountId,
-    loginPublicKey: encodeBytes(keys.publicKey),
-    accountSalt: encodeBytes(accountSalt),
+    ...enrolmentBody({
+      accountId: id,
+      loginPublicKey: keys.publicKey,
+      accountSalt,
+      enrolAt: (server) => signEnrolment(keys, server, accountId),
+    }),
   };
   const accepted = await setup.request(`/auth/invitations/${invite.id}/accept`, { body });
   return { jonas, invite, accepted, accountId, id, body };
@@ -65,7 +74,7 @@ describe("invitations (P-08)", () => {
   it("work once, only with their token and only until they expire", async () => {
     const setup = await signInSetup();
     const { invite, body: used } = await invitedAnna(setup);
-    const body = { ...used, accountId: encodeBytes(new Uint8Array(16).fill(9)) };
+    const body = { ...used, ...madeUpEnrolment(9) };
     expect((await setup.request(`/auth/invitations/${invite.id}/accept`, { body })).status).toBe(
       410,
     );
@@ -254,11 +263,17 @@ describe("sign-in with the passphrase (P-02)", () => {
     const { bytes } = await import("@kennwort/core");
     const keys = loginKeyPair(PASSPHRASE, accountSalt, secretKey, id, quick);
     const signature = encodeBytes(
-      answerChallenge(keys.secretKey, accountId, bytes(32).parse(started.challenge)),
+      answerChallenge(
+        "passphrase",
+        keys.secretKey,
+        SERVER_ORIGIN,
+        accountId,
+        bytes(32).parse(started.challenge),
+      ),
     );
     const verify = () =>
       setup.request("/auth/login-key/verify", {
-        body: { challengeId: started.challengeId, signature },
+        body: { challengeId: started.challengeId, signature, server: SERVER_ORIGIN },
       });
     expect((await verify()).status).toBe(200);
     expect((await verify()).status).toBe(401);
@@ -271,7 +286,7 @@ describe("sign-in with the passphrase (P-02)", () => {
     expect(
       (
         await setup.request("/auth/login-key/verify", {
-          body: { challengeId: late.challengeId, signature },
+          body: { challengeId: late.challengeId, signature, server: SERVER_ORIGIN },
         })
       ).status,
     ).toBe(401);

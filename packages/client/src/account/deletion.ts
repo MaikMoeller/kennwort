@@ -2,20 +2,25 @@
  * Deleting an account from a device (K-607, P-28), the same for every client: the passphrase is
  * checked against the account's own sealed AK first, so a typo deletes nothing and counts as no
  * failed sign-in; then the sign-in key, derived from it with the server's salt, answers the
- * deletion challenge. Neither the passphrase nor a key derived from it leaves the device.
+ * deletion challenge, for the server it is connected to only. Neither the passphrase nor a key
+ * derived from it leaves the device.
  */
 import {
-  answerDeletionChallenge,
+  ANSWER_VERSION,
+  answerChallenge,
   type Derive,
   encodeBytes,
   loginKeyPair,
   type Stored,
+  serverAddress,
   unlockWithPassphrase,
 } from "@kennwort/core";
 import type { DeletionRefusal, PrivacyApi } from "../session/privacy-api.ts";
 
 export type DeletionApi = Pick<PrivacyApi, "deletionChallenge" | "deleteAccount"> & {
   keys: (token: string) => Promise<Stored | undefined>;
+  /** The address the device is connected to (api.ts) */
+  server: string;
 };
 
 /** An account the device can act for: its ID, its session and its Secret Key */
@@ -48,7 +53,10 @@ export const confirmDeletion = async (
   derive?: Derive,
 ): Promise<Deleted> => {
   const challenge = await api.deletionChallenge(account.token);
-  if (!challenge) return { ok: false, error: "unexpected" };
+  const server = serverAddress(api.server);
+  if (!challenge || server === undefined) return { ok: false, error: "unexpected" };
+  // Nothing is signed for a server that cannot check for which one it is (answer.ts)
+  if (challenge.version !== ANSWER_VERSION) return { ok: false, error: "server-outdated" };
   const key = loginKeyPair(
     passphrase,
     challenge.accountSalt,
@@ -56,11 +64,13 @@ export const confirmDeletion = async (
     account.accountId,
     derive,
   );
-  const signature = answerDeletionChallenge(
+  const signature = answerChallenge(
+    "delete",
     key.secretKey,
+    server,
     encodeBytes(account.accountId),
     challenge.challenge,
   );
   key.secretKey.fill(0);
-  return api.deleteAccount(account.token, challenge.challengeId, signature);
+  return api.deleteAccount(account.token, challenge.challengeId, signature, server);
 };

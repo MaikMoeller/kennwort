@@ -29,6 +29,8 @@ import type { Auth } from "./better-auth.ts";
 import type { ClientAddress, ClientEnv } from "./client-address.ts";
 import { startSession } from "./devices.ts";
 import { enrol } from "./enrol.ts";
+import { enrolmentRefusal } from "./enrolment-proof.ts";
+import type { SecurityEvents } from "./security-events.ts";
 
 export const INVITATION_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -47,6 +49,9 @@ type AcceptDeps = InvitationDeps & {
   allow: (key: string) => boolean;
   address: ClientAddress;
   notify?: Notify;
+  /** The server's own origin (KENNWORT_PUBLIC_URL), which the new account is signed for */
+  origin: string;
+  security?: SecurityEvents;
 };
 
 /** Not accepted and not expired: what a link can still be used for */
@@ -164,15 +169,9 @@ export const invitationApiRoutes = (deps: InvitationDeps) =>
     .route("/", openInvitationRoutes(deps));
 
 /** POST /auth/invitations/:id/accept: public, the token is the proof */
-export const acceptInvitationRoute = ({
-  db,
-  auth,
-  now,
-  allow,
-  address,
-  notify = noNotify,
-}: AcceptDeps) =>
-  new Hono().post("/invitations/:id/accept", async (c) => {
+export const acceptInvitationRoute = (deps: AcceptDeps) => {
+  const { db, auth, now, allow, address, notify = noNotify } = deps;
+  return new Hono().post("/invitations/:id/accept", async (c) => {
     if (!allow(`accept:${address(c.req.raw, c.env as ClientEnv)}`))
       return refuse(c, "too-many-requests", 429);
     const parsed = AcceptRequest.safeParse(await c.req.json().catch(() => undefined));
@@ -183,6 +182,8 @@ export const acceptInvitationRoute = ({
     const found = db.select().from(invitations).where(eq(invitations.id, id)).get();
     if (!found || !sameHash(found.tokenHash, hashToken(parsed.data.token)))
       return refuse(c, "invalid-invitation", 410);
+    const refused = enrolmentRefusal(deps, parsed.data, address(c.req.raw, c.env as ClientEnv));
+    if (refused) return refuse(c, refused.error, refused.status);
     if (db.select().from(accounts).where(eq(accounts.id, parsed.data.accountId)).get())
       return refuse(c, "account-exists", 409);
     // Claimed in one statement: of two requests with the same token, only one gets past this
@@ -232,3 +233,4 @@ export const acceptInvitationRoute = ({
       ? reply(c, SessionWire, { accountId: user.id, token: session.token }, 201)
       : refuse(c, "internal", 500);
   });
+};

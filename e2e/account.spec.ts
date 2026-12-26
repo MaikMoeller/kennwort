@@ -326,6 +326,23 @@ test.describe("an account", { tag: "@phone" }, () => {
     await expect(heading(other, "Alle Einträge")).toBeVisible();
   });
 
+  test("at an address the server is not set up for, the page says so and nobody is signed in", async ({
+    page,
+    browser,
+    baseURL,
+  }) => {
+    const { device } = await setUpCompany(page);
+    const other = await newDevice(browser);
+    await other.addInitScript((kept) => localStorage.setItem("kennwort-device", kept), device);
+    await other.goto(`${baseURL?.replace("localhost", "127.0.0.1")}/entries`);
+    await other.getByLabel("Passphrase").fill(PASSPHRASE);
+    await other.getByRole("button", { name: "Entsperren" }).click();
+    await expect(other.getByText("für eine andere Adresse eingerichtet")).toBeVisible({
+      timeout: 20_000,
+    });
+    await expect(other.getByLabel("Passphrase")).toBeVisible();
+  });
+
   test("an invited member accepts the link and gets a kit", async ({ page, browser, request }) => {
     const owner = await setUpCompany(page);
     const { id, link, token } = await invite(request, owner.token);

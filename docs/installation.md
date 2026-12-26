@@ -122,7 +122,7 @@ The server reads only environment variables; the image sets `KENNWORT_PORT=8100`
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| `KENNWORT_PUBLIC_URL` | `http://localhost:8100` | the address people open; passkeys are tied to its host, with `https://` the server sets HSTS |
+| `KENNWORT_PUBLIC_URL` | `http://localhost:8100` | the address people open, exactly, with scheme and port; passkeys are tied to its host, and signing in works only under this address ([below](#eine-adresse)); with `https://` the server sets HSTS |
 | `KENNWORT_AUTH_SECRET` | – | signs sessions, at least 32 characters, never change it (otherwise everyone has to sign in again) |
 | `KENNWORT_SETUP_CODE` | – | creates new companies (`POST /auth/setup`), at least 16 characters, never appears in the log |
 | `KENNWORT_BEHIND_PROXY` | `false` | `true` behind a reverse proxy |
@@ -135,6 +135,21 @@ The server reads only environment variables; the image sets `KENNWORT_PORT=8100`
 | `KENNWORT_LIMIT_VAULTS`, `KENNWORT_LIMIT_VAULTS_PER_ACCOUNT`, `KENNWORT_LIMIT_VERSIONS`, `KENNWORT_LIMIT_STORAGE_MB`, `KENNWORT_LIMIT_ATTACHMENT_MB`, `KENNWORT_LIMIT_ATTACHMENT_STORAGE_MB` | see [Limits](verwaltung.md#grenzen) | upper limits per company and account: vaults, versions per entry, storage, size and storage of attached files |
 | `KENNWORT_BACKUP_DIR`, `KENNWORT_BACKUP_INTERVAL_HOURS`, `KENNWORT_BACKUP_KEEP`, `KENNWORT_BACKUP_MAX_AGE_HOURS` | off | automatic backups and the notification about an old backup, see [Backups](backup.md#automatische-backups-einrichten) |
 | `KENNWORT_OPERATOR_TOKEN` | – | opens the [operator status](verwaltung.md#betreiber-auskunft), at least 32 characters, never appears in the log; without it there is no status |
+
+### One address { #eine-adresse }
+
+Setting up a company, accepting an invitation and a sign-in with passphrase or Recovery Key count only for the address in `KENNWORT_PUBLIC_URL`, so that a foreign
+server cannot pass it on to yours. Upper case, a slash at the end and the default port make no
+difference; another scheme, port or host name does. This applies to the web app, the
+extension, the mobile app and the CLI alike.
+
+If someone opens the server under another address, such as its IP address or a second host name, the client says
+that the server is set up for another address, and the security log has a line
+[`sign-in-other-address`](verwaltung.md#sicherheits-log) with both. That does not count as a failed attempt.
+Adding a device and company recovery likewise work only between devices that use the same address.
+Correct the setting and restart, or have people use the configured address; redirect further
+host names to it in the reverse proxy. The extension, the mobile app and the CLI follow no redirect and need
+the configured address itself.
 
 ## The image { #das-image }
 

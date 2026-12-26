@@ -37,7 +37,7 @@ const startPairing = async (device: Page) => {
   });
   const link = (await device.getByTestId("pairing-link").textContent()) ?? "";
   const entryCode = (await device.getByTestId("entry-code").textContent()) ?? "";
-  expect(entryCode).toMatch(/^\d{3} \d{3}$/);
+  expect(entryCode).toMatch(/^(\w{4} ){2}\w{4}$/);
   return { link, entryCode };
 };
 

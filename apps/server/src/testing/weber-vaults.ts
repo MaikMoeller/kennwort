@@ -14,7 +14,7 @@ import {
 import { ed25519KeyPair, xwingKeyPair } from "@kennwort/crypto";
 import { accountKeys } from "../db/schema.ts";
 import { ownerWithKeys } from "./owner-with-keys.ts";
-import { invitationBody } from "./sign-in-setup.ts";
+import { invitationBody, madeUpEnrolment } from "./sign-in-setup.ts";
 
 const CODE = "setup-code-of-weber-haustechnik";
 const PASSPHRASE = "Heizung-Wasser-Licht-Kupfer";
@@ -33,9 +33,7 @@ export const weber = async (more: Parameters<typeof ownerWithKeys>[4] = {}) => {
   const accepted = await o.setup.request(`/auth/invitations/${id}/accept`, {
     body: {
       token,
-      accountId: encodeBytes(annaId),
-      loginPublicKey: encodeBytes(new Uint8Array(32).fill(1)),
-      accountSalt: encodeBytes(new Uint8Array(16)),
+      ...madeUpEnrolment(0x20, 2, more.origin),
     },
   });
   const annaToken = ((await accepted.json()) as { token: string }).token;

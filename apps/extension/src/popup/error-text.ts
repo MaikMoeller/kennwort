@@ -14,6 +14,8 @@ export const errorText = (error: PopupError, screen: "connect" | "locked"): stri
     "wrong-passphrase": screen === "connect" ? m.error_unlock_new() : m.error_unlock_known(),
     "wrong-recovery-key": m.error_unexpected(),
     "rolled-back": m.error_rolled_back(),
+    "other-address": m.error_other_address(),
+    "server-outdated": m.error_server_outdated(),
     // The extension keeps no offline copy (K-308 part b is the web app's): it needs the server
     unreachable: m.error_server_unreachable(),
     unexpected: m.error_unexpected(),

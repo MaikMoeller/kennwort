@@ -8,12 +8,16 @@
 import { type KeyBlock, openAccountKey, openKeyBlock, passphraseKeys } from "@kennwort/crypto";
 import { followRoot } from "../membership/root-change.ts";
 import { err, ok, type Result } from "../result.ts";
+import { encodeBytes } from "../sync/bytes.ts";
 import { isRetiredBox } from "./retired-unlock.ts";
 import { type AccountState, openState } from "./state.ts";
 
 export type Stored = {
   accountId: Uint8Array;
   accountSalt: Uint8Array;
+  /** The public keys under which the server knows the account */
+  xwingPublicKey?: Uint8Array | undefined;
+  edPublicKey?: Uint8Array | undefined;
   keyBlock: Uint8Array;
   state: Uint8Array;
   stateCounter: number;
@@ -28,9 +32,13 @@ export type Stored = {
 export type Unlocked = { accountKey: Uint8Array; keyBlock: KeyBlock; state: AccountState };
 export type UnlockError = "wrong-key" | "damaged" | "rolled-back";
 
+const isOf = (publicKey: Uint8Array, served: Uint8Array | undefined) =>
+  served === undefined || encodeBytes(served) === encodeBytes(publicKey);
+
 /**
  * AK already in hand (a new device got it in its package, P-04): open key block and state. AK stays
- * the caller's, whatever the outcome.
+ * the caller's, whatever the outcome. An account the server knows under other public keys is not
+ * this one: a foreign server set it up with keys of its own around these boxes (P-01).
  */
 export const unlockWithAccountKey = (
   accountKey: Uint8Array,
@@ -38,6 +46,9 @@ export const unlockWithAccountKey = (
 ): Result<Unlocked, UnlockError> => {
   const keyBlock = openKeyBlock(accountKey, stored.accountId, stored.keyBlock);
   if (!keyBlock.ok) return err("damaged");
+  const { xwing, ed } = keyBlock.value;
+  if (!isOf(xwing.publicKey, stored.xwingPublicKey) || !isOf(ed.publicKey, stored.edPublicKey))
+    return err("damaged");
   const state = openState(accountKey, stored.accountId, stored.stateCounter, stored.state);
   if (!state.ok) return err("damaged");
   // The key block may still name a root that another device of the account saw replaced (P-07)

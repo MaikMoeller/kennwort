@@ -31,6 +31,8 @@ export const errorText = (error: FormError): string =>
     "unlock-new": m.error_unlock_new(),
     "wrong-recovery-key": m.error_wrong_recovery_key(),
     "rolled-back": m.error_rolled_back(),
+    "other-address": m.error_other_address(),
+    "server-outdated": m.error_server_outdated(),
     unreachable: m.error_unreachable(),
     unexpected: m.error_unexpected(),
     "passphrase-mismatch": m.error_passphrase_mismatch(),

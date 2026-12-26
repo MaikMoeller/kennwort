@@ -247,21 +247,23 @@ all passkeys are removed; set them up again afterwards.
 ## Connect a new device { #neues-gerat-verbinden }
 
 Without typing out the account ID and Secret Key: on the new device, choose **Connect with another
-device**. It shows a QR code, below it the same link and a six-digit
-**Device code**.
+device**. It shows a QR code, below it the same link and a
+**Device code** of twelve characters.
 
-1. Scan the QR code with the camera of a device on which Kennwort is unlocked; the link opens
-   **Add device** there. Or open **Settings → Add device** there and paste the link.
-2. There, type in the device code that the new device shows, and your passphrase. Then choose
-   **Connect**.
-3. Both devices now show a second six-digit code. Only if it is the same: **Code matches** on the
+1. On a device on which Kennwort is unlocked, open **Settings → Add device** and choose **Scan QR
+   code**, or paste the link. Without a camera there, give the dialog a photo of the code. The camera app of that device also works if the new device shows the
+   code in the browser, not in the mobile app.
+2. There, type in the device code that the new device shows, and your passphrase. Upper
+   and lower case and spaces make no difference. Then choose **Connect**.
+3. Both devices now show a second code of six digits. Only if it is the same: **Code matches** on the
    new device, **Code matches – add device** on the unlocked one.
 4. The new device is unlocked and knows your account; later it unlocks with your passphrase.
 
 !!! warning "Only a device that is in front of you"
     The new device gets your whole account with all vaults. Connect only a device that you
     are holding yourself. If someone sends you a link to connect or a device code,
-    for example by email or chat, cancel: no colleague and no support team needs that. That is why
+    for example by email or chat, cancel: no colleague and no support team needs that. If a browser shows the code,
+    its address bar must show your own server. That is why
     one click is not enough, and why Kennwort asks for the device code and passphrase before it
     sends anything.
 
@@ -423,13 +425,13 @@ the server delivers a different key, nothing was deposited: tell an owner.
 **Recovering.**
 
 1. On a new device, choose **Lost everything? Recover through your company**. It shows a
-   QR code, below it a link and a six-digit **Device code**.
-2. An owner scans the QR code with their unlocked device or pastes the link under
+   QR code, below it a link and a **Device code** of twelve characters.
+2. An owner scans the QR code or pastes the link on their unlocked device under
    **Settings → Add device**, chooses “Recover *name*” under **Device for**,
    types in the device code from your device and their own passphrase, and chooses
    **Connect**. The device gets your whole account: the owner does
    this only if you show them the device or code yourself, never in response to a message.
-3. Both devices now show a second six-digit code. Compare it – best
+3. Both devices now show a second code of six digits. Compare it – best
    side by side or on the phone. Only if it is the same: **Code matches** on your device, and on the owner's
    **Code matches – restore access**.
 4. Choose a new passphrase. You get a new Secret Key and a new recovery kit;

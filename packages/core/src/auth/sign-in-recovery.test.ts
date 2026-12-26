@@ -1,20 +1,16 @@
-import { ed25519KeyPair, recoveryLoginSeed, verify } from "@kennwort/crypto";
+import { ed25519KeyPair, recoveryLoginSeed } from "@kennwort/crypto";
 import { describe, expect, it } from "vitest";
 import { bytes, encodeBytes } from "../sync/bytes.ts";
-import {
-  answerChallenge,
-  answerRecoveryChallenge,
-  type Post,
-  recoveryLoginKeyPair,
-  signInWithRecoveryKey,
-} from "./sign-in.ts";
+import { ANSWER_VERSION, checkAnswer } from "./answer.ts";
+import { type Post, postTo, recoveryLoginKeyPair, signInWithRecoveryKey } from "./sign-in.ts";
 
 // P-12: who forgot the passphrase signs in with the key the Recovery Key gives
 const anna = new Uint8Array(16).fill(0x20);
+const SERVER = "https://kennwort.weber-haustechnik.test";
 const recoveryKey = new Uint8Array(32).fill(9);
 const challenge = new Uint8Array(32).fill(5);
 
-/** Checks like apps/server: the recovery way, purpose login-recovery, the account's recovery key */
+/** Checks like apps/server: the recovery way, its own purpose, the account's recovery key */
 const server = (
   accountId: Uint8Array,
   key: Uint8Array,
@@ -22,7 +18,7 @@ const server = (
 ): { post: Post; sent: unknown[] } => {
   const { publicKey } = recoveryLoginKeyPair(key, accountId);
   const sent: unknown[] = [];
-  const post: Post = async (path, body) => {
+  const post = postTo(SERVER, async (path, body) => {
     sent.push([path, body]);
     if (path === "/auth/login-key/challenge")
       return {
@@ -31,19 +27,22 @@ const server = (
           challengeId: "c1",
           challenge: encodeBytes(challenge),
           accountSalt: encodeBytes(new Uint8Array(16)),
+          version: ANSWER_VERSION,
         },
       };
-    const { signature } = body as { signature: string };
-    const ok = verify(
-      publicKey,
-      bytes(65).parse(signature),
-      "login-recovery",
-      encodeBytes(accountId),
+    const { signature, server: signedFor } = body as { signature: string; server: string };
+    const checked = checkAnswer(publicKey, SERVER, {
+      way: "recovery",
+      signature: bytes(65).parse(signature),
+      signedFor,
+      accountId: encodeBytes(accountId),
       challenge,
-    );
+    });
     if (status) return { status, json: {} };
-    return ok ? { status: 200, json: { token: "t" } } : { status: 401, json: { error: "denied" } };
-  };
+    return checked === "ok"
+      ? { status: 200, json: { token: "t" } }
+      : { status: 401, json: { error: "denied" } };
+  });
   return { post, sent };
 };
 
@@ -57,6 +56,7 @@ describe("signInWithRecoveryKey", () => {
     ]);
     expect(Object.keys((sent[1] as [string, object])[1]).sort()).toEqual([
       "challengeId",
+      "server",
       "signature",
     ]);
   });
@@ -87,26 +87,10 @@ describe("signInWithRecoveryKey", () => {
   });
 });
 
-describe("the recovery key pair and its answer", () => {
+describe("the recovery key pair", () => {
   it("is the Ed25519 key of the recovery seed, bound to the account", () => {
     expect(recoveryLoginKeyPair(recoveryKey, anna)).toEqual(
       ed25519KeyPair(recoveryLoginSeed(recoveryKey, anna)),
     );
-  });
-
-  it("signs for purpose login-recovery, never for login", () => {
-    const { secretKey, publicKey } = recoveryLoginKeyPair(recoveryKey, anna);
-    const signature = answerRecoveryChallenge(secretKey, "anna", challenge);
-    expect(verify(publicKey, signature, "login-recovery", "anna", challenge)).toBe(true);
-    expect(verify(publicKey, signature, "login", "anna", challenge)).toBe(false);
-    expect(
-      verify(
-        publicKey,
-        answerChallenge(secretKey, "anna", challenge),
-        "login-recovery",
-        "anna",
-        challenge,
-      ),
-    ).toBe(false);
   });
 });

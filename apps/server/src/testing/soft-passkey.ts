@@ -3,11 +3,10 @@
 // Better Auth's challenge with, as a browser's authenticator would
 import { createHash, generateKeyPairSync, sign } from "node:crypto";
 import { authPasskey } from "../db/schema.ts";
-import type { signInSetup } from "./sign-in-setup.ts";
+import { SERVER_ORIGIN, type signInSetup } from "./sign-in-setup.ts";
 
 type Setup = Awaited<ReturnType<typeof signInSetup>>;
 
-const ORIGIN = "http://localhost:28100";
 const b64url = (bytes: Uint8Array) => Buffer.from(bytes).toString("base64url");
 
 /** The public key as COSE_Key (RFC 9053): EC2, ES256, P-256, x and y */
@@ -52,7 +51,12 @@ export const softPasskey = (setup: Setup, accountId: string) => {
       .join("; ");
     counter += 1;
     const clientDataJSON = Buffer.from(
-      JSON.stringify({ type: "webauthn.get", challenge, origin: ORIGIN, crossOrigin: false }),
+      JSON.stringify({
+        type: "webauthn.get",
+        challenge,
+        origin: SERVER_ORIGIN,
+        crossOrigin: false,
+      }),
     );
     const authenticatorData = Buffer.concat([
       createHash("sha256").update("localhost").digest(),
@@ -66,7 +70,7 @@ export const softPasskey = (setup: Setup, accountId: string) => {
       { key: privateKey, dsaEncoding: "der" }, // i18n-ignore: the encoding DER, not a word
     );
     return setup.request("/auth/passkey/verify-authentication", {
-      headers: { ...headers, cookie, origin: ORIGIN },
+      headers: { ...headers, cookie, origin: SERVER_ORIGIN },
       body: {
         response: {
           id: credentialId,

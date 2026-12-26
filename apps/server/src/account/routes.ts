@@ -27,8 +27,9 @@ import {
 } from "@kennwort/core";
 import { verify } from "@kennwort/crypto";
 import { and, eq } from "drizzle-orm";
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import type { z } from "zod";
+import { type KeysProofDeps, keysRefusal } from "../auth/enrolment-proof.ts";
 import type { Db } from "../db/database.ts";
 import { accountKeys, accounts, invitations, loginKeys } from "../db/schema.ts";
 import { afterBody } from "../tenancy/after-body.ts";
@@ -156,7 +157,28 @@ const putState = (db: Db, now: () => number) =>
       : refuse(c, "not-found", 404);
   });
 
-export const accountRoutes = ({ db, now }: { db: Db; now: () => number }) =>
+type AccountDeps = { db: Db; now: () => number; own: KeysProofDeps };
+
+/** Why the uploaded keys are not this account's at this server (enrolment-proof.ts) */
+const refusedKeys = (
+  c: Context<TenantEnv>,
+  { db, own }: AccountDeps,
+  { edPublicKey, server, signature }: z.infer<typeof KeysUpload>,
+) => {
+  const { accountId } = c.var.session;
+  const login = db.select().from(loginKeys).where(eq(loginKeys.accountId, accountId)).get();
+  const loginPublicKey = bytes(32).safeParse(login?.publicKey);
+  if (!loginPublicKey.success) return refuse(c, "invalid", 400);
+  return keysRefusal(c, own, {
+    accountId,
+    edPublicKey,
+    loginPublicKey: loginPublicKey.data,
+    server,
+    signature,
+  });
+};
+
+export const accountRoutes = ({ db, now, own }: AccountDeps) =>
   new Hono<TenantEnv>()
     .get("/account/keys", (c) => {
       const { accountId } = c.var.session;
@@ -202,6 +224,8 @@ export const accountRoutes = ({ db, now }: { db: Db; now: () => number }) =>
             !same(certificate.edPublicKey, upload.edPublicKey))
         )
           return refuse(c, "invalid", 400);
+        const refused = refusedKeys(c, { db, now, own }, upload);
+        if (refused) return refused;
         const inserted = storeKeys(db, now(), session.accountId, upload);
         return inserted ? reply(c, DoneWire, { stored: true }, 201) : refuse(c, "exists", 409);
       }),

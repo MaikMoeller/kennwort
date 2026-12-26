@@ -56,6 +56,7 @@ const server = (opts: { plans?: Record<string, ServerDeletionPlan>; signIn?: boo
         unlock: account.upload.unlock,
       };
     },
+    server: "https://kennwort.weber-haustechnik.test",
     deletionPlan: async (token) => {
       calls.push(`plan:${token}`);
       return opts.plans?.[token] ?? plan();
@@ -72,6 +73,7 @@ const server = (opts: { plans?: Record<string, ServerDeletionPlan>; signIn?: boo
         challengeId: `c-${token}`,
         challenge: new Uint8Array(32),
         accountSalt: new Uint8Array(16),
+        version: 2,
       };
     },
     deleteAccount: async (token) => {

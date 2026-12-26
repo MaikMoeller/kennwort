@@ -6,7 +6,7 @@
  * the server then forgets the pairing.
  */
 
-import type { AccountApi } from "@kennwort/client/session/api.ts";
+import type { AccountApi, Api } from "@kennwort/client/session/api.ts";
 import type { PairingApi } from "@kennwort/client/session/pairing-api.ts";
 import { Button, m } from "@kennwort/ui";
 import { createSignal, onSettled, Show } from "solid-js";
@@ -22,7 +22,7 @@ import {
 import type { Session } from "../session/session.ts";
 import { Card } from "./form.tsx";
 
-export type PairDeps = PairingApi & Pick<AccountApi, "keys">;
+export type PairDeps = PairingApi & Pick<AccountApi, "keys"> & Pick<Api, "server">;
 /** Polling every four seconds stays inside the server's 20 requests a minute per address */
 export const POLL_MS = 4000;
 

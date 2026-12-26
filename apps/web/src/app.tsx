@@ -10,6 +10,7 @@ import { createToasts, getLocale, type Locale, setLocale } from "@kennwort/ui";
 import type { JSX } from "@solidjs/web";
 import { QueryClientProvider } from "@tanstack/solid-query";
 import { createSignal, Match, onSettled, Show, Switch, untrack } from "solid-js";
+import { AddDevicePage } from "./account/add-device-page.tsx";
 import { InvitePage } from "./account/invite-page.tsx";
 import { NotRemembered } from "./account/not-remembered.tsx";
 import { passphrasePage, renewPage } from "./account/renew-route.tsx";
@@ -48,7 +49,6 @@ import { createOfflineView } from "./offline/offline-view.ts";
 import { OidcPage } from "./oidc/oidc-page.tsx";
 import { createOidcName } from "./oidc/sign-in-button.tsx";
 import {
-  AddDevicePage,
   CompaniesPage,
   PairPage,
   RecoverCompanyPage,

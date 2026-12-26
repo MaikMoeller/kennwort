@@ -1,7 +1,7 @@
 // Regression (review of K-203): the rate limit keys on the client-supplied X-Forwarded-For header (login-key.ts
 // clientKey), so a client that changes the header per request is never limited
 import { describe, expect, it } from "vitest";
-import { signInSetup } from "../testing/sign-in-setup.ts";
+import { SERVER_ORIGIN, signInSetup } from "../testing/sign-in-setup.ts";
 
 describe("rate limit", () => {
   it("cannot be escaped by sending a different X-Forwarded-For on every request", async () => {
@@ -123,7 +123,7 @@ describe("rate limit", () => {
       answers.push(
         (
           await setup.request("/auth/login-key/verify", {
-            body: { challengeId: "nichts", signature: "A".repeat(87) },
+            body: { challengeId: "nichts", signature: "A".repeat(87), server: SERVER_ORIGIN },
             ip,
           })
         ).status,

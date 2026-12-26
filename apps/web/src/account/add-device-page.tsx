@@ -9,7 +9,7 @@
  */
 import { type Derive, encodeBytes, type MemberView } from "@kennwort/core";
 import { Button, Icon, Input, m, verbatim } from "@kennwort/ui";
-import { TriangleExclamationPoint } from "@kennwort/ui/icons";
+import { ScanQrCode, TriangleExclamationPoint } from "@kennwort/ui/icons";
 import { createSignal, Match, onSettled, Show, Switch } from "solid-js";
 import { Choice } from "../entries/choice.tsx";
 import { loadMembers, type MembersDeps } from "../members/members.ts";
@@ -18,6 +18,7 @@ import type { Navigation } from "../navigation.ts";
 import type { Consent } from "../pairing/consent.ts";
 import { type PairingLink, readPairingLink } from "../pairing/link.ts";
 import { type AnswerError, answerPairing } from "../pairing/pairing.ts";
+import { type QrKind, QrScanDialog } from "../qr/qr-scan-dialog.tsx";
 import { type ApproveError, approveMember, confirmRecovery } from "../recovery/approve.ts";
 import type { Session } from "../session/session.ts";
 import { Card } from "./form.tsx";
@@ -31,6 +32,8 @@ const answerError = (error: AnswerError | ApproveError) =>
     "no-key": m.add_error_no_key(),
     "no-deposit": m.add_error_no_deposit(),
     refused: m.add_error_refused(),
+    "other-server": m.add_error_server(),
+    "link-outdated": m.add_error_link_outdated(),
     "wrong-code": m.add_error_code(),
     "wrong-passphrase": m.add_error_passphrase(),
   })[error];
@@ -68,9 +71,39 @@ const Stakes = (props: { member: MemberView | undefined }) => (
   </p>
 );
 
+const PAIRING: QrKind = {
+  accepts: (text) => readPairingLink(text) !== undefined,
+  intro: () => m.add_scan_intro(),
+  wrong: () => m.add_error_link(),
+};
+
+/** Reads the code off the new device here: no camera app opens an address the code names (P-04) */
+const ScanButton = (props: { onFound: (link: string) => void }) => {
+  const [open, setOpen] = createSignal(false);
+  return (
+    <>
+      <Button type="button" class="w-fit" onClick={() => setOpen(true)}>
+        <Icon icon={ScanQrCode} /> {m.qr_scan()}
+      </Button>
+      <Show when={open()}>
+        <QrScanDialog
+          kind={PAIRING}
+          onFound={(link) => {
+            props.onFound(link);
+            setOpen(false);
+          }}
+          onClose={() => setOpen(false)}
+        />
+      </Show>
+    </>
+  );
+};
+
 /** The link, whose device it is, the code off that device and the passphrase */
 const ConnectForm = (props: {
   link: string | undefined;
+  /** The address this device is connected to: a page elsewhere is no new device (P-04) */
+  server: string;
   members: MemberView[];
   busy: boolean;
   onConnect: (typed: Typed) => void;
@@ -90,6 +123,7 @@ const ConnectForm = (props: {
     <>
       <p class="text-[13px] text-muted-foreground">{m.add_text()}</p>
       <Stakes member={chosen()} />
+      <ScanButton onFound={setText} />
       <form class="grid gap-4" onSubmit={submit}>
         <Input
           label={m.add_link()}
@@ -114,9 +148,8 @@ const ConnectForm = (props: {
         </Show>
         <Input
           label={m.add_code()}
-          hint={m.add_code_hint()}
+          hint={m.add_code_hint({ server: new URL(props.server).host })}
           value={code()}
-          inputmode="numeric"
           autocomplete="off"
           {...verbatim}
           class="font-mono tracking-widest"
@@ -233,6 +266,7 @@ export const AddDevicePage = (props: {
         </Match>
         <Match when={true}>
           <ConnectForm
+            server={props.api.server}
             link={props.link}
             members={members()}
             busy={busy()}

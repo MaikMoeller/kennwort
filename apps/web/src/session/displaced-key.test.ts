@@ -1,6 +1,6 @@
 // P-12: until the new recovery kit is saved, the renewed Secret Key exists only on this device.
 // Another account, here or in another tab, must not make it disappear
-import { type AccountUpload, encodeBytes } from "@kennwort/core";
+import { type AccountUpload, encodeBytes, type Stored } from "@kennwort/core";
 import { flush } from "solid-js";
 import { describe, expect, it } from "vitest";
 import { changeOwnPassphrase } from "../account/passphrase-change.ts";
@@ -312,7 +312,14 @@ describe("an open renewal", () => {
 
   it("attack: the new salt at sign-in and the old boxes after it lose no key", async () => {
     const d = await device();
-    const old = structuredClone(await d.base.keys("signed-in-0"));
+    // The stand-in hands out the upload itself, with what signs it, which no clone takes
+    const {
+      keyBlock,
+      state,
+      unlock: boxes,
+      ...held
+    } = (await d.base.keys("signed-in-0")) as Stored;
+    const old = { ...held, ...structuredClone({ keyBlock, state, unlock: boxes }) };
     await breaks(d, "answer");
     const session = d.tab();
     const { keys } = d.base;

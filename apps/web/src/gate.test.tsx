@@ -15,7 +15,7 @@ import type { Session } from "./session/session.ts";
 // The gate tests never reach the server; a pairing page would see it as unreachable
 const unreachable = createApi(async () => {
   throw new TypeError("offline");
-});
+}, "https://kennwort.weber-haustechnik.test");
 
 // Pages with a file of their own show at once when loaded; lazy-part.test.tsx has the time before
 beforeAll(async () => void (await preloadParts()));

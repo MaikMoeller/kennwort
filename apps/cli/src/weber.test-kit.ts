@@ -77,7 +77,7 @@ export const DELETED_ENTRIES: EntryContent[] = [
 
 /** Jonas's company with the vault "Büro" and its entries; gives what his recovery kit shows */
 export const setUpWeber = async (server: string, setupCode: string) => {
-  const api = createApi(serverFetch(server, fetch), {
+  const api = createApi(serverFetch(server, fetch), server, {
     id: "jonas-web-browser-0001",
     name: "Firefox · Linux",
   });

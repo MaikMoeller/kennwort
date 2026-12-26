@@ -5,6 +5,9 @@ import { bytes } from "../sync/bytes.ts";
 export const StoredWire = z.object({
   accountId: bytes(16),
   accountSalt: bytes(16),
+  /** The server always sends them; a copy kept on a device from before has none */
+  xwingPublicKey: bytes(1216).optional(),
+  edPublicKey: bytes(32).optional(),
   keyBlock: bytes(),
   state: bytes(),
   stateCounter: z.number().int().nonnegative(),

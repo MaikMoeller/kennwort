@@ -31,20 +31,25 @@ const toBytes = (value: bigint, length: number) =>
 
 const checkSymbol = (value: bigint) => CHECK_SYMBOLS.charAt(Number(value % 37n));
 
+/** The lowest 5 · `count` bits of a number in Crockford Base32, the highest first */
+export const base32Digits = (value: bigint, count: number) =>
+  Array.from({ length: count }, (_, index) =>
+    ALPHABET.charAt(Number((value >> (5n * BigInt(count - 1 - index))) & 31n)),
+  ).join("");
+
 const format = (codec: Codec, key: Uint8Array): string => {
   if (key.length !== codec.length) throw new RangeError(`key must be ${codec.length} bytes`);
   const value = toNumber(key);
   const count = digitsOf(codec);
-  const digits = Array.from({ length: count }, (_, index) =>
-    ALPHABET.charAt(Number((value >> (5n * BigInt(count - 1 - index))) & 31n)),
-  ).join("");
+  const digits = base32Digits(value, count);
   const groups = Array.from({ length: Math.ceil(count / 5) }, (_, index) =>
     digits.slice(5 * index, 5 * index + 5),
   );
   return [codec.prefix, ...groups, checkSymbol(value)].join("-");
 };
 
-const normalize = (text: string) =>
+/** Typed Crockford Base32 as it is compared: any case, no spaces or hyphens, O as 0, I and L as 1 */
+export const normalizeBase32 = (text: string) =>
   text.toUpperCase().replace(/[\s-]/g, "").replace(/O/g, "0").replace(/[IL]/g, "1");
 
 // Crockford Base32 is ASCII; toUpperCase would turn ı into I and ß into SS
@@ -52,7 +57,7 @@ const ASCII_ONLY = /^[0-9A-Za-z*~$=\s-]*$/;
 
 const parse = (codec: Codec, text: string): Result<Uint8Array, KeyTextError> => {
   if (!ASCII_ONLY.test(text)) return err("invalid-character");
-  const compact = normalize(text);
+  const compact = normalizeBase32(text);
   if (!compact.startsWith(codec.prefix)) return err("wrong-prefix");
   const body = compact.slice(codec.prefix.length);
   const count = digitsOf(codec);

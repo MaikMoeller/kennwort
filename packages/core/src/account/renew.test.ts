@@ -227,7 +227,7 @@ describe("the renewal proof", () => {
       verify(key, proof, purpose, ...recoveryRenewalFields(account, other));
     for (const other of changed) expect(holds(spent, RENEWAL_PURPOSE, id, other)).toBe(false);
     expect(holds(spent, RENEWAL_PURPOSE, "jemand", values)).toBe(false);
-    expect(holds(spent, "login-recovery", id, values)).toBe(false);
+    expect(holds(spent, "server-login-recovery", id, values)).toBe(false);
     expect(holds(values.recoveryLoginPublicKey, RENEWAL_PURPOSE, id, values)).toBe(false);
   });
 

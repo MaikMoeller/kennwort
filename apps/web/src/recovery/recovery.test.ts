@@ -85,17 +85,18 @@ const jonasOpened = {
 };
 
 /** Anna's new device: a one-time key and the pairing secret of its QR code */
-const device = () => {
+const SERVER = "https://kennwort.example";
+const device = (server = SERVER) => {
   const keys = xwingKeyPair();
   const secret = randomBytes(32);
-  const link = { id: "p1", fingerprint: deviceFingerprint(keys.publicKey), secret };
+  const link = { id: "p1", fingerprint: deviceFingerprint(keys.publicKey), secret, server };
   const pairing: NewDevicePairing = { keys, id: "p1", pollToken: "poll", link };
   return { keys, link, pairing };
 };
 
 /** Jonas read the entry code off Anna's device and typed it, with his own passphrase */
 const typed = (d: ReturnType<typeof device>) => ({
-  code: deviceEntryCode(d.keys.publicKey, d.link.secret),
+  code: deviceEntryCode(d.keys.publicKey, d.link.secret, SERVER, "p1"),
   passphrase: "Jonas Kessel Rohr",
   secretKey: jonas.secretKey,
   // Weber Haustechnik is his home: the account on screen is the one he unlocks
@@ -108,6 +109,7 @@ const server = (d: ReturnType<typeof device>, lies: Partial<ApproveDeps> = {}) =
   const answered: Uint8Array[] = [];
   const log: string[] = [];
   const api: ApproveDeps = {
+    server: SERVER,
     pairingKey: async () => d.keys.publicKey,
     keys: async () => storedOf(jonas),
     confirmPairing: async () => {
@@ -214,6 +216,28 @@ describe("the owner approves (approveMember)", () => {
     });
   });
 
+  // The foreign server Anna's new device is connected to passes the pairing on to the genuine one
+  it("attack: approves no device that is connected to another server (P-04)", async () => {
+    const d = device("https://evil.example");
+    const s = server(d);
+    expect(await approveMember(s.api, jonasOpened, annaView, d.link, typed(d))).toEqual({
+      ok: false,
+      error: "other-server",
+    });
+    // Nor one whose link was changed on the way to name this server: its code names its own
+    const link = { ...d.link, server: SERVER };
+    const shown = deviceEntryCode(d.keys.publicKey, d.link.secret, "https://evil.example", "p1");
+    expect(
+      await approveMember(s.api, jonasOpened, annaView, link, { ...typed(d), code: shown }),
+    ).toEqual({ ok: false, error: "wrong-code" });
+    const before = { ...d.link, server: undefined };
+    expect(await approveMember(s.api, jonasOpened, annaView, before, typed(d))).toEqual({
+      ok: false,
+      error: "link-outdated",
+    });
+    expect(s.answered).toEqual([]);
+  });
+
   // Issue 175: an attacker announces a pairing and sends its link to the owner, who chooses Anna
   // and clicks Connect. Without the code off the device and the owner's own passphrase the
   // recovery key is not even asked for and no AK is wrapped, however the link got into the page.
@@ -234,7 +258,7 @@ describe("the owner approves (approveMember)", () => {
         home: more.home,
       });
     expect(await approve("", "")).toEqual({ ok: false, error: "wrong-code" });
-    const code = deviceEntryCode(eve.keys.publicKey, eve.link.secret);
+    const code = deviceEntryCode(eve.keys.publicKey, eve.link.secret, SERVER, "p1");
     // The attacker sent the code along: Jonas's passphrase is still missing
     for (const passphrase of ["", "Anna Heizung Bad"])
       expect(await approve(code, passphrase)).toEqual({ ok: false, error: "wrong-passphrase" });
@@ -259,7 +283,7 @@ describe("the owner approves (approveMember)", () => {
       keys: async (token) => (token === "token-home" ? storedOf(home) : storedOf(jonas)),
     });
     const consent = (passphrase: string) => ({
-      code: deviceEntryCode(d.keys.publicKey, d.link.secret),
+      code: deviceEntryCode(d.keys.publicKey, d.link.secret, SERVER, "p1"),
       passphrase,
       secretKey: home.secretKey,
       derive: quick,

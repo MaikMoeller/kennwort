@@ -1,10 +1,7 @@
-// #186 (P-08): the open invitations of a company, shown to its owners and admins, and taking one
-// back: after that its link is worth nothing, whoever holds it
-import { encodeBytes } from "@kennwort/core";
 import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { INVITATION_MS } from "../auth/invitations.ts";
-import { invitationBody, signInSetup } from "../testing/sign-in-setup.ts";
+import { invitationBody, madeUpEnrolment, signInSetup } from "../testing/sign-in-setup.ts";
 
 type Setup = Awaited<ReturnType<typeof signInSetup>>;
 type Invited = { id: string; token: string; expiresAt: number };
@@ -22,9 +19,7 @@ const accept = (setup: Setup, invitation: { id: string; token: string }) => {
   return setup.request(`/auth/invitations/${invitation.id}/accept`, {
     body: {
       token: invitation.token,
-      accountId: encodeBytes(new Uint8Array(16).fill(accountsMade)),
-      loginPublicKey: encodeBytes(new Uint8Array(32).fill(2)),
-      accountSalt: encodeBytes(new Uint8Array(16).fill(3)),
+      ...madeUpEnrolment(accountsMade),
     },
   });
 };

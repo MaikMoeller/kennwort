@@ -4,7 +4,7 @@ import { describe, expect, it } from "bun:test";
 import { createCompany, encodeBytes, PolicyWire, policyToWire, signPolicy } from "@kennwort/core";
 import { ed25519KeyPair } from "@kennwort/crypto";
 import { quick } from "../testing/owner-with-keys.ts";
-import { signInSetup } from "../testing/sign-in-setup.ts";
+import { enrolmentBody, signInSetup } from "../testing/sign-in-setup.ts";
 
 const CODE = "setup-code-of-weber-haustechnik";
 
@@ -21,9 +21,7 @@ const start = async () => {
       body: {
         code: CODE,
         companyId: encodeBytes(company.companyId),
-        accountId: encodeBytes(company.owner.accountId),
-        loginPublicKey: encodeBytes(company.owner.upload.loginPublicKey),
-        accountSalt: encodeBytes(company.owner.upload.accountSalt),
+        ...enrolmentBody(company.owner.upload),
         rootPublicKey: encodeBytes(company.rootPublicKey),
         ...(policy === undefined ? {} : { policy }),
       },

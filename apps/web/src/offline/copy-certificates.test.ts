@@ -86,7 +86,10 @@ const weber = async () => {
   }) as typeof fetch;
   /** A device of Max's with the account open; the laptop keeps an offline copy */
   const device = (copy?: ReturnType<typeof createLocalCopy>) => {
-    const calls = createApi(copy ? copy.fetch(send) : send);
+    const calls = createApi(
+      copy ? copy.fetch(send) : send,
+      "https://kennwort.weber-haustechnik.test",
+    );
     const api: VaultDeps = {
       ...calls,
       newVault: vaults.api.newVault,

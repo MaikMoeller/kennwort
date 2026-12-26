@@ -1,9 +1,9 @@
 // K-304 part 4 (F-07): Jonas saves the company policy; the server keeps only what the root signed
 import { describe, expect, it } from "bun:test";
-import { encodeBytes, PolicyWire, policyToWire, signPolicy } from "@kennwort/core";
+import { PolicyWire, policyToWire, signPolicy } from "@kennwort/core";
 import { ed25519KeyPair } from "@kennwort/crypto";
 import { ownerWithKeys } from "../testing/owner-with-keys.ts";
-import { invitationBody } from "../testing/sign-in-setup.ts";
+import { invitationBody, madeUpEnrolment } from "../testing/sign-in-setup.ts";
 
 const CODE = "setup-code-of-weber-haustechnik";
 const PASSPHRASE = "Heizung-Wasser-Licht-Kupfer";
@@ -88,9 +88,7 @@ describe("company policy (K-304 part 4)", () => {
     const anna = await o.setup.request(`/auth/invitations/${id}/accept`, {
       body: {
         token,
-        accountId: encodeBytes(new Uint8Array(16).fill(0x20)),
-        loginPublicKey: encodeBytes(new Uint8Array(32).fill(1)),
-        accountSalt: encodeBytes(new Uint8Array(16)),
+        ...madeUpEnrolment(0x20),
       },
     });
     const annaToken = ((await anna.json()) as { token: string }).token;

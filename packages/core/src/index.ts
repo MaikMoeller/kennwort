@@ -87,6 +87,7 @@ export {
   type Current,
   derivedPersonalVault,
   isRenewedAccount,
+  keysProof,
   type RekeyDeps,
   type Rekeyed,
   type RekeyUpload,
@@ -192,6 +193,7 @@ export {
   isWhole,
 } from "./audit/stretch.ts";
 export * from "./audit/wire.ts";
+export * from "./auth/answer.ts";
 export {
   EnrolmentWire,
   OidcLinkWire,
@@ -202,13 +204,10 @@ export {
   OidcTicketWire,
 } from "./auth/oidc.ts";
 export {
-  answerChallenge,
-  answerDeletionChallenge,
-  answerRecoveryChallenge,
-  DELETION_PURPOSE,
   type Derive,
   loginKeyPair,
   type Post,
+  postTo,
   recoveryLoginKeyPair,
   type SignInBody,
   type SignInResult,
