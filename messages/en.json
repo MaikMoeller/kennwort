@@ -1597,7 +1597,7 @@
   "history_content_untimed": "Contents of the chosen version",
   "history_restored": "The version from {time} is restored.",
   "history_restored_untimed": "The version is restored.",
-  "history_read_only": "You can only read in this vault, so you cannot restore a version.",
+  "history_read_only": "You cannot change anything in this vault right now, so you cannot restore a version.",
   "move_title_one": "Move “{title}”",
   "move_title_many": "Move {count} entries",
   "move_intro": "What you move is encrypted anew in the target vault and deleted for good in the old one. Whoever could read it so far still knows the passwords. Shares and QR labels no longer work afterwards.",

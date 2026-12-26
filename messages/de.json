@@ -1597,7 +1597,7 @@
   "history_content_untimed": "Inhalt des ausgewählten Stands",
   "history_restored": "Stand vom {time} ist wiederhergestellt.",
   "history_restored_untimed": "Der Stand ist wiederhergestellt.",
-  "history_read_only": "Du darfst in diesem Tresor nur lesen, deshalb kannst du keinen Stand wiederherstellen.",
+  "history_read_only": "Du kannst in diesem Tresor gerade nichts ändern, deshalb kannst du keinen Stand wiederherstellen.",
   "move_title_one": "„{title}“ verschieben",
   "move_title_many": "{count} Einträge verschieben",
   "move_intro": "Was du verschiebst, wird im Ziel-Tresor neu verschlüsselt und im alten Tresor endgültig gelöscht. Wer es bisher lesen konnte, kennt die Passwörter weiter. Freigaben und QR-Etiketten gelten danach nicht mehr.",

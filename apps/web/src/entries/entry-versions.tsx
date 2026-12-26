@@ -97,7 +97,7 @@ const VersionRows = (props: {
             type="button"
             aria-pressed={props.selected === version ? "true" : "false"}
             disabled={props.locked}
-            class="group flex min-h-11 w-full items-center gap-2 px-4 py-2 text-left text-sm enabled:hover:bg-accent aria-pressed:bg-accent aria-pressed:ring-2 aria-pressed:ring-foreground/30 aria-pressed:ring-inset disabled:opacity-60"
+            class="group flex min-h-11 w-full items-center gap-2 px-4 py-2 text-left text-sm enabled:hover:bg-accent aria-pressed:bg-accent aria-pressed:ring-2 aria-pressed:ring-foreground/60 aria-pressed:ring-inset disabled:opacity-60"
             onClick={() => props.onChoose(version)}
           >
             <Row version={version} personName={props.personName} />

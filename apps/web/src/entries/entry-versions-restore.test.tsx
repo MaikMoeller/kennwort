@@ -101,7 +101,11 @@ describe("„Verlauf …“ after a restore that did not go through", () => {
     s.open();
     await s.settle();
     await s.click("Jemand aus der Firma");
-    expect(scrolled).toHaveBeenCalled();
+    const button = [...document.querySelectorAll("button")].find((b) =>
+      b.textContent?.includes("Diesen Stand wiederherstellen"),
+    );
+    expect(scrolled.mock.contexts.at(-1)).toBe(button);
+    expect(scrolled).toHaveBeenLastCalledWith({ block: "nearest" });
   });
 
   it("tells the restore as a success, not as an error", async () => {

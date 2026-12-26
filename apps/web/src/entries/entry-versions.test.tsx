@@ -92,7 +92,7 @@ describe("„Verlauf …“", () => {
     s.open();
     await s.settle();
     await s.click("Jemand aus der Firma");
-    expect(s.text()).toContain("nur lesen");
+    expect(s.text()).toContain("gerade nichts ändern");
     expect(s.text()).toContain("Passwort aufdecken");
     expect(s.button("Diesen Stand wiederherstellen")).toBeUndefined();
     expect(s.text()).not.toContain("Nichts wird überschrieben");

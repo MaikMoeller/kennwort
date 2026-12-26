@@ -166,19 +166,19 @@ as the server's statement and never decides anything by it. If an older version 
 key change and this device does not have that key, the history says how many such versions it cannot
 open.
 
-**Restore this version** is offered to members who may edit the vault, for every version but the newest; a reader is told that they cannot restore.
+**Restore this version** is offered to members who may edit the vault, for every version but the newest.
 It saves the old content as a new version of the entry: the restore overwrites and deletes no version,
 so the history keeps growing, the version you replaced stays in it, and other devices show the restored
 entry as soon as they hear of the change. A restore counts toward the
 [limit](verwaltung.md#grenzen) on versions per entry like any change.
 [Earlier passwords](#fruhere-passworter) are kept, and the value the restore replaces is added to them.
-Attached files stay as the entry has them now, and an entry in the trash stays there.
+Attached files stay as the entry has them now, and an entry in the trash stays there. Before it writes, the
+device asks the server for the version once more and checks it again. If the server now holds another record
+under that version than the one you looked at, nothing is written and the history says so.
 
 A secret that someone who has since left the vault could read comes back marked under
 [To change](#zum-andern) for that person again, also for a version that the exit itself re-sealed under
-the new key, as that version carries the marks of those who read the same values before. Before it writes, the device asks the server for the version once more and checks it again. If
-the server now holds another record under that version than the one you looked at, nothing is written
-and the history says so.
+the new key, as that version carries the marks of those who read the same values before.
 
 The history needs a connection to the server: without one the menu item is not shown, and neither is it
 for entries [shared with you](#mit-mir-geteilt).

@@ -54,6 +54,15 @@ describe("openVersions", () => {
     expect(openVersions(later, entryId, [stored(old), stored(old)]).withoutKey).toBe(1);
   });
 
+  it("does not count a version of another entry or vault as one without a key", () => {
+    const old = sealed(1);
+    const later = { ...ctx, ring: { ...ctx.ring, epoch: 1, vaultKey: new Uint8Array(32).fill(7) } };
+    const other = sealed(2, bank, ctx.ring, id(0xe2));
+    const elsewhere = sealed(3, bank, { ...ctx.ring, vaultId: id(0xcc) });
+    const shown = openVersions(later, entryId, [stored(old), stored(other), stored(elsewhere)]);
+    expect(shown.withoutKey).toBe(1);
+  });
+
   it("leaves out a version of another epoch than any key, of another vault or of another entry", () => {
     const future = sealed(1, bank, { ...ctx.ring, epoch: 3 });
     const elsewhere = sealed(2, bank, { ...ctx.ring, vaultId: id(0xcc) });
@@ -323,6 +332,32 @@ describe("history: a lock while the server answers", () => {
 });
 
 describe("history and restore: what the server and the vault do meanwhile", () => {
+  it("says locked when there is no unlocked account to ask, before and after the wait", async () => {
+    const one = sealed(1);
+    const none = entryVersions({
+      writeEntry: vi.fn() as never,
+      current: () => ({ vault: { role: "edit" } }) as VaultState,
+      serverNow: () => undefined,
+      lockedSince: () => () => false,
+    });
+    expect(await none.history("v", encodeBytes(entryId))).toEqual({ ok: false, error: "locked" });
+    let asked = 0;
+    const gone = entryVersions({
+      writeEntry: vi.fn() as never,
+      current: () => ({ vault: { role: "edit" } }) as VaultState,
+      serverNow: () =>
+        ++asked === 1
+          ? { ctx, server: { history: async () => [stored(one)] } as never }
+          : undefined,
+      lockedSince: () => () => false,
+    });
+    const seal = openVersions(ctx, entryId, [stored(one)]).versions[0]?.seal ?? "";
+    expect(await gone.restoreVersion("v", encodeBytes(entryId), 1, seal)).toEqual({
+      ok: false,
+      error: "locked",
+    });
+  });
+
   it("says unreachable, not locked, when the vault is gone after the wait for the server", async () => {
     const one = sealed(1);
     let there = true;
