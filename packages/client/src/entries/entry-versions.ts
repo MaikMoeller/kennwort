@@ -70,7 +70,7 @@ export const openVersions = (
     if (!here || versions.has(record.version)) continue;
     const ring = rings.find((r) => r.epoch === record.epoch);
     if (!ring) {
-      // An epoch the log reaches, whose key this device does not hold (P-11)
+      // An older epoch whose key this device does not hold (P-11)
       if (record.epoch < ctx.ring.epoch) keyless.add(record.version);
       continue;
     }
@@ -167,6 +167,8 @@ type Deps = {
   writeEntry: WriteEntry;
   current: (vaultIdText: string) => VaultState | undefined;
   serverNow: (state: VaultState) => { ctx: SyncContext; server: SyncServer } | undefined;
+  /** Takes the account open now; the returned function says whether it is locked since (P-03) */
+  lockedSince: () => () => boolean;
 };
 export type HistoryError = "locked" | "unreachable";
 type Listed = { ok: true; value: EntryVersions } | { ok: false; error: HistoryError };
@@ -176,7 +178,7 @@ type Listed = { ok: true; value: EntryVersions } | { ok: false; error: HistoryEr
  */
 type Restored = { ok: true; value: string } | { ok: false; error: SaveError | "changed" };
 
-export const entryVersions = ({ writeEntry, current, serverNow }: Deps) => {
+export const entryVersions = ({ writeEntry, current, serverNow, lockedSince }: Deps) => {
   /** Asks the server for the entry's versions and opens them; none while locked or offline */
   const history = async (vaultIdText: string, entryIdText: string): Promise<Listed> => {
     const entryId = bytes(16).safeParse(entryIdText);
@@ -184,9 +186,12 @@ export const entryVersions = ({ writeEntry, current, serverNow }: Deps) => {
     if (!entryId.success || !state) return { ok: false, error: "unreachable" };
     const open = serverNow(state);
     if (!open) return { ok: false, error: "locked" };
+    const locked = lockedSince();
     const stored = await Promise.resolve(open.server.history?.(entryId.data)).catch(
       () => undefined,
     );
+    // A lock while the server answered: nothing is opened any more, nothing is shown
+    if (locked()) return { ok: false, error: "locked" };
     return stored
       ? { ok: true, value: openVersions(open.ctx, entryId.data, stored) }
       : { ok: false, error: "unreachable" };

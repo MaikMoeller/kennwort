@@ -1581,6 +1581,7 @@
   "history_retry": "Noch einmal versuchen",
   "history_restoring": "Wird wiederhergestellt …",
   "history_changed": "Inzwischen hat sich auf dem Server etwas geändert: Unter dieser Nummer liegt ein anderer Datensatz, oder der Eintrag hat einen neueren Stand. Es wurde nichts geschrieben; die Liste ist neu geladen, bitte prüfe sie noch einmal.",
+  "history_changed_late": "Der Stand wurde nicht wiederhergestellt: Auf dem Server hat sich inzwischen etwas geändert. Es wurde nichts geschrieben; öffne den Verlauf noch einmal.",
   "history_empty": "Kein Stand dieses Eintrags ließ sich prüfen.",
   "history_list": "Stände",
   "history_current": "aktuell",

@@ -331,7 +331,7 @@ export const createEntryStore = (
   return {
     load,
     ...trash,
-    ...entryVersions({ ...writes, current, serverNow }),
+    ...entryVersions({ ...writes, current, serverNow, lockedSince: () => lockedSince(session) }),
     trashed,
     refresh,
     ...entryWrites(writeEntry, current, (state) => serverNow(state)?.server),

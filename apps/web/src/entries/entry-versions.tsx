@@ -15,7 +15,7 @@ import type {
 import { saveErrorText } from "@kennwort/client/entries/save-error-text.ts";
 import { EXPIRES_FIELD } from "@kennwort/core";
 import { Button, Dialog, getLocale, m, type Toasts } from "@kennwort/ui";
-import { createSignal, For, onCleanup, onSettled, Show } from "solid-js";
+import { createSignal, For, flush, onCleanup, onSettled, Show } from "solid-js";
 import { Field } from "../frame/secret-field.tsx";
 import { ErrorNote } from "./entry-trash.tsx";
 import { shownDay } from "./expiry-text.ts";
@@ -102,9 +102,11 @@ const VersionRows = (props: {
   personName: HistoryDeps["personName"];
   /** While a restore is written, the version looked at stays the one that is written */
   locked: boolean;
+  listRef: (el: HTMLElement) => void;
   onChoose: (version: OpenVersion) => void;
 }) => (
   <ul
+    ref={props.listRef}
     aria-label={m.history_list()}
     class="max-h-56 divide-y divide-border overflow-y-auto rounded-xl border border-border"
   >
@@ -115,7 +117,7 @@ const VersionRows = (props: {
             type="button"
             aria-pressed={props.selected === version ? "true" : "false"}
             disabled={props.locked}
-            class="group flex min-h-11 w-full items-center gap-2 px-4 py-2 text-left text-sm hover:bg-accent aria-pressed:bg-accent aria-pressed:font-medium"
+            class="group flex min-h-11 w-full items-center gap-2 px-4 py-2 text-left text-sm enabled:hover:bg-accent aria-pressed:bg-accent aria-pressed:font-medium disabled:opacity-60"
             onClick={() => props.onChoose(version)}
           >
             <Row version={version} personName={props.personName} />
@@ -150,20 +152,29 @@ const Notes = (props: { withoutKey: number }) => (
 const createHistoryState = (
   entry: ShownEntry,
   deps: HistoryDeps,
-  onRestored: (v: OpenVersion) => void,
+  /** `late`: the dialog was closed meanwhile, and what it was to close is no longer this one's */
+  onRestored: (v: OpenVersion, late: boolean) => void,
   onLate: (error: RestoreError) => void,
 ) => {
   const [loaded, setLoaded] = createSignal<Loaded>({ state: "loading" });
   const [chosen, setChosen] = createSignal<number>();
   const [busy, setBusy] = createSignal(false);
   const [error, setError] = createSignal<RestoreError>();
-  /** `quiet`: refresh the list without the loading note, as after a restore that found it out of date */
   let latest = 0;
   let closed = false;
   onCleanup(() => {
     closed = true;
   });
   let errorBox: HTMLElement | undefined;
+  let status: HTMLElement | undefined;
+  let list: HTMLElement | undefined;
+  /** The retry button handed its focus to the status note; with the list there, it goes to the list */
+  const focusList = () => {
+    if (document.activeElement !== status) return;
+    flush();
+    list?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
+  };
+  /** `quiet`: refresh the list without the loading note, as after a restore that found it out of date */
   const load = (quiet = false) => {
     if (!quiet) setLoaded({ state: "loading" });
     const mine = ++latest;
@@ -171,6 +182,7 @@ const createHistoryState = (
       // Only the newest ask counts: an older answer coming late would show an older list
       if (mine !== latest) return;
       setLoaded(answer.ok ? { state: "ready", ...answer.value } : { state: "failed" });
+      if (answer.ok) focusList();
     });
   };
   onSettled(load);
@@ -191,6 +203,13 @@ const createHistoryState = (
     load,
     setErrorBox: (el: HTMLElement) => {
       errorBox = el;
+    },
+    setStatus: (el: HTMLElement) => {
+      status = el;
+    },
+    focusStatus: () => status?.focus(),
+    setList: (el: HTMLElement) => {
+      list = el;
     },
     /** The error of a restore as the write's own kinds know it; "changed" has a text of its own */
     saveError: () => {
@@ -220,7 +239,7 @@ const createHistoryState = (
         if (done.error === "changed") load(true);
         return;
       }
-      onRestored(version);
+      onRestored(version, closed);
     },
   };
 };
@@ -228,12 +247,11 @@ type HistoryState = ReturnType<typeof createHistoryState>;
 
 /** What the dialog says while the list is not there: loading (announced), or why it failed, with a way to try again */
 const Waiting = (props: { state: HistoryState }) => {
-  let status: HTMLDivElement | undefined;
   return (
     <>
       {/* Always there, so the text it gets is announced; empty it is only for a screen reader. It takes the focus the retry button had */}
       <div
-        ref={status}
+        ref={props.state.setStatus}
         role="status"
         tabindex="-1"
         class="text-[13px] text-muted-foreground outline-none empty:sr-only"
@@ -248,7 +266,7 @@ const Waiting = (props: { state: HistoryState }) => {
           <Button
             onClick={() => {
               props.state.load();
-              status?.focus();
+              props.state.focusStatus();
             }}
           >
             {m.history_retry()}
@@ -277,6 +295,7 @@ const Body = (props: {
             selected={props.state.selected()}
             personName={props.deps.personName}
             locked={props.state.busy()}
+            listRef={props.state.setList}
             onChoose={props.state.choose}
           />
           <Show when={props.state.selected()} keyed>
@@ -320,12 +339,16 @@ const HistoryDialog = (props: {
   const state = createHistoryState(
     props.entry,
     props.deps,
-    (version) => {
+    (version, late) => {
       props.toasts.show(restoredText(version.storedAt), "success");
-      props.onClose();
+      // Closed meanwhile: another dialog may be open under the same signal by now
+      if (!late) props.onClose();
     },
     (error) =>
-      props.toasts.show(error === "changed" ? m.history_changed() : saveErrorText(error), "danger"),
+      props.toasts.show(
+        error === "changed" ? m.history_changed_late() : saveErrorText(error),
+        "danger",
+      ),
   );
   return (
     <Dialog

@@ -82,17 +82,22 @@ describe("entry records", () => {
   it("tells the time it stored each version at, for the history of an entry (#194)", async () => {
     const setup = await withVault();
     const first = recordBy(jonas, 1);
-    await put(setup, "t-jonas", wire(first));
-    await put(setup, "t-anna", wire(recordBy(anna, 2, withField(bank, "password", "Neu-2027!"))));
     const versions = `/api/vaults/${vaultId}/entries/${encodeBytes(entryId)}/versions`;
-    const listed = (await (await setup.request(versions, "t-max")).json()) as {
-      version: number;
-      storedAt: number;
-    }[];
+    type Listed = { version: number; storedAt: number }[];
+    const list = async () => (await (await setup.request(versions, "t-max")).json()) as Listed;
+    await put(setup, "t-jonas", wire(first));
+    const [early] = await list();
+    await put(setup, "t-anna", wire(recordBy(anna, 2, withField(bank, "password", "Neu-2027!"))));
+    const listed = await list();
     expect(listed.map((v) => v.version)).toEqual([1, 2]);
     const [at1, at2] = listed.map((v) => v.storedAt) as [number, number];
-    expect(at1).toBeGreaterThan(1_700_000_000_000);
+    // The stand-in's clock starts at 1_800_000_000_000 and ticks at every ask: the time of a write
+    // is the one it was stored at, and reading the list again does not make it the time of the read
+    expect(at1).toBe(early?.storedAt ?? 0);
+    expect(at1).toBeGreaterThanOrEqual(1_800_000_000_000);
+    expect(at1).toBeLessThan(1_800_000_000_100);
     expect(at2).toBeGreaterThan(at1);
+    expect(at2).toBeLessThan(1_800_000_000_100);
     // The record itself is as it was signed: the time is beside it, never part of it
     expect(EntryRecord.parse(listed[0])).toEqual(first);
   });

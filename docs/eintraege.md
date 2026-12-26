@@ -175,8 +175,8 @@ entry as soon as they hear of the change. A restore counts toward the
 Attached files stay as the entry has them now, and an entry in the trash stays there.
 
 A secret that someone who has since left the vault could read comes back marked under
-[To change](#zum-andern) for that person again, also when the version was written after the key
-change. Before it writes, the device asks the server for the version once more and checks it again. If
+[To change](#zum-andern) for that person again, also for a version that the exit itself re-sealed under
+the new key, as that version carries the marks of those who read the same values before. Before it writes, the device asks the server for the version once more and checks it again. If
 the server now holds another record under that version than the one you looked at, nothing is written
 and the history says so.
 

@@ -218,6 +218,33 @@ describe("markedForExits: the marks of the version itself", () => {
     expect([...(marked.toChange?.[0]?.fields ?? [])].sort()).toEqual(["password", "pin"]);
   });
 
+  it("keeps the marks of several people, from both sources", () => {
+    const pin = { id: "pin", name: "PIN", value: "1111", kind: "secret" as const };
+    const withPin = (content: EntryContent): EntryContent => ({
+      ...content,
+      fields: [...content.fields, pin],
+    });
+    // Anna's mark is the version's own; Bob's comes from the exit of the epoch; Carla's is the
+    // version's own as well: all three must be there after the restore
+    const old = withPin({
+      ...secretContent(),
+      toChange: [
+        { account: "anna", at: 5, fields: ["password"] },
+        { account: "carla", at: 6, fields: ["pin"] },
+      ],
+    });
+    const written = restoredContent(withPin(withField(bank, "password", "Neu-2027!")), old, 9);
+    const marked = markedForExits(written, version(old, 4), [
+      { account: "bob", at: 7, epochs: [4] },
+      { account: "anna", at: 8, epochs: [4] },
+    ]);
+    const by = (account: string) => marked.toChange?.find((m) => m.account === account);
+    expect(marked.toChange).toHaveLength(3);
+    expect(by("anna")?.at).toBe(5);
+    expect(by("bob")?.at).toBe(7);
+    expect([...(by("carla")?.fields ?? [])]).toEqual(["pin"]);
+  });
+
   it("keeps one mark for one person from both sources, with the earlier time", () => {
     const old = secretContent([mark]);
     const exposures = [{ account: "anna", at: 7, epochs: [4] }];
@@ -245,6 +272,7 @@ describe("restoreVersion: the version shown is the one written", () => {
       writeEntry,
       current: () => ({ vault: { role: "edit" } }) as VaultState,
       serverNow: () => ({ ctx, server: server(records()) }),
+      lockedSince: () => () => false,
     }).restoreVersion;
     return { writeEntry, restore };
   };
@@ -266,5 +294,30 @@ describe("restoreVersion: the version shown is the one written", () => {
     const { writeEntry, restore } = setup(() => [other]);
     expect(await restore("v", entryText, 1, seal)).toEqual({ ok: false, error: "changed" });
     expect(writeEntry).not.toHaveBeenCalled();
+  });
+});
+
+describe("history: a lock while the server answers", () => {
+  it("shows nothing of what the server sent once the account is locked", async () => {
+    const one = sealed(1);
+    let locked = false;
+    const versions = entryVersions({
+      writeEntry: vi.fn() as never,
+      current: () => ({ vault: { role: "edit" } }) as VaultState,
+      serverNow: () => ({
+        ctx,
+        server: {
+          history: async () => {
+            locked = true;
+            return [stored(one)];
+          },
+        } as never,
+      }),
+      lockedSince: () => () => locked,
+    });
+    expect(await versions.history("v", encodeBytes(entryId))).toEqual({
+      ok: false,
+      error: "locked",
+    });
   });
 });

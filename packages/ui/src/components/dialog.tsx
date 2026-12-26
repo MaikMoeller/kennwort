@@ -86,8 +86,8 @@ const Header = (props: DialogProps & { id: string }) => (
         <Icon icon={TriangleAlert} size={18} />
       </span>
     </Show>
-    <div class="grid flex-1 gap-1.5 pt-0.5">
-      <h2 id={`${props.id}-title`} class="text-base leading-none font-semibold">
+    <div class="grid min-w-0 flex-1 gap-1.5 pt-0.5">
+      <h2 id={`${props.id}-title`} class="text-base leading-none font-semibold wrap-anywhere">
         {props.title}
       </h2>
       <Show when={props.description}>

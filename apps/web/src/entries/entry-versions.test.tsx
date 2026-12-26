@@ -1,5 +1,5 @@
 import { type ShownEntry, shown } from "@kennwort/client/entries/entries.ts";
-import type { EntryContent } from "@kennwort/core";
+import { type EntryContent, EXPIRES_FIELD } from "@kennwort/core";
 import { createToasts, setLocale } from "@kennwort/ui";
 import { render } from "@solidjs/web";
 import { flush } from "solid-js";
@@ -22,6 +22,9 @@ const content = (password: string): EntryContent => ({
     { id: "username", name: "Benutzername", value: "jonas", kind: "text" },
     { id: "password", name: "Passwort", value: password, kind: "secret" },
     { id: "totp", name: "Einmalcode", value: "JBSWY3DPEHPK3PXP", kind: "totp" },
+    { id: "empty", name: "Leeres Feld", value: "", kind: "text" },
+    { id: "note", name: "Notiz", value: "Zeile eins\nZeile zwei", kind: "note" },
+    { id: EXPIRES_FIELD, name: "Läuft ab", value: "2027-03-01", kind: "text" },
   ],
   tags: [],
   favorite: false,
@@ -114,6 +117,35 @@ describe("„Verlauf …“", () => {
     expect(rows[1]?.textContent).toContain("Jemand aus der Firma");
     expect(rows[1]?.textContent).not.toContain("aktuell");
     expect(s.text()).toContain("nicht signiert");
+  });
+
+  it("names each version by the server's time, in the list and for a screen reader", async () => {
+    const s = setup(undefined);
+    s.open();
+    await s.settle();
+    const day = (at: number) =>
+      new Intl.DateTimeFormat("de", { dateStyle: "medium", timeStyle: "short" }).format(at);
+    const rows = [...document.querySelectorAll('ul[aria-label="Stände"] button')];
+    expect(rows[0]?.textContent).toContain(day(DAY));
+    expect(rows[1]?.textContent).toContain(day(DAY - 86_400_000));
+    expect(rows[1]?.textContent).not.toContain(day(DAY));
+    expect(document.querySelector("fieldset legend")?.textContent).toBe(
+      `Inhalt des Stands vom ${day(DAY)}`,
+    );
+  });
+
+  it("shows the fields as the entry does: no empty one, the day of an expiry, a note whole", async () => {
+    const s = setup(undefined);
+    s.open();
+    await s.settle();
+    expect(s.text()).not.toContain("Leeres Feld");
+    expect(s.text()).toContain("Läuft ab");
+    expect(s.text()).not.toContain("2027-03-01");
+    expect(s.text()).toMatch(/1\. März 2027|01\.03\.2027/);
+    const note = [...document.querySelectorAll("fieldset span")].find((el) =>
+      el.textContent?.includes("Zeile eins"),
+    );
+    expect(note?.className).toContain("whitespace-pre-wrap");
   });
 
   it("covers secret fields until they are revealed", async () => {
@@ -239,6 +271,55 @@ describe("„Verlauf …“ after a restore that did not go through", () => {
     ]);
   });
 
+  it("clears the error of one version when another is looked at", async () => {
+    const s = setup(undefined);
+    s.deps.restoreVersion.mockResolvedValueOnce({ ok: false, error: "unreachable" });
+    s.open();
+    await s.settle();
+    await s.click("Jemand aus der Firma");
+    await s.click("Diesen Stand wiederherstellen");
+    expect(document.querySelector('[role="alert"]')).not.toBeNull();
+    await s.click("Anna Weber");
+    expect(document.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it("tells a restore that found the server changed, after the dialog was closed, in its own words", async () => {
+    const s = setup(undefined);
+    let answer: (value: { ok: false; error: "changed" }) => void = () => {};
+    s.deps.restoreVersion.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    s.open();
+    await s.settle();
+    await s.click("Jemand aus der Firma");
+    await s.click("Diesen Stand wiederherstellen");
+    await s.click("Schließen");
+    answer({ ok: false, error: "changed" });
+    await s.settle();
+    const said = s.toasts.toasts().map((toast) => toast.text);
+    // The list was not loaded anew, so the text of the open dialog would be wrong here
+    expect(said).toEqual([expect.stringContaining("nicht wiederhergestellt")]);
+    expect(said[0]).not.toContain("neu geladen");
+  });
+
+  it("does not close the dialog of another entry when a restore ends after its own was closed", async () => {
+    const s = setup(undefined);
+    let finish: (value: { ok: true; value: string }) => void = () => {};
+    s.deps.restoreVersion.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+    s.open();
+    await s.settle();
+    await s.click("Jemand aus der Firma");
+    await s.click("Diesen Stand wiederherstellen");
+    await s.click("Schließen");
+    s.history.start(entry());
+    await s.settle();
+    expect(document.querySelector("dialog")).not.toBeNull();
+    finish({ ok: true, value: "e1" });
+    await s.settle();
+    expect(document.querySelector("dialog")).not.toBeNull();
+    expect(s.toasts.toasts().map((toast) => toast.text)).toEqual([
+      expect.stringContaining("wiederhergestellt"),
+    ]);
+  });
+
   it("does not say a time when the server gave none", async () => {
     const [, old] = versions;
     const s = setup({
@@ -311,6 +392,14 @@ describe("„Verlauf …“ where something is missing", () => {
     expect(document.querySelectorAll('ul[aria-label="Stände"] button')).toHaveLength(2);
   });
 
+  it("says it in the singular for one version it cannot open", async () => {
+    const s = setup({ ok: true, value: { versions: [newest], withoutKey: 1 } });
+    s.open();
+    await s.settle();
+    expect(s.text()).toContain("Ein älterer Stand");
+    expect(s.text()).not.toContain("1 ältere");
+  });
+
   it("says how many versions this device cannot open for want of an old key", async () => {
     const s = setup({ ok: true, value: { versions: [newest], withoutKey: 2 } });
     s.open();
@@ -344,16 +433,20 @@ describe("„Verlauf …“ where something is missing", () => {
     // The same element now says nothing: a screen reader hears what it gets, not a new element
     expect(document.querySelector('[role="status"]')).toBe(status);
     expect(status?.textContent).toBe("");
-    s.deps.history.mockResolvedValueOnce({
-      ok: true,
-      value: { versions: [newest], withoutKey: 0 },
-    });
+    let answer: (value: Awaited<ReturnType<HistoryDeps["history"]>>) => void = () => {};
+    s.deps.history.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
     await s.click("Noch einmal versuchen");
     // The button is gone: the focus moves to the note that says it loads, not to nowhere
     expect(document.activeElement).toBe(status);
     expect(s.deps.history).toHaveBeenCalledTimes(2);
+    answer({ ok: true, value: { versions: [newest], withoutKey: 0 } });
+    await s.settle();
     expect(document.querySelector('[role="alert"]')).toBeNull();
     expect(s.text()).toContain("Anna Weber");
+    // The note is empty again and cannot keep the focus: it goes to the version looked at
+    expect(document.activeElement).toBe(
+      document.querySelector('ul[aria-label="Stände"] [aria-pressed="true"]'),
+    );
   });
 
   it("shows a version whose time the server did not give without one", async () => {
