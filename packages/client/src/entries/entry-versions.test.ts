@@ -1,6 +1,7 @@
 import {
   type EntryContent,
   encodeBytes,
+  idKey,
   type StoredVersion,
   type SyncServer,
   sealRecord,
@@ -169,10 +170,12 @@ describe("openVersions: what a server may make up", () => {
     expect(shown.withoutKey).toBe(0);
   });
 
-  it("names each signed record by its own seal, so two under one number differ", () => {
-    const a = openVersions(ctx, entryId, [stored(sealed(1))]).versions[0];
-    const b = openVersions(ctx, entryId, [stored(sealed(1))]).versions[0];
-    expect(a?.seal).not.toBe("");
+  it("names each signed record by its signature, so two under one number differ", () => {
+    const one = sealed(1);
+    const other = sealed(1);
+    const a = openVersions(ctx, entryId, [stored(one)]).versions[0];
+    const b = openVersions(ctx, entryId, [stored(other)]).versions[0];
+    expect(a?.seal).toBe(idKey(one.signature));
     expect(a?.seal).not.toBe(b?.seal);
   });
 });
@@ -199,7 +202,7 @@ describe("markedForExits: the marks of the version itself", () => {
     expect(markedForExits(written, version(old, 4), []).toChange).toBeUndefined();
   });
 
-  it("grows the mark of one person once, from both the epoch and the old mark", () => {
+  it("keeps one mark for one person from both sources, with the earlier time", () => {
     const old = secretContent([mark]);
     const exposures = [{ account: "anna", at: 7, epochs: [4] }];
     const marked = markedForExits(
@@ -207,7 +210,13 @@ describe("markedForExits: the marks of the version itself", () => {
       version(old, 4),
       exposures,
     );
-    expect(marked.toChange?.map((m) => [m.account, m.fields])).toEqual([["anna", ["password"]]]);
+    expect(marked.toChange).toEqual([{ account: "anna", at: 5, fields: ["password"] }]);
+    const later = markedForExits(
+      restoredContent(withField(bank, "password", "x"), old, 9),
+      version(old, 4),
+      [{ account: "anna", at: 3, epochs: [4] }],
+    );
+    expect(later.toChange?.[0]?.at).toBe(3);
   });
 });
 

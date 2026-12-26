@@ -159,7 +159,8 @@ dots until you reveal them. Everyone who can read the vault may look at the hist
 
 The person is the one whose signature the version carries; your device checks that signature, the
 vault and the place of the version as it does for any entry (see
-[What your device checks](#was-dein-gerat-pruft)), and a version that fails is not listed. The time is
+[What your device checks](#was-dein-gerat-pruft)), and a version that fails is not listed. That includes a version
+written by someone who may no longer edit the vault, as such a version would be refused at a sync too. The time is
 different: it is the time at which the server stored the version, nobody signed it, so Kennwort shows it
 as the server's statement and never decides anything by it. If an older version was written before a
 key change and this device no longer has that key, the history says how many such versions it cannot

@@ -61,6 +61,7 @@ describe("restoring a version someone who left could read", () => {
     // Version 2 is the rotation's: the password Anna read, sealed under the key she never held
     const original = password(sparkasseLogin);
     expect(shown()?.content.toChange?.map((m) => m.account)).toEqual([anna]);
+    const exitAt = shown()?.content.toChange?.[0]?.at;
     const changed = {
       ...sparkasseLogin,
       fields: sparkasseLogin.fields.map((f) =>
@@ -78,10 +79,12 @@ describe("restoring a version someone who left could read", () => {
       value: w.entryIdText,
     });
     flush();
-    // Anna read this password before she left: it is hers again, whichever key sealed the version
+    // Anna read this password before she left: it is hers again, whichever key sealed the version,
+    // and the mark keeps the time of her exit
     expect(password(shown()?.content ?? changed)).toBe(original);
+    expect(exitAt).toEqual(expect.any(Number));
     expect(shown()?.content.toChange).toEqual([
-      { account: anna, at: expect.any(Number), fields: ["password"] },
+      { account: anna, at: exitAt, fields: ["password"] },
     ]);
   });
 });

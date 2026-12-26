@@ -47,7 +47,10 @@ const signed = ([status, body]: Awaited<ReturnType<typeof call>>) => [
   status,
   Array.isArray(body)
     ? body.map(({ storedAt, ...record }) => {
-        expect(["number", "undefined"]).toContain(typeof storedAt);
+        // Where the server gives a time it is a whole number of milliseconds, never a fraction or below zero
+        expect(storedAt === undefined || (Number.isSafeInteger(storedAt) && storedAt >= 0)).toBe(
+          true,
+        );
         return record;
       })
     : body,

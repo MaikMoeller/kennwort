@@ -24,6 +24,7 @@ import {
   type SyncContext,
   type SyncServer,
   secretFieldIds,
+  TimeWire,
   withMarks,
 } from "@kennwort/core";
 import { historyAfter } from "./entry-history.ts";
@@ -44,12 +45,11 @@ export type OpenVersion = {
 /** The versions the device can open, newest first, and how many it cannot for want of an old key */
 export type EntryVersions = { versions: OpenVersion[]; withoutKey: number };
 
-/** The latest time a `Date` can show; a server's time beyond it, or no whole number, is not shown */
-const LATEST = 8_640_000_000_000_000;
-const timeOf = (storedAt: number | undefined) =>
-  storedAt !== undefined && Number.isSafeInteger(storedAt) && storedAt >= 0 && storedAt <= LATEST
-    ? storedAt
-    : undefined;
+/** The server's time as the wire allows it (a whole number a `Date` can show); any other is not shown */
+const timeOf = (storedAt: number | undefined) => {
+  const time = TimeWire.safeParse(storedAt);
+  return time.success ? time.data : undefined;
+};
 
 /**
  * The versions of one entry that open under this context. The ID of the entry and the vault are
@@ -94,8 +94,9 @@ export const openVersions = (
 /**
  * The entry as a restore writes it: everything of the old version except the attached files, which
  * stay as the entry has them (a file the entry dropped since may be gone from the server). The
- * history of earlier passwords stays and gains what the restore replaces; the trash and the change
- * marks are the entry's now, never the old version's.
+ * history of earlier passwords stays and gains what the restore replaces; the trash is the entry's
+ * now, never the old version's. The old version's change marks are not taken over here: they are
+ * made anew by `markedForExits`, for the secrets that still hold the value they had.
  */
 export const restoredContent = (
   current: EntryContent,
@@ -127,7 +128,13 @@ const withMarksOf = (content: EntryContent, old: EntryContent): EntryContent =>
       marked,
       own
         ? marks.map((m) =>
-            m === own ? { ...m, fields: [...new Set([...m.fields, ...fields])] } : m,
+            m === own
+              ? {
+                  ...m,
+                  at: Math.min(m.at, mark.at),
+                  fields: [...new Set([...m.fields, ...fields])],
+                }
+              : m,
           )
         : [...marks, { ...mark, fields }],
     );
@@ -163,7 +170,10 @@ type Deps = {
 };
 export type HistoryError = "locked" | "unreachable";
 type Listed = { ok: true; value: EntryVersions } | { ok: false; error: HistoryError };
-/** "changed": the server now has another record under the version shown (a version's number is not its identity) */
+/**
+ * "changed": what was shown is not what could be written: the server holds another record under that
+ * version (a number is not an identity), or the entry moved on since, so nothing was written
+ */
 type Restored = { ok: true; value: string } | { ok: false; error: SaveError | "changed" };
 
 export const entryVersions = ({ writeEntry, current, serverNow }: Deps) => {
@@ -205,33 +215,41 @@ export const entryVersions = ({ writeEntry, current, serverNow }: Deps) => {
       const chosen = listed.value.versions.find((v) => v.version === version);
       if (!chosen) return { ok: false, error: "not-saved" };
       if (chosen.seal !== seal) return { ok: false, error: "changed" };
-      const queued = { any: false };
+      const open = serverNow(state);
+      if (!open) return { ok: false, error: "locked" };
       const now = Math.floor(Date.now() / 1000);
-      const exposures = serverNow(state)?.ctx.exposures ?? [];
+      const queued: { base?: number; fields?: EntryContent["fields"] } = {};
       const saved = await writeEntry(vaultIdText, entryId.data, (device: Device) => {
         const known = device.known.get(idKey(entryId.data));
         if (!known || known.gone) return device;
-        queued.any = true;
-        const edited = edit(
-          device,
-          entryId.data,
-          restoredContent(known.content, chosen.content, now),
-        );
-        // After the edit: it keeps only the marks of the values the entry had before
+        const restored = restoredContent(known.content, chosen.content, now);
+        queued.base = known.version;
+        queued.fields = restored.fields;
+        const edited = edit(device, entryId.data, restored);
+        // After the edit: it keeps only the marks of the values the entry had before. And exact:
+        // written onto the version this device knows and onto no other, never merged with a newer one
+        // (a merge could drop the marks made here); if the entry moved on, nothing is written
         return {
           ...edited,
           queue: edited.queue.map((op) =>
             idKey(op.entryId) === idKey(entryId.data)
-              ? { ...op, content: markedForExits(op.content, chosen, exposures) }
+              ? {
+                  ...op,
+                  exact: true as const,
+                  content: markedForExits(op.content, chosen, open.ctx.exposures ?? []),
+                }
               : op,
           ),
         };
       });
       if (!saved.ok) return saved;
       const known = saved.value.known.get(idKey(entryId.data));
-      return queued.any && known && !known.gone
-        ? { ok: true, value: entryIdText }
-        : { ok: false, error: "gone" };
+      if (queued.base === undefined || !known || known.gone) return { ok: false, error: "gone" };
+      // Written, and as the next version of the one it was made for: else the entry moved on first
+      const written =
+        known.version === queued.base + 1 &&
+        JSON.stringify(known.content.fields) === JSON.stringify(queued.fields);
+      return written ? { ok: true, value: entryIdText } : { ok: false, error: "changed" };
     },
   };
 };

@@ -95,6 +95,7 @@ export {
   type StoredVersion,
   sealRecord,
   sealTombstone,
+  TimeWire,
   type VaultKeyring,
   VersionsWire,
 } from "./record.ts";

@@ -81,11 +81,23 @@ const rowText = (version: OpenVersion, personName: HistoryDeps["personName"]) =>
     name: personName(version.author) ?? m.share_unnamed(),
   });
 
+/** One row's text, whole as the `title` where the line is cut short */
+const Row = (props: { version: OpenVersion; personName: HistoryDeps["personName"] }) => {
+  const text = () => rowText(props.version, props.personName);
+  return (
+    <span class="min-w-0 flex-1 truncate" title={text()}>
+      {text()}
+    </span>
+  );
+};
+
 /** The versions as a list of buttons, one pressed; „aktuell“ marks the newest */
 const VersionRows = (props: {
   versions: OpenVersion[];
   selected: OpenVersion | undefined;
   personName: HistoryDeps["personName"];
+  /** While a restore is written, the version looked at stays the one that is written */
+  locked: boolean;
   onChoose: (version: OpenVersion) => void;
 }) => (
   <ul
@@ -98,12 +110,11 @@ const VersionRows = (props: {
           <button
             type="button"
             aria-pressed={props.selected === version ? "true" : "false"}
+            disabled={props.locked}
             class="group flex min-h-11 w-full items-center gap-2 px-4 py-2 text-left text-sm hover:bg-accent aria-pressed:bg-accent aria-pressed:font-medium"
             onClick={() => props.onChoose(version)}
           >
-            <span class="min-w-0 flex-1 truncate" title={rowText(version, props.personName)}>
-              {rowText(version, props.personName)}
-            </span>
+            <Row version={version} personName={props.personName} />
             <Show when={version === props.versions[0]}>
               {/* On the accent background of the pressed row the muted text is too pale (DESIGN.md) */}
               <span class="shrink-0 text-xs text-muted-foreground group-hover:text-foreground group-aria-pressed:text-foreground">
@@ -141,8 +152,9 @@ const createHistoryState = (
   const [chosen, setChosen] = createSignal<number>();
   const [busy, setBusy] = createSignal(false);
   const [error, setError] = createSignal<RestoreError>();
-  const load = () => {
-    setLoaded({ state: "loading" });
+  /** `quiet`: refresh the list without the loading note, as after a restore that found it out of date */
+  const load = (quiet = false) => {
+    if (!quiet) setLoaded({ state: "loading" });
     void deps.history(entry.vault, entry.id).then((answer) => {
       setLoaded(answer.ok ? { state: "ready", ...answer.value } : { state: "failed" });
     });
@@ -163,6 +175,11 @@ const createHistoryState = (
     busy,
     error,
     load,
+    /** The error of a restore as the write's own kinds know it; "changed" has a text of its own */
+    saveError: () => {
+      const failed = error();
+      return failed === "changed" ? undefined : failed;
+    },
     /** Only an earlier version is written again, and only where this account may write */
     canRestore: () => entry.editable !== false && selected() !== ready()?.versions[0],
     choose: (version: OpenVersion) => {
@@ -172,9 +189,16 @@ const createHistoryState = (
     restore: async (version: OpenVersion) => {
       setBusy(true);
       setError(undefined);
-      const done = await deps.restoreVersion(entry.vault, entry.id, version.version, version.seal);
+      const done = await deps
+        .restoreVersion(entry.vault, entry.id, version.version, version.seal)
+        .catch((): { ok: false; error: RestoreError } => ({ ok: false, error: "unreachable" }));
       setBusy(false);
-      if (!done.ok) return setError(done.error);
+      if (!done.ok) {
+        setError(done.error);
+        // Not the list that was shown any more: show what the server has now
+        if (done.error === "changed") load(true);
+        return;
+      }
       onRestored(version);
     },
   };
@@ -182,22 +206,37 @@ const createHistoryState = (
 type HistoryState = ReturnType<typeof createHistoryState>;
 
 /** What the dialog says while the list is not there: loading (announced), or why it failed, with a way to try again */
-const Waiting = (props: { state: HistoryState }) => (
-  <>
-    {/* Always there, so the text it gets is announced; empty it takes no room */}
-    <div role="status" class="text-[13px] text-muted-foreground empty:hidden">
-      <Show when={props.state.loaded().state === "loading"}>{m.history_loading()}</Show>
-    </div>
-    <Show when={props.state.loaded().state === "failed"}>
-      <div class="grid justify-items-start gap-2">
-        <p role="alert" class="rounded-lg border border-danger px-3 py-2 text-[13px] text-danger">
-          {m.history_failed()}
-        </p>
-        <Button onClick={props.state.load}>{m.history_retry()}</Button>
+const Waiting = (props: { state: HistoryState }) => {
+  let status: HTMLDivElement | undefined;
+  return (
+    <>
+      {/* Always there, so the text it gets is announced; empty it is only for a screen reader. It takes the focus the retry button had */}
+      <div
+        ref={status}
+        role="status"
+        tabindex="-1"
+        class="text-[13px] text-muted-foreground outline-none empty:sr-only"
+      >
+        <Show when={props.state.loaded().state === "loading"}>{m.history_loading()}</Show>
       </div>
-    </Show>
-  </>
-);
+      <Show when={props.state.loaded().state === "failed"}>
+        <div class="grid justify-items-start gap-2">
+          <p role="alert" class="rounded-lg border border-danger px-3 py-2 text-[13px] text-danger">
+            {m.history_failed()}
+          </p>
+          <Button
+            onClick={() => {
+              props.state.load();
+              status?.focus();
+            }}
+          >
+            {m.history_retry()}
+          </Button>
+        </div>
+      </Show>
+    </>
+  );
+};
 
 const Body = (props: {
   entry: ShownEntry;
@@ -216,6 +255,7 @@ const Body = (props: {
             versions={list().versions}
             selected={props.state.selected()}
             personName={props.deps.personName}
+            locked={props.state.busy()}
             onChoose={props.state.choose}
           />
           <Show when={props.state.selected()} keyed>
@@ -226,12 +266,12 @@ const Body = (props: {
           </Show>
         </Show>
         <Notes withoutKey={list().withoutKey} />
-        <ErrorNote
-          error={
-            props.state.error() === "changed" ? "not-saved" : (props.state.error() as SaveError)
-          }
-          text={props.state.error() === "changed" ? m.history_changed() : undefined}
-        />
+        <ErrorNote error={props.state.saveError()} />
+        <Show when={props.state.error() === "changed"}>
+          <p role="alert" class="rounded-lg border border-danger px-3 py-2 text-[13px] text-danger">
+            {m.history_changed()}
+          </p>
+        </Show>
       </div>
     )}
   </Show>

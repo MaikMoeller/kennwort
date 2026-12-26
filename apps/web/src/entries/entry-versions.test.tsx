@@ -127,6 +127,19 @@ describe("„Verlauf …“", () => {
     expect(s.text()).toContain("Rohr-Ventil-2026!");
   });
 
+  it("offers a reader the versions but no restore", async () => {
+    const s = setup(undefined, "read");
+    s.open();
+    await s.settle();
+    await s.click("Jemand aus der Firma");
+    expect(s.text()).toContain("Passwort aufdecken");
+    expect(s.button("Diesen Stand wiederherstellen")).toBeUndefined();
+    expect(s.text()).not.toContain("Nichts wird überschrieben");
+    expect(s.deps.restoreVersion).not.toHaveBeenCalled();
+  });
+});
+
+describe("„Verlauf …“ restoring a version", () => {
   it("restores an earlier version after a click, tells so and closes", async () => {
     const s = setup(undefined);
     s.open();
@@ -163,6 +176,9 @@ describe("„Verlauf …“", () => {
     await s.click("Diesen Stand wiederherstellen");
     expect(document.querySelector('[role="alert"]')?.textContent).toContain("geändert");
     expect(document.querySelector("dialog")).not.toBeNull();
+    // The list is read again, so the next try goes by what the server has now, and stays on screen
+    expect(s.deps.history).toHaveBeenCalledTimes(2);
+    expect(document.querySelectorAll('ul[aria-label="Stände"] button')).toHaveLength(2);
   });
 
   it("names the restore under way and keeps the button off until it is done", async () => {
@@ -174,20 +190,24 @@ describe("„Verlauf …“", () => {
     await s.click("Jemand aus der Firma");
     await s.click("Diesen Stand wiederherstellen");
     expect(s.button("Wird wiederhergestellt")?.hasAttribute("disabled")).toBe(true);
+    // Another row cannot be chosen meanwhile: the button names the state that is being written
+    const rows = [...document.querySelectorAll('ul[aria-label="Stände"] button')];
+    expect(rows.every((row) => row.hasAttribute("disabled"))).toBe(true);
     finish({ ok: true, value: "e1" });
     await s.settle();
     expect(document.querySelector("dialog")).toBeNull();
   });
 
-  it("offers a reader the versions but no restore", async () => {
-    const s = setup(undefined, "read");
+  it("frees the button and says why when the restore call itself fails", async () => {
+    const s = setup(undefined);
+    s.deps.restoreVersion.mockRejectedValueOnce(new Error("network"));
     s.open();
     await s.settle();
     await s.click("Jemand aus der Firma");
-    expect(s.text()).toContain("Passwort aufdecken");
-    expect(s.button("Diesen Stand wiederherstellen")).toBeUndefined();
-    expect(s.text()).not.toContain("Nichts wird überschrieben");
-    expect(s.deps.restoreVersion).not.toHaveBeenCalled();
+    await s.click("Diesen Stand wiederherstellen");
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain("nicht erreichbar");
+    expect(s.button("Diesen Stand wiederherstellen")?.hasAttribute("disabled")).toBe(false);
+    expect(document.querySelector("dialog")).not.toBeNull();
   });
 });
 
@@ -230,6 +250,8 @@ describe("„Verlauf …“ where something is missing", () => {
       value: { versions: [newest], withoutKey: 0 },
     });
     await s.click("Noch einmal versuchen");
+    // The button is gone: the focus moves to the note that says it loads, not to nowhere
+    expect(document.activeElement).toBe(status);
     expect(s.deps.history).toHaveBeenCalledTimes(2);
     expect(document.querySelector('[role="alert"]')).toBeNull();
     expect(s.text()).toContain("Anna Weber");

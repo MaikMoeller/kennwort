@@ -243,6 +243,21 @@ describe("restoring an earlier version", () => {
     expect(w.real.pull().map((r) => r.version)).toEqual([2]);
   });
 
+  it("writes nothing where the entry moved on and this device has not seen it yet", async () => {
+    const w = await buero();
+    const laptop = await w.open();
+    const seal = await sealOf(laptop, w.vault, w.entry, 1);
+    // The phone writes version 3 meanwhile: the laptop still knows version 2, and merging its
+    // restore with version 3 would be a write nobody looked at (and could drop change marks)
+    const third = login("Dritte-2028!", w.second);
+    expect((await w.phone.save(w.vault, third, w.entry)).ok).toBe(true);
+    expect(await laptop.restoreVersion(w.vault, w.entry, 1, seal)).toEqual({
+      ok: false,
+      error: "changed",
+    });
+    expect(w.real.pull().map((r) => r.version)).toEqual([3]);
+  });
+
   it("says gone when the entry is deleted for good between the look and the write", async () => {
     const w = await buero();
     const seal = await sealOf(w.phone, w.vault, w.entry, 1);
