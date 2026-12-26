@@ -3,7 +3,7 @@ title: Entries
 description: >-
   How Kennwort stores logins in vaults: the kinds of entries and custom fields, creating, changing,
   deleting, moving and individually sharing an entry, the expiry date with a reminder, earlier passwords,
-  favorites, tags, search and “To change”, generating passwords and passphrases, what a device checks before it shows
+  the history of an entry with restore, favorites, tags, search and “To change”, generating passwords and passphrases, what a device checks before it shows
   an entry, and what the server sees of it.
 ---
 
@@ -152,7 +152,7 @@ to the earlier values of the entry; of these, Kennwort shows secret fields under
 
 ## History of an entry { #verlauf-eines-eintrags }
 
-If an entry was overwritten by mistake, you can bring back an earlier state. Open the entry, then **⋯**
+If an entry was overwritten by mistake, you can bring back an earlier version. Open the entry, then **⋯**
 and **History …**. The list shows every version your device can open, newest first, with the time and the
 person who saved it. Choose one to look at it: the fields are shown as in the entry, secret fields as
 dots until you reveal them. Everyone who can read the vault may look at the history, including readers.
@@ -166,9 +166,9 @@ as the server's statement and never decides anything by it. If an older version 
 key change and this device does not have that key, the history says how many such versions it cannot
 open.
 
-**Restore this state** is offered to members who may edit the vault, for every version but the newest; a reader is told that they cannot restore.
+**Restore this version** is offered to members who may edit the vault, for every version but the newest; a reader is told that they cannot restore.
 It saves the old content as a new version of the entry: the restore overwrites and deletes no version,
-so the history keeps growing, the state you replaced stays in it, and other devices show the restored
+so the history keeps growing, the version you replaced stays in it, and other devices show the restored
 entry as soon as they hear of the change. A restore counts toward the
 [limit](verwaltung.md#grenzen) on versions per entry like any change.
 [Earlier passwords](#fruhere-passworter) are kept, and the value the restore replaces is added to them.

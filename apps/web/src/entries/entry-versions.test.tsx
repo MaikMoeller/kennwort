@@ -3,7 +3,7 @@ import { type EntryContent, EXPIRES_FIELD } from "@kennwort/core";
 import { createToasts, setLocale } from "@kennwort/ui";
 import { render } from "@solidjs/web";
 import { flush } from "solid-js";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { createHistory, type HistoryDeps } from "./entry-versions.tsx";
 
 // Issue 194: „Verlauf …“ lists the versions with the server's time and the person, shows one with
@@ -119,12 +119,23 @@ describe("„Verlauf …“", () => {
     expect(s.text()).toContain("nicht signiert");
   });
 
-  it("names each version by the server's time, in the list and for a screen reader", async () => {
+  it("names each version by the server's time as the person's own clock shows it", async () => {
+    // A zone far from UTC and from the one of the machine: a time shown in UTC would differ
+    const zone = process.env.TZ;
+    process.env.TZ = "Pacific/Auckland";
+    onTestFinished(() => {
+      if (zone === undefined) delete process.env.TZ;
+      else process.env.TZ = zone;
+    });
     const s = setup(undefined);
     s.open();
     await s.settle();
     const day = (at: number) =>
-      new Intl.DateTimeFormat("de", { dateStyle: "medium", timeStyle: "short" }).format(at);
+      new Intl.DateTimeFormat("de", {
+        dateStyle: "medium",
+        timeStyle: "short",
+        timeZone: "Pacific/Auckland",
+      }).format(at);
     const rows = [...document.querySelectorAll('ul[aria-label="Stände"] button')];
     expect(rows[0]?.textContent).toContain(day(DAY));
     expect(rows[1]?.textContent).toContain(day(DAY - 86_400_000));
@@ -141,7 +152,7 @@ describe("„Verlauf …“", () => {
     expect(s.text()).not.toContain("Leeres Feld");
     expect(s.text()).toContain("Läuft ab");
     expect(s.text()).not.toContain("2027-03-01");
-    expect(s.text()).toMatch(/1\. März 2027|01\.03\.2027/);
+    expect(s.text()).toContain("01.03.2027");
     const note = [...document.querySelectorAll("fieldset span")].find((el) =>
       el.textContent?.includes("Zeile eins"),
     );
@@ -447,6 +458,15 @@ describe("„Verlauf …“ where something is missing", () => {
     expect(document.activeElement).toBe(
       document.querySelector('ul[aria-label="Stände"] [aria-pressed="true"]'),
     );
+  });
+
+  it("puts the focus on the note that there is nothing to show, when a retry finds an empty list", async () => {
+    const s = setup({ ok: false, error: "unreachable" });
+    s.open();
+    await s.settle();
+    s.deps.history.mockResolvedValueOnce({ ok: true, value: { versions: [], withoutKey: 0 } });
+    await s.click("Noch einmal versuchen");
+    expect(document.activeElement?.textContent).toContain("Kein Stand dieses Eintrags");
   });
 
   it("shows a version whose time the server did not give without one", async () => {

@@ -87,11 +87,11 @@ const Header = (props: DialogProps & { id: string }) => (
       </span>
     </Show>
     <div class="grid min-w-0 flex-1 gap-1.5 pt-0.5">
-      <h2 id={`${props.id}-title`} class="text-base leading-none font-semibold wrap-anywhere">
+      <h2 id={`${props.id}-title`} class="text-base leading-snug font-semibold wrap-anywhere">
         {props.title}
       </h2>
       <Show when={props.description}>
-        <p id={`${props.id}-description`} class="text-[13px] text-muted-foreground">
+        <p id={`${props.id}-description`} class="text-[13px] text-muted-foreground wrap-anywhere">
           {props.description}
         </p>
       </Show>

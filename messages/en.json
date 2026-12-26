@@ -1580,7 +1580,7 @@
   "history_failed": "The history could not be loaded. It comes from the server and is not there offline.",
   "history_retry": "Try again",
   "history_restoring": "Restoring …",
-  "history_changed": "The server has changed meanwhile: another record is stored under this number, or the entry has a newer version. Nothing was written; the list is loaded anew, please check it once more.",
+  "history_changed": "The entry has changed on the server meanwhile. Nothing was written; the list is loaded anew, please check it once more.",
   "history_changed_late": "The version was not restored: the server has changed meanwhile. Nothing was written; open the history again.",
   "history_empty": "No version of this entry could be checked.",
   "history_list": "Versions",

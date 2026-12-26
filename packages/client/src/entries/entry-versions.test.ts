@@ -321,3 +321,53 @@ describe("history: a lock while the server answers", () => {
     });
   });
 });
+
+describe("history and restore: what the server and the vault do meanwhile", () => {
+  const entryText = encodeBytes(entryId);
+  const make = (
+    server: unknown,
+    current: () => VaultState | undefined = () => ({ vault: { role: "edit" } }) as VaultState,
+  ) =>
+    entryVersions({
+      writeEntry: vi.fn(async () => ({ ok: false, error: "unreachable" }) as never),
+      current,
+      serverNow: () => ({ ctx, server: server as SyncServer }),
+      lockedSince: () => () => false,
+    });
+
+  it("says unreachable when the server's answer fails, and where it has no history at all", async () => {
+    const failing = make({ history: async () => Promise.reject(new Error("503")) });
+    expect(await failing.history("v", entryText)).toEqual({ ok: false, error: "unreachable" });
+    const without = make({});
+    expect(await without.history("v", entryText)).toEqual({ ok: false, error: "unreachable" });
+  });
+
+  it("asks for the vault anew after the wait for the server, for the log it writes under", async () => {
+    const one = sealed(1);
+    const before = { vault: { role: "edit" } } as VaultState;
+    const after = { vault: { role: "edit" }, marker: "after" } as unknown as VaultState;
+    let state = before;
+    const seen: VaultState[] = [];
+    const versions = entryVersions({
+      writeEntry: vi.fn(async () => ({ ok: false, error: "unreachable" }) as never),
+      current: () => state,
+      serverNow: (asked) => {
+        seen.push(asked);
+        return {
+          ctx,
+          server: {
+            history: async () => {
+              state = after;
+              return [stored(one)];
+            },
+          } as never,
+        };
+      },
+      lockedSince: () => () => false,
+    });
+    const seal = openVersions(ctx, entryId, [stored(one)]).versions[0]?.seal ?? "";
+    await versions.restoreVersion("v", entryText, 1, seal);
+    // Once before the wait (the history), once after it (the write): the second is the newer vault
+    expect(seen.at(-1)).toBe(after);
+  });
+});

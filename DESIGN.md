@@ -132,7 +132,7 @@ Hauptaktion (nicht `destructive`: es wird eine neue Version, nichts geht verlore
 
 Zustände: Beim Laden steht ein Hinweis in einem dauerhaften `role="status"` (leer nur für Screenreader, `sr-only`);
 schlägt das Laden fehl, steht ein `role="alert"` mit „Noch einmal versuchen“, und der Fokus wandert beim Klick in den
-Statushinweis und, sobald die Liste da ist, auf den gewählten Stand. Ist die Liste leer, sagt ein Satz, dass kein Stand geprüft werden konnte. Beim Wiederherstellen nennt sich
+Statushinweis und, sobald die Liste da ist, auf den gewählten Stand (ist sie leer, auf den Satz, der das sagt). Statushinweis und Fehlerbereich zeigen den Fokus mit dem Ring der anderen Elemente. Ist die Liste leer, sagt ein Satz, dass kein Stand geprüft werden konnte. Beim Wiederherstellen nennt sich
 der Knopf „Wird wiederhergestellt …“ und ist gesperrt, ebenso die Zeilen, damit der gesperrte Knopf zum Stand gehört, der
 geschrieben wird. Ein Fehler steht als `role="alert"` im Dialog, und der Fokus geht dorthin (der Knopf, der ihn hatte, ist gesperrt oder neu gebaut); wurde der Dialog währenddessen geschlossen, kommt der Fehler als Toast (bei einem Erfolg nur der Toast, den Dialog eines anderen Eintrags schließt er nicht); wurde nichts geschrieben, weil unter der Nummer ein
 anderer Datensatz liegt oder der Eintrag inzwischen weiter ist, sagt der Dialog das und lädt die Liste neu. Hat der Server keine Zeit genannt, steht „Zeit unbekannt“ in der Zeile, die Sätze mit der Zeit sagen es ohne sie. Stände, die

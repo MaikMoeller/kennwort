@@ -220,7 +220,9 @@ export const entryVersions = ({ writeEntry, current, serverNow, lockedSince }: D
       const chosen = listed.value.versions.find((v) => v.version === version);
       if (!chosen) return { ok: false, error: "not-saved" };
       if (chosen.seal !== seal) return { ok: false, error: "changed" };
-      const open = serverNow(state);
+      // The vault as it is after the wait for the server: a change of its log (an exit) meanwhile counts
+      const fresh = current(vaultIdText);
+      const open = fresh && serverNow(fresh);
       if (!open) return { ok: false, error: "locked" };
       const now = Math.floor(Date.now() / 1000);
       const queued: { base?: number; fields?: EntryContent["fields"] } = {};

@@ -6,37 +6,17 @@
  * checks of a sync is not in the list (entry-versions.ts in the client).
  */
 import { type ShownEntry, shown } from "@kennwort/client/entries/entries.ts";
-import type { SaveError } from "@kennwort/client/entries/entry-store.ts";
-import type {
-  EntryVersions,
-  HistoryError,
-  OpenVersion,
-} from "@kennwort/client/entries/entry-versions.ts";
+import type { OpenVersion } from "@kennwort/client/entries/entry-versions.ts";
 import { saveErrorText } from "@kennwort/client/entries/save-error-text.ts";
 import { EXPIRES_FIELD } from "@kennwort/core";
 import { Button, Dialog, getLocale, m, type Toasts } from "@kennwort/ui";
-import { createSignal, For, flush, onCleanup, onSettled, Show } from "solid-js";
+import { createSignal, For, Show } from "solid-js";
 import { Field } from "../frame/secret-field.tsx";
 import { ErrorNote } from "./entry-trash.tsx";
+import { createHistoryState, type HistoryDeps, type HistoryState } from "./entry-versions-state.ts";
 import { shownDay } from "./expiry-text.ts";
 
-export type HistoryDeps = {
-  history: (
-    vaultIdText: string,
-    entryIdText: string,
-  ) => Promise<{ ok: true; value: EntryVersions } | { ok: false; error: HistoryError }>;
-  restoreVersion: (
-    vaultIdText: string,
-    entryIdText: string,
-    version: number,
-    seal: string,
-  ) => Promise<{ ok: true; value: string } | { ok: false; error: SaveError | "changed" }>;
-  /** The name the company's member list gives an account, if any */
-  personName: (accountId: Uint8Array) => string | null;
-};
-
-type RestoreError = SaveError | "changed";
-type Loaded = { state: "loading" } | { state: "failed" } | ({ state: "ready" } & EntryVersions);
+export type { HistoryDeps };
 
 const timeText = (storedAt: number | undefined) =>
   storedAt === undefined
@@ -90,7 +70,7 @@ const rowText = (version: OpenVersion, personName: HistoryDeps["personName"]) =>
     name: personName(version.author) ?? m.share_unnamed(),
   });
 
-/** One row's text, wrapped where it is long: on a phone there is no `title`, and who signed is the point */
+/** One row's text, wrapped where it is long: cut short, the person who signed could be lost, and that is the point */
 const Row = (props: { version: OpenVersion; personName: HistoryDeps["personName"] }) => (
   <span class="min-w-0 flex-1 wrap-anywhere">{rowText(props.version, props.personName)}</span>
 );
@@ -148,134 +128,39 @@ const Notes = (props: { withoutKey: number }) => (
   </>
 );
 
-/** The history of one entry as the dialog holds it: the list, the version looked at, a restore under way */
-const createHistoryState = (
-  entry: ShownEntry,
-  deps: HistoryDeps,
-  /** `late`: the dialog was closed meanwhile, and what it was to close is no longer this one's */
-  onRestored: (v: OpenVersion, late: boolean) => void,
-  onLate: (error: RestoreError) => void,
-) => {
-  const [loaded, setLoaded] = createSignal<Loaded>({ state: "loading" });
-  const [chosen, setChosen] = createSignal<number>();
-  const [busy, setBusy] = createSignal(false);
-  const [error, setError] = createSignal<RestoreError>();
-  let latest = 0;
-  let closed = false;
-  onCleanup(() => {
-    closed = true;
-  });
-  let errorBox: HTMLElement | undefined;
-  let status: HTMLElement | undefined;
-  let list: HTMLElement | undefined;
-  /** The retry button handed its focus to the status note; with the list there, it goes to the list */
-  const focusList = () => {
-    if (document.activeElement !== status) return;
-    flush();
-    list?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
-  };
-  /** `quiet`: refresh the list without the loading note, as after a restore that found it out of date */
-  const load = (quiet = false) => {
-    if (!quiet) setLoaded({ state: "loading" });
-    const mine = ++latest;
-    void deps.history(entry.vault, entry.id).then((answer) => {
-      // Only the newest ask counts: an older answer coming late would show an older list
-      if (mine !== latest) return;
-      setLoaded(answer.ok ? { state: "ready", ...answer.value } : { state: "failed" });
-      if (answer.ok) focusList();
-    });
-  };
-  onSettled(load);
-  const ready = () => {
-    const now = loaded();
-    return now.state === "ready" ? now : undefined;
-  };
-  const selected = () => {
-    const versions = ready()?.versions ?? [];
-    return versions.find((v) => v.version === chosen()) ?? versions[0];
-  };
-  return {
-    loaded,
-    ready,
-    selected,
-    busy,
-    error,
-    load,
-    setErrorBox: (el: HTMLElement) => {
-      errorBox = el;
-    },
-    setStatus: (el: HTMLElement) => {
-      status = el;
-    },
-    focusStatus: () => status?.focus(),
-    setList: (el: HTMLElement) => {
-      list = el;
-    },
-    /** The error of a restore as the write's own kinds know it; "changed" has a text of its own */
-    saveError: () => {
-      const failed = error();
-      return failed === "changed" ? undefined : failed;
-    },
-    /** Only an earlier version is written again, and only where this account may write */
-    canRestore: () => entry.editable !== false && selected() !== ready()?.versions[0],
-    choose: (version: OpenVersion) => {
-      setChosen(version.version);
-      setError(undefined);
-    },
-    restore: async (version: OpenVersion) => {
-      setBusy(true);
-      setError(undefined);
-      const done = await deps
-        .restoreVersion(entry.vault, entry.id, version.version, version.seal)
-        .catch((): { ok: false; error: RestoreError } => ({ ok: false, error: "unreachable" }));
-      setBusy(false);
-      if (!done.ok) {
-        // The dialog was closed meanwhile (Esc, ×): nobody would see the error in it
-        if (closed) return onLate(done.error);
-        setError(done.error);
-        // The button that had the focus is off and the rows may be built anew: the focus goes to the error
-        errorBox?.focus();
-        // Not the list that was shown any more: show what the server has now
-        if (done.error === "changed") load(true);
-        return;
-      }
-      onRestored(version, closed);
-    },
-  };
-};
-type HistoryState = ReturnType<typeof createHistoryState>;
+/** A note the focus is put on by code: it shows where it is, as every focusable thing does */
+const FOCUS_NOTE =
+  "rounded-lg outline-none focus-visible:ring-[3px] focus-visible:ring-foreground/25";
 
 /** What the dialog says while the list is not there: loading (announced), or why it failed, with a way to try again */
-const Waiting = (props: { state: HistoryState }) => {
-  return (
-    <>
-      {/* Always there, so the text it gets is announced; empty it is only for a screen reader. It takes the focus the retry button had */}
-      <div
-        ref={props.state.setStatus}
-        role="status"
-        tabindex="-1"
-        class="text-[13px] text-muted-foreground outline-none empty:sr-only"
-      >
-        <Show when={props.state.loaded().state === "loading"}>{m.history_loading()}</Show>
+const Waiting = (props: { state: HistoryState }) => (
+  <>
+    {/* Always there, so the text it gets is announced; empty it is only for a screen reader. It takes the focus the retry button had */}
+    <div
+      ref={props.state.setStatus}
+      role="status"
+      tabindex="-1"
+      class={`text-[13px] text-muted-foreground ${FOCUS_NOTE} empty:sr-only`}
+    >
+      <Show when={props.state.loaded().state === "loading"}>{m.history_loading()}</Show>
+    </div>
+    <Show when={props.state.loaded().state === "failed"}>
+      <div class="grid justify-items-start gap-2">
+        <p role="alert" class="rounded-lg border border-danger px-3 py-2 text-[13px] text-danger">
+          {m.history_failed()}
+        </p>
+        <Button
+          onClick={() => {
+            props.state.load();
+            props.state.focusStatus();
+          }}
+        >
+          {m.history_retry()}
+        </Button>
       </div>
-      <Show when={props.state.loaded().state === "failed"}>
-        <div class="grid justify-items-start gap-2">
-          <p role="alert" class="rounded-lg border border-danger px-3 py-2 text-[13px] text-danger">
-            {m.history_failed()}
-          </p>
-          <Button
-            onClick={() => {
-              props.state.load();
-              props.state.focusStatus();
-            }}
-          >
-            {m.history_retry()}
-          </Button>
-        </div>
-      </Show>
-    </>
-  );
-};
+    </Show>
+  </>
+);
 
 const Body = (props: {
   entry: ShownEntry;
@@ -288,7 +173,15 @@ const Body = (props: {
       <div class="grid gap-4">
         <Show
           when={list().versions.length > 0}
-          fallback={<p class="text-[13px] text-muted-foreground">{m.history_empty()}</p>}
+          fallback={
+            <p
+              ref={props.state.setList}
+              tabindex="-1"
+              class={`text-[13px] text-muted-foreground ${FOCUS_NOTE}`}
+            >
+              {m.history_empty()}
+            </p>
+          }
         >
           <VersionRows
             versions={list().versions}
@@ -313,7 +206,7 @@ const Body = (props: {
         <div
           ref={props.state.setErrorBox}
           tabindex="-1"
-          class="grid gap-2 outline-none empty:sr-only"
+          class={`grid gap-2 ${FOCUS_NOTE} empty:sr-only`}
         >
           <ErrorNote error={props.state.saveError()} />
           <Show when={props.state.error() === "changed"}>
