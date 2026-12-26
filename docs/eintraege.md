@@ -179,8 +179,8 @@ change. Before it writes, the device asks the server for the version once more a
 the server now holds another record under that version than the one you looked at, nothing is written
 and the history says so.
 
-The history needs a connection to the server: without one, the menu item is disabled, and for entries
-[shared with you](#mit-mir-geteilt) it is not shown.
+The history needs a connection to the server: without one the menu item is not shown, and neither is it
+for entries [shared with you](#mit-mir-geteilt).
 
 ## Files { #dateien }
 
