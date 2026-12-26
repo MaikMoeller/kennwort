@@ -163,10 +163,10 @@ vault and the place of the version as it does for any entry (see
 written by someone who may no longer edit the vault, as such a version would be refused at a sync too. The time is
 different: it is the time at which the server stored the version, nobody signed it, so Kennwort shows it
 as the server's statement and never decides anything by it. If an older version was written before a
-key change and this device no longer has that key, the history says how many such versions it cannot
+key change and this device does not have that key, the history says how many such versions it cannot
 open.
 
-**Restore this state** is offered to members who may edit the vault, for every version but the newest.
+**Restore this state** is offered to members who may edit the vault, for every version but the newest; a reader is told that they cannot restore.
 It saves the old content as a new version of the entry: the restore overwrites and deletes no version,
 so the history keeps growing, the state you replaced stays in it, and other devices show the restored
 entry as soon as they hear of the change. A restore counts toward the

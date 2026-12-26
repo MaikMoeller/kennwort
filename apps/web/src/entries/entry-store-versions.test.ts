@@ -210,6 +210,9 @@ describe("restoring an earlier version", () => {
       { fieldId: "password", value: "Rohr-Ventil-2026!", replacedAt: 1_800_000_000 },
       { fieldId: "password", value: "Neu-2027!", replacedAt: expect.any(Number) },
     ]);
+    // In seconds, as the entry's history counts: now, not 0 and not milliseconds
+    const replacedAt = entry?.content.history[1]?.replacedAt ?? 0;
+    expect(Math.abs(replacedAt - Date.now() / 1000)).toBeLessThan(120);
     // The restored version is the old content otherwise: the favorite star of version 2 is gone
     expect(entry?.content.favorite).toBe(false);
   });

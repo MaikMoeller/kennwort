@@ -12,9 +12,10 @@ import type {
   HistoryError,
   OpenVersion,
 } from "@kennwort/client/entries/entry-versions.ts";
+import { saveErrorText } from "@kennwort/client/entries/save-error-text.ts";
 import { EXPIRES_FIELD } from "@kennwort/core";
 import { Button, Dialog, getLocale, m, type Toasts } from "@kennwort/ui";
-import { createSignal, For, onSettled, Show } from "solid-js";
+import { createSignal, For, onCleanup, onSettled, Show } from "solid-js";
 import { Field } from "../frame/secret-field.tsx";
 import { ErrorNote } from "./entry-trash.tsx";
 import { shownDay } from "./expiry-text.ts";
@@ -44,6 +45,16 @@ const timeText = (storedAt: number | undefined) =>
         storedAt,
       );
 
+/** The sentences that name a version by its time say it without one where the server gave none */
+const contentText = (storedAt: number | undefined) =>
+  storedAt === undefined
+    ? m.history_content_untimed()
+    : m.history_content({ time: timeText(storedAt) });
+const restoredText = (storedAt: number | undefined) =>
+  storedAt === undefined
+    ? m.history_restored_untimed()
+    : m.history_restored({ time: timeText(storedAt) });
+
 /** What a version holds, as the entry's detail shows its fields: secrets covered until revealed */
 const Contents = (props: { entry: ShownEntry; version: OpenVersion; toasts: Toasts }) => {
   const fields = () =>
@@ -56,9 +67,7 @@ const Contents = (props: { entry: ShownEntry; version: OpenVersion; toasts: Toas
     }).fields.filter((field) => field.value !== "");
   return (
     <fieldset class="max-h-64 min-w-0 divide-y divide-border overflow-y-auto rounded-xl border border-border">
-      <legend class="sr-only">
-        {m.history_content({ time: timeText(props.version.storedAt) })}
-      </legend>
+      <legend class="sr-only">{contentText(props.version.storedAt)}</legend>
       <p class="px-4 py-2 text-sm font-medium wrap-anywhere">{props.version.content.title}</p>
       <For each={fields()}>
         {(field) => (
@@ -81,15 +90,10 @@ const rowText = (version: OpenVersion, personName: HistoryDeps["personName"]) =>
     name: personName(version.author) ?? m.share_unnamed(),
   });
 
-/** One row's text, whole as the `title` where the line is cut short */
-const Row = (props: { version: OpenVersion; personName: HistoryDeps["personName"] }) => {
-  const text = () => rowText(props.version, props.personName);
-  return (
-    <span class="min-w-0 flex-1 truncate" title={text()}>
-      {text()}
-    </span>
-  );
-};
+/** One row's text, wrapped where it is long: on a phone there is no `title`, and who signed is the point */
+const Row = (props: { version: OpenVersion; personName: HistoryDeps["personName"] }) => (
+  <span class="min-w-0 flex-1 wrap-anywhere">{rowText(props.version, props.personName)}</span>
+);
 
 /** The versions as a list of buttons, one pressed; „aktuell“ marks the newest */
 const VersionRows = (props: {
@@ -147,15 +151,25 @@ const createHistoryState = (
   entry: ShownEntry,
   deps: HistoryDeps,
   onRestored: (v: OpenVersion) => void,
+  onLate: (error: RestoreError) => void,
 ) => {
   const [loaded, setLoaded] = createSignal<Loaded>({ state: "loading" });
   const [chosen, setChosen] = createSignal<number>();
   const [busy, setBusy] = createSignal(false);
   const [error, setError] = createSignal<RestoreError>();
   /** `quiet`: refresh the list without the loading note, as after a restore that found it out of date */
+  let latest = 0;
+  let closed = false;
+  onCleanup(() => {
+    closed = true;
+  });
+  let errorBox: HTMLElement | undefined;
   const load = (quiet = false) => {
     if (!quiet) setLoaded({ state: "loading" });
+    const mine = ++latest;
     void deps.history(entry.vault, entry.id).then((answer) => {
+      // Only the newest ask counts: an older answer coming late would show an older list
+      if (mine !== latest) return;
       setLoaded(answer.ok ? { state: "ready", ...answer.value } : { state: "failed" });
     });
   };
@@ -175,6 +189,9 @@ const createHistoryState = (
     busy,
     error,
     load,
+    setErrorBox: (el: HTMLElement) => {
+      errorBox = el;
+    },
     /** The error of a restore as the write's own kinds know it; "changed" has a text of its own */
     saveError: () => {
       const failed = error();
@@ -194,7 +211,11 @@ const createHistoryState = (
         .catch((): { ok: false; error: RestoreError } => ({ ok: false, error: "unreachable" }));
       setBusy(false);
       if (!done.ok) {
+        // The dialog was closed meanwhile (Esc, ×): nobody would see the error in it
+        if (closed) return onLate(done.error);
         setError(done.error);
+        // The button that had the focus is off and the rows may be built anew: the focus goes to the error
+        errorBox?.focus();
         // Not the list that was shown any more: show what the server has now
         if (done.error === "changed") load(true);
         return;
@@ -264,14 +285,27 @@ const Body = (props: {
           <Show when={props.state.canRestore()}>
             <p class="text-xs text-muted-foreground">{m.history_restore_hint()}</p>
           </Show>
+          <Show when={props.entry.editable === false}>
+            <p class="text-xs text-muted-foreground">{m.history_read_only()}</p>
+          </Show>
         </Show>
         <Notes withoutKey={list().withoutKey} />
-        <ErrorNote error={props.state.saveError()} />
-        <Show when={props.state.error() === "changed"}>
-          <p role="alert" class="rounded-lg border border-danger px-3 py-2 text-[13px] text-danger">
-            {m.history_changed()}
-          </p>
-        </Show>
+        {/* Always there, so the focus can go to it after a failed restore; empty it is only for a screen reader */}
+        <div
+          ref={props.state.setErrorBox}
+          tabindex="-1"
+          class="grid gap-2 outline-none empty:sr-only"
+        >
+          <ErrorNote error={props.state.saveError()} />
+          <Show when={props.state.error() === "changed"}>
+            <p
+              role="alert"
+              class="rounded-lg border border-danger px-3 py-2 text-[13px] text-danger"
+            >
+              {m.history_changed()}
+            </p>
+          </Show>
+        </div>
       </div>
     )}
   </Show>
@@ -283,10 +317,16 @@ const HistoryDialog = (props: {
   toasts: Toasts;
   onClose: () => void;
 }) => {
-  const state = createHistoryState(props.entry, props.deps, (version) => {
-    props.toasts.show(m.history_restored({ time: timeText(version.storedAt) }), "success");
-    props.onClose();
-  });
+  const state = createHistoryState(
+    props.entry,
+    props.deps,
+    (version) => {
+      props.toasts.show(restoredText(version.storedAt), "success");
+      props.onClose();
+    },
+    (error) =>
+      props.toasts.show(error === "changed" ? m.history_changed() : saveErrorText(error), "danger"),
+  );
   return (
     <Dialog
       open

@@ -21,6 +21,7 @@ const content = (password: string): EntryContent => ({
   fields: [
     { id: "username", name: "Benutzername", value: "jonas", kind: "text" },
     { id: "password", name: "Passwort", value: password, kind: "secret" },
+    { id: "totp", name: "Einmalcode", value: "JBSWY3DPEHPK3PXP", kind: "totp" },
   ],
   tags: [],
   favorite: false,
@@ -122,16 +123,19 @@ describe("„Verlauf …“", () => {
     await s.click("Jemand aus der Firma");
     expect(s.text()).not.toContain("Rohr-Ventil-2026!");
     expect(s.text()).not.toContain("Neu-2027!");
+    // The seed of a one-time code is a secret like a password
+    expect(s.text()).not.toContain("JBSWY3DPEHPK3PXP");
     expect(s.text()).toContain("jonas");
     await s.click("Passwort aufdecken");
     expect(s.text()).toContain("Rohr-Ventil-2026!");
   });
 
-  it("offers a reader the versions but no restore", async () => {
+  it("offers a reader the versions but no restore, and says why", async () => {
     const s = setup(undefined, "read");
     s.open();
     await s.settle();
     await s.click("Jemand aus der Firma");
+    expect(s.text()).toContain("nur lesen");
     expect(s.text()).toContain("Passwort aufdecken");
     expect(s.button("Diesen Stand wiederherstellen")).toBeUndefined();
     expect(s.text()).not.toContain("Nichts wird überschrieben");
@@ -180,6 +184,79 @@ describe("„Verlauf …“ restoring a version", () => {
     expect(s.deps.history).toHaveBeenCalledTimes(2);
     expect(document.querySelectorAll('ul[aria-label="Stände"] button')).toHaveLength(2);
   });
+});
+
+describe("„Verlauf …“ after a restore that did not go through", () => {
+  it('goes by the record the server holds now when it is tried again after "changed"', async () => {
+    const s = setup(undefined);
+    s.deps.restoreVersion.mockResolvedValueOnce({ ok: false, error: "changed" });
+    s.open();
+    await s.settle();
+    const [, old] = versions;
+    s.deps.history.mockResolvedValueOnce({
+      ok: true as const,
+      value: {
+        versions: [newest, { ...(old as NonNullable<typeof old>), seal: "s1-new" }],
+        withoutKey: 0,
+      },
+    });
+    await s.click("Jemand aus der Firma");
+    await s.click("Diesen Stand wiederherstellen");
+    await s.click("Diesen Stand wiederherstellen");
+    expect(s.deps.restoreVersion).toHaveBeenNthCalledWith(1, "v1", "e1", 1, "s1");
+    expect(s.deps.restoreVersion).toHaveBeenNthCalledWith(2, "v1", "e1", 1, "s1-new");
+  });
+
+  it("moves the focus to the error, where the button that had it is off or built anew", async () => {
+    const s = setup(undefined);
+    s.deps.restoreVersion.mockResolvedValueOnce({ ok: false, error: "changed" });
+    s.open();
+    await s.settle();
+    await s.click("Jemand aus der Firma");
+    await s.click("Diesen Stand wiederherstellen");
+    const box = document.activeElement;
+    expect(box?.getAttribute("tabindex")).toBe("-1");
+    expect(box?.textContent).toContain("geändert");
+  });
+
+  it("tells by a toast when the restore fails after the dialog was closed", async () => {
+    const s = setup(undefined);
+    let fail: (value: { ok: false; error: "unreachable" }) => void = () => {};
+    s.deps.restoreVersion.mockReturnValueOnce(new Promise((resolve) => (fail = resolve)));
+    s.open();
+    await s.settle();
+    await s.click("Jemand aus der Firma");
+    await s.click("Diesen Stand wiederherstellen");
+    await s.click("Schließen");
+    expect(document.querySelector("dialog")).toBeNull();
+    fail({ ok: false, error: "unreachable" });
+    await s.settle();
+    expect(s.toasts.toasts()).toEqual([
+      expect.objectContaining({
+        tone: "danger",
+        text: expect.stringContaining("nicht erreichbar"),
+      }),
+    ]);
+  });
+
+  it("does not say a time when the server gave none", async () => {
+    const [, old] = versions;
+    const s = setup({
+      ok: true,
+      value: {
+        versions: [newest, { ...(old as NonNullable<typeof old>), storedAt: undefined }],
+        withoutKey: 0,
+      },
+    });
+    s.open();
+    await s.settle();
+    await s.click("Jemand aus der Firma");
+    await s.click("Diesen Stand wiederherstellen");
+    const said = s.toasts.toasts().map((toast) => toast.text);
+    expect(said).toHaveLength(1);
+    expect(said[0]).toContain("wiederhergestellt");
+    expect(said[0]).not.toContain("unbekannt");
+  });
 
   it("names the restore under way and keeps the button off until it is done", async () => {
     const s = setup(undefined);
@@ -212,6 +289,28 @@ describe("„Verlauf …“ restoring a version", () => {
 });
 
 describe("„Verlauf …“ where something is missing", () => {
+  it("shows the list of the newest ask when two are under way", async () => {
+    const s = setup({ ok: false, error: "unreachable" });
+    s.open();
+    await s.settle();
+    const [, old] = versions;
+    let late: (value: Awaited<ReturnType<HistoryDeps["history"]>>) => void = () => {};
+    s.deps.history
+      .mockReturnValueOnce(new Promise((resolve) => (late = resolve)))
+      .mockResolvedValueOnce({
+        ok: true,
+        value: { versions: [newest, old as never], withoutKey: 0 },
+      });
+    // Two clicks before the screen is built anew: two asks, the second answered first
+    const retry = s.button("Noch einmal versuchen");
+    retry?.click();
+    retry?.click();
+    await s.settle();
+    late({ ok: true, value: { versions: [newest], withoutKey: 0 } });
+    await s.settle();
+    expect(document.querySelectorAll('ul[aria-label="Stände"] button')).toHaveLength(2);
+  });
+
   it("says how many versions this device cannot open for want of an old key", async () => {
     const s = setup({ ok: true, value: { versions: [newest], withoutKey: 2 } });
     s.open();

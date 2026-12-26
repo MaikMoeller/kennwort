@@ -50,6 +50,9 @@ describe("restoring a version someone who left could read", () => {
     expect(shown()?.content.toChange).toEqual([
       { account: anna, at: expect.any(Number), fields: ["password"] },
     ]);
+    // Seconds, as P-11 marks count: a real time, not 0 and not milliseconds
+    expect(shown()?.content.toChange?.[0]?.at).toBeGreaterThan(1_000_000_000);
+    expect(shown()?.content.toChange?.[0]?.at).toBeLessThan(10_000_000_000);
   });
 
   it("marks them again for a version the exit itself sealed under the new key", async () => {

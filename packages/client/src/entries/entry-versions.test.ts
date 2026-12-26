@@ -202,6 +202,22 @@ describe("markedForExits: the marks of the version itself", () => {
     expect(markedForExits(written, version(old, 4), []).toChange).toBeUndefined();
   });
 
+  it("joins the fields of both sources into the one mark", () => {
+    const pin = { id: "pin", name: "PIN", value: "1111", kind: "secret" as const };
+    const withPin = (content: EntryContent): EntryContent => ({
+      ...content,
+      fields: [...content.fields, pin],
+    });
+    // The old version's mark names the pin only; the exit of the epoch names every secret it read
+    const old = withPin({ ...secretContent(), toChange: [{ ...mark, fields: ["pin"] }] });
+    const written = restoredContent(withPin(withField(bank, "password", "Neu-2027!")), old, 9);
+    const marked = markedForExits(written, version(old, 4), [
+      { account: "anna", at: 7, epochs: [4] },
+    ]);
+    expect(marked.toChange).toHaveLength(1);
+    expect([...(marked.toChange?.[0]?.fields ?? [])].sort()).toEqual(["password", "pin"]);
+  });
+
   it("keeps one mark for one person from both sources, with the earlier time", () => {
     const old = secretContent([mark]);
     const exposures = [{ account: "anna", at: 7, epochs: [4] }];

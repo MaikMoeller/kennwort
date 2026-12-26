@@ -124,18 +124,18 @@ eigenen Platz. Ist er leer, fehlen alle drei. Wer nur liest, sieht auch den Papi
 Toast 12 statt 5 Sekunden stehen. Beim Sperren und beim Wechsel der Firma verschwindet er.
 
 **Verlauf**: ein Dialog `lg` mit dem Titel des Eintrags und einem Satz dazu; darunter die Liste der Stände, neuester
-zuerst (Zeit und Person, „aktuell“ am neuesten; je Zeile ein Knopf mit `aria-pressed`, der volle Text als `title`),
+zuerst (Zeit und Person, „aktuell“ am neuesten; je Zeile ein Knopf mit `aria-pressed`; lange Namen brechen um, statt gekürzt zu werden, denn am Handy gibt es kein `title`),
 dann der gewählte Stand als Feldkarte wie im Eintrag (höchstens `max-h-64`, die Liste `max-h-56`), geheime Felder
 verdeckt bis „Aufdecken“, und zwei Sätze: die Zeit stammt vom Server und ist nicht signiert, wer einen Stand schrieb,
 steht in seiner Signatur. Wer bearbeiten darf, hat bei jedem früheren Stand „Diesen Stand wiederherstellen“ als
-Hauptaktion (nicht `destructive`: es wird eine neue Version, nichts geht verloren) mit einem Satz dazu.
+Hauptaktion (nicht `destructive`: es wird eine neue Version, nichts geht verloren) mit einem Satz dazu; wer nur lesen darf, bekommt stattdessen einen Satz, warum die Aktion fehlt.
 
 Zustände: Beim Laden steht ein Hinweis in einem dauerhaften `role="status"` (leer nur für Screenreader, `sr-only`);
 schlägt das Laden fehl, steht ein `role="alert"` mit „Noch einmal versuchen“, und der Fokus wandert beim Klick in den
 Statushinweis. Ist die Liste leer, sagt ein Satz, dass kein Stand geprüft werden konnte. Beim Wiederherstellen nennt sich
 der Knopf „Wird wiederhergestellt …“ und ist gesperrt, ebenso die Zeilen, damit der gesperrte Knopf zum Stand gehört, der
-geschrieben wird. Ein Fehler steht als `role="alert"` im Dialog; wurde nichts geschrieben, weil unter der Nummer ein
-anderer Datensatz liegt oder der Eintrag inzwischen weiter ist, sagt der Dialog das und lädt die Liste neu. Stände, die
+geschrieben wird. Ein Fehler steht als `role="alert"` im Dialog, und der Fokus geht dorthin (der Knopf, der ihn hatte, ist gesperrt oder neu gebaut); wurde der Dialog währenddessen geschlossen, kommt der Fehler als Toast; wurde nichts geschrieben, weil unter der Nummer ein
+anderer Datensatz liegt oder der Eintrag inzwischen weiter ist, sagt der Dialog das und lädt die Liste neu. Hat der Server keine Zeit genannt, steht „Zeit unbekannt“ in der Zeile, die Sätze mit der Zeit sagen es ohne sie. Stände, die
 nicht geprüft werden konnten, fehlen; fehlt nur der Schlüssel aus der Zeit vor einem Schlüsselwechsel, sagt ein Satz, wie
 viele. Ohne Verbindung fehlt „Verlauf …“ im Menü ganz (wie „Verschieben“ und „Löschen“), bei geteilten Einträgen ebenso.
 

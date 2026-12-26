@@ -146,7 +146,7 @@ const withMarksOf = (content: EntryContent, old: EntryContent): EntryContent =>
  * version's epoch, as writing over such a version marks it, and for whoever the version itself was
  * marked for (a version the exit sealed under the new key has no reader of its epoch, yet carries the
  * marks of those who read the same values before). The mark a change would carry over is dropped for
- * a field whose value changes, which a restore always does, so it is made here.
+ * a field whose value changes, which a restore usually does, so it is made here.
  */
 export const markedForExits = (
   content: EntryContent,
