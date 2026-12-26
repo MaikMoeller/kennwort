@@ -97,7 +97,7 @@ const VersionRows = (props: {
             type="button"
             aria-pressed={props.selected === version ? "true" : "false"}
             disabled={props.locked}
-            class="group flex min-h-11 w-full items-center gap-2 px-4 py-2 text-left text-sm enabled:hover:bg-accent aria-pressed:bg-accent aria-pressed:font-medium disabled:opacity-60"
+            class="group flex min-h-11 w-full items-center gap-2 px-4 py-2 text-left text-sm enabled:hover:bg-accent aria-pressed:bg-accent aria-pressed:ring-2 aria-pressed:ring-foreground/30 aria-pressed:ring-inset disabled:opacity-60"
             onClick={() => props.onChoose(version)}
           >
             <Row version={version} personName={props.personName} />
@@ -135,17 +135,18 @@ const FOCUS_NOTE =
 /** What the dialog says while the list is not there: loading (announced), or why it failed, with a way to try again */
 const Waiting = (props: { state: HistoryState }) => (
   <>
-    {/* Always there, so the text it gets is announced; empty it is only for a screen reader. It takes the focus the retry button had */}
+    {/* Always there, so the text it gets is announced: loading, then that the list is there. Only the loading is for the eye. It takes the focus the retry button had */}
     <div
       ref={props.state.setStatus}
       role="status"
       tabindex="-1"
-      class={`text-[13px] text-muted-foreground ${FOCUS_NOTE} empty:sr-only`}
+      class={`text-[13px] text-muted-foreground ${FOCUS_NOTE} ${props.state.loaded().state === "loading" ? "" : "sr-only"}`}
     >
       <Show when={props.state.loaded().state === "loading"}>{m.history_loading()}</Show>
+      <Show when={props.state.loaded().state === "ready"}>{m.history_ready()}</Show>
     </div>
     <Show when={props.state.loaded().state === "failed"}>
-      <div class="grid justify-items-start gap-2">
+      <div ref={props.state.setFailed} class="grid justify-items-start gap-2">
         <p role="alert" class="rounded-lg border border-danger px-3 py-2 text-[13px] text-danger">
           {m.history_failed()}
         </p>
@@ -202,22 +203,16 @@ const Body = (props: {
           </Show>
         </Show>
         <Notes withoutKey={list().withoutKey} />
-        {/* Always there, so the focus can go to it after a failed restore; empty it is only for a screen reader */}
-        <div
-          ref={props.state.setErrorBox}
-          tabindex="-1"
-          class={`grid gap-2 ${FOCUS_NOTE} empty:sr-only`}
-        >
-          <ErrorNote error={props.state.saveError()} />
-          <Show when={props.state.error() === "changed"}>
-            <p
-              role="alert"
-              class="rounded-lg border border-danger px-3 py-2 text-[13px] text-danger"
-            >
-              {m.history_changed()}
-            </p>
-          </Show>
-        </div>
+        <ErrorNote error={props.state.saveError()} />
+        <Show when={props.state.error() === "changed"}>
+          <p role="alert" class="rounded-lg border border-danger px-3 py-2 text-[13px] text-danger">
+            {m.history_changed()}
+          </p>
+        </Show>
+        {/* The version now looked at, said once more where the cards change under the finger or the cursor */}
+        <p aria-live="polite" class="sr-only">
+          {props.state.selected() ? contentText(props.state.selected()?.storedAt) : ""}
+        </p>
       </div>
     )}
   </Show>
@@ -256,6 +251,7 @@ const HistoryDialog = (props: {
           <Show when={state.canRestore() ? state.selected() : undefined}>
             {(version) => (
               <Button
+                ref={state.setRestoreButton}
                 variant="primary"
                 disabled={state.busy()}
                 onClick={() => void state.restore(version())}

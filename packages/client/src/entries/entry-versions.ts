@@ -222,7 +222,8 @@ export const entryVersions = ({ writeEntry, current, serverNow, lockedSince }: D
       if (chosen.seal !== seal) return { ok: false, error: "changed" };
       // The vault as it is after the wait for the server: a change of its log (an exit) meanwhile counts
       const fresh = current(vaultIdText);
-      const open = fresh && serverNow(fresh);
+      if (!fresh) return { ok: false, error: "unreachable" };
+      const open = serverNow(fresh);
       if (!open) return { ok: false, error: "locked" };
       const now = Math.floor(Date.now() / 1000);
       const queued: { base?: number; fields?: EntryContent["fields"] } = {};

@@ -1,106 +1,9 @@
-import { type ShownEntry, shown } from "@kennwort/client/entries/entries.ts";
-import { type EntryContent, EXPIRES_FIELD } from "@kennwort/core";
-import { createToasts, setLocale } from "@kennwort/ui";
-import { render } from "@solidjs/web";
+// Issue 194: „Verlauf …“ lists the versions with the server's time and the person and shows one with
+// its secrets covered
 import { flush } from "solid-js";
-import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { createHistory, type HistoryDeps } from "./entry-versions.tsx";
-
-// Issue 194: „Verlauf …“ lists the versions with the server's time and the person, shows one with
-// its secrets covered, and restores an earlier one for whoever may write
-
-let dispose = () => {};
-afterEach(() => {
-  dispose();
-  document.body.innerHTML = "";
-});
-
-const content = (password: string): EntryContent => ({
-  type: "login",
-  title: "Sparkasse",
-  fields: [
-    { id: "username", name: "Benutzername", value: "jonas", kind: "text" },
-    { id: "password", name: "Passwort", value: password, kind: "secret" },
-    { id: "totp", name: "Einmalcode", value: "JBSWY3DPEHPK3PXP", kind: "totp" },
-    { id: "empty", name: "Leeres Feld", value: "", kind: "text" },
-    { id: "note", name: "Notiz", value: "Zeile eins\nZeile zwei", kind: "note" },
-    { id: EXPIRES_FIELD, name: "Läuft ab", value: "2027-03-01", kind: "text" },
-  ],
-  tags: [],
-  favorite: false,
-  history: [],
-});
-const entry = (role: "edit" | "read" = "edit"): ShownEntry =>
-  shown({ idText: "e1", vaultIdText: "v1", role, version: 2, content: content("Neu-2027!") });
-const anna = new Uint8Array(16).fill(1);
-const stranger = new Uint8Array(16).fill(2);
-const DAY = Date.UTC(2027, 0, 15, 10, 30);
-const versions = [
-  {
-    version: 2,
-    epoch: 0,
-    author: anna,
-    seal: "s2",
-    storedAt: DAY,
-    content: content("Neu-2027!"),
-  },
-  {
-    version: 1,
-    epoch: 0,
-    author: stranger,
-    seal: "s1",
-    storedAt: DAY - 86_400_000,
-    content: content("Rohr-Ventil-2026!"),
-  },
-];
-
-const newest = versions[0] as (typeof versions)[number];
-
-const setup = (listed: Awaited<ReturnType<HistoryDeps["history"]>> | undefined, role?: "read") => {
-  setLocale("de", { reload: false });
-  const deps = {
-    history: vi.fn(async () => listed ?? { ok: true as const, value: { versions, withoutKey: 0 } }),
-    restoreVersion: vi.fn(
-      async (
-        _vault: string,
-        id: string,
-        _version: number,
-        _seal: string,
-      ): ReturnType<HistoryDeps["restoreVersion"]> => ({ ok: true, value: id }),
-    ),
-    personName: (id: Uint8Array) => (id === anna ? "Anna Weber" : null),
-  } satisfies HistoryDeps;
-  const toasts = createToasts();
-  const history = createHistory(deps, toasts);
-  const root = document.createElement("div");
-  document.body.append(root);
-  dispose = render(() => history.dialog(), root);
-  const settle = async () => {
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    flush();
-  };
-  const button = (name: string) =>
-    [...document.querySelectorAll("button")].find((b) =>
-      (b.getAttribute("aria-label") ?? b.textContent?.trim())?.includes(name),
-    );
-  const click = async (name: string) => {
-    const found = button(name);
-    expect(found, name).toBeDefined();
-    found?.click();
-    await settle();
-  };
-  const text = () => document.querySelector("dialog")?.textContent ?? "";
-  return {
-    deps,
-    history,
-    toasts,
-    settle,
-    click,
-    button,
-    text,
-    open: () => history.start(entry(role)),
-  };
-};
+import { describe, expect, it, onTestFinished } from "vitest";
+import type { HistoryDeps } from "./entry-versions.tsx";
+import { DAY, newest, resetDom, setup, versions } from "./entry-versions-fixtures.tsx";
 
 describe("„Verlauf …“", () => {
   it("lists every version with its time and the person, newest first and marked as current", async () => {
@@ -121,11 +24,11 @@ describe("„Verlauf …“", () => {
 
   it("names each version by the server's time as the person's own clock shows it", async () => {
     // A zone far from UTC and from the one of the machine: a time shown in UTC would differ
-    const zone = process.env.TZ;
+    // Deleting TZ again would not bring the machine's zone back: set the zone it had
+    const zone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
     process.env.TZ = "Pacific/Auckland";
     onTestFinished(() => {
-      if (zone === undefined) delete process.env.TZ;
-      else process.env.TZ = zone;
+      process.env.TZ = zone;
     });
     const s = setup(undefined);
     s.open();
@@ -159,6 +62,17 @@ describe("„Verlauf …“", () => {
     expect(note?.className).toContain("whitespace-pre-wrap");
   });
 
+  it("says the version looked at once more where the card changes", async () => {
+    const s = setup(undefined);
+    s.open();
+    await s.settle();
+    const live = document.querySelector('[aria-live="polite"]');
+    const first = live?.textContent;
+    await s.click("Jemand aus der Firma");
+    expect(live?.textContent).toContain("Inhalt des Stands vom");
+    expect(live?.textContent).not.toBe(first);
+  });
+
   it("covers secret fields until they are revealed", async () => {
     const s = setup(undefined);
     s.open();
@@ -183,200 +97,6 @@ describe("„Verlauf …“", () => {
     expect(s.button("Diesen Stand wiederherstellen")).toBeUndefined();
     expect(s.text()).not.toContain("Nichts wird überschrieben");
     expect(s.deps.restoreVersion).not.toHaveBeenCalled();
-  });
-});
-
-describe("„Verlauf …“ restoring a version", () => {
-  it("restores an earlier version after a click, tells so and closes", async () => {
-    const s = setup(undefined);
-    s.open();
-    await s.settle();
-    // The newest version is the entry itself: nothing to restore
-    expect(s.button("Diesen Stand wiederherstellen")).toBeUndefined();
-    await s.click("Jemand aus der Firma");
-    expect(s.text()).toContain("Nichts wird überschrieben");
-    await s.click("Diesen Stand wiederherstellen");
-    expect(s.deps.restoreVersion).toHaveBeenCalledWith("v1", "e1", 1, "s1");
-    expect(document.querySelector("dialog")).toBeNull();
-    expect(s.toasts.toasts().map((t) => t.text)).toEqual([
-      expect.stringContaining("wiederhergestellt"),
-    ]);
-  });
-
-  it("stays open and says why when the restore did not work", async () => {
-    const s = setup(undefined);
-    s.deps.restoreVersion.mockResolvedValueOnce({ ok: false, error: "unreachable" } as never);
-    s.open();
-    await s.settle();
-    await s.click("Jemand aus der Firma");
-    await s.click("Diesen Stand wiederherstellen");
-    expect(document.querySelector('[role="alert"]')?.textContent).toContain("nicht erreichbar");
-    expect(s.toasts.toasts()).toEqual([]);
-  });
-
-  it("says the state changed when the server holds another record under it now", async () => {
-    const s = setup(undefined);
-    s.deps.restoreVersion.mockResolvedValueOnce({ ok: false, error: "changed" });
-    s.open();
-    await s.settle();
-    await s.click("Jemand aus der Firma");
-    await s.click("Diesen Stand wiederherstellen");
-    expect(document.querySelector('[role="alert"]')?.textContent).toContain("geändert");
-    expect(document.querySelector("dialog")).not.toBeNull();
-    // The list is read again, so the next try goes by what the server has now, and stays on screen
-    expect(s.deps.history).toHaveBeenCalledTimes(2);
-    expect(document.querySelectorAll('ul[aria-label="Stände"] button')).toHaveLength(2);
-  });
-});
-
-describe("„Verlauf …“ after a restore that did not go through", () => {
-  it('goes by the record the server holds now when it is tried again after "changed"', async () => {
-    const s = setup(undefined);
-    s.deps.restoreVersion.mockResolvedValueOnce({ ok: false, error: "changed" });
-    s.open();
-    await s.settle();
-    const [, old] = versions;
-    s.deps.history.mockResolvedValueOnce({
-      ok: true as const,
-      value: {
-        versions: [newest, { ...(old as NonNullable<typeof old>), seal: "s1-new" }],
-        withoutKey: 0,
-      },
-    });
-    await s.click("Jemand aus der Firma");
-    await s.click("Diesen Stand wiederherstellen");
-    await s.click("Diesen Stand wiederherstellen");
-    expect(s.deps.restoreVersion).toHaveBeenNthCalledWith(1, "v1", "e1", 1, "s1");
-    expect(s.deps.restoreVersion).toHaveBeenNthCalledWith(2, "v1", "e1", 1, "s1-new");
-  });
-
-  it("moves the focus to the error, where the button that had it is off or built anew", async () => {
-    const s = setup(undefined);
-    s.deps.restoreVersion.mockResolvedValueOnce({ ok: false, error: "changed" });
-    s.open();
-    await s.settle();
-    await s.click("Jemand aus der Firma");
-    await s.click("Diesen Stand wiederherstellen");
-    const box = document.activeElement;
-    expect(box?.getAttribute("tabindex")).toBe("-1");
-    expect(box?.textContent).toContain("geändert");
-  });
-
-  it("tells by a toast when the restore fails after the dialog was closed", async () => {
-    const s = setup(undefined);
-    let fail: (value: { ok: false; error: "unreachable" }) => void = () => {};
-    s.deps.restoreVersion.mockReturnValueOnce(new Promise((resolve) => (fail = resolve)));
-    s.open();
-    await s.settle();
-    await s.click("Jemand aus der Firma");
-    await s.click("Diesen Stand wiederherstellen");
-    await s.click("Schließen");
-    expect(document.querySelector("dialog")).toBeNull();
-    fail({ ok: false, error: "unreachable" });
-    await s.settle();
-    expect(s.toasts.toasts()).toEqual([
-      expect.objectContaining({
-        tone: "danger",
-        text: expect.stringContaining("nicht erreichbar"),
-      }),
-    ]);
-  });
-
-  it("clears the error of one version when another is looked at", async () => {
-    const s = setup(undefined);
-    s.deps.restoreVersion.mockResolvedValueOnce({ ok: false, error: "unreachable" });
-    s.open();
-    await s.settle();
-    await s.click("Jemand aus der Firma");
-    await s.click("Diesen Stand wiederherstellen");
-    expect(document.querySelector('[role="alert"]')).not.toBeNull();
-    await s.click("Anna Weber");
-    expect(document.querySelector('[role="alert"]')).toBeNull();
-  });
-
-  it("tells a restore that found the server changed, after the dialog was closed, in its own words", async () => {
-    const s = setup(undefined);
-    let answer: (value: { ok: false; error: "changed" }) => void = () => {};
-    s.deps.restoreVersion.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
-    s.open();
-    await s.settle();
-    await s.click("Jemand aus der Firma");
-    await s.click("Diesen Stand wiederherstellen");
-    await s.click("Schließen");
-    answer({ ok: false, error: "changed" });
-    await s.settle();
-    const said = s.toasts.toasts().map((toast) => toast.text);
-    // The list was not loaded anew, so the text of the open dialog would be wrong here
-    expect(said).toEqual([expect.stringContaining("nicht wiederhergestellt")]);
-    expect(said[0]).not.toContain("neu geladen");
-  });
-
-  it("does not close the dialog of another entry when a restore ends after its own was closed", async () => {
-    const s = setup(undefined);
-    let finish: (value: { ok: true; value: string }) => void = () => {};
-    s.deps.restoreVersion.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
-    s.open();
-    await s.settle();
-    await s.click("Jemand aus der Firma");
-    await s.click("Diesen Stand wiederherstellen");
-    await s.click("Schließen");
-    s.history.start(entry());
-    await s.settle();
-    expect(document.querySelector("dialog")).not.toBeNull();
-    finish({ ok: true, value: "e1" });
-    await s.settle();
-    expect(document.querySelector("dialog")).not.toBeNull();
-    expect(s.toasts.toasts().map((toast) => toast.text)).toEqual([
-      expect.stringContaining("wiederhergestellt"),
-    ]);
-  });
-
-  it("does not say a time when the server gave none", async () => {
-    const [, old] = versions;
-    const s = setup({
-      ok: true,
-      value: {
-        versions: [newest, { ...(old as NonNullable<typeof old>), storedAt: undefined }],
-        withoutKey: 0,
-      },
-    });
-    s.open();
-    await s.settle();
-    await s.click("Jemand aus der Firma");
-    await s.click("Diesen Stand wiederherstellen");
-    const said = s.toasts.toasts().map((toast) => toast.text);
-    expect(said).toHaveLength(1);
-    expect(said[0]).toContain("wiederhergestellt");
-    expect(said[0]).not.toContain("unbekannt");
-  });
-
-  it("names the restore under way and keeps the button off until it is done", async () => {
-    const s = setup(undefined);
-    let finish: (value: { ok: true; value: string }) => void = () => {};
-    s.deps.restoreVersion.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
-    s.open();
-    await s.settle();
-    await s.click("Jemand aus der Firma");
-    await s.click("Diesen Stand wiederherstellen");
-    expect(s.button("Wird wiederhergestellt")?.hasAttribute("disabled")).toBe(true);
-    // Another row cannot be chosen meanwhile: the button names the state that is being written
-    const rows = [...document.querySelectorAll('ul[aria-label="Stände"] button')];
-    expect(rows.every((row) => row.hasAttribute("disabled"))).toBe(true);
-    finish({ ok: true, value: "e1" });
-    await s.settle();
-    expect(document.querySelector("dialog")).toBeNull();
-  });
-
-  it("frees the button and says why when the restore call itself fails", async () => {
-    const s = setup(undefined);
-    s.deps.restoreVersion.mockRejectedValueOnce(new Error("network"));
-    s.open();
-    await s.settle();
-    await s.click("Jemand aus der Firma");
-    await s.click("Diesen Stand wiederherstellen");
-    expect(document.querySelector('[role="alert"]')?.textContent).toContain("nicht erreichbar");
-    expect(s.button("Diesen Stand wiederherstellen")?.hasAttribute("disabled")).toBe(false);
-    expect(document.querySelector("dialog")).not.toBeNull();
   });
 });
 
@@ -424,8 +144,7 @@ describe("„Verlauf …“ where something is missing", () => {
     none.open();
     await none.settle();
     expect(none.text()).toContain("Kein Stand dieses Eintrags ließ sich prüfen");
-    dispose();
-    document.body.innerHTML = "";
+    resetDom();
     const failed = setup({ ok: false, error: "unreachable" });
     failed.open();
     await failed.settle();
@@ -433,7 +152,9 @@ describe("„Verlauf …“ where something is missing", () => {
       "ließ sich nicht laden",
     );
   });
+});
 
+describe("„Verlauf …“ trying again", () => {
   it("tries again after a failure, and the loading note is announced from one place", async () => {
     const s = setup({ ok: false, error: "unreachable" });
     s.open();
@@ -458,6 +179,9 @@ describe("„Verlauf …“ where something is missing", () => {
     expect(document.activeElement).toBe(
       document.querySelector('ul[aria-label="Stände"] [aria-pressed="true"]'),
     );
+    // For a screen reader the note now says that the list is there; the eye has the list itself
+    expect(status?.textContent).toBe("Verlauf geladen.");
+    expect(status?.className).toContain("sr-only");
   });
 
   it("puts the focus on the note that there is nothing to show, when a retry finds an empty list", async () => {
@@ -467,6 +191,15 @@ describe("„Verlauf …“ where something is missing", () => {
     s.deps.history.mockResolvedValueOnce({ ok: true, value: { versions: [], withoutKey: 0 } });
     await s.click("Noch einmal versuchen");
     expect(document.activeElement?.textContent).toContain("Kein Stand dieses Eintrags");
+  });
+
+  it("puts the focus back on the retry button when the retry fails again", async () => {
+    const s = setup({ ok: false, error: "unreachable" });
+    s.open();
+    await s.settle();
+    await s.click("Noch einmal versuchen");
+    // The note that said it was loading is empty again: the button is there to press once more
+    expect(document.activeElement).toBe(s.button("Noch einmal versuchen"));
   });
 
   it("shows a version whose time the server did not give without one", async () => {

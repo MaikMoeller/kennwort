@@ -261,6 +261,21 @@ describe("restoring an earlier version", () => {
     expect(w.real.pull().map((r) => r.version)).toEqual([3]);
   });
 
+  it("writes nothing where the entry is two versions on, with the very fields restored", async () => {
+    const w = await buero();
+    const laptop = await w.open();
+    const seal = await sealOf(laptop, w.vault, w.entry, 1);
+    // Another device changes the entry and then back to the old fields: the laptop's restore would
+    // say it is done, with the entry as it wants it, but it wrote nothing and is two versions behind
+    const third = login("Dritte-2028!", w.second);
+    expect((await w.phone.save(w.vault, third, w.entry)).ok).toBe(true);
+    expect((await w.phone.save(w.vault, login("Rohr-Ventil-2026!", third), w.entry)).ok).toBe(true);
+    expect(await laptop.restoreVersion(w.vault, w.entry, 1, seal)).toEqual({
+      ok: false,
+      error: "changed",
+    });
+  });
+
   it("says gone when the entry is deleted for good between the look and the write", async () => {
     const w = await buero();
     const seal = await sealOf(w.phone, w.vault, w.entry, 1);

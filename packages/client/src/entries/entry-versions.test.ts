@@ -323,6 +323,30 @@ describe("history: a lock while the server answers", () => {
 });
 
 describe("history and restore: what the server and the vault do meanwhile", () => {
+  it("says unreachable, not locked, when the vault is gone after the wait for the server", async () => {
+    const one = sealed(1);
+    let there = true;
+    const versions = entryVersions({
+      writeEntry: vi.fn() as never,
+      current: () => (there ? ({ vault: { role: "edit" } } as VaultState) : undefined),
+      serverNow: () => ({
+        ctx,
+        server: {
+          history: async () => {
+            there = false;
+            return [stored(one)];
+          },
+        } as never,
+      }),
+      lockedSince: () => () => false,
+    });
+    const seal = openVersions(ctx, entryId, [stored(one)]).versions[0]?.seal ?? "";
+    expect(await versions.restoreVersion("v", encodeBytes(entryId), 1, seal)).toEqual({
+      ok: false,
+      error: "unreachable",
+    });
+  });
+
   const entryText = encodeBytes(entryId);
   const make = (
     server: unknown,

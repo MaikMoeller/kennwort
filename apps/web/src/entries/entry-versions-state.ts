@@ -1,7 +1,8 @@
 /**
  * What the history dialog of an entry holds (entry-versions.tsx): the list as it is loaded, the
- * version looked at, and a restore under way. No markup here: the focus the dialog moves between its
- * notes and its list is part of the state, as it depends on when an answer comes.
+ * version looked at, and a restore under way. No markup here, but the focus the dialog moves (to the
+ * list, the retry button, the restore button) is part of the state, as it depends on when an answer
+ * comes: it asks the DOM for the pressed row of the list (`aria-pressed`) and for the buttons handed in.
  */
 import type { ShownEntry } from "@kennwort/client/entries/entries.ts";
 import type { SaveError } from "@kennwort/client/entries/entry-store.ts";
@@ -37,14 +38,19 @@ const createList = (entry: ShownEntry, deps: HistoryDeps) => {
   let latest = 0;
   let status: HTMLElement | undefined;
   let list: HTMLElement | undefined;
+  let failed: HTMLElement | undefined;
   /**
-   * The retry button handed its focus to the status note, which is empty once the list is there:
-   * the focus goes to the version looked at, or to the note that says there is none
+   * The retry button handed its focus to the status note, which says nothing visible once the answer
+   * is there: the focus goes to the version looked at (or the note that says there is none), or, if
+   * the answer failed, back to the retry button
    */
-  const focusList = () => {
+  const settleFocus = (ok: boolean) => {
     if (document.activeElement !== status) return;
     flush();
-    (list?.querySelector<HTMLElement>('[aria-pressed="true"]') ?? list)?.focus();
+    const target = ok
+      ? (list?.querySelector<HTMLElement>('[aria-pressed="true"]') ?? list)
+      : failed?.querySelector<HTMLElement>("button");
+    target?.focus();
   };
   /** `quiet`: refresh the list without the loading note, as after a restore that found it out of date */
   const load = (quiet = false) => {
@@ -53,8 +59,10 @@ const createList = (entry: ShownEntry, deps: HistoryDeps) => {
     void deps.history(entry.vault, entry.id).then((answer) => {
       // Only the newest ask counts: an older answer coming late would show an older list
       if (mine !== latest) return;
+      // A quiet refresh that fails leaves the list as it was: the note that explains it stays
+      if (quiet && !answer.ok) return;
       setLoaded(answer.ok ? { state: "ready", ...answer.value } : { state: "failed" });
-      if (answer.ok) focusList();
+      settleFocus(answer.ok);
     });
   };
   onSettled(load);
@@ -78,6 +86,9 @@ const createList = (entry: ShownEntry, deps: HistoryDeps) => {
     setList: (el: HTMLElement) => {
       list = el;
     },
+    setFailed: (el: HTMLElement) => {
+      failed = el;
+    },
   };
 };
 
@@ -96,13 +107,13 @@ export const createHistoryState = (
   onCleanup(() => {
     closed = true;
   });
-  let errorBox: HTMLElement | undefined;
+  let restoreButton: HTMLElement | undefined;
   return {
     ...list,
     busy,
     error,
-    setErrorBox: (el: HTMLElement) => {
-      errorBox = el;
+    setRestoreButton: (el: HTMLElement) => {
+      restoreButton = el;
     },
     /** The error of a restore as the write's own kinds know it; "changed" has a text of its own */
     saveError: () => {
@@ -114,6 +125,9 @@ export const createHistoryState = (
     choose: (version: OpenVersion) => {
       list.choose(version);
       setError(undefined);
+      // On a phone the button lies below the card: bring it into view
+      flush();
+      restoreButton?.scrollIntoView?.({ block: "nearest" });
     },
     restore: async (version: OpenVersion) => {
       setBusy(true);
@@ -126,8 +140,9 @@ export const createHistoryState = (
         // The dialog was closed meanwhile (Esc, ×): nobody would see the error in it
         if (closed) return onLate(done.error);
         setError(done.error);
-        // The button that had the focus is off and the rows may be built anew: the focus goes to the error
-        errorBox?.focus();
+        // The button that had the focus was off meanwhile: it is the one to try again, and the alert says why
+        flush();
+        restoreButton?.focus();
         // Not the list that was shown any more: show what the server has now
         if (done.error === "changed") list.load(true);
         return;
