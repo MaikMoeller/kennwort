@@ -40,12 +40,17 @@ const call = async (t: Target, token: string, method: string, path: string, body
 };
 
 /**
- * The versions as signed: the server may say beside each when it stored it (#194), which is no part
- * of the record and which the browser stand-in leaves out
+ * The versions as signed: the server says beside each when it stored it (#194), which is no part of
+ * the record and which the browser stand-in leaves out; where it is there, it is a time
  */
 const signed = ([status, body]: Awaited<ReturnType<typeof call>>) => [
   status,
-  Array.isArray(body) ? body.map(({ storedAt: _, ...record }) => record) : body,
+  Array.isArray(body)
+    ? body.map(({ storedAt, ...record }) => {
+        expect(["number", "undefined"]).toContain(typeof storedAt);
+        return record;
+      })
+    : body,
 ];
 
 const tombstoneBy = (p: typeof jonas, version: number) => {

@@ -1,7 +1,15 @@
-import { type EntryContent, encodeBytes, type StoredVersion, sealRecord } from "@kennwort/core";
+import {
+  type EntryContent,
+  encodeBytes,
+  type StoredVersion,
+  type SyncServer,
+  sealRecord,
+  sealTombstone,
+} from "@kennwort/core";
 import { bank, contextFor, id, jonas, withField } from "@kennwort/core/testing";
-import { describe, expect, it } from "vitest";
-import { markedForExits, openVersions, restoredContent } from "./entry-versions.ts";
+import { describe, expect, it, vi } from "vitest";
+import type { VaultState } from "./entry-store.ts";
+import { entryVersions, markedForExits, openVersions, restoredContent } from "./entry-versions.ts";
 
 // Issue 194: which versions of an entry the history shows, and what a restore writes
 
@@ -125,7 +133,7 @@ describe("restoredContent", () => {
 });
 
 describe("markedForExits", () => {
-  const read = { version: 1, epoch: 0, author: jonas.id, storedAt: 1, content: bank };
+  const read = { version: 1, epoch: 0, author: jonas.id, seal: "s", storedAt: 1, content: bank };
   const exit = (epochs: number[]) => ({ account: "anna", at: 50, epochs });
 
   it("marks the secrets of a restored version for someone who could read its epoch (P-11)", () => {
@@ -137,5 +145,101 @@ describe("markedForExits", () => {
     expect(markedForExits(bank, read, [exit([1])]).toChange).toBeUndefined();
     const changed = withField(bank, "password", "Neu-2027!");
     expect(markedForExits(changed, read, [exit([0])]).toChange).toBeUndefined();
+  });
+});
+
+describe("openVersions: what a server may make up", () => {
+  it("shows a time only where it is a whole number a Date can show", () => {
+    const times = [Number.NaN, Number.POSITIVE_INFINITY, 1.5, -1, 8_640_000_000_000_001];
+    const shown = openVersions(
+      ctx,
+      entryId,
+      times.map((t, i) => stored(sealed(i + 1), t)),
+    );
+    expect(shown.versions.map((v) => v.storedAt)).toEqual(times.map(() => undefined));
+    const edge = openVersions(ctx, entryId, [stored(sealed(1), 8_640_000_000_000_000)]);
+    expect(edge.versions[0]?.storedAt).toBe(8_640_000_000_000_000);
+    expect(openVersions(ctx, entryId, [stored(sealed(1), 0)]).versions[0]?.storedAt).toBe(0);
+  });
+
+  it("leaves out a tombstone: nothing is there to show or restore", () => {
+    const gone = sealTombstone(ctx.author, ctx.ring, entryId, 2, ctx.lastSeen);
+    const shown = openVersions(ctx, entryId, [stored(sealed(1)), stored(gone)]);
+    expect(shown.versions.map((v) => v.version)).toEqual([1]);
+    expect(shown.withoutKey).toBe(0);
+  });
+
+  it("names each signed record by its own seal, so two under one number differ", () => {
+    const a = openVersions(ctx, entryId, [stored(sealed(1))]).versions[0];
+    const b = openVersions(ctx, entryId, [stored(sealed(1))]).versions[0];
+    expect(a?.seal).not.toBe("");
+    expect(a?.seal).not.toBe(b?.seal);
+  });
+});
+
+describe("markedForExits: the marks of the version itself", () => {
+  const mark = { account: "anna", at: 5, fields: ["password"] };
+  const secretContent = (toChange?: (typeof mark)[]): EntryContent => ({
+    ...withField(bank, "password", "Alt-2026!"),
+    ...(toChange && { toChange }),
+  });
+  const version = (content: EntryContent, epoch: number) =>
+    ({ version: 2, epoch, content, author: id(1), seal: "s", storedAt: 1 }) as never;
+
+  it("keeps a mark of the old version for the secrets it brings back, whatever its epoch", () => {
+    const old = secretContent([mark]);
+    const written = restoredContent(withField(bank, "password", "Neu-2027!"), old, 9);
+    expect(written.toChange).toBeUndefined();
+    expect(markedForExits(written, version(old, 4), []).toChange).toEqual([mark]);
+  });
+
+  it("does not mark a field the old version's mark did not name", () => {
+    const old = secretContent([{ ...mark, fields: ["pin"] }]);
+    const written = restoredContent(withField(bank, "password", "Neu-2027!"), old, 9);
+    expect(markedForExits(written, version(old, 4), []).toChange).toBeUndefined();
+  });
+
+  it("grows the mark of one person once, from both the epoch and the old mark", () => {
+    const old = secretContent([mark]);
+    const exposures = [{ account: "anna", at: 7, epochs: [4] }];
+    const marked = markedForExits(
+      restoredContent(withField(bank, "password", "x"), old, 9),
+      version(old, 4),
+      exposures,
+    );
+    expect(marked.toChange?.map((m) => [m.account, m.fields])).toEqual([["anna", ["password"]]]);
+  });
+});
+
+describe("restoreVersion: the version shown is the one written", () => {
+  const server = (records: StoredVersion["record"][]): SyncServer =>
+    ({ history: async () => records.map((record) => ({ record, storedAt: 1 })) }) as never;
+  const setup = (records: () => StoredVersion["record"][]) => {
+    const writeEntry = vi.fn(async () => ({ ok: false, error: "unreachable" }) as never);
+    const restore = entryVersions({
+      writeEntry,
+      current: () => ({ vault: { role: "edit" } }) as VaultState,
+      serverNow: () => ({ ctx, server: server(records()) }),
+    }).restoreVersion;
+    return { writeEntry, restore };
+  };
+  const entryText = encodeBytes(entryId);
+
+  it("writes when the server still holds the record that was shown", async () => {
+    const one = sealed(1);
+    const seal = openVersions(ctx, entryId, [stored(one)]).versions[0]?.seal ?? "";
+    const { writeEntry, restore } = setup(() => [one]);
+    await restore("v", entryText, 1, seal);
+    expect(writeEntry).toHaveBeenCalledTimes(1);
+  });
+
+  it("writes nothing when another signed record holds the number now", async () => {
+    const shown = sealed(1);
+    const seal = openVersions(ctx, entryId, [stored(shown)]).versions[0]?.seal ?? "";
+    // A second, equally valid record of version 1: a server that keeps both may hand over either
+    const other = sealed(1, withField(bank, "password", "Fremd-2026!"));
+    const { writeEntry, restore } = setup(() => [other]);
+    expect(await restore("v", entryText, 1, seal)).toEqual({ ok: false, error: "changed" });
+    expect(writeEntry).not.toHaveBeenCalled();
   });
 });

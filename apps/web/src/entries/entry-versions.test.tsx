@@ -32,11 +32,19 @@ const anna = new Uint8Array(16).fill(1);
 const stranger = new Uint8Array(16).fill(2);
 const DAY = Date.UTC(2027, 0, 15, 10, 30);
 const versions = [
-  { version: 2, epoch: 0, author: anna, storedAt: DAY, content: content("Neu-2027!") },
+  {
+    version: 2,
+    epoch: 0,
+    author: anna,
+    seal: "s2",
+    storedAt: DAY,
+    content: content("Neu-2027!"),
+  },
   {
     version: 1,
     epoch: 0,
     author: stranger,
+    seal: "s1",
     storedAt: DAY - 86_400_000,
     content: content("Rohr-Ventil-2026!"),
   },
@@ -48,10 +56,14 @@ const setup = (listed: Awaited<ReturnType<HistoryDeps["history"]>> | undefined, 
   setLocale("de", { reload: false });
   const deps = {
     history: vi.fn(async () => listed ?? { ok: true as const, value: { versions, withoutKey: 0 } }),
-    restoreVersion: vi.fn(async (_vault: string, id: string, _version: number) => ({
-      ok: true as const,
-      value: id,
-    })),
+    restoreVersion: vi.fn(
+      async (
+        _vault: string,
+        id: string,
+        _version: number,
+        _seal: string,
+      ): ReturnType<HistoryDeps["restoreVersion"]> => ({ ok: true, value: id }),
+    ),
     personName: (id: Uint8Array) => (id === anna ? "Anna Weber" : null),
   } satisfies HistoryDeps;
   const toasts = createToasts();
@@ -124,7 +136,7 @@ describe("„Verlauf …“", () => {
     await s.click("Jemand aus der Firma");
     expect(s.text()).toContain("Nichts wird überschrieben");
     await s.click("Diesen Stand wiederherstellen");
-    expect(s.deps.restoreVersion).toHaveBeenCalledWith("v1", "e1", 1);
+    expect(s.deps.restoreVersion).toHaveBeenCalledWith("v1", "e1", 1, "s1");
     expect(document.querySelector("dialog")).toBeNull();
     expect(s.toasts.toasts().map((t) => t.text)).toEqual([
       expect.stringContaining("wiederhergestellt"),
@@ -140,6 +152,31 @@ describe("„Verlauf …“", () => {
     await s.click("Diesen Stand wiederherstellen");
     expect(document.querySelector('[role="alert"]')?.textContent).toContain("nicht erreichbar");
     expect(s.toasts.toasts()).toEqual([]);
+  });
+
+  it("says the state changed when the server holds another record under it now", async () => {
+    const s = setup(undefined);
+    s.deps.restoreVersion.mockResolvedValueOnce({ ok: false, error: "changed" });
+    s.open();
+    await s.settle();
+    await s.click("Jemand aus der Firma");
+    await s.click("Diesen Stand wiederherstellen");
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain("geändert");
+    expect(document.querySelector("dialog")).not.toBeNull();
+  });
+
+  it("names the restore under way and keeps the button off until it is done", async () => {
+    const s = setup(undefined);
+    let finish: (value: { ok: true; value: string }) => void = () => {};
+    s.deps.restoreVersion.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+    s.open();
+    await s.settle();
+    await s.click("Jemand aus der Firma");
+    await s.click("Diesen Stand wiederherstellen");
+    expect(s.button("Wird wiederhergestellt")?.hasAttribute("disabled")).toBe(true);
+    finish({ ok: true, value: "e1" });
+    await s.settle();
+    expect(document.querySelector("dialog")).toBeNull();
   });
 
   it("offers a reader the versions but no restore", async () => {
@@ -176,6 +213,26 @@ describe("„Verlauf …“ where something is missing", () => {
     expect(document.querySelector('[role="alert"]')?.textContent).toContain(
       "ließ sich nicht laden",
     );
+  });
+
+  it("tries again after a failure, and the loading note is announced from one place", async () => {
+    const s = setup({ ok: false, error: "unreachable" });
+    s.open();
+    flush();
+    const status = document.querySelector('[role="status"]');
+    expect(status?.textContent).toContain("Verlauf wird geladen");
+    await s.settle();
+    // The same element now says nothing: a screen reader hears what it gets, not a new element
+    expect(document.querySelector('[role="status"]')).toBe(status);
+    expect(status?.textContent).toBe("");
+    s.deps.history.mockResolvedValueOnce({
+      ok: true,
+      value: { versions: [newest], withoutKey: 0 },
+    });
+    await s.click("Noch einmal versuchen");
+    expect(s.deps.history).toHaveBeenCalledTimes(2);
+    expect(document.querySelector('[role="alert"]')).toBeNull();
+    expect(s.text()).toContain("Anna Weber");
   });
 
   it("shows a version whose time the server did not give without one", async () => {

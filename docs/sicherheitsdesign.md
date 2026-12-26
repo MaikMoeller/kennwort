@@ -3914,7 +3914,7 @@ Over HTTP (all routes need a session and see only vaults of the account's own co
 | --- | --- |
 | `POST /api/vaults` | create a vault; the client chooses the ID, an ID that is taken is taken (409) |
 | `GET /api/vaults/:id/records` | the newest version of every entry |
-| `GET /api/vaults/:id/entries/:entry/versions` | all versions of an entry |
+| `GET /api/vaults/:id/entries/:entry/versions` | all versions of an entry, for members of the vault only; each with `storedAt`, the server's time of storing it in milliseconds, which is no part of the signed record, so no client decides by it, and an older client ignores it (the history of an entry, [P-09](#p-09-eintrage-speichern-und-lesen)) |
 | `GET /api/vaults/:id/ages` | for every entry, how many seconds ago its newest version came, by the server's clock ([P-09](#p-09-eintrage-speichern-und-lesen)) |
 | `PUT /api/vaults/:id/records` | only as the next version; otherwise 409 with the current state; over a tombstone only a tombstone, otherwise 409 `deleted` |
 | `GET /api/vaults/:id/events` | SSE: `ready`, then for each new version `record` with entry and version |

@@ -71,6 +71,14 @@ const parsedVersions = async (body: unknown): Promise<StoredVersion[]> => {
   return versions;
 };
 
+/** The JSON the versions route of an entry answers: `versions` and `history` read it alike */
+const versionsBody = async (connection: Connection, vaultId: Uint8Array, entryId: Uint8Array) => {
+  const url = `${vaultUrl(connection, vaultId)}/entries/${encodeBytes(entryId)}/versions`;
+  const response = await connection.fetch(url, { headers: authorization(connection) });
+  if (!response.ok) throw unexpected("versions", response.status);
+  return response.json().catch(() => undefined);
+};
+
 export const httpServer = (connection: Connection, vaultId: Uint8Array): SyncServer => ({
   pull: async () => {
     const response = await connection.fetch(`${vaultUrl(connection, vaultId)}/records`, {
@@ -100,18 +108,8 @@ export const httpServer = (connection: Connection, vaultId: Uint8Array): SyncSer
     const conflict = ConflictWire.safeParse(body);
     return { ok: false, current: conflict.data?.current ?? undefined };
   },
-  versions: async (entryId) => {
-    const url = `${vaultUrl(connection, vaultId)}/entries/${encodeBytes(entryId)}/versions`;
-    const response = await connection.fetch(url, { headers: authorization(connection) });
-    if (!response.ok) throw unexpected("versions", response.status);
-    return parsedRecords(await response.json().catch(() => undefined));
-  },
-  history: async (entryId) => {
-    const url = `${vaultUrl(connection, vaultId)}/entries/${encodeBytes(entryId)}/versions`;
-    const response = await connection.fetch(url, { headers: authorization(connection) });
-    if (!response.ok) throw unexpected("versions", response.status);
-    return parsedVersions(await response.json().catch(() => undefined));
-  },
+  versions: async (entryId) => parsedRecords(await versionsBody(connection, vaultId, entryId)),
+  history: async (entryId) => parsedVersions(await versionsBody(connection, vaultId, entryId)),
   ages: async () => {
     const response = await connection.fetch(`${vaultUrl(connection, vaultId)}/ages`, {
       headers: authorization(connection),

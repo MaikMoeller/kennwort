@@ -83,6 +83,17 @@ const buero = async () => {
 const passwordOf = (content: EntryContent) =>
   content.fields.find((f) => f.id === "password")?.value;
 
+/** The seal of a version as the history shows it: what the screen hands back to restore it */
+const sealOf = async (
+  store: Awaited<ReturnType<typeof buero>>["phone"],
+  vault: string,
+  entry: string,
+  version: number,
+) => {
+  const listed = await store.history(vault, entry);
+  return (listed.ok && listed.value.versions.find((v) => v.version === version)?.seal) || "none";
+};
+
 describe("the history of an entry", () => {
   it("lists every version newest first, with who signed it and the server's time", async () => {
     const w = await buero();
@@ -128,14 +139,14 @@ describe("the history of an entry", () => {
     expect(listed.ok && listed.value.versions.map((v) => v.version)).toEqual([2]);
   });
 
-  it("does not show a version whose ciphertext was moved to another version or entry (AAD)", async () => {
+  it("does not show a version whose content was exchanged for another entry's", async () => {
     const w = await buero();
     const other = await w.phone.save(w.vault, { ...w.first, title: "Telekom" });
     if (!other.ok) throw new Error("not saved");
     const telekom = w.real
       .pull()
       .find((r) => encodeBytes(r.entryId) === other.value) as EntryRecord;
-    // Version 2 carries the content of another entry's record: it opens under no key and AAD
+    // Version 2 carries the content of another entry's record, under a signature that no longer fits
     w.lieWith((versions) =>
       versions.map(({ record, storedAt }) =>
         record.version === 2
@@ -150,7 +161,7 @@ describe("the history of an entry", () => {
     expect(listed.ok && listed.value.versions.map((v) => v.version)).toEqual([1]);
   });
 
-  it("shows nothing of another entry's records, a repeated version or a time that is no time", async () => {
+  it("shows nothing of another entry's records or of a repeated version", async () => {
     const w = await buero();
     const other = await w.phone.save(w.vault, { ...w.first, title: "Telekom" });
     if (!other.ok) throw new Error("not saved");
@@ -166,6 +177,7 @@ describe("the history of an entry", () => {
     expect(listed.value.versions.every((v) => v.storedAt !== undefined && v.storedAt > 5)).toBe(
       true,
     );
+    // The first of a repeated version is the one shown, so the server's order decides nothing here
   });
 });
 
@@ -173,7 +185,9 @@ describe("restoring an earlier version", () => {
   it("writes it as the next version, keeps every version before it and shows on other devices", async () => {
     const w = await buero();
     const laptop = await w.open();
-    expect(await w.phone.restoreVersion(w.vault, w.entry, 1)).toEqual({ ok: true, value: w.entry });
+    expect(
+      await w.phone.restoreVersion(w.vault, w.entry, 1, await sealOf(w.phone, w.vault, w.entry, 1)),
+    ).toEqual({ ok: true, value: w.entry });
     const kept = await w.phone.history(w.vault, w.entry);
     if (!kept.ok) throw new Error(kept.error);
     expect(kept.value.versions.map((v) => [v.version, passwordOf(v.content)])).toEqual([
@@ -190,7 +204,7 @@ describe("restoring an earlier version", () => {
 
   it("keeps the earlier passwords and adds the one it replaces", async () => {
     const w = await buero();
-    await w.phone.restoreVersion(w.vault, w.entry, 1);
+    await w.phone.restoreVersion(w.vault, w.entry, 1, await sealOf(w.phone, w.vault, w.entry, 1));
     const entry = w.phone.entries().find((e) => e.idText === w.entry);
     expect(entry?.content.history).toEqual([
       { fieldId: "password", value: "Rohr-Ventil-2026!", replacedAt: 1_800_000_000 },
@@ -202,15 +216,17 @@ describe("restoring an earlier version", () => {
 
   it("restores the same version again and again, each as a new version", async () => {
     const w = await buero();
-    await w.phone.restoreVersion(w.vault, w.entry, 1);
-    await w.phone.restoreVersion(w.vault, w.entry, 1);
+    const seal = await sealOf(w.phone, w.vault, w.entry, 1);
+    await w.phone.restoreVersion(w.vault, w.entry, 1, seal);
+    await w.phone.restoreVersion(w.vault, w.entry, 1, seal);
     const listed = await w.phone.history(w.vault, w.entry);
     expect(listed.ok && listed.value.versions.map((v) => v.version)).toEqual([4, 3, 2, 1]);
   });
 
   it("writes nothing for a version that does not open", async () => {
     const w = await buero();
-    expect(await w.phone.restoreVersion(w.vault, w.entry, 7)).toEqual({
+    const seal = await sealOf(w.phone, w.vault, w.entry, 1);
+    expect(await w.phone.restoreVersion(w.vault, w.entry, 7, seal)).toEqual({
       ok: false,
       error: "not-saved",
     });
@@ -220,11 +236,36 @@ describe("restoring an earlier version", () => {
         storedAt,
       })),
     );
-    expect(await w.phone.restoreVersion(w.vault, w.entry, 1)).toEqual({
+    expect(await w.phone.restoreVersion(w.vault, w.entry, 1, seal)).toEqual({
       ok: false,
       error: "not-saved",
     });
     expect(w.real.pull().map((r) => r.version)).toEqual([2]);
+  });
+
+  it("says gone when the entry is deleted for good between the look and the write", async () => {
+    const w = await buero();
+    const seal = await sealOf(w.phone, w.vault, w.entry, 1);
+    const entryId = w.real.pull()[0]?.entryId as Uint8Array;
+    const before = w.real.history(entryId);
+    expect((await w.phone.purgeEntry(w.vault, w.entry)).ok).toBe(true);
+    // A server that still lists what it listed before the deletion: the device knows better
+    w.lieWith(() => before);
+    expect(await w.phone.restoreVersion(w.vault, w.entry, 1, seal)).toEqual({
+      ok: false,
+      error: "gone",
+    });
+    expect(w.real.pull().map((r) => r.version)).toEqual([3]);
+  });
+
+  it("finds nothing to restore once the entry is deleted for good", async () => {
+    const w = await buero();
+    const seal = await sealOf(w.phone, w.vault, w.entry, 1);
+    expect((await w.phone.purgeEntry(w.vault, w.entry)).ok).toBe(true);
+    expect(await w.phone.restoreVersion(w.vault, w.entry, 1, seal)).toEqual({
+      ok: false,
+      error: "not-saved",
+    });
   });
 
   it("lets a reader see the history but not restore", async () => {
@@ -232,7 +273,7 @@ describe("restoring an earlier version", () => {
     const reader = await w.open(w.readers);
     const listed = await reader.history(w.vault, w.entry);
     expect(listed.ok && listed.value.versions.map((v) => v.version)).toEqual([2, 1]);
-    expect(await reader.restoreVersion(w.vault, w.entry, 1)).toEqual({
+    expect(await reader.restoreVersion(w.vault, w.entry, 1, "any")).toEqual({
       ok: false,
       error: "read-only",
     });

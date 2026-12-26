@@ -286,6 +286,8 @@ describe("httpServer versions (P-09, re-save after a demotion)", () => {
         { ...recordToWire(one), version: 3, storedAt: "gestern" },
         { ...recordToWire(one), version: 4, storedAt: -5 },
         { ...recordToWire(one), version: 5, storedAt: 8_640_000_000_000_001 },
+        { ...recordToWire(one), version: 6, storedAt: 8_640_000_000_000_000 },
+        { ...recordToWire(one), version: 7, storedAt: 1.5 },
         { broken: true, storedAt: 7 },
       ]),
     );
@@ -297,6 +299,9 @@ describe("httpServer versions (P-09, re-save after a demotion)", () => {
       [4, undefined],
       // A time no Date can show would break the list that draws it
       [5, undefined],
+      // The latest time a Date can show is still a time; a fraction of a millisecond is none
+      [6, 8_640_000_000_000_000],
+      [7, undefined],
     ]);
   });
 

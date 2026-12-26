@@ -125,9 +125,9 @@ Toast 12 statt 5 Sekunden stehen. Beim Sperren und beim Wechsel der Firma versch
 
 **Verlauf**: ein Dialog `lg` mit dem Titel des Eintrags und einem Satz dazu; darunter die Liste der Stände, neuester
 zuerst (Zeit und Person, „aktuell“ am neuesten; je Zeile ein Knopf mit `aria-pressed`), dann der gewählte Stand als Feldkarte
-wie im Eintrag, geheime Felder verdeckt bis „Aufdecken“, und ein Satz, dass die Zeit vom Server stammt und nicht signiert ist. Wer
+wie im Eintrag, geheime Felder verdeckt bis „Aufdecken“, und zwei Sätze: die Zeit stammt vom Server und ist nicht signiert, wer einen Stand schrieb, steht in seiner Signatur. Wer
 bearbeiten darf, hat bei jedem früheren Stand „Diesen Stand wiederherstellen“ als Hauptaktion (nicht `destructive`: es wird
-eine neue Version, nichts geht verloren); ein Fehler steht als `role="alert"` im Dialog. Stände, die nicht geprüft werden
+eine neue Version, nichts geht verloren); ein Fehler steht als `role="alert"` im Dialog (beim Laden mit „Noch einmal versuchen“); der Ladehinweis ist ein dauerhaftes `role="status"`, das Wiederherstellen nennt sich „Wird wiederhergestellt …“ und sperrt den Knopf; die Höhe von Liste und Stand ist begrenzt (je `max-h`), damit „Diesen Stand wiederherstellen“ am Handy nicht weit unten liegt; ist der Stand auf dem Server inzwischen ein anderer, schreibt nichts und der Dialog sagt es. Stände, die nicht geprüft werden
 konnten, fehlen; fehlt nur der Schlüssel aus der Zeit vor einem Schlüsselwechsel, sagt ein Satz, wie viele.
 
 **Eintrag verschieben**: ein Dialog `md` mit dem Titel des Eintrags (oder „N Einträge

@@ -28,11 +28,13 @@ export type HistoryDeps = {
     vaultIdText: string,
     entryIdText: string,
     version: number,
-  ) => Promise<{ ok: true; value: string } | { ok: false; error: SaveError }>;
+    seal: string,
+  ) => Promise<{ ok: true; value: string } | { ok: false; error: SaveError | "changed" }>;
   /** The name the company's member list gives an account, if any */
   personName: (accountId: Uint8Array) => string | null;
 };
 
+type RestoreError = SaveError | "changed";
 type Loaded = { state: "loading" } | { state: "failed" } | ({ state: "ready" } & EntryVersions);
 
 const timeText = (storedAt: number | undefined) =>
@@ -53,7 +55,7 @@ const Contents = (props: { entry: ShownEntry; version: OpenVersion; toasts: Toas
       content: props.version.content,
     }).fields.filter((field) => field.value !== "");
   return (
-    <fieldset class="min-w-0 divide-y divide-border rounded-xl border border-border">
+    <fieldset class="max-h-64 min-w-0 divide-y divide-border overflow-y-auto rounded-xl border border-border">
       <legend class="sr-only">
         {m.history_content({ time: timeText(props.version.storedAt) })}
       </legend>
@@ -72,6 +74,12 @@ const Contents = (props: { entry: ShownEntry; version: OpenVersion; toasts: Toas
     </fieldset>
   );
 };
+
+const rowText = (version: OpenVersion, personName: HistoryDeps["personName"]) =>
+  m.history_row({
+    time: timeText(version.storedAt),
+    name: personName(version.author) ?? m.share_unnamed(),
+  });
 
 /** The versions as a list of buttons, one pressed; „aktuell“ marks the newest */
 const VersionRows = (props: {
@@ -93,11 +101,8 @@ const VersionRows = (props: {
             class="group flex min-h-11 w-full items-center gap-2 px-4 py-2 text-left text-sm hover:bg-accent aria-pressed:bg-accent aria-pressed:font-medium"
             onClick={() => props.onChoose(version)}
           >
-            <span class="min-w-0 flex-1 truncate">
-              {m.history_row({
-                time: timeText(version.storedAt),
-                name: props.personName(version.author) ?? m.share_unnamed(),
-              })}
+            <span class="min-w-0 flex-1 truncate" title={rowText(version, props.personName)}>
+              {rowText(version, props.personName)}
             </span>
             <Show when={version === props.versions[0]}>
               {/* On the accent background of the pressed row the muted text is too pale (DESIGN.md) */}
@@ -126,22 +131,23 @@ const Notes = (props: { withoutKey: number }) => (
   </>
 );
 
-const HistoryDialog = (props: {
-  entry: ShownEntry;
-  deps: HistoryDeps;
-  toasts: Toasts;
-  onClose: () => void;
-}) => {
+/** The history of one entry as the dialog holds it: the list, the version looked at, a restore under way */
+const createHistoryState = (
+  entry: ShownEntry,
+  deps: HistoryDeps,
+  onRestored: (v: OpenVersion) => void,
+) => {
   const [loaded, setLoaded] = createSignal<Loaded>({ state: "loading" });
   const [chosen, setChosen] = createSignal<number>();
   const [busy, setBusy] = createSignal(false);
-  const [error, setError] = createSignal<SaveError>();
-  onSettled(
-    () =>
-      void props.deps.history(props.entry.vault, props.entry.id).then((answer) => {
-        setLoaded(answer.ok ? { state: "ready", ...answer.value } : { state: "failed" });
-      }),
-  );
+  const [error, setError] = createSignal<RestoreError>();
+  const load = () => {
+    setLoaded({ state: "loading" });
+    void deps.history(entry.vault, entry.id).then((answer) => {
+      setLoaded(answer.ok ? { state: "ready", ...answer.value } : { state: "failed" });
+    });
+  };
+  onSettled(load);
   const ready = () => {
     const now = loaded();
     return now.state === "ready" ? now : undefined;
@@ -150,18 +156,97 @@ const HistoryDialog = (props: {
     const versions = ready()?.versions ?? [];
     return versions.find((v) => v.version === chosen()) ?? versions[0];
   };
-  /** Only an earlier version is written again, and only where this account may write */
-  const canRestore = () => props.entry.editable !== false && selected() !== ready()?.versions[0];
-  const restore = async (version: OpenVersion) => {
-    setBusy(true);
-    setError(undefined);
-    const { vault, id } = props.entry;
-    const done = await props.deps.restoreVersion(vault, id, version.version);
-    setBusy(false);
-    if (!done.ok) return setError(done.error);
+  return {
+    loaded,
+    ready,
+    selected,
+    busy,
+    error,
+    load,
+    /** Only an earlier version is written again, and only where this account may write */
+    canRestore: () => entry.editable !== false && selected() !== ready()?.versions[0],
+    choose: (version: OpenVersion) => {
+      setChosen(version.version);
+      setError(undefined);
+    },
+    restore: async (version: OpenVersion) => {
+      setBusy(true);
+      setError(undefined);
+      const done = await deps.restoreVersion(entry.vault, entry.id, version.version, version.seal);
+      setBusy(false);
+      if (!done.ok) return setError(done.error);
+      onRestored(version);
+    },
+  };
+};
+type HistoryState = ReturnType<typeof createHistoryState>;
+
+/** What the dialog says while the list is not there: loading (announced), or why it failed, with a way to try again */
+const Waiting = (props: { state: HistoryState }) => (
+  <>
+    {/* Always there, so the text it gets is announced; empty it takes no room */}
+    <div role="status" class="text-[13px] text-muted-foreground empty:hidden">
+      <Show when={props.state.loaded().state === "loading"}>{m.history_loading()}</Show>
+    </div>
+    <Show when={props.state.loaded().state === "failed"}>
+      <div class="grid justify-items-start gap-2">
+        <p role="alert" class="rounded-lg border border-danger px-3 py-2 text-[13px] text-danger">
+          {m.history_failed()}
+        </p>
+        <Button onClick={props.state.load}>{m.history_retry()}</Button>
+      </div>
+    </Show>
+  </>
+);
+
+const Body = (props: {
+  entry: ShownEntry;
+  state: HistoryState;
+  deps: HistoryDeps;
+  toasts: Toasts;
+}) => (
+  <Show when={props.state.ready()}>
+    {(list) => (
+      <div class="grid gap-4">
+        <Show
+          when={list().versions.length > 0}
+          fallback={<p class="text-[13px] text-muted-foreground">{m.history_empty()}</p>}
+        >
+          <VersionRows
+            versions={list().versions}
+            selected={props.state.selected()}
+            personName={props.deps.personName}
+            onChoose={props.state.choose}
+          />
+          <Show when={props.state.selected()} keyed>
+            {(version) => <Contents entry={props.entry} version={version} toasts={props.toasts} />}
+          </Show>
+          <Show when={props.state.canRestore()}>
+            <p class="text-xs text-muted-foreground">{m.history_restore_hint()}</p>
+          </Show>
+        </Show>
+        <Notes withoutKey={list().withoutKey} />
+        <ErrorNote
+          error={
+            props.state.error() === "changed" ? "not-saved" : (props.state.error() as SaveError)
+          }
+          text={props.state.error() === "changed" ? m.history_changed() : undefined}
+        />
+      </div>
+    )}
+  </Show>
+);
+
+const HistoryDialog = (props: {
+  entry: ShownEntry;
+  deps: HistoryDeps;
+  toasts: Toasts;
+  onClose: () => void;
+}) => {
+  const state = createHistoryState(props.entry, props.deps, (version) => {
     props.toasts.show(m.history_restored({ time: timeText(version.storedAt) }), "success");
     props.onClose();
-  };
+  });
   return (
     <Dialog
       open
@@ -172,56 +257,22 @@ const HistoryDialog = (props: {
       footer={
         <>
           <Button onClick={props.onClose}>{m.ui_close()}</Button>
-          <Show when={canRestore() ? selected() : undefined}>
+          <Show when={state.canRestore() ? state.selected() : undefined}>
             {(version) => (
-              <Button variant="primary" disabled={busy()} onClick={() => void restore(version())}>
-                {m.history_restore()}
+              <Button
+                variant="primary"
+                disabled={state.busy()}
+                onClick={() => void state.restore(version())}
+              >
+                {state.busy() ? m.history_restoring() : m.history_restore()}
               </Button>
             )}
           </Show>
         </>
       }
     >
-      <Show when={loaded().state === "loading"}>
-        <p role="status" class="text-[13px] text-muted-foreground">
-          {m.history_loading()}
-        </p>
-      </Show>
-      <Show when={loaded().state === "failed"}>
-        <p role="alert" class="rounded-lg border border-danger px-3 py-2 text-[13px] text-danger">
-          {m.history_failed()}
-        </p>
-      </Show>
-      <Show when={ready()}>
-        {(list) => (
-          <div class="grid gap-4">
-            <Show
-              when={list().versions.length > 0}
-              fallback={<p class="text-[13px] text-muted-foreground">{m.history_empty()}</p>}
-            >
-              <VersionRows
-                versions={list().versions}
-                selected={selected()}
-                personName={props.deps.personName}
-                onChoose={(version) => {
-                  setChosen(version.version);
-                  setError(undefined);
-                }}
-              />
-              <Show when={selected()} keyed>
-                {(version) => (
-                  <Contents entry={props.entry} version={version} toasts={props.toasts} />
-                )}
-              </Show>
-              <Show when={canRestore()}>
-                <p class="text-xs text-muted-foreground">{m.history_restore_hint()}</p>
-              </Show>
-            </Show>
-            <Notes withoutKey={list().withoutKey} />
-            <ErrorNote error={error()} />
-          </div>
-        )}
-      </Show>
+      <Waiting state={state} />
+      <Body entry={props.entry} state={state} deps={props.deps} toasts={props.toasts} />
     </Dialog>
   );
 };

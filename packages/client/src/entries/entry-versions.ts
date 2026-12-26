@@ -18,10 +18,13 @@ import {
   idKey,
   isAttachment,
   markForChange,
+  marksOf,
   recordOpener,
   type StoredVersion,
   type SyncContext,
   type SyncServer,
+  secretFieldIds,
+  withMarks,
 } from "@kennwort/core";
 import { historyAfter } from "./entry-history.ts";
 import type { SaveError, VaultState } from "./entry-store.ts";
@@ -33,11 +36,20 @@ export type OpenVersion = {
   /** The epoch whose key the version was sealed under: who left could read it if they held that key */
   epoch: number;
   author: Uint8Array;
+  /** Names the signed record shown, so a restore can tell it from another record of the same number */
+  seal: string;
   storedAt: number | undefined;
   content: EntryContent;
 };
 /** The versions the device can open, newest first, and how many it cannot for want of an old key */
 export type EntryVersions = { versions: OpenVersion[]; withoutKey: number };
+
+/** The latest time a `Date` can show; a server's time beyond it, or no whole number, is not shown */
+const LATEST = 8_640_000_000_000_000;
+const timeOf = (storedAt: number | undefined) =>
+  storedAt !== undefined && Number.isSafeInteger(storedAt) && storedAt >= 0 && storedAt <= LATEST
+    ? storedAt
+    : undefined;
 
 /**
  * The versions of one entry that open under this context. The ID of the entry and the vault are
@@ -68,7 +80,8 @@ export const openVersions = (
       version: record.version,
       epoch: record.epoch,
       author: record.author,
-      storedAt,
+      seal: idKey(record.signature),
+      storedAt: timeOf(storedAt),
       content: opened.value.content,
     });
   }
@@ -102,23 +115,46 @@ export const restoredContent = (
   };
 };
 
+/** The marks the old version carried, for the secrets it brings back: they stay marked */
+const withMarksOf = (content: EntryContent, old: EntryContent): EntryContent =>
+  marksOf(old).reduce((marked, mark) => {
+    const secret = new Set(secretFieldIds(marked));
+    const fields = mark.fields.filter((id) => secret.has(id));
+    if (fields.length === 0) return marked;
+    const marks = marksOf(marked);
+    const own = marks.find((m) => m.account === mark.account);
+    return withMarks(
+      marked,
+      own
+        ? marks.map((m) =>
+            m === own ? { ...m, fields: [...new Set([...m.fields, ...fields])] } : m,
+          )
+        : [...marks, { ...mark, fields }],
+    );
+  }, content);
+
 /**
- * A restored version brings back secrets as they were, so whoever left and could read that version
- * (held the key of its epoch) knows them again: they are marked "to change" for that person, as
- * writing over a version of such an epoch marks it (P-11). The mark a change would carry over is
- * dropped for a field whose value changes, which a restore always does, so it is made here.
+ * A restored version brings back secrets as they were, so whoever left and knew them knows them
+ * again, and they are marked "to change" for that person (P-11): for whoever held the key of the
+ * version's epoch, as writing over such a version marks it, and for whoever the version itself was
+ * marked for (a version the exit sealed under the new key has no reader of its epoch, yet carries the
+ * marks of those who read the same values before). The mark a change would carry over is dropped for
+ * a field whose value changes, which a restore always does, so it is made here.
  */
 export const markedForExits = (
   content: EntryContent,
   old: OpenVersion,
   exposures: readonly Exposure[],
 ): EntryContent =>
-  exposures
-    .filter((exposed) => exposed.epochs.includes(old.epoch))
-    .reduce(
-      (marked, exposed) => markForChange(marked, exposed.account, exposed.at, old.content),
-      content,
-    );
+  withMarksOf(
+    exposures
+      .filter((exposed) => exposed.epochs.includes(old.epoch))
+      .reduce(
+        (marked, exposed) => markForChange(marked, exposed.account, exposed.at, old.content),
+        content,
+      ),
+    old.content,
+  );
 
 type Deps = {
   writeEntry: WriteEntry;
@@ -127,7 +163,8 @@ type Deps = {
 };
 export type HistoryError = "locked" | "unreachable";
 type Listed = { ok: true; value: EntryVersions } | { ok: false; error: HistoryError };
-type Restored = { ok: true; value: string } | { ok: false; error: SaveError };
+/** "changed": the server now has another record under the version shown (a version's number is not its identity) */
+type Restored = { ok: true; value: string } | { ok: false; error: SaveError | "changed" };
 
 export const entryVersions = ({ writeEntry, current, serverNow }: Deps) => {
   /** Asks the server for the entry's versions and opens them; none while locked or offline */
@@ -149,12 +186,15 @@ export const entryVersions = ({ writeEntry, current, serverNow }: Deps) => {
     history,
     /**
      * Writes an earlier version as the entry's next one. The version is asked for and checked anew,
-     * never taken from the screen; a reader has no write and gets "read-only" before anything is asked.
+     * never taken from the screen, and must be the very record that was shown (`seal`): a server that
+     * keeps two signed records under one number cannot swap one for the other between look and
+     * write. A reader has no write and gets "read-only" before anything is asked.
      */
     restoreVersion: async (
       vaultIdText: string,
       entryIdText: string,
       version: number,
+      seal: string,
     ): Promise<Restored> => {
       const entryId = bytes(16).safeParse(entryIdText);
       const state = current(vaultIdText);
@@ -164,6 +204,7 @@ export const entryVersions = ({ writeEntry, current, serverNow }: Deps) => {
       if (!listed.ok) return listed;
       const chosen = listed.value.versions.find((v) => v.version === version);
       if (!chosen) return { ok: false, error: "not-saved" };
+      if (chosen.seal !== seal) return { ok: false, error: "changed" };
       const queued = { any: false };
       const now = Math.floor(Date.now() / 1000);
       const exposures = serverNow(state)?.ctx.exposures ?? [];
