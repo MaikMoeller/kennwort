@@ -12,6 +12,7 @@ import {
   ArrowLeft,
   ArrowLeftRight,
   Ellipsis,
+  History,
   KeyRound,
   Link2,
   Pencil,
@@ -46,9 +47,11 @@ const date = (time: number) =>
 /**
  * The ways to pass the entry on, behind „⋯“ beside the star and „Bearbeiten“ (the one primary
  * action); each greyed out where this account may not use it. „Verschieben …“ and „Löschen …“ come
- * last and only where this account may do it: who may only read does not see them at all (issue 176)
+ * last and only where this account may do it: who may only read does not see them at all (issue 176).
+ * „Verlauf …“ is there for readers too: they look at earlier versions, they do not restore them (#194)
  */
 const MoreActions = (props: {
+  onHistory?: (() => void) | undefined;
   onShare?: (() => void) | undefined;
   onLink?: (() => void) | undefined;
   onLabel?: (() => void) | undefined;
@@ -74,6 +77,9 @@ const MoreActions = (props: {
       },
       ...(props.onLabel
         ? [{ label: m.detail_label(), icon: QrCode, onSelect: () => props.onLabel?.() }]
+        : []),
+      ...(props.onHistory
+        ? [{ label: m.detail_history_open(), icon: History, onSelect: () => props.onHistory?.() }]
         : []),
       ...(props.onMove
         ? [{ label: m.detail_move(), icon: ArrowLeftRight, onSelect: () => props.onMove?.() }]
@@ -105,6 +111,7 @@ const Detail = (props: {
   onLabel?: (() => void) | undefined;
   onDelete?: (() => void) | undefined;
   onMove?: (() => void) | undefined;
+  onHistory?: (() => void) | undefined;
   onFavorite?: (() => Promise<Saved> | undefined) | undefined;
   files?: FilesView | undefined;
 }) => (
@@ -158,6 +165,7 @@ const Detail = (props: {
             onLabel={props.onLabel}
             onDelete={props.onDelete}
             onMove={props.onMove}
+            onHistory={props.onHistory}
           />
         </div>
       </div>
@@ -219,6 +227,8 @@ export const EntryDetail = (props: {
   onDelete?: ((entry: ShownEntry) => void) | undefined;
   /** Moves an entry of a vault this account may edit to another such vault (issue 176) */
   onMove?: ((entry: ShownEntry) => void) | undefined;
+  /** Lists the versions of an entry and restores one; also for an entry this account may only read (#194) */
+  onHistory?: ((entry: ShownEntry) => void) | undefined;
   /** Marks an entry of a vault this account may edit as a favorite, or no longer (K-306 part 5) */
   onFavorite?: ((entry: ShownEntry) => Promise<Saved>) | undefined;
   /** The files attached to the entry, and attaching one (#195) */
@@ -316,6 +326,11 @@ const Shown = (
               onMove={
                 props.onMove && found().editable !== false && found().sharedBy === undefined
                   ? () => props.onMove?.(found())
+                  : undefined
+              }
+              onHistory={
+                props.onHistory && found().sharedBy === undefined
+                  ? () => props.onHistory?.(found())
                   : undefined
               }
               onFavorite={

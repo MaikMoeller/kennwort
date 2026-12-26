@@ -45,6 +45,19 @@ export type EntryRecord = z.infer<typeof EntryRecord>;
 /** The newest record of every entry of a vault, or every version of one entry */
 export const RecordsWire = z.array(EntryRecord);
 
+/** A time in Unix milliseconds that a Date can show: the server's word is not trusted to stay in range */
+export const TimeWire = z.number().int().nonnegative().max(8_640_000_000_000_000);
+
+/**
+ * GET …/versions: every version of one entry, each with the time (Unix milliseconds) at which the
+ * server stored it. The time is the server's word and not signed. Clients that do not know the
+ * field read the record and leave it out (#194).
+ */
+export const VersionsWire = z.array(EntryRecord.extend({ storedAt: TimeWire }));
+
+/** A version as the history shows it: the record, and the server's time if it gave one (not signed) */
+export type StoredVersion = { record: EntryRecord; storedAt: number | undefined };
+
 /**
  * PUT …/records, a conflict: the version the server holds, if any. `error` says "epoch" or
  * "deleted" where it is more than a newer version; clients go by `current`

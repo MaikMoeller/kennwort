@@ -179,6 +179,15 @@ export const syncScope = (db: Db, companyId: string) => {
     return row && toRecord(row);
   };
 
+  /** The stored rows of one entry of a vault of the company, oldest version first */
+  const rowsOf = (vaultId: string, entryId: string) =>
+    db
+      .select()
+      .from(entryRecords)
+      .where(and(eq(entryRecords.vaultId, vaultId), eq(entryRecords.entryId, entryId)))
+      .orderBy(asc(entryRecords.version))
+      .all();
+
   return {
     vault,
     createVault: vaultCreation(db, companyId),
@@ -230,14 +239,15 @@ export const syncScope = (db: Db, companyId: string) => {
       vault(vaultId) ? latestOf(vaultId, entryId) : undefined,
     /** Every version of one entry, oldest first */
     versions: (vaultId: string, entryId: string) =>
+      vault(vaultId) ? rowsOf(vaultId, entryId).map(toRecord) : undefined,
+    /**
+     * The same with the time at which this server stored each version (Unix milliseconds, its own
+     * clock), for the history an entry shows (#194). Nothing signs that time, so a client shows it
+     * as the server's word and never decides anything by it.
+     */
+    history: (vaultId: string, entryId: string) =>
       vault(vaultId)
-        ? db
-            .select()
-            .from(entryRecords)
-            .where(and(eq(entryRecords.vaultId, vaultId), eq(entryRecords.entryId, entryId)))
-            .orderBy(asc(entryRecords.version))
-            .all()
-            .map(toRecord)
+        ? rowsOf(vaultId, entryId).map((row) => ({ record: toRecord(row), storedAt: row.storedAt }))
         : undefined,
     /**
      * Stores a record only as the next version of its entry (P-21) and only in the vault's current

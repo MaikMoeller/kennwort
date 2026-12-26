@@ -5,7 +5,7 @@
  * K-207 grows it into the browser stand-in for the demo.
  */
 import { idKey } from "../membership/verify-log.ts";
-import { type EntryRecord, isTombstone } from "./record.ts";
+import { type EntryRecord, isTombstone, type StoredVersion } from "./record.ts";
 
 /**
  * Why the server takes no such record however often it is sent: its size, a limit (#181), or a file
@@ -34,6 +34,12 @@ export type SyncServer = {
   /** Every version of one entry the server keeps, oldest first: a re-save after a demotion (P-09) */
   versions?: (entryId: Uint8Array) => EntryRecord[] | Promise<EntryRecord[]>;
   /**
+   * The same with the time the server says it stored each version, for the history an entry shows
+   * (#194). Unsigned: the device checks every record as it does any other and shows the time as the
+   * server's word
+   */
+  history?: (entryId: Uint8Array) => StoredVersion[] | Promise<StoredVersion[]>;
+  /**
    * The age of every entry's newest version: a second clock before the trash is emptied (P-09). A
    * server's word, so it may only keep an entry longer, never have one deleted
    */
@@ -43,6 +49,7 @@ type MemoryServer = {
   push: (record: EntryRecord) => { ok: true } | { ok: false; current: EntryRecord | undefined };
   pull: () => EntryRecord[];
   versions: (entryId: Uint8Array) => EntryRecord[];
+  history: (entryId: Uint8Array) => StoredVersion[];
   ages: () => Age[];
 };
 
@@ -50,6 +57,7 @@ export const memoryServer = (): MemoryServer => {
   const records = new Map<string, EntryRecord>();
   const history = new Map<string, EntryRecord[]>();
   const storedAt = new Map<string, number>();
+  const times = new Map<EntryRecord, number>();
   return {
     push: (record) => {
       const key = idKey(record.entryId);
@@ -57,12 +65,19 @@ export const memoryServer = (): MemoryServer => {
       if ((current?.version ?? 0) + 1 !== record.version) return { ok: false, current };
       if (current && isTombstone(current) && !isTombstone(record)) return { ok: false, current };
       records.set(key, record);
-      storedAt.set(key, Date.now());
+      const at = Date.now();
+      storedAt.set(key, at);
+      times.set(record, at);
       history.set(key, isTombstone(record) ? [record] : [...(history.get(key) ?? []), record]);
       return { ok: true };
     },
     pull: () => [...records.values()],
     versions: (entryId) => history.get(idKey(entryId)) ?? [],
+    history: (entryId) =>
+      (history.get(idKey(entryId)) ?? []).map((record) => ({
+        record,
+        storedAt: times.get(record),
+      })),
     ages: () =>
       [...records].map(([key, { entryId, version }]) => ({
         entryId,

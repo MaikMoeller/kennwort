@@ -9,7 +9,14 @@ import { MissingAttachmentsWire } from "./attachment-answers.ts";
 import type { PushedRecord } from "./attachment-wire.ts";
 import { bytes, encodeBytes } from "./bytes.ts";
 import type { SyncServer } from "./memory-server.ts";
-import { ConflictWire, EntryRecord, parseJson, recordToWire } from "./record.ts";
+import {
+  ConflictWire,
+  EntryRecord,
+  parseJson,
+  recordToWire,
+  type StoredVersion,
+  TimeWire,
+} from "./record.ts";
 import { parseSse } from "./sse.ts";
 import { inTurns } from "./turns.ts";
 import { AgesWire } from "./wire.ts";
@@ -47,6 +54,23 @@ export const parsedRecords = async (body: unknown): Promise<EntryRecord[]> => {
   return records;
 };
 
+const SeenAt = z.object({ storedAt: TimeWire });
+
+/**
+ * The versions of an answer with the server's time for each, read as parsedRecords reads records;
+ * a time that is missing or not a plain number leaves the version in without one (#194)
+ */
+const parsedVersions = async (body: unknown): Promise<StoredVersion[]> => {
+  if (!Array.isArray(body)) return [];
+  const versions: StoredVersion[] = [];
+  await inTurns(body, (item) => {
+    const record = EntryRecord.safeParse(item);
+    if (record.success)
+      versions.push({ record: record.data, storedAt: SeenAt.safeParse(item).data?.storedAt });
+  });
+  return versions;
+};
+
 export const httpServer = (connection: Connection, vaultId: Uint8Array): SyncServer => ({
   pull: async () => {
     const response = await connection.fetch(`${vaultUrl(connection, vaultId)}/records`, {
@@ -81,6 +105,12 @@ export const httpServer = (connection: Connection, vaultId: Uint8Array): SyncSer
     const response = await connection.fetch(url, { headers: authorization(connection) });
     if (!response.ok) throw unexpected("versions", response.status);
     return parsedRecords(await response.json().catch(() => undefined));
+  },
+  history: async (entryId) => {
+    const url = `${vaultUrl(connection, vaultId)}/entries/${encodeBytes(entryId)}/versions`;
+    const response = await connection.fetch(url, { headers: authorization(connection) });
+    if (!response.ok) throw unexpected("versions", response.status);
+    return parsedVersions(await response.json().catch(() => undefined));
   },
   ages: async () => {
     const response = await connection.fetch(`${vaultUrl(connection, vaultId)}/ages`, {

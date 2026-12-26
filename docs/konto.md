@@ -520,7 +520,7 @@ On every device on which you have unlocked, Kennwort keeps an encrypted copy of 
 and your vaults. If the server cannot be reached – in a basement without reception, on a plane, during an
 outage – you still unlock with your passphrase and read your entries. Kennwort then
 shows **Offline – read only** at the bottom with the time of the last sync. Creating, editing, deleting,
-favorites and sharing only work again with a connection; as soon as the server answers, Kennwort
+favorites, sharing and the history of an entry only work again with a connection; as soon as the server answers, Kennwort
 syncs by itself and the notice disappears. The notice appears as soon as the server does not
 answer; if your browser reports that the connection is gone, Kennwort checks right away. A form that is open at the time keeps
 your input and only saves again with a connection.

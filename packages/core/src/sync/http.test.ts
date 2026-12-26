@@ -277,6 +277,48 @@ describe("httpServer versions (P-09, re-save after a demotion)", () => {
     ).toEqual([[versionsUrl, "Bearer t-jonas"]]);
   });
 
+  it("gives each version with the server's time; a time that is none leaves it out, not the version (#194)", async () => {
+    const one = record();
+    const connection = answering(() =>
+      Response.json([
+        { ...recordToWire(one), storedAt: 1_800_000_000_123 },
+        { ...recordToWire(one), version: 2 },
+        { ...recordToWire(one), version: 3, storedAt: "gestern" },
+        { ...recordToWire(one), version: 4, storedAt: -5 },
+        { ...recordToWire(one), version: 5, storedAt: 8_640_000_000_000_001 },
+        { broken: true, storedAt: 7 },
+      ]),
+    );
+    const history = (await httpServer(connection, vaultId).history?.(entryId)) ?? [];
+    expect(history.map((h) => [h.record.version, h.storedAt])).toEqual([
+      [1, 1_800_000_000_123],
+      [2, undefined],
+      [3, undefined],
+      [4, undefined],
+      // A time no Date can show would break the list that draws it
+      [5, undefined],
+    ]);
+  });
+
+  it("asks the same route for the history, and rejects or reads nothing as versions do", async () => {
+    const seen: string[] = [];
+    const connection: Connection = {
+      fetch: (async (url: string) => {
+        seen.push(url);
+        return new Response("{", { status: 200 });
+      }) as typeof fetch,
+      baseUrl: base,
+      token: "t",
+    };
+    expect(await httpServer(connection, vaultId).history?.(entryId)).toEqual([]);
+    expect(seen).toEqual([versionsUrl]);
+    const failing = httpServer(
+      answering(() => new Response("", { status: 403 })),
+      vaultId,
+    );
+    await expect(failing.history?.(entryId)).rejects.toThrow("versions: 403");
+  });
+
   it("rejects on an unexpected status and reads broken JSON as no versions", async () => {
     const failing = httpServer(
       answering(() => new Response("", { status: 404 })),

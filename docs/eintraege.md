@@ -150,6 +150,29 @@ If two devices changed the same field at the same time, the value that does not 
 to the earlier values of the entry; of these, Kennwort shows secret fields under
 **Earlier passwords**.
 
+## History of an entry { #verlauf-eines-eintrags }
+
+If an entry was overwritten by mistake, you can bring back an earlier state. Open the entry, then **⋯**
+and **History …**. The list shows every version your device can open, newest first, with the time and the
+person who saved it. Choose one to look at it: the fields are shown as in the entry, secret fields as
+dots until you reveal them. Everyone who can read the vault may look at the history, including readers.
+
+The person is the one whose signature the version carries; your device checks that signature, the
+vault and the place of the version as it does for any entry (see
+[What your device checks](#was-dein-gerat-pruft)), and a version that fails is not listed. The time is
+different: it is the time at which the server stored the version, nobody signed it, so Kennwort shows it
+as the server's statement and never decides anything by it. If an older version was written before a
+key change and this device no longer has that key, the history says how many such versions it cannot
+open.
+
+**Restore this state** is offered to members who may edit the vault, for every version but the newest.
+It saves the old content as a new version of the entry: the restore overwrites and deletes no version, so the
+history keeps growing (up to the [limit](verwaltung.md#grenzen) on versions per entry, which also applies to a restore), the state you replaced stays in it, and other devices show the restored entry
+as soon as they hear of the change. [Earlier passwords](#fruhere-passworter) are kept, and the value the
+restore replaces is added to them. Attached files stay as the entry has them now, and an entry in the
+trash stays there. The history needs a connection to the server; without one, and for entries
+[shared with you](#mit-mir-geteilt), it is not offered.
+
 ## Files { #dateien }
 
 An entry can hold files: the photo of a distribution board, a certificate, a list of ports. They are under

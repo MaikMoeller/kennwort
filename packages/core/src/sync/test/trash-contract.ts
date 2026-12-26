@@ -39,6 +39,15 @@ const call = async (t: Target, token: string, method: string, path: string, body
   return [response.status, await response.json()];
 };
 
+/**
+ * The versions as signed: the server may say beside each when it stored it (#194), which is no part
+ * of the record and which the browser stand-in leaves out
+ */
+const signed = ([status, body]: Awaited<ReturnType<typeof call>>) => [
+  status,
+  Array.isArray(body) ? body.map(({ storedAt: _, ...record }) => record) : body,
+];
+
 const tombstoneBy = (p: typeof jonas, version: number) => {
   const ctx = contextFor(p);
   return recordToWire(sealTombstone(ctx.author, ctx.ring, e1, version, ctx.lastSeen));
@@ -124,7 +133,7 @@ export const sessionAloneDeletesNothing = async (t: Target) => {
   expect(await call(t, "t-anna", "PUT", records, recordToWire(entry))).toEqual(stored);
   // and the tombstone she signed is taken (the control)
   expect(await call(t, "t-anna", "PUT", records, tombstoneBy(anna, 4))).toEqual(stored);
-  expect(await call(t, "t-jonas", "GET", versions)).toEqual([200, [tombstoneBy(anna, 4)]]);
+  expect(signed(await call(t, "t-jonas", "GET", versions))).toEqual([200, [tombstoneBy(anna, 4)]]);
 };
 
 export const tombstoneEndsAnEntry = async (t: Target) => {
@@ -133,7 +142,7 @@ export const tombstoneEndsAnEntry = async (t: Target) => {
   expect(gone.device.queue).toEqual([]);
   const tombstone = tombstoneBy(jonas, 3);
   // the earlier versions are dropped with their ciphertexts; the tombstone stays for every device
-  expect(await call(t, "t-anna", "GET", versions)).toEqual([200, [tombstone]]);
+  expect(signed(await call(t, "t-anna", "GET", versions))).toEqual([200, [tombstone]]);
   expect(await call(t, "t-anna", "GET", records)).toEqual([200, [tombstone]]);
   const laptop = await pull(
     emptyDevice(),
@@ -154,7 +163,7 @@ export const tombstoneEndsAnEntry = async (t: Target) => {
     200,
     { stored: true },
   ]);
-  expect(await call(t, "t-jonas", "GET", versions)).toEqual([200, [tombstoneBy(anna, 4)]]);
+  expect(signed(await call(t, "t-jonas", "GET", versions))).toEqual([200, [tombstoneBy(anna, 4)]]);
 };
 
 /** The second clock before the trash is emptied (P-09): members ask how old the newest versions are */

@@ -36,6 +36,7 @@ const shownIn = (
   onShare: (e: ShownEntry) => void,
   onDelete?: (e: ShownEntry) => void,
   onMove?: (e: ShownEntry) => void,
+  onHistory?: (e: ShownEntry) => void,
 ) => {
   setLocale("de", { reload: false });
   const root = document.createElement("div");
@@ -53,6 +54,7 @@ const shownIn = (
         onShare={onShare}
         onDelete={onDelete}
         onMove={onMove}
+        onHistory={onHistory}
       />
     ),
     root,
@@ -163,6 +165,34 @@ describe("entry detail: moving", () => {
     dispose();
     shownIn(entry("edit"), nothing, nothing);
     expect(moveItem()).toBeUndefined();
+  });
+});
+
+// Issue 194: „Verlauf …“ is in the ⋯ menu of every entry of a vault, for a reader too; an entry
+// shared with this account has no vault history to show
+describe("entry detail: the history", () => {
+  const historyItem = () =>
+    [...document.querySelectorAll("button")].find((b) => b.textContent?.includes("Verlauf …"));
+  const nothing = () => {};
+
+  it("opens the history of an entry, for a reader as well as for someone who may edit", () => {
+    for (const role of ["edit", "read"] as const) {
+      const asked: string[] = [];
+      shownIn(entry(role), nothing, undefined, undefined, (e) => asked.push(e.id));
+      openMore();
+      historyItem()?.click();
+      expect(asked).toEqual(["e1"]);
+      dispose();
+      document.body.innerHTML = "";
+    }
+  });
+
+  it("shows none on a shared entry or where the app has no history (offline, the demo)", () => {
+    shownIn({ ...entry("edit"), sharedBy: "Jonas" }, nothing, undefined, undefined, nothing);
+    expect(historyItem()).toBeUndefined();
+    dispose();
+    shownIn(entry("edit"), nothing);
+    expect(historyItem()).toBeUndefined();
   });
 });
 

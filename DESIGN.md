@@ -78,7 +78,7 @@ des Handys (auch hier 44 px hoch), und Einträgen (rechts in der Zeile Icon-Knö
 Passwort kopieren, unter `xl` nur einer für das Passwort, sichtbar bei Hover und Tastaturfokus; ihr Platz ist immer frei, damit nichts springt und
 „ändern“ stehen bleibt) · Detail mit
 Kopfzeile in einer Reihe (Zeichen, Titel, darunter Art, Tresor und letzte Änderung; rechts Stern,
-„Bearbeiten“ als einzige Hauptaktion und „⋯“ mit Teilen, Einmal-Link, Etikett und, nur für wer
+„Bearbeiten“ als einzige Hauptaktion und „⋯“ mit Teilen, Einmal-Link, Etikett, „Verlauf …“ (auch für wer nur liest, nicht bei einem geteilten Eintrag) und, nur für wer
 bearbeiten darf, zuletzt „Verschieben …“ und „Löschen …“, nur dieses in `--danger`, als Menü auf der Popover-API), Feldkarte (höchstens `max-w-2xl`, Zeilen mindestens 56 px hoch, Kopieren und Aufdecken
 als Ghost-Icon-Knöpfe mit Tooltip; eine Adresse, die sich mit `http`/`https` öffnen lässt (auch
 `sparkasse.de` ohne Angabe davor), hat davor „Öffnen“ als Link im selben Aussehen, neuer Tab mit
@@ -122,6 +122,13 @@ eigenen Platz. Ist er leer, fehlen alle drei. Wer nur liest, sieht auch den Papi
 **Nach dem Löschen und Verschieben** sagt ein Toast, was passiert ist: „„Sparkasse“ liegt im Papierkorb.“ mit dem Knopf
 „Rückgängig“, der genau diese Einträge wiederherstellt, oder „„Sparkasse“ ist jetzt im Tresor Büro.“ Mit einem Knopf bleibt ein
 Toast 12 statt 5 Sekunden stehen. Beim Sperren und beim Wechsel der Firma verschwindet er.
+
+**Verlauf**: ein Dialog `lg` mit dem Titel des Eintrags und einem Satz dazu; darunter die Liste der Stände, neuester
+zuerst (Zeit und Person, „aktuell“ am neuesten; je Zeile ein Knopf mit `aria-pressed`), dann der gewählte Stand als Feldkarte
+wie im Eintrag, geheime Felder verdeckt bis „Aufdecken“, und ein Satz, dass die Zeit vom Server stammt und nicht signiert ist. Wer
+bearbeiten darf, hat bei jedem früheren Stand „Diesen Stand wiederherstellen“ als Hauptaktion (nicht `destructive`: es wird
+eine neue Version, nichts geht verloren); ein Fehler steht als `role="alert"` im Dialog. Stände, die nicht geprüft werden
+konnten, fehlen; fehlt nur der Schlüssel aus der Zeit vor einem Schlüsselwechsel, sagt ein Satz, wie viele.
 
 **Eintrag verschieben**: ein Dialog `md` mit dem Titel des Eintrags (oder „N Einträge
 verschieben“), einem Satz dazu, was Verschieben heißt, der Auswahl „Ziel-Tresor“ und „Verschieben“

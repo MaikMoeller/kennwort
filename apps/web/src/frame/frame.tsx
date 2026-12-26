@@ -93,6 +93,7 @@ type FrameProps = {
   onDeleteEntry?: ((entry: ShownEntry) => void) | undefined;
   /** Moving an entry to another vault, and what the list does with several entries at once */
   onMoveEntry?: ((entry: ShownEntry) => void) | undefined;
+  onHistoryEntry?: ((entry: ShownEntry) => void) | undefined;
   bulk?: Bulk | undefined;
   /** The files attached to an entry (#195) */
   files?: FilesView | undefined;
@@ -210,6 +211,7 @@ export const Frame = (props: FrameProps) => {
                       onFavorite={props.onFavoriteEntry}
                       onDelete={props.onDeleteEntry}
                       onMove={props.onMoveEntry}
+                      onHistory={props.onHistoryEntry}
                       files={props.files}
                       nav={props.nav}
                       filter={entries().filter}

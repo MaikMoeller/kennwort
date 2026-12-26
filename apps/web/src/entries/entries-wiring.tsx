@@ -216,6 +216,8 @@ export const createEntries = (serverFor: ServerFor, session: Session, copy?: Ent
     trash: trashOf(store),
     /** Entries sealed anew in another vault, with a tombstone where they came from */
     moveEntries: store.moveEntries,
+    /** The versions of an entry and restoring one (#194) */
+    versions: { history: store.history, restoreVersion: store.restoreVersion },
     /** Deletes for good what lay in the trash for longer than it keeps entries */
     purgeExpired: store.purgeExpired,
     /** The vaults and entries as this device knows them, for the exit report */

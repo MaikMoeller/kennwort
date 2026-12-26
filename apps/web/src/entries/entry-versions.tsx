@@ -1,0 +1,246 @@
+/**
+ * The history of an entry in the open app (issue #194; DESIGN.md, Aufbau): „Verlauf …“ in the
+ * entry's menu lists every version this device could check, with the server's time and the person
+ * who signed it; one can be looked at, its secret fields covered until revealed, and, for whoever
+ * may write in the vault, written again as the next version. A version that did not pass the
+ * checks of a sync is not in the list (entry-versions.ts in the client).
+ */
+import { type ShownEntry, shown } from "@kennwort/client/entries/entries.ts";
+import type { SaveError } from "@kennwort/client/entries/entry-store.ts";
+import type {
+  EntryVersions,
+  HistoryError,
+  OpenVersion,
+} from "@kennwort/client/entries/entry-versions.ts";
+import { EXPIRES_FIELD } from "@kennwort/core";
+import { Button, Dialog, getLocale, m, type Toasts } from "@kennwort/ui";
+import { createSignal, For, onSettled, Show } from "solid-js";
+import { Field } from "../frame/secret-field.tsx";
+import { ErrorNote } from "./entry-trash.tsx";
+import { shownDay } from "./expiry-text.ts";
+
+export type HistoryDeps = {
+  history: (
+    vaultIdText: string,
+    entryIdText: string,
+  ) => Promise<{ ok: true; value: EntryVersions } | { ok: false; error: HistoryError }>;
+  restoreVersion: (
+    vaultIdText: string,
+    entryIdText: string,
+    version: number,
+  ) => Promise<{ ok: true; value: string } | { ok: false; error: SaveError }>;
+  /** The name the company's member list gives an account, if any */
+  personName: (accountId: Uint8Array) => string | null;
+};
+
+type Loaded = { state: "loading" } | { state: "failed" } | ({ state: "ready" } & EntryVersions);
+
+const timeText = (storedAt: number | undefined) =>
+  storedAt === undefined
+    ? m.history_time_unknown()
+    : new Intl.DateTimeFormat(getLocale(), { dateStyle: "medium", timeStyle: "short" }).format(
+        storedAt,
+      );
+
+/** What a version holds, as the entry's detail shows its fields: secrets covered until revealed */
+const Contents = (props: { entry: ShownEntry; version: OpenVersion; toasts: Toasts }) => {
+  const fields = () =>
+    shown({
+      idText: props.entry.id,
+      vaultIdText: props.entry.vault,
+      role: "read",
+      version: props.version.version,
+      content: props.version.content,
+    }).fields.filter((field) => field.value !== "");
+  return (
+    <fieldset class="min-w-0 divide-y divide-border rounded-xl border border-border">
+      <legend class="sr-only">
+        {m.history_content({ time: timeText(props.version.storedAt) })}
+      </legend>
+      <p class="px-4 py-2 text-sm font-medium wrap-anywhere">{props.version.content.title}</p>
+      <For each={fields()}>
+        {(field) => (
+          <Field
+            label={field.label}
+            value={field.id === EXPIRES_FIELD ? shownDay(field.value) : field.value}
+            secret={field.kind === "secret" || field.kind === "totp"}
+            multiline={field.kind === "note"}
+            toasts={props.toasts}
+          />
+        )}
+      </For>
+    </fieldset>
+  );
+};
+
+/** The versions as a list of buttons, one pressed; „aktuell“ marks the newest */
+const VersionRows = (props: {
+  versions: OpenVersion[];
+  selected: OpenVersion | undefined;
+  personName: HistoryDeps["personName"];
+  onChoose: (version: OpenVersion) => void;
+}) => (
+  <ul
+    aria-label={m.history_list()}
+    class="max-h-56 divide-y divide-border overflow-y-auto rounded-xl border border-border"
+  >
+    <For each={props.versions}>
+      {(version) => (
+        <li>
+          <button
+            type="button"
+            aria-pressed={props.selected === version ? "true" : "false"}
+            class="group flex min-h-11 w-full items-center gap-2 px-4 py-2 text-left text-sm hover:bg-accent aria-pressed:bg-accent aria-pressed:font-medium"
+            onClick={() => props.onChoose(version)}
+          >
+            <span class="min-w-0 flex-1 truncate">
+              {m.history_row({
+                time: timeText(version.storedAt),
+                name: props.personName(version.author) ?? m.share_unnamed(),
+              })}
+            </span>
+            <Show when={version === props.versions[0]}>
+              {/* On the accent background of the pressed row the muted text is too pale (DESIGN.md) */}
+              <span class="shrink-0 text-xs text-muted-foreground group-hover:text-foreground group-aria-pressed:text-foreground">
+                {m.history_current()}
+              </span>
+            </Show>
+          </button>
+        </li>
+      )}
+    </For>
+  </ul>
+);
+
+/** What the list leaves out or cannot vouch for: versions without a key, and the unsigned time */
+const Notes = (props: { withoutKey: number }) => (
+  <>
+    <Show when={props.withoutKey > 0}>
+      <p class="text-xs text-muted-foreground">
+        {props.withoutKey === 1
+          ? m.history_without_key_one()
+          : m.history_without_key_many({ count: props.withoutKey })}
+      </p>
+    </Show>
+    <p class="text-xs text-muted-foreground">{m.history_server_time()}</p>
+  </>
+);
+
+const HistoryDialog = (props: {
+  entry: ShownEntry;
+  deps: HistoryDeps;
+  toasts: Toasts;
+  onClose: () => void;
+}) => {
+  const [loaded, setLoaded] = createSignal<Loaded>({ state: "loading" });
+  const [chosen, setChosen] = createSignal<number>();
+  const [busy, setBusy] = createSignal(false);
+  const [error, setError] = createSignal<SaveError>();
+  onSettled(
+    () =>
+      void props.deps.history(props.entry.vault, props.entry.id).then((answer) => {
+        setLoaded(answer.ok ? { state: "ready", ...answer.value } : { state: "failed" });
+      }),
+  );
+  const ready = () => {
+    const now = loaded();
+    return now.state === "ready" ? now : undefined;
+  };
+  const selected = () => {
+    const versions = ready()?.versions ?? [];
+    return versions.find((v) => v.version === chosen()) ?? versions[0];
+  };
+  /** Only an earlier version is written again, and only where this account may write */
+  const canRestore = () => props.entry.editable !== false && selected() !== ready()?.versions[0];
+  const restore = async (version: OpenVersion) => {
+    setBusy(true);
+    setError(undefined);
+    const { vault, id } = props.entry;
+    const done = await props.deps.restoreVersion(vault, id, version.version);
+    setBusy(false);
+    if (!done.ok) return setError(done.error);
+    props.toasts.show(m.history_restored({ time: timeText(version.storedAt) }), "success");
+    props.onClose();
+  };
+  return (
+    <Dialog
+      open
+      onClose={props.onClose}
+      title={m.history_title({ title: props.entry.title })}
+      description={m.history_intro()}
+      size="lg"
+      footer={
+        <>
+          <Button onClick={props.onClose}>{m.ui_close()}</Button>
+          <Show when={canRestore() ? selected() : undefined}>
+            {(version) => (
+              <Button variant="primary" disabled={busy()} onClick={() => void restore(version())}>
+                {m.history_restore()}
+              </Button>
+            )}
+          </Show>
+        </>
+      }
+    >
+      <Show when={loaded().state === "loading"}>
+        <p role="status" class="text-[13px] text-muted-foreground">
+          {m.history_loading()}
+        </p>
+      </Show>
+      <Show when={loaded().state === "failed"}>
+        <p role="alert" class="rounded-lg border border-danger px-3 py-2 text-[13px] text-danger">
+          {m.history_failed()}
+        </p>
+      </Show>
+      <Show when={ready()}>
+        {(list) => (
+          <div class="grid gap-4">
+            <Show
+              when={list().versions.length > 0}
+              fallback={<p class="text-[13px] text-muted-foreground">{m.history_empty()}</p>}
+            >
+              <VersionRows
+                versions={list().versions}
+                selected={selected()}
+                personName={props.deps.personName}
+                onChoose={(version) => {
+                  setChosen(version.version);
+                  setError(undefined);
+                }}
+              />
+              <Show when={selected()} keyed>
+                {(version) => (
+                  <Contents entry={props.entry} version={version} toasts={props.toasts} />
+                )}
+              </Show>
+              <Show when={canRestore()}>
+                <p class="text-xs text-muted-foreground">{m.history_restore_hint()}</p>
+              </Show>
+            </Show>
+            <Notes withoutKey={list().withoutKey} />
+            <ErrorNote error={error()} />
+          </div>
+        )}
+      </Show>
+    </Dialog>
+  );
+};
+
+export const createHistory = (deps: HistoryDeps, toasts: Toasts) => {
+  const [opened, setOpened] = createSignal<ShownEntry>();
+  return {
+    start: (entry: ShownEntry) => setOpened(entry),
+    dialog: () => (
+      <Show when={opened()} keyed>
+        {(entry) => (
+          <HistoryDialog
+            entry={entry}
+            deps={deps}
+            toasts={toasts}
+            onClose={() => setOpened(undefined)}
+          />
+        )}
+      </Show>
+    ),
+  };
+};

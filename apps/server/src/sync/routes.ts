@@ -21,6 +21,7 @@ import {
   RecordsWire,
   recordToWire,
   VaultIdWire,
+  VersionsWire,
 } from "@kennwort/core";
 import { eq } from "drizzle-orm";
 import type { Context } from "hono";
@@ -212,9 +213,14 @@ export const syncRoutes = (deps: SyncDeps) => {
     })
     .get("/vaults/:vaultId/entries/:entryId/versions", (c) => {
       if (!roleIn(db, c, c.req.param("vaultId"), now())) return refuse(c, "not-found", 404);
-      const records = c.var.scope.versions(c.req.param("vaultId"), c.req.param("entryId"));
-      return records
-        ? reply(c, RecordsWire, records.map(recordToWire))
+      // Each version with the time this server stored it, for the entry's history (#194)
+      const history = c.var.scope.history(c.req.param("vaultId"), c.req.param("entryId"));
+      return history
+        ? reply(
+            c,
+            VersionsWire,
+            history.map(({ record, storedAt }) => ({ ...recordToWire(record), storedAt })),
+          )
         : refuse(c, "not-found", 404);
     })
     .put("/vaults/:vaultId/records", limitRecord, putRecord(deps))

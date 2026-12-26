@@ -28,6 +28,7 @@ export {
   FingerprintPattern,
   Globe,
   Handshake,
+  History,
   IdCard,
   Image as ImageIcon,
   ImageUp,

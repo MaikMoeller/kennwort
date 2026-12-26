@@ -79,6 +79,32 @@ describe("entry records", () => {
     expect(await none.json()).toEqual([]);
   });
 
+  it("tells the time it stored each version at, for the history of an entry (#194)", async () => {
+    const setup = await withVault();
+    const first = recordBy(jonas, 1);
+    await put(setup, "t-jonas", wire(first));
+    await put(setup, "t-anna", wire(recordBy(anna, 2, withField(bank, "password", "Neu-2027!"))));
+    const versions = `/api/vaults/${vaultId}/entries/${encodeBytes(entryId)}/versions`;
+    const listed = (await (await setup.request(versions, "t-max")).json()) as {
+      version: number;
+      storedAt: number;
+    }[];
+    expect(listed.map((v) => v.version)).toEqual([1, 2]);
+    const [at1, at2] = listed.map((v) => v.storedAt) as [number, number];
+    expect(at1).toBeGreaterThan(1_700_000_000_000);
+    expect(at2).toBeGreaterThan(at1);
+    // The record itself is as it was signed: the time is beside it, never part of it
+    expect(EntryRecord.parse(listed[0])).toEqual(first);
+  });
+
+  it("gives the history to members of the vault only", async () => {
+    const setup = await withVault();
+    await put(setup, "t-jonas", wire(recordBy(jonas, 1)));
+    const versions = `/api/vaults/${vaultId}/entries/${encodeBytes(entryId)}/versions`;
+    expect((await setup.request(versions, "t-petra")).status).toBe(404);
+    expect((await setup.request(versions, "t-sandra")).status).toBe(404);
+  });
+
   it("answers anything but the next version with a conflict and the current record", async () => {
     const setup = await withVault();
     const skipped = await put(setup, "t-jonas", wire(recordBy(jonas, 2)));

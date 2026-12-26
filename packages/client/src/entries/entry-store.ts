@@ -46,6 +46,7 @@ import {
 } from "./entry-servers.ts";
 import { gapsOf, holdsUnknown, storedIn } from "./entry-shown.ts";
 import { entryTrash, isTrashed } from "./entry-trash.ts";
+import { entryVersions } from "./entry-versions.ts";
 import { entryWrites } from "./entry-writes.ts";
 import { lockedSince, ownAccount } from "./locked.ts";
 import { telling } from "./lost-answers.ts";
@@ -330,6 +331,7 @@ export const createEntryStore = (
   return {
     load,
     ...trash,
+    ...entryVersions({ ...writes, current, serverNow }),
     trashed,
     refresh,
     ...entryWrites(writeEntry, current, (state) => serverNow(state)?.server),

@@ -142,6 +142,7 @@ const OpenedFrame = (props: {
         onDeleteEntry={online(actions.startDelete)}
         trash={online(actions.trash)}
         onMoveEntry={online(actions.moveOne())}
+        onHistoryEntry={online(actions.history.start)}
         bulk={online(actions.bulk())}
         files={files.view}
         companies={props.switcher}

@@ -1,0 +1,190 @@
+import { type ShownEntry, shown } from "@kennwort/client/entries/entries.ts";
+import type { EntryContent } from "@kennwort/core";
+import { createToasts, setLocale } from "@kennwort/ui";
+import { render } from "@solidjs/web";
+import { flush } from "solid-js";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createHistory, type HistoryDeps } from "./entry-versions.tsx";
+
+// Issue 194: „Verlauf …“ lists the versions with the server's time and the person, shows one with
+// its secrets covered, and restores an earlier one for whoever may write
+
+let dispose = () => {};
+afterEach(() => {
+  dispose();
+  document.body.innerHTML = "";
+});
+
+const content = (password: string): EntryContent => ({
+  type: "login",
+  title: "Sparkasse",
+  fields: [
+    { id: "username", name: "Benutzername", value: "jonas", kind: "text" },
+    { id: "password", name: "Passwort", value: password, kind: "secret" },
+  ],
+  tags: [],
+  favorite: false,
+  history: [],
+});
+const entry = (role: "edit" | "read" = "edit"): ShownEntry =>
+  shown({ idText: "e1", vaultIdText: "v1", role, version: 2, content: content("Neu-2027!") });
+const anna = new Uint8Array(16).fill(1);
+const stranger = new Uint8Array(16).fill(2);
+const DAY = Date.UTC(2027, 0, 15, 10, 30);
+const versions = [
+  { version: 2, epoch: 0, author: anna, storedAt: DAY, content: content("Neu-2027!") },
+  {
+    version: 1,
+    epoch: 0,
+    author: stranger,
+    storedAt: DAY - 86_400_000,
+    content: content("Rohr-Ventil-2026!"),
+  },
+];
+
+const newest = versions[0] as (typeof versions)[number];
+
+const setup = (listed: Awaited<ReturnType<HistoryDeps["history"]>> | undefined, role?: "read") => {
+  setLocale("de", { reload: false });
+  const deps = {
+    history: vi.fn(async () => listed ?? { ok: true as const, value: { versions, withoutKey: 0 } }),
+    restoreVersion: vi.fn(async (_vault: string, id: string, _version: number) => ({
+      ok: true as const,
+      value: id,
+    })),
+    personName: (id: Uint8Array) => (id === anna ? "Anna Weber" : null),
+  } satisfies HistoryDeps;
+  const toasts = createToasts();
+  const history = createHistory(deps, toasts);
+  const root = document.createElement("div");
+  document.body.append(root);
+  dispose = render(() => history.dialog(), root);
+  const settle = async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    flush();
+  };
+  const button = (name: string) =>
+    [...document.querySelectorAll("button")].find((b) =>
+      (b.getAttribute("aria-label") ?? b.textContent?.trim())?.includes(name),
+    );
+  const click = async (name: string) => {
+    const found = button(name);
+    expect(found, name).toBeDefined();
+    found?.click();
+    await settle();
+  };
+  const text = () => document.querySelector("dialog")?.textContent ?? "";
+  return {
+    deps,
+    history,
+    toasts,
+    settle,
+    click,
+    button,
+    text,
+    open: () => history.start(entry(role)),
+  };
+};
+
+describe("„Verlauf …“", () => {
+  it("lists every version with its time and the person, newest first and marked as current", async () => {
+    const s = setup(undefined);
+    s.open();
+    flush();
+    expect(s.text()).toContain("Verlauf wird geladen");
+    await s.settle();
+    expect(s.deps.history).toHaveBeenCalledWith("v1", "e1");
+    const rows = [...document.querySelectorAll('ul[aria-label="Stände"] button')];
+    expect(rows).toHaveLength(2);
+    expect(rows[0]?.textContent).toContain("Anna Weber");
+    expect(rows[0]?.textContent).toContain("aktuell");
+    expect(rows[1]?.textContent).toContain("Jemand aus der Firma");
+    expect(rows[1]?.textContent).not.toContain("aktuell");
+    expect(s.text()).toContain("nicht signiert");
+  });
+
+  it("covers secret fields until they are revealed", async () => {
+    const s = setup(undefined);
+    s.open();
+    await s.settle();
+    await s.click("Jemand aus der Firma");
+    expect(s.text()).not.toContain("Rohr-Ventil-2026!");
+    expect(s.text()).not.toContain("Neu-2027!");
+    expect(s.text()).toContain("jonas");
+    await s.click("Passwort aufdecken");
+    expect(s.text()).toContain("Rohr-Ventil-2026!");
+  });
+
+  it("restores an earlier version after a click, tells so and closes", async () => {
+    const s = setup(undefined);
+    s.open();
+    await s.settle();
+    // The newest version is the entry itself: nothing to restore
+    expect(s.button("Diesen Stand wiederherstellen")).toBeUndefined();
+    await s.click("Jemand aus der Firma");
+    expect(s.text()).toContain("Nichts wird überschrieben");
+    await s.click("Diesen Stand wiederherstellen");
+    expect(s.deps.restoreVersion).toHaveBeenCalledWith("v1", "e1", 1);
+    expect(document.querySelector("dialog")).toBeNull();
+    expect(s.toasts.toasts().map((t) => t.text)).toEqual([
+      expect.stringContaining("wiederhergestellt"),
+    ]);
+  });
+
+  it("stays open and says why when the restore did not work", async () => {
+    const s = setup(undefined);
+    s.deps.restoreVersion.mockResolvedValueOnce({ ok: false, error: "unreachable" } as never);
+    s.open();
+    await s.settle();
+    await s.click("Jemand aus der Firma");
+    await s.click("Diesen Stand wiederherstellen");
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain("nicht erreichbar");
+    expect(s.toasts.toasts()).toEqual([]);
+  });
+
+  it("offers a reader the versions but no restore", async () => {
+    const s = setup(undefined, "read");
+    s.open();
+    await s.settle();
+    await s.click("Jemand aus der Firma");
+    expect(s.text()).toContain("Passwort aufdecken");
+    expect(s.button("Diesen Stand wiederherstellen")).toBeUndefined();
+    expect(s.text()).not.toContain("Nichts wird überschrieben");
+    expect(s.deps.restoreVersion).not.toHaveBeenCalled();
+  });
+});
+
+describe("„Verlauf …“ where something is missing", () => {
+  it("says how many versions this device cannot open for want of an old key", async () => {
+    const s = setup({ ok: true, value: { versions: [newest], withoutKey: 2 } });
+    s.open();
+    await s.settle();
+    expect(s.text()).toContain("2 ältere Stände");
+    expect(s.text()).toContain("Schlüssel");
+  });
+
+  it("says so when no version could be checked, and when the server did not answer", async () => {
+    const none = setup({ ok: true, value: { versions: [], withoutKey: 0 } });
+    none.open();
+    await none.settle();
+    expect(none.text()).toContain("Kein Stand dieses Eintrags ließ sich prüfen");
+    dispose();
+    document.body.innerHTML = "";
+    const failed = setup({ ok: false, error: "unreachable" });
+    failed.open();
+    await failed.settle();
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain(
+      "ließ sich nicht laden",
+    );
+  });
+
+  it("shows a version whose time the server did not give without one", async () => {
+    const s = setup({
+      ok: true,
+      value: { versions: [{ ...newest, storedAt: undefined }], withoutKey: 0 },
+    });
+    s.open();
+    await s.settle();
+    expect(s.text()).toContain("Zeit unbekannt");
+  });
+});
