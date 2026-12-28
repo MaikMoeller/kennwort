@@ -96,8 +96,9 @@ export const openVersions = (
 
 /**
  * The entry as a restore writes it: everything of the old version except the attached files, which
- * stay as the entry has them (a file the entry dropped since may be gone from the server). The
- * history of earlier passwords stays and gains what the restore replaces; the trash is the entry's
+ * stay as the entry has them (a file the entry dropped since may be gone from the server), and the
+ * favorite mark, which says how the entry is kept and not what it holds. The history of earlier
+ * passwords stays and gains what the restore replaces; the trash is the entry's
  * now, never the old version's. The old version's change marks are not taken over here: they are
  * made anew by `markedForExits`, for the secrets that still hold the value they had.
  */
@@ -113,6 +114,7 @@ export const restoredContent = (
   ];
   return {
     ...kept,
+    favorite: current.favorite,
     fields,
     history: historyAfter(current, fields, now),
     ...(current.trashedAt !== undefined && { trashedAt: current.trashedAt }),

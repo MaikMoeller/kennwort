@@ -168,7 +168,8 @@ open.
 
 **Restore this version** is offered to members who may edit the vault, for every version but the newest; readers, and
 everyone while the vault waits for a key change, see a note saying why it is missing.
-It saves the old content as a new version of the entry, with its title, fields, tags, favorite mark and type: the restore overwrites and deletes no version,
+It saves the old content as a new version of the entry, with its title, fields, tags and type; the favorite
+mark stays as it is now. The restore overwrites and deletes no version,
 so the history keeps growing, the version you replaced stays in it, and other devices show the restored
 entry as soon as they hear of the change. A restore counts toward the
 [limit](verwaltung.md#grenzen) on versions per entry like any change.
