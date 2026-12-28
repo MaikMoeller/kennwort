@@ -1,11 +1,11 @@
-// Issue 194: „Verlauf …“ lists the versions with the server's time and the person and shows one with
+// Issue 194: „Frühere Stände …“ lists the versions with the server's time and the person and shows one with
 // its secrets covered
 import { flush } from "solid-js";
 import { describe, expect, it, onTestFinished } from "vitest";
 import type { HistoryDeps } from "./entry-versions.tsx";
 import { DAY, newest, resetDom, setup, versions } from "./entry-versions-fixtures.tsx";
 
-describe("„Verlauf …“", () => {
+describe("„Frühere Stände …“", () => {
   it("lists every version with its time and the person, newest first and marked as current", async () => {
     const s = setup(undefined);
     s.open();
@@ -89,7 +89,7 @@ describe("„Verlauf …“", () => {
   });
 });
 
-describe("„Verlauf …“ covering and revealing", () => {
+describe("„Frühere Stände …“ covering and revealing", () => {
   it("covers a revealed secret again when another version is looked at", async () => {
     const s = setup(undefined);
     s.open();
@@ -118,7 +118,7 @@ describe("„Verlauf …“ covering and revealing", () => {
   });
 });
 
-describe("„Verlauf …“ who may restore, and what the list says", () => {
+describe("„Frühere Stände …“ who may restore, and what the list says", () => {
   it("tells an editor that waits for the key change what it is, and not that they may only read", async () => {
     const s = setup(undefined, "rotation");
     s.open();
@@ -157,7 +157,7 @@ describe("„Verlauf …“ who may restore, and what the list says", () => {
   });
 });
 
-describe("„Verlauf …“ where something is missing", () => {
+describe("„Frühere Stände …“ where something is missing", () => {
   it("shows the list of the newest ask when two are under way", async () => {
     const s = setup({ ok: false, error: "unreachable" });
     s.open();
@@ -211,7 +211,7 @@ describe("„Verlauf …“ where something is missing", () => {
   });
 });
 
-describe("„Verlauf …“ trying again", () => {
+describe("„Frühere Stände …“ trying again", () => {
   it("tries again after a failure, and the loading note is announced from one place", async () => {
     const s = setup({ ok: false, error: "unreachable" });
     s.open();

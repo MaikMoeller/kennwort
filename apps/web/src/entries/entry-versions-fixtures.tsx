@@ -6,7 +6,7 @@ import { flush } from "solid-js";
 import { afterEach, expect, vi } from "vitest";
 import { createHistory, type HistoryDeps } from "./entry-versions.tsx";
 
-// What the tests of „Verlauf …“ share (issue 194): a dialog opened on an entry with two versions
+// What the tests of „Frühere Stände …“ share (issue 194): a dialog opened on an entry with two versions
 
 const mounted = { dispose: () => {} };
 /** Takes the rendered dialog away at once (a test that renders a second one) */

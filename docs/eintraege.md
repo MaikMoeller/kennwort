@@ -153,7 +153,7 @@ to the earlier values of the entry; of these, Kennwort shows secret fields under
 ## History of an entry { #verlauf-eines-eintrags }
 
 If an entry was overwritten by mistake, you can bring back an earlier version. Open the entry, then **⋯**
-and **History …**. The list shows every version your device can open, newest first, with the time and the
+and **Earlier versions …**. The list shows every version your device can open, newest first, with the time and the
 person who saved it. Choose one to look at it: the fields are shown as in the entry, secret fields as
 dots until you reveal them. Everyone who can read the vault may look at the history, including readers.
 

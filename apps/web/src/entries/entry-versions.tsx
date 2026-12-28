@@ -1,5 +1,5 @@
 /**
- * The history of an entry in the open app (issue #194; DESIGN.md, Aufbau): „Verlauf …“ in the
+ * The history of an entry in the open app (issue #194; DESIGN.md, Aufbau): „Frühere Stände …“ in the
  * entry's menu lists every version this device could check, with the server's time and the person
  * who signed it; one can be looked at, its secret fields covered until revealed, and, for whoever
  * may write in the vault, written again as the next version. A version that did not pass the
@@ -48,7 +48,7 @@ const Contents = (props: { entry: ShownEntry; version: OpenVersion; toasts: Toas
   return (
     <fieldset class="max-h-64 min-w-0 divide-y divide-border overflow-y-auto rounded-xl border border-border">
       <legend class="sr-only">{contentText(props.version.storedAt)}</legend>
-      <p class="px-4 py-2 text-sm font-medium wrap-anywhere">{props.version.content.title}</p>
+      <p class="px-4 py-2 text-[13px] font-medium wrap-anywhere">{props.version.content.title}</p>
       <For each={fields()}>
         {(field) => (
           <Field
@@ -67,7 +67,7 @@ const Contents = (props: { entry: ShownEntry; version: OpenVersion; toasts: Toas
 const rowText = (version: OpenVersion, personName: HistoryDeps["personName"]) =>
   m.history_row({
     time: timeText(version.storedAt),
-    name: personName(version.author) ?? m.share_unnamed(),
+    name: personName(version.author) ?? m.history_unknown_name(),
   });
 
 /** One row's text, wrapped where it is long: cut short, the person who signed could be lost, and that is the point */
@@ -97,7 +97,7 @@ const VersionRows = (props: {
             type="button"
             aria-pressed={props.selected === version ? "true" : "false"}
             disabled={props.locked}
-            class="group flex min-h-11 w-full items-center gap-2 px-4 py-2 text-left text-sm enabled:hover:bg-accent aria-pressed:bg-accent aria-pressed:ring-2 aria-pressed:ring-foreground/60 aria-pressed:ring-inset focus-visible:-outline-offset-2 disabled:opacity-60 disabled:aria-pressed:opacity-100"
+            class="group flex min-h-11 w-full items-center gap-2 px-4 py-2 text-left text-[13px] enabled:hover:bg-accent aria-pressed:bg-accent aria-pressed:ring-2 aria-pressed:ring-foreground/60 aria-pressed:ring-inset focus-visible:-outline-offset-2 disabled:opacity-60 disabled:aria-pressed:opacity-100"
             onClick={() => props.onChoose(version)}
           >
             <Row version={version} personName={props.personName} />

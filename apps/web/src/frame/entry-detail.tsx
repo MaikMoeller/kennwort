@@ -48,7 +48,7 @@ const date = (time: number) =>
  * The ways to pass the entry on, behind „⋯“ beside the star and „Bearbeiten“ (the one primary
  * action); each greyed out where this account may not use it. „Verschieben …“ and „Löschen …“ come
  * last and only where this account may do it: who may only read does not see them at all (issue 176).
- * „Verlauf …“ is there for readers too: they look at earlier versions, they do not restore them (#194)
+ * „Frühere Stände …“ is there for readers too: they look at earlier versions, they do not restore them (#194)
  */
 const MoreActions = (props: {
   onHistory?: (() => void) | undefined;

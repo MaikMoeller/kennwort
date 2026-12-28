@@ -1,7 +1,7 @@
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { entry, newest, setup, versions } from "./entry-versions-fixtures.tsx";
 
-describe("„Verlauf …“ restoring a version", () => {
+describe("„Frühere Stände …“ restoring a version", () => {
   it("restores an earlier version after a click, tells so and closes", async () => {
     const s = setup(undefined);
     s.open();
@@ -44,7 +44,7 @@ describe("„Verlauf …“ restoring a version", () => {
   });
 });
 
-describe("„Verlauf …“ after a restore that did not go through", () => {
+describe("„Frühere Stände …“ after a restore that did not go through", () => {
   it("takes the error away while the next try is written", async () => {
     const s = setup(undefined);
     s.deps.restoreVersion.mockResolvedValueOnce({ ok: false, error: "unreachable" } as never);
@@ -137,7 +137,7 @@ describe("„Verlauf …“ after a restore that did not go through", () => {
   });
 });
 
-describe("„Verlauf …“ when a restore ends after the dialog was closed", () => {
+describe("„Frühere Stände …“ when a restore ends after the dialog was closed", () => {
   it("tells by a toast when the restore fails after the dialog was closed", async () => {
     const s = setup(undefined);
     let fail: (value: { ok: false; error: "unreachable" }) => void = () => {};
@@ -208,7 +208,7 @@ describe("„Verlauf …“ when a restore ends after the dialog was closed", ()
   });
 });
 
-describe("„Verlauf …“ while a restore is under way", () => {
+describe("„Frühere Stände …“ while a restore is under way", () => {
   it("does not say a time when the server gave none", async () => {
     const [, old] = versions;
     const s = setup({
