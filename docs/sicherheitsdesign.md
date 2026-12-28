@@ -2099,6 +2099,21 @@ the last version it knows, the entry stays visible there until the client has se
 tombstone once. A device without an offline copy (extension, CLI) forgets on
 closing what it has seen, and does not detect an entry replayed after that.
 
+**The history of an entry** (`packages/client/src/entries/entry-versions.ts`): the server keeps
+every version, and the web app lists those this device can check. Each passes the checks above that
+do not depend on what the device already holds (vault, entry, epoch, certificate, signature, the
+role as the log stands now, AAD), and as an entry's epoch never goes back, a version under an older
+key than one before it is not listed either. A version that fails is left out; one of an earlier
+epoch whose key the device lacks is only counted. The time shown with a version is the server's
+`storedAt`: nothing signs it, and nothing is decided by it. So the list can miss versions, and
+“current” marks the newest that passed, not necessarily the newest the server holds. **Restoring**
+asks for the version anew, requires the very record that was shown (its signature), and writes the
+old content as the next version after the one the device knows and no other: if the entry moved on,
+nothing is written and nothing is merged. Attached files, the trash mark and the favorite mark stay
+as the entry has them. Who may read the history: every member of the vault, readers included, sees
+the full content of every earlier version whose epoch key they hold, secrets replaced since too.
+The server has always delivered these versions to every member; the history only shows them.
+
 In the web app and extension, `packages/client/src/entries/entry-store.ts` loads the entries of every
 open vault with `pull` and `sync` from `packages/core` and checks every record against the
 checked log of the vault; unlocked contents are only in memory.
@@ -2280,6 +2295,11 @@ afterwards, and the change marks make sure that what they could read gets change
    that the other side has changed in the meantime the person has never seen. Because the mark
    is set only when writing, after merging, it also marks a change that
    another member wrote in the old epoch shortly before.
+   A restore from the [history](#p-09-eintrage-speichern-und-lesen) brings values back as they were,
+   so the marks are made anew: a secret it brings back is marked for whoever left and held the key of
+   the restored version's epoch, and keeps the marks that version itself carried (a version the exit
+   re-sealed under the new key carries the marks of those who read the same values before).
+
 5. **Exit report**: a pure function on the manager's device (`exitReport`) names for each
    vault the person's role, since when and until when they were a member, and every entry they
    could read, with the names of its secret fields. They could read an entry whose
