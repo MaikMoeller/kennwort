@@ -110,6 +110,20 @@ describe("openVersions", () => {
     expect(shown.versions.map((v) => v.version)).toEqual([1]);
   });
 
+  it("leaves out a newer version of an older epoch, as a sync refuses it (P-11)", () => {
+    const ring = { ...ctx.ring, epoch: 1, vaultKey: new Uint8Array(32).fill(7) };
+    const later = { ...ctx, ring, older: [ctx.ring] };
+    // Signed under the old key after the key change: only a writer kept from it makes such a record
+    const late = sealed(3, withField(bank, "password", "Untergeschoben-1!"));
+    const answer = [sealed(1), sealed(2, bank, ring), late];
+    const shown = openVersions(
+      later,
+      entryId,
+      answer.map((r) => stored(r)),
+    );
+    expect(shown.versions.map((v) => v.version)).toEqual([2, 1]);
+  });
+
   it("shows a version without a time when the server gave none", () => {
     const shown = openVersions(ctx, entryId, [{ record: sealed(1), storedAt: undefined }]);
     expect(shown.versions[0]?.storedAt).toBeUndefined();
