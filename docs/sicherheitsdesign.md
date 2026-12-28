@@ -2108,8 +2108,9 @@ epoch whose key the device lacks is only counted. The time shown with a version 
 `storedAt`: nothing signs it, and nothing is decided by it. So the list can miss versions, and
 “current” marks the newest that passed, not necessarily the newest the server holds. **Restoring**
 asks for the version anew, requires the very record that was shown (its signature), and writes the
-old content as the next version after the one the device knows and no other: if the entry moved on,
-nothing is written and nothing is merged. Attached files, the trash mark and the favorite mark stay
+old content only onto the version the device knows: if the entry moved on to a version the device
+accepts, nothing is written and nothing is merged. A newer version the device refuses (`not-editor`)
+does not count, and the restore is written above it, as every write is. Attached files, the trash mark and the favorite mark stay
 as the entry has them. Who may read the history: every member of the vault, readers included, sees
 the full content of every earlier version whose epoch key they hold, secrets replaced since too.
 The server has always delivered these versions to every member; the history only shows them.

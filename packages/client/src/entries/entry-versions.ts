@@ -29,7 +29,7 @@ import {
 } from "@kennwort/core";
 import { historyAfter } from "./entry-history.ts";
 import type { SaveError, VaultState } from "./entry-store.ts";
-import type { WriteEntry } from "./write-now.ts";
+import type { WriteNow } from "./write-now.ts";
 
 /** A version this device opened; `storedAt` is the server's time in Unix milliseconds, if it gave one */
 export type OpenVersion = {
@@ -168,11 +168,8 @@ export const markedForExits = (
     old.content,
   );
 
-/** An entry without its change marks, to tell whether it is the one a restore queued */
-const unmarked = ({ toChange: _, ...content }: EntryContent) => JSON.stringify(content);
-
 type Deps = {
-  writeEntry: WriteEntry;
+  writeNow: WriteNow;
   current: (vaultIdText: string) => VaultState | undefined;
   serverNow: (state: VaultState) => { ctx: SyncContext; server: SyncServer } | undefined;
   /** Takes the account open now; the returned function says whether it is locked since (P-03) */
@@ -186,7 +183,7 @@ type Listed = { ok: true; value: EntryVersions } | { ok: false; error: HistoryEr
  */
 type Restored = { ok: true; value: string } | { ok: false; error: SaveError | "changed" };
 
-export const entryVersions = ({ writeEntry, current, serverNow, lockedSince }: Deps) => {
+export const entryVersions = ({ writeNow, current, serverNow, lockedSince }: Deps) => {
   /** Asks the server for the entry's versions and opens them; none while locked or offline */
   const history = async (vaultIdText: string, entryIdText: string): Promise<Listed> => {
     const entryId = bytes(16).safeParse(entryIdText);
@@ -234,13 +231,10 @@ export const entryVersions = ({ writeEntry, current, serverNow, lockedSince }: D
       const open = serverNow(fresh);
       if (!open) return { ok: false, error: "locked" };
       const now = Math.floor(Date.now() / 1000);
-      const queued: { base?: number; content?: EntryContent } = {};
-      const saved = await writeEntry(vaultIdText, entryId.data, (device: Device) => {
+      const done = await writeNow(vaultIdText, [entryId.data], (device: Device) => {
         const known = device.known.get(idKey(entryId.data));
         if (!known || known.gone) return device;
         const restored = restoredContent(known.content, chosen.content, now);
-        queued.base = known.version;
-        queued.content = restored;
         const edited = edit(device, entryId.data, restored);
         // After the edit: it keeps only the marks of the values the entry had before. And exact:
         // written onto the version this device knows and onto no other, never merged with a newer one
@@ -258,14 +252,16 @@ export const entryVersions = ({ writeEntry, current, serverNow, lockedSince }: D
           ),
         };
       });
-      if (!saved.ok) return saved;
-      const known = saved.value.known.get(idKey(entryId.data));
-      if (!queued.content || queued.base === undefined || !known || known.gone)
-        return { ok: false, error: "gone" };
-      // Written, and as the next version of the one it was made for: else the entry moved on first
-      const written =
-        known.version === queued.base + 1 && unmarked(known.content) === unmarked(queued.content);
-      return written ? { ok: true, value: entryIdText } : { ok: false, error: "changed" };
+      if (!done.ok) return done;
+      const { device, unsaved, settled, limit } = done.value;
+      if (unsaved.length > 0) return { ok: false, error: limit ?? "not-saved" };
+      const known = device.known.get(idKey(entryId.data));
+      if (!known || known.gone) return { ok: false, error: "gone" };
+      // Settled: the exact change was dropped unwritten, as the entry moved on first. The number of
+      // the version does not tell: a write goes above a version this device refuses (P-09)
+      return settled.some((id) => idKey(id) === idKey(entryId.data))
+        ? { ok: false, error: "changed" }
+        : { ok: true, value: entryIdText };
     },
   };
 };

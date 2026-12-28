@@ -315,23 +315,23 @@ describe("restoreVersion: the version shown is the one written", () => {
   const server = (records: StoredVersion["record"][]): SyncServer =>
     ({ history: async () => records.map((record) => ({ record, storedAt: 1 })) }) as never;
   const setup = (records: () => StoredVersion["record"][]) => {
-    const writeEntry = vi.fn(async () => ({ ok: false, error: "unreachable" }) as never);
+    const writeNow = vi.fn(async () => ({ ok: false, error: "unreachable" }) as never);
     const restore = entryVersions({
-      writeEntry,
+      writeNow,
       current: () => ({ vault: { role: "edit" } }) as VaultState,
       serverNow: () => ({ ctx, server: server(records()) }),
       lockedSince: () => () => false,
     }).restoreVersion;
-    return { writeEntry, restore };
+    return { writeNow, restore };
   };
   const entryText = encodeBytes(entryId);
 
   it("writes when the server still holds the record that was shown", async () => {
     const one = sealed(1);
     const seal = openVersions(ctx, entryId, [stored(one)]).versions[0]?.seal ?? "";
-    const { writeEntry, restore } = setup(() => [one]);
+    const { writeNow, restore } = setup(() => [one]);
     await restore("v", entryText, 1, seal);
-    expect(writeEntry).toHaveBeenCalledTimes(1);
+    expect(writeNow).toHaveBeenCalledTimes(1);
   });
 
   it("writes nothing when another signed record holds the number now", async () => {
@@ -339,9 +339,9 @@ describe("restoreVersion: the version shown is the one written", () => {
     const seal = openVersions(ctx, entryId, [stored(shown)]).versions[0]?.seal ?? "";
     // A second, equally valid record of version 1: a server that keeps both may hand over either
     const other = sealed(1, withField(bank, "password", "Fremd-2026!"));
-    const { writeEntry, restore } = setup(() => [other]);
+    const { writeNow, restore } = setup(() => [other]);
     expect(await restore("v", entryText, 1, seal)).toEqual({ ok: false, error: "changed" });
-    expect(writeEntry).not.toHaveBeenCalled();
+    expect(writeNow).not.toHaveBeenCalled();
   });
 });
 
@@ -350,7 +350,7 @@ describe("history: a lock while the server answers", () => {
     const one = sealed(1);
     let locked = false;
     const versions = entryVersions({
-      writeEntry: vi.fn() as never,
+      writeNow: vi.fn() as never,
       current: () => ({ vault: { role: "edit" } }) as VaultState,
       serverNow: () => ({
         ctx,
@@ -374,7 +374,7 @@ describe("history and restore: what the server and the vault do meanwhile", () =
   it("says locked when there is no unlocked account to ask, before and after the wait", async () => {
     const one = sealed(1);
     const none = entryVersions({
-      writeEntry: vi.fn() as never,
+      writeNow: vi.fn() as never,
       current: () => ({ vault: { role: "edit" } }) as VaultState,
       serverNow: () => undefined,
       lockedSince: () => () => false,
@@ -382,7 +382,7 @@ describe("history and restore: what the server and the vault do meanwhile", () =
     expect(await none.history("v", encodeBytes(entryId))).toEqual({ ok: false, error: "locked" });
     let asked = 0;
     const gone = entryVersions({
-      writeEntry: vi.fn() as never,
+      writeNow: vi.fn() as never,
       current: () => ({ vault: { role: "edit" } }) as VaultState,
       serverNow: () =>
         ++asked === 1
@@ -401,7 +401,7 @@ describe("history and restore: what the server and the vault do meanwhile", () =
     const one = sealed(1);
     let there = true;
     const versions = entryVersions({
-      writeEntry: vi.fn() as never,
+      writeNow: vi.fn() as never,
       current: () => (there ? ({ vault: { role: "edit" } } as VaultState) : undefined),
       serverNow: () => ({
         ctx,
@@ -427,7 +427,7 @@ describe("history and restore: what the server and the vault do meanwhile", () =
     current: () => VaultState | undefined = () => ({ vault: { role: "edit" } }) as VaultState,
   ) =>
     entryVersions({
-      writeEntry: vi.fn(async () => ({ ok: false, error: "unreachable" }) as never),
+      writeNow: vi.fn(async () => ({ ok: false, error: "unreachable" }) as never),
       current,
       serverNow: () => ({ ctx, server: server as SyncServer }),
       lockedSince: () => () => false,
@@ -447,7 +447,7 @@ describe("history and restore: what the server and the vault do meanwhile", () =
     let state = before;
     const seen: VaultState[] = [];
     const versions = entryVersions({
-      writeEntry: vi.fn(async () => ({ ok: false, error: "unreachable" }) as never),
+      writeNow: vi.fn(async () => ({ ok: false, error: "unreachable" }) as never),
       current: () => state,
       serverNow: (asked) => {
         seen.push(asked);
