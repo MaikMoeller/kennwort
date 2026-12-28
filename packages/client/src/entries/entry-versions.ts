@@ -167,6 +167,9 @@ export const markedForExits = (
     old.content,
   );
 
+/** An entry without its change marks, to tell whether it is the one a restore queued */
+const unmarked = ({ toChange: _, ...content }: EntryContent) => JSON.stringify(content);
+
 type Deps = {
   writeEntry: WriteEntry;
   current: (vaultIdText: string) => VaultState | undefined;
@@ -230,13 +233,13 @@ export const entryVersions = ({ writeEntry, current, serverNow, lockedSince }: D
       const open = serverNow(fresh);
       if (!open) return { ok: false, error: "locked" };
       const now = Math.floor(Date.now() / 1000);
-      const queued: { base?: number; fields?: EntryContent["fields"] } = {};
+      const queued: { base?: number; content?: EntryContent } = {};
       const saved = await writeEntry(vaultIdText, entryId.data, (device: Device) => {
         const known = device.known.get(idKey(entryId.data));
         if (!known || known.gone) return device;
         const restored = restoredContent(known.content, chosen.content, now);
         queued.base = known.version;
-        queued.fields = restored.fields;
+        queued.content = restored;
         const edited = edit(device, entryId.data, restored);
         // After the edit: it keeps only the marks of the values the entry had before. And exact:
         // written onto the version this device knows and onto no other, never merged with a newer one
@@ -256,11 +259,12 @@ export const entryVersions = ({ writeEntry, current, serverNow, lockedSince }: D
       });
       if (!saved.ok) return saved;
       const known = saved.value.known.get(idKey(entryId.data));
-      if (queued.base === undefined || !known || known.gone) return { ok: false, error: "gone" };
+      if (!queued.content || queued.base === undefined || !known || known.gone)
+        return { ok: false, error: "gone" };
       // Written, and as the next version of the one it was made for: else the entry moved on first
       const written =
         known.version === queued.base + 1 &&
-        JSON.stringify(known.content.fields) === JSON.stringify(queued.fields);
+        unmarked(known.content) === unmarked(queued.content);
       return written ? { ok: true, value: entryIdText } : { ok: false, error: "changed" };
     },
   };
