@@ -85,10 +85,14 @@ export const openVersions = (
       content: opened.value.content,
     });
   }
-  return {
-    versions: [...versions.values()].sort((a, b) => b.version - a.version),
-    withoutKey: keyless.size,
-  };
+  // An entry's epoch never goes back (take.ts): a newer version under an older key comes from a
+  // writer kept from the key change, and a sync refuses it (P-11)
+  const oldestFirst = [...versions.values()].sort((a, b) => a.version - b.version);
+  const accepted = oldestFirst.reduce<OpenVersion[]>(
+    (kept, v) => (v.epoch < (kept.at(-1)?.epoch ?? 0) ? kept : [...kept, v]),
+    [],
+  );
+  return { versions: accepted.reverse(), withoutKey: keyless.size };
 };
 
 /**
