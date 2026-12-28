@@ -156,14 +156,14 @@ describe("restoredContent", () => {
     expect(restored.toChange).toBeUndefined();
   });
 
-  it("brings back the old tags, favorite mark and type with the old content", () => {
+  it("brings back the old tags and type, and keeps the favorite mark of the entry as it is", () => {
     const restored = restoredContent(
       { ...current, tags: ["Neu"], favorite: true, type: "note" },
       { ...old, tags: ["Alt"], favorite: false },
       1,
     );
     expect(restored.tags).toEqual(["Alt"]);
-    expect(restored.favorite).toBe(false);
+    expect(restored.favorite).toBe(true);
     expect(restored.type).toBe("login");
   });
 

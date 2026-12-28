@@ -225,8 +225,8 @@ describe("restoring an earlier version", () => {
     // In seconds, as the entry's history counts: now, not 0 and not milliseconds
     const replacedAt = entry?.content.history[1]?.replacedAt ?? 0;
     expect(Math.abs(replacedAt - Date.now() / 1000)).toBeLessThan(120);
-    // The restored version is the old content otherwise: the favorite star of version 2 is gone
-    expect(entry?.content.favorite).toBe(false);
+    // The favorite star set after version 1 stays: it is not part of what was overwritten
+    expect(entry?.content.favorite).toBe(true);
   });
 
   it("restores the same version again and again, each as a new version", async () => {
