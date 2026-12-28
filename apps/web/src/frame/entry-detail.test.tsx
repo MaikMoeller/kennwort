@@ -168,11 +168,11 @@ describe("entry detail: moving", () => {
   });
 });
 
-// Issue 194: „Verlauf …“ is in the ⋯ menu of every entry of a vault, for a reader too; an entry
+// Issue 194: „Frühere Stände …“ is in the ⋯ menu of every entry of a vault, for a reader too; an entry
 // shared with this account has no vault history to show
 describe("entry detail: the history", () => {
   const historyItem = () =>
-    [...document.querySelectorAll("button")].find((b) => b.textContent?.includes("Verlauf …"));
+    [...document.querySelectorAll("button")].find((b) => b.textContent?.includes("Frühere Stände …"));
   const nothing = () => {};
 
   it("opens the history of an entry, for a reader as well as for someone who may edit", () => {

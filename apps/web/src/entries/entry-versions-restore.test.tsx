@@ -8,7 +8,7 @@ describe("„Verlauf …“ restoring a version", () => {
     await s.settle();
     // The newest version is the entry itself: nothing to restore
     expect(s.button("Diesen Stand wiederherstellen")).toBeUndefined();
-    await s.click("Jemand aus der Firma");
+    await s.click("Name unbekannt");
     expect(s.text()).toContain("Nichts wird überschrieben");
     await s.click("Diesen Stand wiederherstellen");
     expect(s.deps.restoreVersion).toHaveBeenCalledWith("v1", "e1", 1, "s1");
@@ -23,7 +23,7 @@ describe("„Verlauf …“ restoring a version", () => {
     s.deps.restoreVersion.mockResolvedValueOnce({ ok: false, error: "unreachable" } as never);
     s.open();
     await s.settle();
-    await s.click("Jemand aus der Firma");
+    await s.click("Name unbekannt");
     await s.click("Diesen Stand wiederherstellen");
     expect(document.querySelector('[role="alert"]')?.textContent).toContain("nicht erreichbar");
     expect(s.toasts.toasts()).toEqual([]);
@@ -34,7 +34,7 @@ describe("„Verlauf …“ restoring a version", () => {
     s.deps.restoreVersion.mockResolvedValueOnce({ ok: false, error: "changed" });
     s.open();
     await s.settle();
-    await s.click("Jemand aus der Firma");
+    await s.click("Name unbekannt");
     await s.click("Diesen Stand wiederherstellen");
     expect(document.querySelector('[role="alert"]')?.textContent).toContain("geändert");
     expect(document.querySelector("dialog")).not.toBeNull();
@@ -54,7 +54,7 @@ describe("„Verlauf …“ after a restore that did not go through", () => {
     );
     s.open();
     await s.settle();
-    await s.click("Jemand aus der Firma");
+    await s.click("Name unbekannt");
     await s.click("Diesen Stand wiederherstellen");
     expect(document.querySelector('[role="alert"]')).not.toBeNull();
     await s.click("Diesen Stand wiederherstellen");
@@ -77,7 +77,7 @@ describe("„Verlauf …“ after a restore that did not go through", () => {
         withoutKey: 0,
       },
     });
-    await s.click("Jemand aus der Firma");
+    await s.click("Name unbekannt");
     await s.click("Diesen Stand wiederherstellen");
     await s.click("Diesen Stand wiederherstellen");
     expect(s.deps.restoreVersion).toHaveBeenNthCalledWith(1, "v1", "e1", 1, "s1");
@@ -89,7 +89,7 @@ describe("„Verlauf …“ after a restore that did not go through", () => {
     s.deps.restoreVersion.mockResolvedValueOnce({ ok: false, error: "changed" });
     s.open();
     await s.settle();
-    await s.click("Jemand aus der Firma");
+    await s.click("Name unbekannt");
     await s.click("Diesen Stand wiederherstellen");
     expect(document.activeElement).toBe(s.button("Diesen Stand wiederherstellen"));
     expect(document.querySelector('[role="alert"]')?.textContent).toContain("geändert");
@@ -102,7 +102,7 @@ describe("„Verlauf …“ after a restore that did not go through", () => {
     s.deps.restoreVersion.mockResolvedValueOnce({ ok: false, error: "changed" });
     s.open();
     await s.settle();
-    await s.click("Jemand aus der Firma");
+    await s.click("Name unbekannt");
     s.deps.history.mockResolvedValueOnce({ ok: false, error: "unreachable" });
     await s.click("Diesen Stand wiederherstellen");
     expect(document.querySelectorAll('ul[aria-label="Stände"] button')).toHaveLength(2);
@@ -119,7 +119,7 @@ describe("„Verlauf …“ after a restore that did not go through", () => {
     const s = setup(undefined);
     s.open();
     await s.settle();
-    await s.click("Jemand aus der Firma");
+    await s.click("Name unbekannt");
     const button = [...document.querySelectorAll("button")].find((b) =>
       b.textContent?.includes("Diesen Stand wiederherstellen"),
     );
@@ -131,7 +131,7 @@ describe("„Verlauf …“ after a restore that did not go through", () => {
     const s = setup(undefined);
     s.open();
     await s.settle();
-    await s.click("Jemand aus der Firma");
+    await s.click("Name unbekannt");
     await s.click("Diesen Stand wiederherstellen");
     expect(s.toasts.toasts().map((toast) => toast.tone)).toEqual(["success"]);
   });
@@ -144,7 +144,7 @@ describe("„Verlauf …“ when a restore ends after the dialog was closed", ()
     s.deps.restoreVersion.mockReturnValueOnce(new Promise((resolve) => (fail = resolve)));
     s.open();
     await s.settle();
-    await s.click("Jemand aus der Firma");
+    await s.click("Name unbekannt");
     await s.click("Diesen Stand wiederherstellen");
     await s.click("Schließen");
     expect(document.querySelector("dialog")).toBeNull();
@@ -163,7 +163,7 @@ describe("„Verlauf …“ when a restore ends after the dialog was closed", ()
     s.deps.restoreVersion.mockResolvedValueOnce({ ok: false, error: "unreachable" });
     s.open();
     await s.settle();
-    await s.click("Jemand aus der Firma");
+    await s.click("Name unbekannt");
     await s.click("Diesen Stand wiederherstellen");
     expect(document.querySelector('[role="alert"]')).not.toBeNull();
     await s.click("Anna Weber");
@@ -176,7 +176,7 @@ describe("„Verlauf …“ when a restore ends after the dialog was closed", ()
     s.deps.restoreVersion.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
     s.open();
     await s.settle();
-    await s.click("Jemand aus der Firma");
+    await s.click("Name unbekannt");
     await s.click("Diesen Stand wiederherstellen");
     await s.click("Schließen");
     answer({ ok: false, error: "changed" });
@@ -193,7 +193,7 @@ describe("„Verlauf …“ when a restore ends after the dialog was closed", ()
     s.deps.restoreVersion.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
     s.open();
     await s.settle();
-    await s.click("Jemand aus der Firma");
+    await s.click("Name unbekannt");
     await s.click("Diesen Stand wiederherstellen");
     await s.click("Schließen");
     s.history.start(entry());
@@ -220,7 +220,7 @@ describe("„Verlauf …“ while a restore is under way", () => {
     });
     s.open();
     await s.settle();
-    await s.click("Jemand aus der Firma");
+    await s.click("Name unbekannt");
     await s.click("Diesen Stand wiederherstellen");
     const said = s.toasts.toasts().map((toast) => toast.text);
     expect(said).toHaveLength(1);
@@ -234,7 +234,7 @@ describe("„Verlauf …“ while a restore is under way", () => {
     s.deps.restoreVersion.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
     s.open();
     await s.settle();
-    await s.click("Jemand aus der Firma");
+    await s.click("Name unbekannt");
     await s.click("Diesen Stand wiederherstellen");
     expect(s.button("Wird wiederhergestellt")?.hasAttribute("disabled")).toBe(true);
     // Another row cannot be chosen meanwhile: the button names the state that is being written
@@ -250,7 +250,7 @@ describe("„Verlauf …“ while a restore is under way", () => {
     s.deps.restoreVersion.mockRejectedValueOnce(new Error("network"));
     s.open();
     await s.settle();
-    await s.click("Jemand aus der Firma");
+    await s.click("Name unbekannt");
     await s.click("Diesen Stand wiederherstellen");
     expect(document.querySelector('[role="alert"]')?.textContent).toContain("nicht erreichbar");
     expect(s.button("Diesen Stand wiederherstellen")?.hasAttribute("disabled")).toBe(false);

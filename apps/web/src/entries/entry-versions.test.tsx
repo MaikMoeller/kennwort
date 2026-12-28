@@ -17,9 +17,10 @@ describe("„Verlauf …“", () => {
     expect(rows).toHaveLength(2);
     expect(rows[0]?.textContent).toContain("Anna Weber");
     expect(rows[0]?.textContent).toContain("aktuell");
-    expect(rows[1]?.textContent).toContain("Jemand aus der Firma");
+    expect(rows[1]?.textContent).toContain("Name unbekannt");
     expect(rows[1]?.textContent).not.toContain("aktuell");
     expect(s.text()).toContain("nicht signiert");
+    expect(s.text()).toContain("Frühere Stände von „Sparkasse“");
   });
 
   it("names each version by the server's time as the person's own clock shows it", async () => {
@@ -68,7 +69,7 @@ describe("„Verlauf …“", () => {
     await s.settle();
     const live = document.querySelector('[aria-live="polite"]');
     const first = live?.textContent;
-    await s.click("Jemand aus der Firma");
+    await s.click("Name unbekannt");
     expect(live?.textContent).toContain("Inhalt des Stands vom");
     expect(live?.textContent).not.toBe(first);
   });
@@ -77,7 +78,7 @@ describe("„Verlauf …“", () => {
     const s = setup(undefined);
     s.open();
     await s.settle();
-    await s.click("Jemand aus der Firma");
+    await s.click("Name unbekannt");
     expect(s.text()).not.toContain("Rohr-Ventil-2026!");
     expect(s.text()).not.toContain("Neu-2027!");
     // The seed of a one-time code is a secret like a password
@@ -93,13 +94,13 @@ describe("„Verlauf …“ covering and revealing", () => {
     const s = setup(undefined);
     s.open();
     await s.settle();
-    await s.click("Jemand aus der Firma");
+    await s.click("Name unbekannt");
     await s.click("Passwort aufdecken");
     expect(s.text()).toContain("Rohr-Ventil-2026!");
     await s.click("aktuell");
     expect(s.text()).not.toContain("Rohr-Ventil-2026!");
     expect(s.text()).not.toContain("Neu-2027!");
-    await s.click("Jemand aus der Firma");
+    await s.click("Name unbekannt");
     expect(s.text()).not.toContain("Rohr-Ventil-2026!");
   });
 
@@ -107,7 +108,7 @@ describe("„Verlauf …“ covering and revealing", () => {
     const s = setup(undefined, "read");
     s.open();
     await s.settle();
-    await s.click("Jemand aus der Firma");
+    await s.click("Name unbekannt");
     expect(s.text()).toContain("darfst du nur lesen");
     expect(s.text()).not.toContain("Wähle einen älteren Stand");
     expect(s.text()).toContain("Passwort aufdecken");
@@ -122,7 +123,7 @@ describe("„Verlauf …“ who may restore, and what the list says", () => {
     const s = setup(undefined, "rotation");
     s.open();
     await s.settle();
-    await s.click("Jemand aus der Firma");
+    await s.click("Name unbekannt");
     expect(s.text()).toContain("Schlüsselwechsel");
     expect(s.text()).not.toContain("darfst du nur lesen");
     expect(s.button("Diesen Stand wiederherstellen")).toBeUndefined();
@@ -133,7 +134,7 @@ describe("„Verlauf …“ who may restore, and what the list says", () => {
     s.open();
     await s.settle();
     expect(s.text()).toContain("Wähle einen älteren Stand");
-    await s.click("Jemand aus der Firma");
+    await s.click("Name unbekannt");
     expect(s.text()).not.toContain("Wähle einen älteren Stand");
   });
 
