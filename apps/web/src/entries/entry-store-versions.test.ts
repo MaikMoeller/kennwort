@@ -288,6 +288,21 @@ describe("restoring an earlier version", () => {
     });
   });
 
+  it("says nothing is restored where another device wrote the next version with the same fields", async () => {
+    const w = await buero();
+    const renamed = { ...w.second, favorite: true, title: "Falsch benannt" };
+    expect((await w.phone.save(w.vault, renamed, w.entry)).ok).toBe(true);
+    const laptop = await w.open();
+    const seal = await sealOf(laptop, w.vault, w.entry, 2);
+    // The phone writes version 4 meanwhile, fields untouched: the restore of the old title is dropped
+    expect((await w.phone.save(w.vault, { ...renamed, favorite: false }, w.entry)).ok).toBe(true);
+    expect(await laptop.restoreVersion(w.vault, w.entry, 2, seal)).toEqual({
+      ok: false,
+      error: "changed",
+    });
+    expect(w.real.pull().map((r) => r.version)).toEqual([4]);
+  });
+
   it("says gone when the entry is deleted for good between the look and the write", async () => {
     const w = await buero();
     const seal = await sealOf(w.phone, w.vault, w.entry, 1);
