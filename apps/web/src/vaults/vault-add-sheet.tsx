@@ -68,7 +68,7 @@ const SheetRoleCards = (props: { role: VaultRole; onChange: (role: VaultRole) =>
         return (
           <label
             class={cn(
-              "relative flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border px-3 py-2.5",
+              "relative flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border px-3 py-2.5 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-foreground",
               active() ? "border-foreground bg-accent" : "border-border",
             )}
           >
@@ -88,7 +88,9 @@ const SheetRoleCards = (props: { role: VaultRole; onChange: (role: VaultRole) =>
             </span>
             <span class="flex flex-col leading-snug">
               <span class="text-[15px] font-medium">{roleText(item)}</span>
-              <span class="text-xs text-muted-foreground">{roleShort(item)}</span>
+              <span class={cn("text-xs", active() ? "text-foreground" : "text-muted-foreground")}>
+                {roleShort(item)}
+              </span>
             </span>
           </label>
         );
@@ -181,7 +183,7 @@ export const MobileAddSheet = (props: {
           value={query()}
           placeholder={m.vault_access_sheet_search()}
           aria-label={m.vault_access_sheet_search_label()}
-          class="h-11 w-full rounded-lg border border-border bg-background pr-3 pl-9 text-[15px]"
+          class="h-11 w-full rounded-lg border border-border bg-background pr-3 pl-9 text-base"
           onInput={(event) => setQuery(event.currentTarget.value)}
         />
       </div>

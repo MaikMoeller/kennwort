@@ -32,10 +32,10 @@ export const monthName = (month: string, locale: string) =>
 
 /** A phone has no room for six columns: there every vault is a card with its counts */
 const VaultCards = (props: { label: string; rows: ReportRow[] }) => (
-  <ul aria-label={props.label} class="grid gap-2 md:hidden">
+  <ul aria-label={props.label} class="divide-y divide-border md:hidden">
     <For each={props.rows}>
       {(row) => (
-        <li class="grid gap-2 rounded-lg border border-border bg-background p-3 text-[13px]">
+        <li class="grid gap-2 py-3 text-[13px] first:pt-0 last:pb-0">
           <h3 class="font-medium wrap-anywhere">{row.name}</h3>
           <dl class="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1">
             <For each={columns}>

@@ -28,7 +28,7 @@ phone and a command line. Encryption happens on the device – your server canno
 
 </div>
 
-!!! warning "Version 0.1: for trying out, not yet externally audited"
+!!! warning "Beta: for trying out, not yet externally audited"
     The cryptography follows open standards, and the attacks from the ETH study run as tests – but an
     external audit is still missing, and tests do not find every vulnerability. If you already use
     Kennwort, please keep a second copy of your passwords. The Android app is being built but has not

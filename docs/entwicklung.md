@@ -8,7 +8,7 @@ description: >-
 # Development { #entwicklung }
 
 How a contribution comes about is described under [Contributing](mitwirken.md), what gets built next in the
-[build list](https://github.com/Speicherstadt/kennwort/blob/main/BAULISTE.md), why it is built this way in the
+[issues](https://github.com/Speicherstadt/kennwort/issues), why it is built this way in the
 [project plan](plan.md). The commands for all checks and the ports for tests are in the skill
 [`checks`](https://github.com/Speicherstadt/kennwort/blob/main/.agents/skills/checks/SKILL.md).
 

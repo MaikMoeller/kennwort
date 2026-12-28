@@ -146,23 +146,26 @@
   textarea,
   summary {
     touch-action: manipulation;
+    -webkit-tap-highlight-color: color-mix(in srgb, var(--foreground) 12%, transparent);
   }
   [popover] {
     margin: 0;
     inset: auto;
     color: inherit;
   }
-  @media (prefers-reduced-motion: reduce) {
-    html {
-      scroll-behavior: auto;
-    }
-    *,
-    *::before,
-    *::after {
-      animation-duration: 0.01ms;
-      animation-iteration-count: 1;
-      transition-duration: 0.01ms;
-    }
+}
+
+/* Outside @layer so Tailwind 4 utilities (transition-colors, transition-transform) cannot override it */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms;
+    animation-iteration-count: 1;
+    transition-duration: 0.01ms;
   }
 }
 

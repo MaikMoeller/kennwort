@@ -120,11 +120,14 @@ export const Sidebar = (props: {
   trash?: TrashOfList | undefined;
 }) => (
   <aside
-    class="hidden w-58 shrink-0 flex-col border-r border-border bg-muted p-3 lg:flex"
+    class="hidden min-h-0 w-58 shrink-0 flex-col border-r border-border bg-muted p-3 lg:flex"
     aria-label={m.nav_sections()}
   >
     <CompanyName companies={props.companies} />
-    <nav aria-label={m.nav_entries()} class="grid gap-0.5">
+    <nav
+      aria-label={m.nav_entries()}
+      class="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] content-start gap-0.5 overflow-y-auto"
+    >
       <Item
         nav={props.nav}
         href="/entries"
@@ -211,7 +214,7 @@ export const Sidebar = (props: {
             "flex items-center gap-2 rounded-md px-2 py-1.5 transition-colors",
             props.nav.route().page === "vaults"
               ? "bg-accent text-foreground"
-              : "text-muted-foreground hover:bg-accent",
+              : "text-muted-foreground hover:bg-accent hover:text-foreground",
           )}
         >
           {m.vaults_all()}

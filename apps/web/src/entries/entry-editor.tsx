@@ -266,7 +266,7 @@ export const EntryEditor = (props: {
     <>
       <form
         aria-labelledby={titleId}
-        class="flex min-h-full flex-col"
+        class="flex min-h-full flex-col [&_input]:scroll-mb-20 [&_select]:scroll-mb-20 [&_textarea]:scroll-mb-20"
         onSubmit={submit}
         onKeyDown={(event) => editorKeys(event, () => leave(() => close()))}
       >
@@ -309,6 +309,7 @@ export const EntryEditor = (props: {
                 </Show>
                 <Input
                   label={m.entry_editor_title()}
+                  autocomplete="off"
                   value={input().title}
                   required
                   onInput={(event) =>

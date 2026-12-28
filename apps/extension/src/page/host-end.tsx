@@ -5,6 +5,8 @@
  */
 export const HostEnd = (props: { host: string | undefined }) => (
   <span dir="rtl" class="min-w-0 flex-1 truncate text-left font-mono text-xs text-muted-foreground">
-    <bdi dir="ltr">{props.host}</bdi>
+    <bdi dir="ltr" translate="no">
+      {props.host}
+    </bdi>
   </span>
 );

@@ -68,15 +68,20 @@ const LeakSwitch = (props: { deps: SecurityDeps }) => {
       <h2 id="security-leak" class={panelTitleClass}>
         {m.security_leak_title()}
       </h2>
-      <label class="flex min-h-11 items-center justify-between gap-4 rounded-lg border border-border px-3 py-2.5 text-[13px] font-medium">
-        {m.security_leak_toggle()}
+      <label class="flex min-h-11 cursor-pointer items-start justify-between gap-4 py-1">
+        <span class="grid gap-1">
+          <span class="text-[13px] font-medium">{m.security_leak_toggle()}</span>
+          <span class="max-w-prose text-[13px] text-muted-foreground">
+            {m.security_leak_explain()}
+          </span>
+        </span>
         <Toggle
+          class="mt-0.5 shrink-0"
           checked={pending() ?? props.deps.leakCheckOn()}
           disabled={pending() !== undefined}
           onChange={(event) => void toggle(event.currentTarget.checked)}
         />
       </label>
-      <p class="max-w-prose text-[13px] text-muted-foreground">{m.security_leak_explain()}</p>
       <p role="status" class="text-[13px]">
         <Switch>
           <Match when={!props.deps.leakCheckOn()}>{m.security_leak_off()}</Match>

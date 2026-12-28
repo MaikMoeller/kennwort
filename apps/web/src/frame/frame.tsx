@@ -124,7 +124,7 @@ const settingsLinks = (props: FrameProps): Omit<SettingsProps, "devices" | "name
 
 /** The phone's header, on every page: the bell and the lock, which the desktop has in the rail */
 const PhoneHeader = (props: { bell: JSX.Element; onLock: () => void }) => (
-  <header class="flex h-12 shrink-0 items-center justify-end gap-1 border-b border-border bg-muted px-2 md:hidden">
+  <header class="flex min-h-12 shrink-0 items-center justify-end gap-1 border-b border-border bg-muted px-2 pt-[env(safe-area-inset-top)] md:hidden">
     {props.bell}
     <button
       type="button"

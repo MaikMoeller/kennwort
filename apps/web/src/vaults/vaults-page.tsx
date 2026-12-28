@@ -7,8 +7,7 @@ import type { ShownEntry } from "@kennwort/client/entries/entries.ts";
 import type { LifeError } from "@kennwort/client/vaults/vault-life.ts";
 import { personalVaultId, type Vault } from "@kennwort/client/vaults/vaults.ts";
 import { encodeBytes } from "@kennwort/core";
-import { cn, Icon, m } from "@kennwort/ui";
-import { Check } from "@kennwort/ui/icons";
+import { cn, createToasts, m, Toaster, type Toasts } from "@kennwort/ui";
 import {
   createEffect,
   createMemo,
@@ -33,59 +32,30 @@ import type { VaultMember } from "./vault-members.ts";
 import { createVaultPick, VaultPane, type VaultPaneProps } from "./vault-pane.tsx";
 import type { VaultStore } from "./vault-store.ts";
 
-type AccessToast = { text: string; undo?: () => void };
-
 const alertClass = "m-6 rounded-lg border border-danger px-3 py-2 text-[13px] text-danger";
 
-const AccessToastBar = (props: { toast: AccessToast | undefined; onDismiss: () => void }) => (
-  <Show when={props.toast}>
-    {(shown) => (
-      <div
-        role="status"
-        aria-live="polite"
-        class="absolute bottom-4.5 left-1/2 z-30 flex max-w-[calc(100%-24px)] -translate-x-1/2 items-center gap-3 rounded-[10px] bg-primary px-3.5 py-2 text-[13px] whitespace-nowrap text-primary-foreground shadow-lg"
-      >
-        <Icon icon={Check} size={15} class="shrink-0 text-success" />
-        <span>{shown().text}</span>
-        <Show when={shown().undo}>
-          {(undo) => (
-            <button
-              type="button"
-              class="cursor-pointer font-semibold underline underline-offset-2"
-              onClick={() => {
-                undo()();
-                props.onDismiss();
-              }}
-            >
-              {m.ui_undo()}
-            </button>
-          )}
-        </Show>
-      </div>
-    )}
-  </Show>
-);
-
-const createFeedback = () => {
-  const [toast, setToast] = createSignal<AccessToast>();
+const createFeedback = (shared?: Toasts) => {
+  const own = shared ? undefined : createToasts();
+  const toasts = shared ?? (own as Toasts);
   const [flashed, setFlashed] = createSignal<ReadonlySet<string>>(new Set());
   const [justAdded, setJustAdded] = createSignal<ReadonlySet<string>>(new Set());
-  let toastTimer: ReturnType<typeof setTimeout> | undefined;
   let flashTimer: ReturnType<typeof setTimeout> | undefined;
   onCleanup(() => {
-    clearTimeout(toastTimer);
     clearTimeout(flashTimer);
+    if (own) for (const toast of own.toasts()) own.dismiss(toast.id);
   });
   return {
-    toast,
-    dismissToast: () => setToast(undefined),
+    own,
     flashed,
     justAdded,
     clearJustAdded: () => setJustAdded(new Set<string>()),
     showToast: (text: string, undo?: () => void) => {
-      clearTimeout(toastTimer);
-      setToast(undo ? { text, undo } : { text });
-      toastTimer = setTimeout(() => setToast(undefined), 5000);
+      toasts.show(
+        text,
+        "success",
+        "vault-access",
+        undo ? { label: m.ui_undo(), run: undo } : undefined,
+      );
     },
     flashKeys: (keys: string[], markAdded = false) => {
       clearTimeout(flashTimer);
@@ -300,9 +270,10 @@ export const VaultsPage = (props: {
   session: Session;
   exits: Pick<Exits, "remove" | "changeRole">;
   entries?: (() => ShownEntry[]) | undefined;
+  toasts?: Toasts | undefined;
   onHandOver?: ((vault: Vault) => void) | undefined;
 }) => {
-  const fb = createFeedback();
+  const fb = createFeedback(props.toasts);
   const dialogs = createDialogs(props.nav);
   onSettled(() => void props.store.reload());
 
@@ -384,7 +355,7 @@ export const VaultsPage = (props: {
         onClose={() => dialogs.setCreating(false)}
         onCreate={props.store.create}
       />
-      <AccessToastBar toast={fb.toast()} onDismiss={fb.dismissToast} />
+      <Show when={fb.own}>{(own) => <Toaster toasts={own()} />}</Show>
     </section>
   );
 };

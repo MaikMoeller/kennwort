@@ -3,15 +3,18 @@
  * toggle row, and selected-person chips.
  */
 import type { Certificate, VaultRole } from "@kennwort/core";
-import { anchoredBelow, anchorName, cn, Icon, m } from "@kennwort/ui";
+import { anchoredBelow, anchorName, cn, Icon, m, nextIndex } from "@kennwort/ui";
 import { Check, ChevronDown, Clock, X } from "@kennwort/ui/icons";
-import { createUniqueId, For, Show } from "solid-js";
+import { createSignal, createUniqueId, For, Show } from "solid-js";
 import { today } from "./day.ts";
 import { type AddCandidate, firstNameOf, initialsOf } from "./vault-access.ts";
 import { roleIcon, roleShort } from "./vault-aside.tsx";
 import { roleText } from "./vault-text.ts";
 
 const ROLES: readonly VaultRole[] = ["read", "edit", "manage"];
+
+export const candidateOptionId = (listboxId: string, key: string) =>
+  `${listboxId}-${key.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
 
 const grantRoleLabel = (role: VaultRole) =>
   role === "read" ? m.vault_access_role_read_grant() : roleText(role);
@@ -29,19 +32,50 @@ export const addHintText = (pickedCount: number, entryCount: number, role: Vault
     : m.vault_access_hint_selected_many({ people: String(pickedCount), role: roleLabel, count });
 };
 
+const roleItems = (menu: HTMLDivElement | undefined) => [
+  ...(menu?.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]:not(:disabled)') ?? []),
+];
+
+const onRoleMenuKey = (
+  event: KeyboardEvent,
+  menu: HTMLDivElement | undefined,
+  close: () => void,
+) => {
+  if (event.key === "Escape") {
+    event.preventDefault();
+    close();
+    return;
+  }
+  const items = roleItems(menu);
+  const current = items.indexOf(document.activeElement as HTMLButtonElement);
+  const next = nextIndex(event.key, current, items.length);
+  if (next === undefined) return;
+  event.preventDefault();
+  items[next]?.focus();
+};
+
 export const RolePickerButton = (props: {
   role: VaultRole;
   busy: boolean;
   onChange: (role: VaultRole) => void;
 }) => {
   const id = createUniqueId();
-  let pop: HTMLDivElement | undefined;
+  const [open, setOpen] = createSignal(false);
+  const els: { trigger?: HTMLButtonElement; pop?: HTMLDivElement } = {};
+  const close = () => {
+    els.pop?.hidePopover();
+    els.trigger?.focus();
+  };
   return (
     <>
       <button
+        ref={(el) => {
+          els.trigger = el;
+        }}
         type="button"
         popovertarget={id}
         aria-haspopup="menu"
+        aria-expanded={open() ? "true" : "false"}
         aria-controls={id}
         disabled={props.busy}
         style={anchorName(id)}
@@ -54,13 +88,19 @@ export const RolePickerButton = (props: {
       <div
         id={id}
         ref={(el) => {
-          pop = el;
+          els.pop = el;
         }}
         popover="auto"
         role="menu"
         aria-label={m.vault_access_role_menu_label()}
         style={anchoredBelow(id)}
-        class="w-[272px] rounded-xl border border-border bg-background p-1.5 text-foreground shadow-lg"
+        onToggle={(event) => {
+          const isOpen = (event as ToggleEvent).newState === "open";
+          setOpen(isOpen);
+          if (isOpen) roleItems(els.pop)[0]?.focus();
+        }}
+        onKeyDown={(event) => onRoleMenuKey(event, els.pop, close)}
+        class="w-[272px] overscroll-contain rounded-xl border border-border bg-background p-1.5 text-foreground shadow-lg"
       >
         <For each={ROLES}>
           {(role) => {
@@ -69,11 +109,12 @@ export const RolePickerButton = (props: {
               <button
                 type="button"
                 role="menuitemradio"
+                tabindex="-1"
                 aria-checked={active() ? "true" : "false"}
-                class="flex w-full cursor-pointer items-start gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors hover:bg-accent focus:bg-accent focus:outline-none"
+                class="group flex w-full cursor-pointer items-start gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors hover:bg-accent focus:bg-accent focus:outline-none focus-visible:outline-2 focus-visible:outline-foreground"
                 onClick={() => {
                   props.onChange(role);
-                  pop?.hidePopover();
+                  close();
                 }}
               >
                 <span aria-hidden="true" class="mt-0.5 w-4 shrink-0">
@@ -81,7 +122,9 @@ export const RolePickerButton = (props: {
                 </span>
                 <span class="flex min-w-0 flex-1 flex-col leading-snug">
                   <span class="text-[13px]">{roleText(role)}</span>
-                  <span class="text-xs text-muted-foreground">{roleShort(role)}</span>
+                  <span class="text-xs text-muted-foreground group-hover:text-foreground group-focus:text-foreground">
+                    {roleShort(role)}
+                  </span>
                 </span>
                 <span aria-hidden="true" class="mt-0.5 shrink-0 text-muted-foreground">
                   <Icon icon={roleIcon(role)} size={13} />
@@ -105,7 +148,8 @@ export const CandidateListbox = (props: {
   <div
     id={props.id}
     role="listbox"
-    class="-mx-1.5 mt-0.5 -mb-1.5 max-h-64 basis-full overflow-auto border-t border-border p-1.5"
+    aria-label={m.vault_access_add_label()}
+    class="-mx-1.5 mt-0.5 -mb-1.5 max-h-64 basis-full overflow-auto overscroll-contain border-t border-border p-1.5"
   >
     <Show
       when={props.candidates.length > 0}
@@ -120,6 +164,7 @@ export const CandidateListbox = (props: {
           const hl = () => !candidate.unconfirmed && props.highlightedKey === candidate.key;
           return (
             <button
+              id={candidateOptionId(props.id, candidate.key)}
               type="button"
               role="option"
               aria-selected={hl() ? "true" : "false"}
@@ -192,7 +237,7 @@ export const ExpiryRow = (props: {
         <button
           type="button"
           aria-label={m.vault_access_limit_clear()}
-          class="grid size-5 cursor-pointer place-items-center rounded hover:bg-accent hover:text-foreground"
+          class="grid size-6 cursor-pointer place-items-center rounded hover:bg-accent hover:text-foreground"
           onClick={() => props.onDisable()}
         >
           <Icon icon={X} size={12} />
@@ -219,7 +264,7 @@ export const PickedChips = (props: {
         <button
           type="button"
           aria-label={m.vault_access_unpick({ name: person().name })}
-          class="grid size-[18px] cursor-pointer place-items-center rounded-full text-muted-foreground hover:bg-border hover:text-foreground"
+          class="grid size-6 cursor-pointer place-items-center rounded-full text-muted-foreground hover:bg-border hover:text-foreground"
           onClick={() => props.onUnpick(person().key)}
         >
           <Icon icon={X} size={11} />

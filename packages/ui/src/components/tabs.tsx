@@ -57,8 +57,10 @@ export const Tabs = (props: TabsProps) => {
               aria-controls={`${base}-${tab.id}-panel`}
               tabindex={current() === tab.id ? 0 : -1}
               class={cn(
-                "rounded-md px-3 py-1 text-[13px] font-medium",
-                current() === tab.id ? "bg-accent text-foreground" : "text-muted-foreground",
+                "min-h-11 rounded-md px-3 py-1 text-[13px] font-medium transition-colors md:min-h-0",
+                current() === tab.id
+                  ? "bg-accent text-foreground"
+                  : "text-muted-foreground hover:text-foreground",
               )}
               onClick={() => choose(index())}
               onKeyDown={(event) => onKeyDown(event, index())}

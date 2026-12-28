@@ -11,7 +11,9 @@ export const PromptHeader = (props: { host: string; onClose: (event: MouseEvent)
     <span class="grid size-6 place-items-center rounded-md bg-primary text-primary-foreground">
       <Icon icon={Lock} size={12} />
     </span>
-    <span class="text-[13px] font-semibold">{m.app_name()}</span>
+    <span translate="no" class="text-[13px] font-semibold">
+      {m.app_name()}
+    </span>
     <HostEnd host={props.host} />
     <IconButton label={m.save_prompt_dismiss()} onClick={(event) => props.onClose(event)}>
       <Icon icon={X} size={14} />

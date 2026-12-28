@@ -258,7 +258,7 @@ export const PasskeyPrompt = (props: {
         host={new URL(props.ceremony.origin).host}
         onClose={() => props.onAnswer({ outcome: "error", name: "NotAllowedError" })}
       />
-      <div class="grid min-h-0 flex-1 content-start gap-2 overflow-y-auto px-3 py-2">
+      <div class="grid min-h-0 flex-1 content-start gap-2 overflow-y-auto overscroll-contain px-3 py-2">
         <Show when={!props.bridge.verifiable}>
           <p class="text-xs text-warning">{m.passkey_prompt_unverified()}</p>
         </Show>

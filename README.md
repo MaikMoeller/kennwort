@@ -12,7 +12,7 @@
 For small businesses: bank, supplier portals, Wi-Fi and customer devices in one place, in the browser, as an extension, on the phone and in the terminal.
 Open source, with no cost per user, with post-quantum protection and secure even when the server itself is attacked.
 
-![Status: In development](https://img.shields.io/badge/Status-In%20development-red)
+![Status: Beta](https://img.shields.io/badge/Status-Beta-orange)
 [![CI](https://github.com/Speicherstadt/kennwort/actions/workflows/ci.yml/badge.svg)](https://github.com/Speicherstadt/kennwort/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/Speicherstadt/kennwort?logo=github&label=release)](https://github.com/Speicherstadt/kennwort/releases/latest)
 [![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-blue)](LICENSE)
@@ -35,7 +35,7 @@ Open source, with no cost per user, with post-quantum protection and secure even
 </div>
 
 > [!WARNING]
-> **In development: for trying out, not yet externally audited.** The cryptography follows open standards (X-Wing,
+> **Beta: for trying out, not yet externally audited.** The cryptography follows open standards (X-Wing,
 > XChaCha20-Poly1305, Argon2id) and uses only the `@noble` libraries, audited except for Argon2 and the post-quantum one;
 > 27 attacks based on the ETH study run as tests,
 > the crypto building blocks additionally with test vectors and mutation tests
@@ -240,7 +240,7 @@ It is built and tested to be, but there is no external audit yet; one is planned
 <details>
 <summary><b>Is Kennwort developed with AI?</b></summary>
 
-Yes, with coding agents, following a fixed build list: every change with tests first, and every change to
+Yes, with coding agents: every change with tests first, and every change to
 security-relevant code only after an independent review by a second agent that reports only what
 a failing test proves. This does not replace an external audit.
 </details>
@@ -270,8 +270,8 @@ bun run e2e       # Playwright on the computer and on the phone
 ```
 
 How a contribution comes about is described under [Contributing](https://kennwort.app/mitwirken.html), rules for agents in
-[AGENTS.md](AGENTS.md), what gets built next in
-[BAULISTE.md](BAULISTE.md).
+[AGENTS.md](AGENTS.md), what gets built next in the
+[issues](https://github.com/Speicherstadt/kennwort/issues).
 
 | Package | Contents |
 |---|---|

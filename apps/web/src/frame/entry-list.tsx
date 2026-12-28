@@ -212,7 +212,7 @@ const TrashLink = (props: { trash?: TrashOfList | undefined; filter: ListFilter 
     <Show when={count() > 0}>
       <Button
         variant="ghost"
-        class="mt-2 w-full justify-start gap-2 px-2 text-muted-foreground"
+        class="mt-2 w-full justify-start gap-2 px-2 text-muted-foreground hover:text-foreground"
         onClick={() => props.trash?.open(props.filter)}
       >
         <Icon icon={Trash2} /> {m.trash_open({ count: count() })}

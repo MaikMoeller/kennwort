@@ -74,7 +74,11 @@ export const FieldValue = (props: {
   });
   const secret = () => SECRETS.has(props.field.kind);
   /** Typed exactly as it is: no spell check, no capital first letter */
-  const verbatim = () => secret() || props.field.kind === "url" || props.field.kind === "email";
+  const verbatim = () =>
+    secret() ||
+    props.field.kind === "url" ||
+    props.field.kind === "email" ||
+    props.field.id === "username";
   return (
     <Show
       when={props.field.kind !== "note"}
@@ -150,10 +154,12 @@ export const OwnField = (props: {
   onRemove: () => void;
 }) => (
   <fieldset class="grid gap-2">
+    <legend class="sr-only">{props.field.name.trim() || m.entry_editor_field_name()}</legend>
     <div class="flex items-end gap-2">
       <div class="grid flex-1">
         <Input
           label={m.entry_editor_field_name()}
+          autocomplete="off"
           value={props.field.name}
           onInput={(event) => props.onChange({ ...props.field, name: event.currentTarget.value })}
         />

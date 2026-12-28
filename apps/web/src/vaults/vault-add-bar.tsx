@@ -14,6 +14,7 @@ import { type AddCandidate, addCandidates } from "./vault-access.ts";
 import {
   addHintText,
   CandidateListbox,
+  candidateOptionId,
   ExpiryRow,
   PickedChips,
   RolePickerButton,
@@ -219,6 +220,11 @@ export const VaultAddBar = (props: {
               role="combobox"
               aria-expanded={s.open() ? "true" : "false"}
               aria-controls={listboxId}
+              aria-activedescendant={
+                s.open() && s.selectable()[s.highlight()]
+                  ? candidateOptionId(listboxId, s.selectable()[s.highlight()]?.key ?? "")
+                  : undefined
+              }
               aria-label={m.vault_access_add_label()}
               placeholder={
                 s.picked().length > 0 ? m.vault_access_add_more() : m.vault_access_add_placeholder()

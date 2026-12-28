@@ -96,8 +96,8 @@ export const Combobox = (props: ComboboxProps) => {
           id={`${id}-list`}
           role="listbox"
           aria-label={props.label}
-          onPointerDown={(event) => {
-            // Keep the focus in the field while clicking an option
+          onMouseDown={(event) => {
+            // Keep the focus in the field while clicking an option, without blocking touch scroll
             event.preventDefault();
           }}
           onClick={(event) => {
@@ -118,7 +118,7 @@ export const Combobox = (props: ComboboxProps) => {
                 data-index={index()}
                 aria-selected={ariaBoolean(index() === active())}
                 class={cn(
-                  "rounded-md px-2 py-1.5 text-[13px]",
+                  "flex min-h-11 cursor-pointer items-center rounded-md px-2 py-1.5 text-[13px] hover:bg-accent md:min-h-0",
                   index() === active() && "bg-accent",
                 )}
               >

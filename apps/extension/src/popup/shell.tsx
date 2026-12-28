@@ -32,7 +32,9 @@ export const Shell = (props: {
         <span class="grid size-7 place-items-center rounded-lg bg-primary text-primary-foreground">
           <Icon icon={Lock} size={14} />
         </span>
-        <span class="flex-1 text-[13px] font-semibold">{m.app_name()}</span>
+        <span translate="no" class="flex-1 text-[13px] font-semibold">
+          {m.app_name()}
+        </span>
         <Show when={props.settings}>
           {(settings) => (
             <IconButton

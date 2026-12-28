@@ -65,7 +65,7 @@ const CheckWithMin = (props: {
       <input
         type="number"
         aria-label={props.minLabel}
-        class="h-8 w-14 rounded-lg border border-border bg-background px-2 text-[13px]"
+        class="h-(--control) w-14 rounded-lg border border-border bg-background px-2 text-base md:text-[13px]"
         min={MIN_COUNT.min}
         max={MIN_COUNT.max}
         value={props.min}
@@ -226,6 +226,7 @@ export const GeneratorPanel = (props: {
         <output
           aria-label={m.generator_result()}
           aria-live="polite"
+          translate="no"
           class="min-w-0 flex-1 break-all font-mono text-lg"
         >
           <Colored value={value()} />
@@ -240,7 +241,7 @@ export const GeneratorPanel = (props: {
           <Icon icon={Copy} />
         </IconButton>
       </div>
-      <p class="text-xs text-muted-foreground">
+      <p class="text-xs text-muted-foreground tabular-nums">
         {strengthText[strengthOf(bitsOf(settings()))](bitsOf(settings()))}
       </p>
       <Tabs

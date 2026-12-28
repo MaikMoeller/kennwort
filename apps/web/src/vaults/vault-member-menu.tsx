@@ -77,7 +77,7 @@ export const VaultMemberMenu = (props: {
         aria-label={m.vault_access_member_menu({ name: name() })}
         disabled={props.busy}
         style={anchorName(id)}
-        class="grid size-[34px] shrink-0 cursor-pointer place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-40 @max-[600px]:size-11"
+        class="grid size-[34px] shrink-0 cursor-pointer place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-40 max-md:size-11"
       >
         <Icon icon={Ellipsis} size={18} />
       </button>
@@ -98,7 +98,7 @@ export const VaultMemberMenu = (props: {
         onKeyDown={(event) => handleMenuKey(event, menu, close)}
         class={cn(
           "w-[272px] overscroll-contain rounded-xl border border-border bg-background p-1.5 text-foreground shadow-lg",
-          "max-md:fixed! max-md:inset-x-0! max-md:top-auto! max-md:right-0! max-md:bottom-0! max-md:left-0! max-md:m-0! max-md:w-auto! max-md:rounded-t-[20px] max-md:rounded-b-none max-md:border-b-0 max-md:p-2 max-md:pb-[max(1.125rem,env(safe-area-inset-bottom))] max-md:[position-anchor:none]! max-md:backdrop:bg-black/50",
+          "max-md:fixed! max-md:inset-x-0! max-md:top-auto! max-md:right-0! max-md:bottom-0! max-md:left-0! max-md:m-0! max-md:max-h-[90dvh] max-md:w-auto! max-md:overflow-y-auto max-md:rounded-t-[20px] max-md:rounded-b-none max-md:border-b-0 max-md:p-2 max-md:pb-[max(1.125rem,env(safe-area-inset-bottom))] max-md:[position-anchor:none]! max-md:backdrop:bg-black/50",
         )}
       >
         <div
@@ -123,7 +123,7 @@ export const VaultMemberMenu = (props: {
                 role="menuitemradio"
                 aria-checked={active() ? "true" : "false"}
                 disabled={props.busy}
-                class="group flex w-full cursor-pointer items-start gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors hover:bg-accent focus:bg-accent focus:outline-none max-md:min-h-[54px] max-md:items-center"
+                class="group flex w-full cursor-pointer items-start gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors hover:bg-accent focus:bg-accent focus:outline-none focus-visible:outline-2 focus-visible:outline-foreground max-md:min-h-[54px] max-md:items-center"
                 onClick={() => {
                   close();
                   if (!active()) props.onRole(role);
@@ -150,7 +150,7 @@ export const VaultMemberMenu = (props: {
           type="button"
           role="menuitem"
           disabled={props.busy}
-          class="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors hover:bg-accent focus:bg-accent focus:outline-none max-md:min-h-[54px] max-md:text-[15px]"
+          class="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors hover:bg-accent focus:bg-accent focus:outline-none focus-visible:outline-2 focus-visible:outline-foreground max-md:min-h-[54px] max-md:text-[15px]"
           onClick={() => {
             close();
             props.onUntil();
@@ -169,7 +169,7 @@ export const VaultMemberMenu = (props: {
           type="button"
           role="menuitem"
           disabled={props.busy}
-          class="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] text-danger transition-colors hover:bg-accent focus:bg-accent focus:outline-none max-md:min-h-[54px] max-md:text-[15px]"
+          class="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] text-danger transition-colors hover:bg-accent focus:bg-accent focus:outline-none focus-visible:outline-2 focus-visible:outline-foreground max-md:min-h-[54px] max-md:text-[15px]"
           onClick={() => {
             close();
             props.onRemove();

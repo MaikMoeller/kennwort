@@ -5,7 +5,7 @@
  * with the way to enter the new one (#269). Unlocking with a passkey (PRF) is not built in any
  * client yet; the button comes with it instead of a button that does nothing.
  */
-import { Button, createStartFocus, Icon, Input, m } from "@kennwort/ui";
+import { Button, createStartFocus, Icon, m, PassphraseInput } from "@kennwort/ui";
 import { Lock } from "@kennwort/ui/icons";
 import { createSignal, Show } from "solid-js";
 import type { PopupError, PopupOutcome } from "../account/popup-account.ts";
@@ -22,12 +22,19 @@ export const LockedScreen = (props: {
   const [passphrase, setPassphrase] = createSignal("");
   const [error, setError] = createSignal<PopupError>();
   const [busy, setBusy] = createSignal(false);
+  const pending = { submit: false };
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
+    if (pending.submit) return;
+    pending.submit = true;
     setBusy(true);
-    const result = await props.onUnlock(passphrase());
-    setBusy(false);
-    setError(result.ok ? undefined : result.error);
+    try {
+      const result = await props.onUnlock(passphrase());
+      setError(result.ok ? undefined : result.error);
+    } finally {
+      pending.submit = false;
+      setBusy(false);
+    }
   };
   const other = async () => {
     const result = await props.onOther();
@@ -49,7 +56,7 @@ export const LockedScreen = (props: {
         <h1 id="locked-title" class="text-[17px] font-semibold">
           {m.unlock_title()}
         </h1>
-        <p class="font-mono text-xs text-muted-foreground">
+        <p translate="no" class="font-mono text-xs text-muted-foreground">
           {m.popup_account_on({ server: new URL(props.server).host })}
         </p>
       </div>
@@ -60,9 +67,8 @@ export const LockedScreen = (props: {
         </Button>
       </Show>
       <form ref={createStartFocus()} class="grid w-full gap-3 text-left" onSubmit={submit}>
-        <Input
+        <PassphraseInput
           label={m.passphrase()}
-          type="password"
           autocomplete="current-password"
           required
           onInput={(event) => setPassphrase(event.currentTarget.value)}

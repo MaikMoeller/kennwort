@@ -81,7 +81,7 @@ signing key from us: both sign the package themselves.
 
 Answer the reviewers' mails. Once an extension is public, add its link to `docs/extension.md` and the
 README, change the release note in `release.yml` (“loaded by hand until it is in the stores”) and
-tick the item in `BAULISTE.md`.
+take the step off the list in `docs/plan.md`, Scope of 1.0.
 
 ## Sources
 

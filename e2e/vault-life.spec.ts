@@ -16,7 +16,8 @@ const axe = async (page: Page) => {
 const vaultList = (page: Page) => page.getByRole("navigation", { name: "Tresore" });
 const vaultMenu = (page: Page, vault: string) =>
   page.getByRole("button", { name: new RegExp(`Aktionen für ${vault}`) });
-const toast = (page: Page) => page.getByRole("region", { name: "Tresore" }).getByRole("status");
+const toast = (page: Page) =>
+  page.getByRole("region", { name: "Benachrichtigungen" }).getByRole("status");
 /** Back to the list of vaults where the phone shows the detail alone */
 const backToList = async (page: Page) => {
   const back = page.getByRole("button", { name: "Zurück zu den Tresoren" });

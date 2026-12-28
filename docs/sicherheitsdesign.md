@@ -4278,8 +4278,8 @@ browser itself arranges the subscription with the push service, the page loads n
 gains `push` and `notificationclick` and stays reproducible (K-408).
 
 **Mail** is not built by K-602: The server knows no mail addresses (accounts have only IDs); they would come
-as new personal data, with confirmation and an SMTP client on top. This is in the build list under
-“Deferred”.
+as new personal data, with confirmation and an SMTP client on top. It is postponed
+([Project plan](plan.md#funktionsumfang-10)).
 
 Residual risk:
 
@@ -4382,7 +4382,7 @@ Residual risk:
   ([P-07](#p-07-firmen-wurzelschlussel-und-zertifikate), residual risk of the first contact).
 - If the identity provider blocks someone, the person still gets into Kennwort with their passphrase until
   an admin removes them from the company (K-307). A sign-out at the identity provider revokes nothing;
-  SCIM, which would report this, is deferred (build list).
+  SCIM, which would report this, is postponed ([Project plan](plan.md#funktionsumfang-10)).
 
 Implemented in `apps/server/src/oidc/` (`settings.ts`, `provider.ts`, `jwt.ts`, `store.ts`,
 `callback.ts`, `routes.ts`, `api-routes.ts`), `apps/server/src/db/oidc-schema.ts`,

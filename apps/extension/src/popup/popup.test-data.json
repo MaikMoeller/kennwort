@@ -25,7 +25,7 @@
     "copyUsername": "Benutzername von {title} kopieren",
     "generator": "Generator",
     "lock": "Sperren",
-    "lockAfter": "Sperrt nach 10 Min. ohne Nutzung",
+    "lockAfter": "Sperrt nach 10 Min.",
     "settings": "Einstellungen",
     "copyCode": "Einmalcode nach dem Ausfüllen kopieren",
     "noShortcut": "Für Kennwort ist kein Tastenkürzel belegt."
@@ -56,7 +56,7 @@
     "copyUsername": "Copy Username of {title}",
     "generator": "Generator",
     "lock": "Lock",
-    "lockAfter": "Locks after 10 min without use",
+    "lockAfter": "Locks in 10 min",
     "settings": "Settings",
     "copyCode": "Copy the one-time code after filling in",
     "noShortcut": "No keyboard shortcut is set for Kennwort."

@@ -8,7 +8,7 @@ import { Button } from "./button.tsx";
 import { Icon } from "./icon.tsx";
 
 const fieldClass =
-  "h-11 w-full rounded-lg border border-border bg-background px-2.5 text-base placeholder:text-muted-foreground disabled:opacity-50 md:h-8 md:text-[13px]";
+  "h-(--control) w-full rounded-lg border border-border bg-background px-2.5 text-base placeholder:text-muted-foreground disabled:opacity-50 md:text-[13px]";
 
 /**
  * For a field that holds a key, a code or a link as it is: no spell check (some browsers ask a
@@ -98,7 +98,7 @@ export const PassphraseInput = (props: Omit<InputProps, "type" | "side">) => {
           }}
           variant="ghost"
           size="icon"
-          class="size-11 shrink-0 md:size-8"
+          class="shrink-0"
           aria-pressed={revealed() ? "true" : "false"}
           onClick={() => setRevealed(!revealed())}
         >

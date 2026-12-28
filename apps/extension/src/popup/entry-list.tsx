@@ -44,7 +44,7 @@ const CopyButton = (props: {
 );
 
 const EntryRow = (props: { entry: ShownEntry; toasts: Toasts; codes: Codes }) => (
-  <li class="group flex items-center gap-2.5 rounded-lg px-2 py-2 transition-colors hover:bg-accent">
+  <li class="group flex items-center gap-2.5 rounded-lg px-2 py-2 transition-colors [contain-intrinsic-size:auto_52px] [content-visibility:auto] hover:bg-accent">
     <span class="grid size-8 shrink-0 place-items-center rounded-lg border border-border bg-background">
       <Mark mark={entryMark(props.entry)} size={15} class="text-sm" />
     </span>

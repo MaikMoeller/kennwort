@@ -152,9 +152,7 @@ their version from the same `package.json`:
 
 Until the real signing keys have been generated, the workflow signs the web app with the
 test key, and the release says so. A human generates and keeps the keys; that is
-a condition for version 1.0
-([build list](https://github.com/Speicherstadt/kennwort/blob/main/BAULISTE.md), “Schritte für
-Menschen”).
+a condition for version 1.0 ([Project plan](plan.md#funktionsumfang-10)).
 
 What this repository's workflows call is pinned: every action and every
 reused workflow is given with its full commit, every image with its digest (the

@@ -6,7 +6,7 @@
  * the first connection it says what will go to the server: the Chrome Web Store wants that in the
  * product itself (#278).
  */
-import { Button, createStartFocus, Icon, Input, m, verbatim } from "@kennwort/ui";
+import { Button, createStartFocus, Icon, Input, m, PassphraseInput, verbatim } from "@kennwort/ui";
 import { Link2 } from "@kennwort/ui/icons";
 import { createSignal, Show } from "solid-js";
 import type { ConnectInput, PopupOutcome } from "../account/popup-account.ts";
@@ -27,17 +27,24 @@ export const ConnectScreen = (props: {
   const [passphrase, setPassphrase] = createSignal("");
   const [error, setError] = createSignal<string>();
   const [busy, setBusy] = createSignal(false);
+  const pending = { submit: false };
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
+    if (pending.submit) return;
+    pending.submit = true;
     setBusy(true);
-    const result = await props.onConnect({
-      server: server(),
-      accountId: accountId(),
-      secretKey: secretKey(),
-      passphrase: passphrase(),
-    });
-    setBusy(false);
-    setError(result.ok ? undefined : errorText(result.error, "connect"));
+    try {
+      const result = await props.onConnect({
+        server: server(),
+        accountId: accountId(),
+        secretKey: secretKey(),
+        passphrase: passphrase(),
+      });
+      setError(result.ok ? undefined : errorText(result.error, "connect"));
+    } finally {
+      pending.submit = false;
+      setBusy(false);
+    }
   };
   return (
     <main
@@ -67,6 +74,7 @@ export const ConnectScreen = (props: {
           type="url"
           autocomplete="url"
           value={server()}
+          {...verbatim}
           required
           onInput={(event) => setServer(event.currentTarget.value)}
         />
@@ -85,9 +93,8 @@ export const ConnectScreen = (props: {
           required
           onInput={(event) => setSecretKey(event.currentTarget.value)}
         />
-        <Input
+        <PassphraseInput
           label={m.passphrase()}
-          type="password"
           autocomplete="current-password"
           required
           onInput={(event) => setPassphrase(event.currentTarget.value)}

@@ -4,7 +4,7 @@
  * kind of code accepts (Google Authenticator's export codes, K-503)
  */
 import { parseTotp } from "@kennwort/core";
-import { Button, buttonClass, Dialog, Icon, m } from "@kennwort/ui";
+import { Button, buttonClass, cn, Dialog, Icon, m } from "@kennwort/ui";
 import { Camera, ImageUp } from "@kennwort/ui/icons";
 import { createSignal, onSettled, Show } from "solid-js";
 import { readQr } from "./qr.ts";
@@ -25,6 +25,23 @@ const TOTP_SETUP: QrKind = {
 
 type Problem = "not-found" | "wrong" | "no-camera";
 const SCAN_EVERY_MS = 250;
+
+const ImageUploadButton = (props: { onFile: (file: File | undefined) => void }) => (
+  <label
+    class={cn(
+      buttonClass({}),
+      "cursor-pointer has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-foreground",
+    )}
+  >
+    <Icon icon={ImageUp} /> {m.qr_image()}
+    <input
+      type="file"
+      accept="image/*"
+      class="sr-only"
+      onChange={(event) => props.onFile(event.currentTarget.files?.[0])}
+    />
+  </label>
+);
 
 export const QrScanDialog = (props: {
   onFound: (link: string) => void;
@@ -129,15 +146,7 @@ export const QrScanDialog = (props: {
               <Icon icon={Camera} /> {m.qr_camera()}
             </Button>
           </Show>
-          <label class={buttonClass({})}>
-            <Icon icon={ImageUp} /> {m.qr_image()}
-            <input
-              type="file"
-              accept="image/*"
-              class="sr-only"
-              onChange={(event) => void fromImage(event.currentTarget.files?.[0])}
-            />
-          </label>
+          <ImageUploadButton onFile={(file) => void fromImage(file)} />
         </div>
         <Show when={problem()}>
           {(p) => (

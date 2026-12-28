@@ -96,7 +96,12 @@ Before a pull request goes into [review](#review), no matter whose it is, someon
 
 Every pull request with code gets an independent **TDD review** (skill `tdd-review`) before the merge, every one with Markdown a **docs check** (skill `doku-pruefen`); if it has both, both run side by side.
 
-**Project: the agent loop.** Pull requests that the loop builds from the [build list](https://github.com/Speicherstadt/kennwort/blob/main/BAULISTE.md) follow “So arbeitet der Loop” (how the loop works) there: an independent `tdd-review` only for security-relevant changes (the list is there, the paths under `heikel` in `.github/werkbank.json`), merged only without open findings; the loop merges everything else itself when CI is green, without waiting for a human.
+**Project: the agent loop.** The maintainer can have an agent work through the issues they name, one after the other. These rules then hold:
+
+- **One issue, one branch, one pull request**, criteria and tests before the code. The agent may sharpen a criterion, never drop one. If something fails three times, it says why in the issue, goes on with the next that does not depend on it, and comes back at the end.
+- **Independent `tdd-review` only for security-relevant changes**, merged only without open findings; everything else goes without a review. Security-relevant are `packages/crypto`; sync, membership log, shares and signatures in `packages/core`; sign-in, sessions, access checks and the malicious test server in `apps/server`; unlocking, keys, passphrases, recovery and device pairing in every client, also links with a secret in the fragment; autofill, the content scripts and the storage of the extension; the signed update of the service worker; the CSP and the list of allowed packages. The paths under `heikel` in `.github/werkbank.json` help to find them; this list decides.
+- **The loop does not merge.** It brings a pull request to green CI and leaves the merge to the people under [Who merges what](#wer-mergt-was); meanwhile it goes on with the next issue.
+- **`packages/crypto` and `packages/core`:** test vectors and property tests in CI, mutation tests at 100% every night. A red nightly run is fixed first.
 
 1. **Independent:** Whoever wrote the code does not review it. An agent that helped write it starts a new one without this history.
 2. **Only with a red test:** Only a test that fails on the current state of the pull request is a finding. Style and names are not.
@@ -119,6 +124,5 @@ There is no red test for Markdown: a finding needs a quote and the evidence agai
 | Delicate in substance (`heikel` in `.github/werkbank.json`) | only after an “OK” from the maintainer to a short summary with its source |
 | Without an issue, fundamental decision, rejection | the maintainer decides first |
 | Release | only after an explicit “OK” from the maintainer (skill `release`) |
-| Pull request of the agent loop ([Review](#review)) | by squash by the loop itself with green CI, security-relevant changes only after `tdd-review` without open findings |
 | Repair of a red `main` | directly on `main`, by the maintainer or on their instruction: only what makes the check green again, no test weakened |
-| Red CI caused by the pull request, code without a TDD review, Markdown without a docs check | not |
+| Red CI caused by the pull request, code without a TDD review, Markdown without a docs check (except in the [agent loop](#review)) | not |

@@ -73,7 +73,9 @@ const Role = (props: {
 }) => (
   <Show
     when={props.editable}
-    fallback={<p class="text-[13px] text-muted-foreground md:px-3">{roleText(props.view.role)}</p>}
+    fallback={
+      <p class="text-[13px] text-muted-foreground md:px-2.5">{roleText(props.view.role)}</p>
+    }
   >
     <select
       aria-label={m.members_role_of({ name: props.name })}
@@ -222,7 +224,7 @@ export const MemberRow = (props: {
       >
         <TooltipIconButton
           label={m.members_leave_of({ name: label() })}
-          class="size-11 shrink-0 text-muted-foreground hover:bg-danger-surface hover:text-danger md:size-8"
+          class="size-11 shrink-0 text-danger/80 hover:bg-danger-surface hover:text-danger md:size-8"
           disabled={props.busy}
           onClick={() => props.onRemove()}
         >

@@ -94,7 +94,11 @@ export const PairPage = (props: {
         {(shown) => (
           <>
             <p class="text-[13px]">{m.pair_code_question()}</p>
-            <p class="text-center font-mono text-3xl tracking-widest" data-testid="pairing-code">
+            <p
+              translate="no"
+              class="text-center font-mono text-3xl tracking-widest tabular-nums"
+              data-testid="pairing-code"
+            >
               {`${shown().slice(0, 3)} ${shown().slice(3)}`}
             </p>
             <Show

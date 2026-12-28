@@ -1,7 +1,7 @@
 import { setLocale } from "@kennwort/ui";
 import { render } from "@solidjs/web";
 import { flush } from "solid-js";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DeleteOutcome } from "./deletion.ts";
 import { PrivacyPage, type PrivacyPageProps } from "./privacy-page.tsx";
 
@@ -135,5 +135,36 @@ describe("PrivacyPage", () => {
     const { root } = show({ atHome: false });
     expect(button(root, "Konto löschen …")).toBeUndefined();
     expect(root.textContent).toContain("nur in deiner eigenen Firma");
+  });
+
+  it("hides a revealed passphrase again when the delete dialog is closed and reopened", () => {
+    const { root } = show();
+    button(root, "Konto löschen …")?.click();
+    flush();
+    button(root, "Passphrase aufdecken")?.click();
+    flush();
+    expect(root.querySelector<HTMLInputElement>('input[name="passphrase"]')?.type).toBe("text");
+    button(root, "Abbrechen")?.click();
+    flush();
+    button(root, "Konto löschen …")?.click();
+    flush();
+    expect(root.querySelector<HTMLInputElement>('input[name="passphrase"]')?.type).toBe("password");
+  });
+
+  it("ignores a synchronous double-click on the data download button", async () => {
+    let finish = (_ok: boolean) => {};
+    const download = vi.fn(
+      () =>
+        new Promise<boolean>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const { root } = show({ download });
+    const btn = button(root, "Daten herunterladen");
+    btn?.click();
+    btn?.click();
+    expect(download).toHaveBeenCalledTimes(1);
+    finish(true);
+    await until(() => !btn?.disabled);
   });
 });

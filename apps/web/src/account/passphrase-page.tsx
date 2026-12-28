@@ -36,25 +36,37 @@ export const PassphrasePage = (props: {
   const errors = createFormError();
   const [busy, setBusy] = createSignal(false);
   const [done, setDone] = createSignal(false);
+  const pending = { submit: false };
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
+    if (pending.submit) return;
     const passphrases = { current: current(), next: next().value };
     const problem = passphraseProblem(passphrases.next, next().repeated);
     if (problem) return errors.fail(problem);
     if (passphrases.next === passphrases.current)
       return errors.say(m.passphrase_change_same(), "passphrase");
+    pending.submit = true;
     setBusy(true);
     errors.clear();
-    const changed = await changeOwnPassphrase(props.api, props.session, passphrases, props.derive);
-    setBusy(false);
-    if (!changed.ok)
-      return errors.say(
-        changeErrorText(changed.error),
-        changed.error === "wrong-passphrase" ? "current" : undefined,
+    try {
+      const changed = await changeOwnPassphrase(
+        props.api,
+        props.session,
+        passphrases,
+        props.derive,
       );
-    setCurrent("");
-    setNext({ value: "", repeated: "" });
-    setDone(true);
+      if (!changed.ok)
+        return errors.say(
+          changeErrorText(changed.error),
+          changed.error === "wrong-passphrase" ? "current" : undefined,
+        );
+      setCurrent("");
+      setNext({ value: "", repeated: "" });
+      setDone(true);
+    } finally {
+      pending.submit = false;
+      setBusy(false);
+    }
   };
   return (
     <section aria-labelledby="page-title" class={pageClass()}>

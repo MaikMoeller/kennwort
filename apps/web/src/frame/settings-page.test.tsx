@@ -12,6 +12,7 @@ afterEach(() => {
   dispose();
   flush();
   document.body.replaceChildren();
+  window.history.replaceState(null, "", window.location.pathname);
 });
 
 /** The settings while the app still loads: the export joins once the server has answered */
@@ -62,4 +63,14 @@ it("keeps a row of a group too, shows one that joins and opens what the row open
   expect(named("button", "Exportieren")).toBeDefined();
   row?.click();
   expect(onImport).toHaveBeenCalledExactlyOnceWith(1);
+});
+
+it("preserves existing history.state when syncing the chosen tab into the hash", () => {
+  const state = { __TSR_key: "2mxn3k", __TSR_index: 1 };
+  window.history.replaceState(state, "", window.location.pathname);
+  const { named } = loading();
+  named('[role="tab"]', "Daten")?.click();
+  flush();
+  expect(window.location.hash).toBe("#settings-data");
+  expect(window.history.state).toEqual(state);
 });

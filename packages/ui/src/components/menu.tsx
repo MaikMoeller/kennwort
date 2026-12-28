@@ -79,7 +79,7 @@ export const Menu = (props: MenuProps) => {
         popover="auto"
         role="menu"
         aria-label={props.label}
-        class={cn(floatingClass, "min-w-44")}
+        class={cn(floatingClass, "max-h-[80dvh] min-w-44 overflow-y-auto overscroll-contain")}
         style={anchoredBelow(id)}
         onToggle={(event) => {
           const isOpen = (event as ToggleEvent).newState === "open";
@@ -97,7 +97,7 @@ export const Menu = (props: MenuProps) => {
               tabindex="-1"
               disabled={item().disabled}
               class={cn(
-                "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] hover:bg-accent focus:bg-accent focus:outline-none disabled:pointer-events-none disabled:opacity-50",
+                "flex min-h-11 w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] hover:bg-accent focus:bg-accent focus:outline-none focus-visible:outline-2 focus-visible:outline-foreground disabled:pointer-events-none disabled:opacity-50 md:min-h-0",
                 item().danger && "text-danger",
               )}
               onClick={() => {

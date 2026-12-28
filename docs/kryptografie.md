@@ -206,7 +206,7 @@ cryptography.
 
 ## Limits { #grenzen }
 
-- **No external audit.** Until then, please no real passwords.
+- **No external audit.** Until then, please do not rely on it for real passwords; if you already do, keep a second copy.
 - **The app for the phone is at an early stage.** The Android app builds on an alpha of Tauri 3, has no
   release yet, and the iOS app has not been built ([Phone and app](handy.md)).
 - **Signatures are not quantum-safe** (Ed25519), see above.

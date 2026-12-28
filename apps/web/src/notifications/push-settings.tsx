@@ -157,7 +157,9 @@ export const PushSettings = (props: { deps: NotificationsDeps; browser?: PushDep
           </>
         )}
       </Show>
-      <KindChoice deps={props.deps} />
+      <div class="border-t border-border pt-4">
+        <KindChoice deps={props.deps} />
+      </div>
     </section>
   );
 };

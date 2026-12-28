@@ -119,7 +119,7 @@ export const VaultScreen = (props: {
               </Chip>
             </fieldset>
           </div>
-          <div class="min-h-0 flex-1 overflow-y-auto p-2">
+          <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
             <Switch>
               <Match when={load() === "loading"}>
                 <p role="status" class="p-2 text-xs text-muted-foreground">

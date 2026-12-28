@@ -111,7 +111,9 @@ export const InlineMenu = (props: { account: PopupAccount; bridge: MenuBridge })
         <span class="grid size-6 place-items-center rounded-md bg-primary text-primary-foreground">
           <Icon icon={Lock} size={12} />
         </span>
-        <span class="text-[13px] font-semibold">{m.app_name()}</span>
+        <span translate="no" class="text-[13px] font-semibold">
+          {m.app_name()}
+        </span>
         <HostEnd host={host()} />
       </header>
       <Show when={!props.bridge.verifiable}>

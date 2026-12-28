@@ -96,6 +96,7 @@ export const Rail = (props: {
               {...trigger}
               // The label is the accessible name already; the tooltip only shows it
               aria-describedby={undefined}
+              tabindex={0}
               class={cn(itemClass, "text-muted-foreground")}
               role="img"
               aria-label={account()}

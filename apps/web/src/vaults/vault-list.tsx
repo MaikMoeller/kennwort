@@ -53,7 +53,7 @@ export const VaultList = (props: {
             type="button"
             aria-current={current() ? "true" : undefined}
             class={cn(
-              "flex min-h-[54px] w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors @max-[600px]:min-h-16 @max-[600px]:rounded-none @max-[600px]:border-b @max-[600px]:border-border",
+              "group flex min-h-[54px] w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors @max-[600px]:min-h-16 @max-[600px]:rounded-none @max-[600px]:border-b @max-[600px]:border-border",
               current()
                 ? "bg-background ring-1 ring-border @max-[600px]:bg-transparent @max-[600px]:ring-0"
                 : "hover:bg-accent",
@@ -74,13 +74,13 @@ export const VaultList = (props: {
               <span class="truncate text-[13px] font-medium @max-[600px]:text-base">
                 {vault.name ?? m.vaults_unnamed()}
               </span>
-              <span class="text-xs text-muted-foreground @max-[600px]:text-[13px]">
+              <span class="text-xs text-muted-foreground group-hover:text-foreground @max-[600px]:text-[13px]">
                 {countLabel(vault.log.members.size)}
               </span>
             </span>
             <Show when={requests() > 0}>
               <span
-                class="grid h-[18px] min-w-[18px] shrink-0 place-items-center rounded-full bg-info px-1.5 text-[11px] font-semibold text-background"
+                class="grid h-[18px] min-w-[18px] shrink-0 place-items-center rounded-full bg-info px-1.5 text-[11px] font-semibold text-background tabular-nums"
                 title={m.vault_access_request_badge()}
               >
                 {requests()}
@@ -123,7 +123,7 @@ export const VaultList = (props: {
               type="button"
               aria-current={current() ? "true" : undefined}
               class={cn(
-                "flex min-h-[54px] w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors @max-[600px]:min-h-16",
+                "group flex min-h-[54px] w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors @max-[600px]:min-h-16",
                 current()
                   ? "bg-background ring-1 ring-border @max-[600px]:bg-transparent @max-[600px]:ring-0"
                   : "hover:bg-accent",
@@ -144,7 +144,7 @@ export const VaultList = (props: {
                 <span class="truncate text-[13px] font-medium @max-[600px]:text-base">
                   {personal().name ?? m.vaults_personal_name()}
                 </span>
-                <span class="text-xs text-muted-foreground @max-[600px]:text-[13px]">
+                <span class="text-xs text-muted-foreground group-hover:text-foreground @max-[600px]:text-[13px]">
                   {m.vault_access_personal_sub()}
                 </span>
               </span>

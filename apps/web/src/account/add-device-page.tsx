@@ -8,7 +8,7 @@
  * member's deposited AK.
  */
 import { type Derive, encodeBytes, type MemberView } from "@kennwort/core";
-import { Button, Icon, Input, m, verbatim } from "@kennwort/ui";
+import { Button, Icon, Input, m, PassphraseInput, verbatim } from "@kennwort/ui";
 import { ScanQrCode, TriangleExclamationPoint } from "@kennwort/ui/icons";
 import { createSignal, Match, onSettled, Show, Switch } from "solid-js";
 import { Choice } from "../entries/choice.tsx";
@@ -155,10 +155,9 @@ const ConnectForm = (props: {
           class="font-mono tracking-widest"
           onInput={(event) => setCode(event.currentTarget.value)}
         />
-        <Input
+        <PassphraseInput
           label={m.add_passphrase()}
           hint={m.add_passphrase_hint()}
-          type="password"
           value={passphrase()}
           autocomplete="current-password"
           onInput={(event) => setPassphrase(event.currentTarget.value)}
@@ -172,19 +171,30 @@ const ConnectForm = (props: {
 };
 
 /** The comparison code both devices show; only the user's word admits the device */
-const CompareStep = (props: { shown: Answered; onConfirm: () => void; onCancel: () => void }) => (
+const CompareStep = (props: {
+  shown: Answered;
+  busy: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) => (
   <>
     <p class="text-[13px]">
       {props.shown.member ? m.add_recovery_code_question() : m.add_code_question()}
     </p>
-    <p class="text-center font-mono text-3xl tracking-widest" data-testid="pairing-code">
+    <p
+      translate="no"
+      class="text-center font-mono text-3xl tracking-widest tabular-nums"
+      data-testid="pairing-code"
+    >
       {`${props.shown.code.slice(0, 3)} ${props.shown.code.slice(3)}`}
     </p>
     <div class="flex flex-wrap gap-2">
-      <Button variant="primary" onClick={() => props.onConfirm()}>
-        {props.shown.member ? m.add_recovery_confirm() : m.add_confirm()}
+      <Button variant="primary" disabled={props.busy} onClick={() => props.onConfirm()}>
+        {props.busy ? m.working() : props.shown.member ? m.add_recovery_confirm() : m.add_confirm()}
       </Button>
-      <Button onClick={() => props.onCancel()}>{m.pair_cancel()}</Button>
+      <Button disabled={props.busy} onClick={() => props.onCancel()}>
+        {m.pair_cancel()}
+      </Button>
     </div>
   </>
 );
@@ -234,16 +244,25 @@ export const AddDevicePage = (props: {
     setError(undefined);
     setAnswered({ link, code: result.code, ...(member ? { member } : {}) });
   };
+  const pending = { confirm: false };
   const confirm = async (shown: Answered) => {
-    // The account that answered confirms: the company's for a member, the home for the own device
-    const from = shown.member ? props.session.opened() : props.session.companies.home();
-    const confirmed =
-      from !== undefined &&
-      (shown.member
-        ? await confirmRecovery(props.api, from, shown.member, shown.link)
-        : await props.api.confirmPairing(from.token, shown.link.id));
-    if (!confirmed) return setError(m.add_error_gone());
-    setDone(true);
+    if (pending.confirm) return;
+    pending.confirm = true;
+    setBusy(true);
+    try {
+      // The account that answered confirms: the company's for a member, the home for the own device
+      const from = shown.member ? props.session.opened() : props.session.companies.home();
+      const confirmed =
+        from !== undefined &&
+        (shown.member
+          ? await confirmRecovery(props.api, from, shown.member, shown.link)
+          : await props.api.confirmPairing(from.token, shown.link.id));
+      if (!confirmed) return setError(m.add_error_gone());
+      setDone(true);
+    } finally {
+      pending.confirm = false;
+      setBusy(false);
+    }
   };
 
   return (
@@ -259,6 +278,7 @@ export const AddDevicePage = (props: {
           {(shown) => (
             <CompareStep
               shown={shown()}
+              busy={busy()}
               onConfirm={() => confirm(shown())}
               onCancel={() => props.nav.go("/settings")}
             />

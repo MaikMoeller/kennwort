@@ -138,4 +138,58 @@ describe("PassphrasePage", () => {
     await p.submit(PASSPHRASE, NEW, "anders");
     expect(label()).toBe("Neue Passphrase wiederholen");
   });
+
+  it("ignores a second submit while changing the passphrase is still pending", async () => {
+    setLocale("de", { reload: false });
+    const server = fakeApi();
+    let release!: () => void;
+    let calls = 0;
+    const api = {
+      ...server,
+      changePassphrase: async (...args: Parameters<typeof server.changePassphrase>) => {
+        calls += 1;
+        await new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        return server.changePassphrase(...args);
+      },
+    };
+    const session = createSession({ api, storage: memory(), derive });
+    const made = await session.setUp("richtiger-code", PASSPHRASE);
+    if (!made.ok) throw new Error(made.error);
+    session.lock();
+    expect(await session.unlock(PASSPHRASE)).toEqual({ ok: true, value: true });
+    const root = document.createElement("div");
+    document.body.append(root);
+    dispose = render(
+      () => (
+        <PassphrasePage
+          nav={createNavigation(window)}
+          session={session}
+          api={api}
+          derive={derive}
+        />
+      ),
+      root,
+    );
+    flush();
+    const inputs = [...root.querySelectorAll<HTMLInputElement>("input[type=password]")];
+    for (const [i, value] of [PASSPHRASE, NEW, NEW].entries()) {
+      const input = inputs[i];
+      if (!input) throw new Error("no field");
+      input.value = value;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    flush();
+    const form = root.querySelector("form") as HTMLFormElement;
+    form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await settle();
+    expect(calls).toBe(1);
+    release();
+    await settle();
+    expect(root.querySelector('[role="status"]')?.textContent).toContain(
+      "Ab jetzt entsperrt nur noch die neue.",
+    );
+  });
 });

@@ -86,7 +86,7 @@ describe("MembersPage names (#190)", () => {
   it("lets Jonas sign Anna's name; the row then shows it without the mark, whatever the server lists", async () => {
     const { c, s, list } = await oldCompany();
     const page = await show(c, s.api);
-    labelled(page, "Namen von Anna (Name unbestätigt) bestätigen")?.click();
+    labelled(page, "Namen bestätigen: Anna (Name unbestätigt)")?.click();
     await settle();
     const dialog = page.querySelector("dialog");
     // What the server says is shown as its word and never filled in: Jonas compares the code of
@@ -139,7 +139,7 @@ describe("MembersPage names (#190)", () => {
     expect(page.querySelector('[data-testid="name-code"]')).toBeNull();
     await signIn(page, "Jonas Weber");
     expect(rows(page)[0]?.textContent).toContain("Jonas Weber");
-    labelled(page, "Namen von Anna (Name unbestätigt) bestätigen")?.click();
+    labelled(page, "Namen bestätigen: Anna (Name unbestätigt)")?.click();
     await settle();
     const alert = () => page.querySelector('dialog [role="alert"]')?.textContent;
     await signIn(page, "Anna‮Weber");

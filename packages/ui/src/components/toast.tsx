@@ -84,7 +84,7 @@ export const Toaster = (props: { toasts: Toasts }) => {
   return (
     <section
       aria-label={m.ui_notifications()}
-      class="pointer-events-none fixed inset-x-4 bottom-18 z-50 grid gap-2 sm:inset-x-auto sm:right-4 sm:bottom-4 sm:w-80"
+      class="pointer-events-none fixed inset-x-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-50 grid gap-2 sm:inset-x-auto sm:right-4 sm:bottom-4 sm:w-80"
       onPointerMove={() => {
         if (matchMedia("(any-hover: hover)").matches) props.toasts.hold(true);
       }}

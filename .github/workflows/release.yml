@@ -14,7 +14,7 @@ name: Release
 # (scripts/pins.ts), and only the job merge, which runs no code of the repository, may sign.
 #
 # Signed with the loop's TEST release key (apps/web/scripts/release-build.ts): the real key is a
-# step for people (BAULISTE.md, "Schritte für Menschen"); until then a release says so.
+# step for people (docs/plan.md, "Scope of 1.0"); until then a release says so.
 #
 # Runs on tags only, never on a pull request, so ci.yml keeps its five minutes; ci.yml runs once
 # more here (workflow_call) before anything is published.
@@ -299,7 +299,7 @@ jobs:
         Check where the image was built with
         `gh attestation verify oci://${{ needs.prepare.outputs.image }}:${{ needs.prepare.outputs.version }} --repo ${{ github.repository }}`.
         The web build is signed with the TEST release key until the release key is made
-        (BAULISTE.md, "Schritte für Menschen"); rebuild and compare it with
+        (docs/plan.md, "Scope of 1.0"); rebuild and compare it with
         `bun run reproducible --release release.json` (docs/sicherheitsdesign.md, K-408).
 
   # After a finished version (not a release candidate) the implemented issues are closed with a link to the
