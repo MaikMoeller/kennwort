@@ -35,30 +35,28 @@ type Loaded = { state: "loading" } | { state: "failed" } | ({ state: "ready" } &
 const createList = (entry: ShownEntry, deps: HistoryDeps) => {
   const [loaded, setLoaded] = createSignal<Loaded>({ state: "loading" });
   const [chosen, setChosen] = createSignal<number>();
-  let latest = 0;
-  let status: HTMLElement | undefined;
-  let list: HTMLElement | undefined;
-  let failed: HTMLElement | undefined;
+  const asked = { latest: 0 };
+  const refs: { status?: HTMLElement; list?: HTMLElement; failed?: HTMLElement } = {};
   /**
    * The retry button handed its focus to the status note, which says nothing visible once the answer
    * is there: the focus goes to the version looked at (or the note that says there is none), or, if
    * the answer failed, back to the retry button
    */
   const settleFocus = (ok: boolean) => {
-    if (document.activeElement !== status) return;
+    if (document.activeElement !== refs.status) return;
     flush();
     const target = ok
-      ? (list?.querySelector<HTMLElement>('[aria-pressed="true"]') ?? list)
-      : failed?.querySelector<HTMLElement>("button");
+      ? (refs.list?.querySelector<HTMLElement>('[aria-pressed="true"]') ?? refs.list)
+      : refs.failed?.querySelector<HTMLElement>("button");
     target?.focus();
   };
   /** `quiet`: refresh the list without the loading note, as after a restore that found it out of date */
   const load = (quiet = false) => {
     if (!quiet) setLoaded({ state: "loading" });
-    const mine = ++latest;
+    const mine = ++asked.latest;
     void deps.history(entry.vault, entry.id).then((answer) => {
       // Only the newest ask counts: an older answer coming late would show an older list
-      if (mine !== latest) return;
+      if (mine !== asked.latest) return;
       // A quiet refresh that fails leaves the list as it was: the note that explains it stays
       if (quiet && !answer.ok) return;
       setLoaded(answer.ok ? { state: "ready", ...answer.value } : { state: "failed" });
@@ -80,14 +78,14 @@ const createList = (entry: ShownEntry, deps: HistoryDeps) => {
       return versions.find((v) => v.version === chosen()) ?? versions[0];
     },
     setStatus: (el: HTMLElement) => {
-      status = el;
+      refs.status = el;
     },
-    focusStatus: () => status?.focus(),
+    focusStatus: () => refs.status?.focus(),
     setList: (el: HTMLElement) => {
-      list = el;
+      refs.list = el;
     },
     setFailed: (el: HTMLElement) => {
-      failed = el;
+      refs.failed = el;
     },
   };
 };
@@ -103,17 +101,17 @@ export const createHistoryState = (
   const list = createList(entry, deps);
   const [busy, setBusy] = createSignal(false);
   const [error, setError] = createSignal<RestoreError>();
-  let closed = false;
+  const dialog = { closed: false };
   onCleanup(() => {
-    closed = true;
+    dialog.closed = true;
   });
-  let restoreButton: HTMLElement | undefined;
+  const refs: { restore?: HTMLElement } = {};
   return {
     ...list,
     busy,
     error,
     setRestoreButton: (el: HTMLElement) => {
-      restoreButton = el;
+      refs.restore = el;
     },
     /** The error of a restore as the write's own kinds know it; "changed" has a text of its own */
     saveError: () => {
@@ -127,7 +125,7 @@ export const createHistoryState = (
       setError(undefined);
       // On a phone the button lies below the card: bring it into view
       flush();
-      restoreButton?.scrollIntoView?.({ block: "nearest" });
+      refs.restore?.scrollIntoView?.({ block: "nearest" });
     },
     restore: async (version: OpenVersion) => {
       setBusy(true);
@@ -138,16 +136,16 @@ export const createHistoryState = (
       setBusy(false);
       if (!done.ok) {
         // The dialog was closed meanwhile (Esc, ×): nobody would see the error in it
-        if (closed) return onLate(done.error);
+        if (dialog.closed) return onLate(done.error);
         setError(done.error);
         // The button that had the focus was off meanwhile: it is the one to try again, and the alert says why
         flush();
-        restoreButton?.focus();
+        refs.restore?.focus();
         // Not the list that was shown any more: show what the server has now
         if (done.error === "changed") list.load(true);
         return;
       }
-      onRestored(version, closed);
+      onRestored(version, dialog.closed);
     },
   };
 };

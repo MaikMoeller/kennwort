@@ -8,14 +8,14 @@ import { createHistory, type HistoryDeps } from "./entry-versions.tsx";
 
 // What the tests of „Verlauf …“ share (issue 194): a dialog opened on an entry with two versions
 
-let dispose = () => {};
+const mounted = { dispose: () => {} };
 /** Takes the rendered dialog away at once (a test that renders a second one) */
 export const resetDom = () => {
-  dispose();
+  mounted.dispose();
   document.body.innerHTML = "";
 };
 afterEach(() => {
-  dispose();
+  mounted.dispose();
   document.body.innerHTML = "";
 });
 
@@ -24,14 +24,14 @@ type ShownToast = { text: string; tone?: string | undefined };
 
 export const content = (password: string): EntryContent => ({
   type: "login",
-  title: "Sparkasse",
+  title: "Sparkasse", // i18n-ignore: test data
   fields: [
     { id: "username", name: "Benutzername", value: "jonas", kind: "text" },
     { id: "password", name: "Passwort", value: password, kind: "secret" },
     { id: "totp", name: "Einmalcode", value: "JBSWY3DPEHPK3PXP", kind: "totp" },
     { id: "empty", name: "Leeres Feld", value: "", kind: "text" },
     { id: "note", name: "Notiz", value: "Zeile eins\nZeile zwei", kind: "note" },
-    { id: EXPIRES_FIELD, name: "Läuft ab", value: "2027-03-01", kind: "text" },
+    { id: EXPIRES_FIELD, name: "Läuft ab", value: "2027-03-01", kind: "text" }, // i18n-ignore: test data
   ],
   tags: [],
   favorite: false,
@@ -44,7 +44,7 @@ export const entry = (role: "edit" | "read" | "rotation" = "edit"): ShownEntry =
     role: role === "read" ? "read" : "edit",
     rotationDue: role === "rotation",
     version: 2,
-    content: content("Neu-2027!"),
+    content: content("Neu-2027!"), // i18n-ignore: test data
   });
 const anna = new Uint8Array(16).fill(1);
 const stranger = new Uint8Array(16).fill(2);
@@ -56,7 +56,7 @@ export const versions = [
     author: anna,
     seal: "s2",
     storedAt: DAY,
-    content: content("Neu-2027!"),
+    content: content("Neu-2027!"), // i18n-ignore: test data
   },
   {
     version: 1,
@@ -91,7 +91,7 @@ export const setup = (
   const history = createHistory(deps, toasts);
   const root = document.createElement("div");
   document.body.append(root);
-  dispose = render(() => history.dialog(), root);
+  mounted.dispose = render(() => history.dialog(), root);
   const settle = async () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     flush();
