@@ -126,4 +126,37 @@ describe("reducing an editor to reading (P-09)", () => {
     // Once per log state: nothing more to do
     expect(await catchUp(w.deps, w.exits, await w.reload(), tried)).toEqual([]);
   });
+
+  it("says a restore is done when it wrote over a version this device refuses (#194)", async () => {
+    const w = await annaInBuero();
+    await annaWrites(w, "Anna-2026!");
+    const resaved = w.exits.resave;
+    const racing = {
+      ...w.exits,
+      restore: async () => ({ ok: false, error: "unreachable" }) as const,
+      resave: async (idText: string, accountId: Uint8Array) => {
+        const done = await resaved(idText, accountId);
+        await annaWrites(w, "Anna-war-schneller");
+        return done;
+      },
+    };
+    await createExits(w.deps, racing).changeRole(w.vaultOf(), w.anna.account.accountId, "read");
+    await w.reload();
+    expect(w.store.refused().map((r) => r.error)).toEqual(["not-editor"]);
+    const listed = await w.store.history(w.vault.idText, w.entryIdText);
+    if (!listed.ok) throw new Error(listed.error);
+    const older = listed.value.versions.at(-1);
+    if (!older) throw new Error("nothing to restore");
+    const before = (await latest(w))?.version ?? 0;
+    const done = await w.store.restoreVersion(
+      w.vault.idText,
+      w.entryIdText,
+      older.version,
+      older.seal,
+    );
+    const after = (await latest(w))?.version ?? 0;
+    // Written over the refused version, two above the one the device knew: not "nothing written"
+    expect(after).toBe(before + 1);
+    expect(done).toEqual({ ok: true, value: w.entryIdText });
+  });
 });
