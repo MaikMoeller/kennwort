@@ -172,7 +172,9 @@ describe("entry detail: moving", () => {
 // shared with this account has no vault history to show
 describe("entry detail: the history", () => {
   const historyItem = () =>
-    [...document.querySelectorAll("button")].find((b) => b.textContent?.includes("Frühere Stände …"));
+    [...document.querySelectorAll("button")].find((b) =>
+      b.textContent?.includes("Frühere Stände …"),
+    );
   const nothing = () => {};
 
   it("opens the history of an entry, for a reader as well as for someone who may edit", () => {
