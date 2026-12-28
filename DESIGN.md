@@ -123,7 +123,7 @@ eigenen Platz. Ist er leer, fehlen alle drei. Wer nur liest, sieht auch den Papi
 „Rückgängig“, der genau diese Einträge wiederherstellt, oder „„Sparkasse“ ist jetzt im Tresor Büro.“ Mit einem Knopf bleibt ein
 Toast 12 statt 5 Sekunden stehen. Beim Sperren und beim Wechsel der Firma verschwindet er.
 
-**Verlauf**: ein Dialog `lg` mit dem Titel des Eintrags und einem Satz dazu; darunter die Liste der Stände, neuester
+**Frühere Stände** (Verlauf): ein Dialog `lg` mit dem Titel des Eintrags und einem Satz dazu; darunter die Liste der Stände, neuester
 zuerst (Zeit und Person, „aktuell“ am neuesten; je Zeile ein Knopf mit `aria-pressed`; lange Namen brechen um, statt gekürzt zu werden, denn am Handy gibt es kein `title`),
 dann der gewählte Stand als Feldkarte wie im Eintrag (höchstens `max-h-64`, die Liste `max-h-56`), geheime Felder
 verdeckt bis „Aufdecken“, und zwei Sätze: die Zeit stammt vom Server und ist nicht signiert, wer einen Stand schrieb,
