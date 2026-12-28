@@ -88,9 +88,8 @@ export const openVersions = (
   // An entry's epoch never goes back (take.ts): a newer version under an older key comes from a
   // writer kept from the key change, and a sync refuses it (P-11)
   const oldestFirst = [...versions.values()].sort((a, b) => a.version - b.version);
-  const accepted = oldestFirst.reduce<OpenVersion[]>(
-    (kept, v) => (v.epoch < (kept.at(-1)?.epoch ?? 0) ? kept : [...kept, v]),
-    [],
+  const accepted = oldestFirst.filter((v, i) =>
+    oldestFirst.slice(0, i).every((before) => before.epoch <= v.epoch),
   );
   return { versions: accepted.reverse(), withoutKey: keyless.size };
 };
@@ -263,8 +262,7 @@ export const entryVersions = ({ writeEntry, current, serverNow, lockedSince }: D
         return { ok: false, error: "gone" };
       // Written, and as the next version of the one it was made for: else the entry moved on first
       const written =
-        known.version === queued.base + 1 &&
-        unmarked(known.content) === unmarked(queued.content);
+        known.version === queued.base + 1 && unmarked(known.content) === unmarked(queued.content);
       return written ? { ok: true, value: entryIdText } : { ok: false, error: "changed" };
     },
   };
